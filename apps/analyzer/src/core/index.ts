@@ -5,6 +5,13 @@
 import { SCHEMA_VERSION } from "@infra-map/graph-schema";
 import pkg from "../../package.json" with { type: "json" };
 
+export { analyze, GENERATOR, type AnalyzeOptions, type AnalyzeResult } from "./analyze.ts";
+export { DEFAULT_DETECTORS } from "./detect/index.ts";
+export type { DetectContext, Detector, DetectorResult, NodeDraft } from "./detect/types.ts";
+export type { AnalysisWarning, WarningCode } from "./diagnostics.ts";
+export { makeId, ROOT_ID } from "./ids.ts";
+export { DEFAULT_LIMITS, resolveLimits, type Limits } from "./limits.ts";
+export { RepoAccessError, RepoReader, type ReadResult, type RepoFile } from "./repo/reader.ts";
 export { describeValidation } from "./validate.ts";
 
 export interface VersionInfo {
