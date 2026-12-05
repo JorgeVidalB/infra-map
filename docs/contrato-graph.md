@@ -144,6 +144,7 @@ Reglas de presentación ([ADR-011](decisiones/011-diseno-contrato-graph.md)); no
 ## Herramientas
 
 ```sh
+infra-map analyze ruta/al/repo -o graph.json       # genera el grafo (ADR-012); siempre pasa validateGraph
 infra-map validate ruta/graph.json                 # valida un archivo (código 0 ok, 1 inválido, 2 no se pudo leer)
 pnpm --filter @infra-map/graph-schema generate     # regenera graph.schema.json tras cambiar schema.ts
 pnpm --filter @infra-map/graph-schema example      # regenera el ejemplo desde el mock

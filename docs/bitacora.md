@@ -5,6 +5,29 @@
 
 ---
 
+## 2026-12-04 · Fase 3 · Pipeline del analizador (tarea 3.1) y evaluación de `stack-analyser`
+
+- PRs #1 (extensiones de VS Code) y #2 (fase 2) fusionados con squash, en ese orden. El #2 se rebasó sobre `main` y volvió a pasar la CI.
+- **Hallazgo de entorno:** el proyecto heredaba de `~/.npmrc` un registro npm privado y ajeno al proyecto. Consecuencias: `pnpm audit` no funcionaba en local, y local y CI podían resolver distinto. Se agregó un `.npmrc` con el registro público en la rama `chore/npmrc`, con una nota en la guía de arranque. Lockfile sin cambios y `pnpm audit` limpio.
+- **Corrección:** `stack-analyser` **sí publica** en npm (última versión 1.27.6, 2026-01-18, con provenance). Lo de "nov-2023" de la fase 0 era la 1.8.1; anotado en el roadmap sin borrar lo anterior.
+- Decisión: evaluación e integración de `stack-analyser` → [ADR-013](decisiones/013-integracion-stack-analyser.md).
+  - Pasa todas las políticas de pnpm y no pide scripts de instalación.
+  - Tiene 24 avisos de auditoría, casi todos en código que no se carga (`@actions/core`).
+  - Se usa **solo su catálogo de tecnologías**, tras el adaptador `TechCatalog`: los manifiestos los parsean nuestros detectores.
+  - Los `overrides` y la dependencia entran en la 3.2.
+- Decisión: diseño del pipeline → [ADR-012](decisiones/012-pipeline-analizador.md).
+- 3.1 implementada en `apps/analyzer/src/core`:
+  - `RepoReader`: índice único con límites de archivos, profundidad, tamaño, bytes totales y tiempo; no sigue symlinks; abre con `O_NOFOLLOW`; solo lee archivos regulares e indexados.
+  - Interfaz `Detector` y ensamblador: fusión por prioridad, niveles calculados, textos recortados y salida ordenada que siempre pasa `assertGraph`.
+  - `analyze()`: detectores en serie, fallos aislados (sin copiar mensajes que citen el repo), resultado parcial al vencer el tiempo.
+  - CLI `infra-map analyze <ruta> [-o] [--name] [--timeout] [--max-files] [--max-file-size]`.
+  - Contrato: se exportan `ID_PATTERN` e `ID_MAX_LENGTH` (sin cambios en el esquema).
+- Tests: 46 en el analizador. Cubren symlinks hacia fuera, internos y en bucle; carpetas y archivos cambiados por symlinks después de indexar; archivos enormes; FIFOs; presupuesto; tiempo; determinismo; y una regresión con secretos falsos que corre sobre los detectores reales.
+- **Pendiente:**
+  - Abrir los PRs de `chore/npmrc` y `feat/analyzer-pipeline`: el modo automático bloqueó `gh pr create` y queda para el usuario.
+  - Tarea 3.2: adaptador `TechCatalog`, dependencia y overrides (ADR-013).
+  - Leer commit y ref de `.git/` como texto, sin ejecutar `git`.
+
 ## 2026-12-04 · Fase 2 · Contrato `graph.json` (tareas 2.1–2.5)
 
 - PR #1: `.vscode/extensions.json` con extensiones recomendadas (oxc, Tailwind, Vitest, EditorConfig, GitHub Actions); ESLint, Prettier y Biome marcadas como no deseadas.

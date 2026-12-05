@@ -18,7 +18,7 @@
 | 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                             | ✅ 2026-12-04 |
 | 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde | ✅ 2026-12-04 |
 | 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | ✅ 2026-12-04 |
-| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | ⏳ siguiente  |
+| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | ⏳ en curso   |
 | 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                    | —             |
 | 5    | Lentes                      | Seguridad y comunicación sobre el grafo                                          | —             |
 | 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                     | —             |
@@ -81,7 +81,7 @@ Objetivo: elegir el software de cada capa y dejar el porqué por escrito. Solo s
 
 - **Salió:** stack completo decidido en una sesión, 9 ADRs aceptados.
 - **Cambió del plan:** se volvió al monorepo (ADR-001) tras proponer multi-repo; la API pasó de Django a Fastify (ADR-004) para tener un solo lenguaje; el contrato pasó de JSON Schema a mano a TypeBox (ADR-007); se agregó un ADR de seguridad (009) no previsto.
-- **Riesgo abierto:** `stack-analyser` sin publicar en npm desde 2023; se mitiga con un adaptador (ADR-003).
+- **Riesgo abierto:** `stack-analyser` sin publicar en npm desde 2023; se mitiga con un adaptador (ADR-003). _(Corrección 2026-12-04: sí publica, última versión 2026-01-18; ver [ADR-013](decisiones/013-integracion-stack-analyser.md).)_
 
 ---
 
@@ -137,8 +137,8 @@ Objetivo: `infra-map analyze <ruta> > graph.json` sobre repos reales.
 
 ### Tareas
 
-- [ ] 3.1 Interfaz común de detector: `detect(repo) → { nodes, edges, findings }` y el ensamblador que los combina.
-- [ ] 3.2 Detector `package.json` (vía `stack-analyser`): lenguajes, frameworks, librerías.
+- [x] 3.1 Interfaz común de detector: `detect(repo) → { nodes, edges, findings }` y el ensamblador que los combina. Incluye `RepoReader` (lectura segura con límites) y `infra-map analyze` ([ADR-012](decisiones/012-pipeline-analizador.md)). _(2026-12-04)_
+- [ ] 3.2 Detector `package.json` (vía `stack-analyser`): lenguajes, frameworks, librerías. Solo su catálogo, tras el adaptador `TechCatalog` ([ADR-013](decisiones/013-integracion-stack-analyser.md)).
 - [ ] 3.3 Detector monorepo (pnpm workspaces / turbo): cada app es un contenedor.
 - [ ] 3.4 Detector `docker-compose.yml`: servicios, puertos, BD y relaciones.
 - [ ] 3.5 Detector Python (`requirements.txt` / `pyproject.toml`, Django `settings.py`).
