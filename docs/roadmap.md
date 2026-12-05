@@ -17,8 +17,8 @@
 | ---- | --------------------------- | -------------------------------------------------------------------------------- | ------------- |
 | 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                             | ✅ 2026-12-04 |
 | 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde | ✅ 2026-12-04 |
-| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | ⏳ siguiente  |
-| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | —             |
+| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | ✅ 2026-12-04 |
+| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | ⏳ siguiente  |
 | 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                    | —             |
 | 5    | Lentes                      | Seguridad y comunicación sobre el grafo                                          | —             |
 | 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                     | —             |
@@ -117,11 +117,17 @@ Objetivo: un formato único que produce el analizador y consume la web y la API.
 
 ### Tareas
 
-- [ ] 2.1 Escribir el esquema (nodos con `parent_id` y `level`, aristas con `kind`, hallazgos con `lens` y `severity`, posiciones opcionales, metadatos del análisis: repo, commit, fecha, versión del esquema).
-- [ ] 2.2 Pasar el proyecto ficticio "Nova Store" del mock a un `graph.json` de ejemplo que cumpla el esquema.
-- [ ] 2.3 Validador + tipos TS generados; test que valida el ejemplo.
-- [ ] 2.4 Consumir el contrato desde analyzer y web vía `workspace:*` _(antes: publicarlo como paquete; cambió por ADR-001)_.
-- [ ] 2.5 Documentar el contrato: `docs/contrato-graph.md` con cada campo explicado y la política de versiones.
+- [x] 2.1 Escribir el esquema (nodos con `parent_id` y `level`, aristas con `kind`, hallazgos con `lens` y `severity`, posiciones opcionales, metadatos del análisis: repo, commit, fecha, versión del esquema). _(2026-12-04)_
+- [x] 2.2 Pasar el proyecto ficticio "Nova Store" del mock a un `graph.json` de ejemplo que cumpla el esquema. _(2026-12-04)_
+- [x] 2.3 Validador + tipos TS (inferidos por TypeBox, sin paso de generación); test que valida el ejemplo. _(2026-12-04)_
+- [x] 2.4 Consumir el contrato desde analyzer y web vía `workspace:*` _(antes: publicarlo como paquete; cambió por ADR-001)_. _(2026-12-04)_
+- [x] 2.5 Documentar el contrato: [`docs/contrato-graph.md`](contrato-graph.md) con cada campo explicado y la política de versiones. Decisiones de diseño en [ADR-011](decisiones/011-diseno-contrato-graph.md). _(2026-12-04)_
+
+### Retrospectiva (2026-12-04)
+
+- **Salió:** contrato 0.1.0 con validación estructural + semántica, `graph.schema.json` generado, ejemplo Nova Store (37 nodos, 42 aristas, 66 hallazgos) convertido por script desde el mock, `infra-map validate` en la CLI y lectura de archivos en la web. 38 tests.
+- **Cambió del plan:** los tipos TS no se generan (TypeBox los infiere); la jerarquía pasó de vistas explícitas (`V` del mock) a lista plana + aristas implícitas ([ADR-011](decisiones/011-diseno-contrato-graph.md)).
+- **Aprendido:** la validación compilada de TypeBox usa `new Function`, que la CSP de la web bloquea → se usa el modo interpretado.
 
 ---
 

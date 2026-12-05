@@ -1,5 +1,11 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 100,
-  "ignorePatterns": ["docs/mock/**", "LICENSE.md", "pnpm-lock.yaml"]
+  "ignorePatterns": [
+    "docs/mock/**",
+    "LICENSE.md",
+    "pnpm-lock.yaml",
+    "packages/graph-schema/graph.schema.json",
+    "packages/graph-schema/examples/**"
+  ]
 }

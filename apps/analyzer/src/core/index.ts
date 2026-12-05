@@ -5,6 +5,8 @@
 import { SCHEMA_VERSION } from "@infra-map/graph-schema";
 import pkg from "../../package.json" with { type: "json" };
 
+export { describeValidation } from "./validate.ts";
+
 export interface VersionInfo {
   analyzer: string;
   schema: string;
