@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-04 · Fase 1 · Publicación y cierre (tareas 1.1, 1.5 y 1.7)
+
+- Titular de la licencia: se deja `JorgeVidalB` (confirmado por el usuario).
+- Primer commit `chore: estructura inicial del monorepo`, con los 4 hooks en verde (gitleaks, oxfmt, oxlint, commitlint). El repo usa el email _noreply_ de GitHub (config local del repo) para no publicar el email personal en el historial.
+- Repo **público** creado: https://github.com/JorgeVidalB/infra-map. Push por SSH: el token de `gh` (`GITHUB_TOKEN`) no tiene scope `workflow` y GitHub rechaza subir `.github/workflows/` con él.
+- Primera ejecución en GitHub: CI (formato, lint, tipos, tests, build), auditoría, gitleaks, CodeQL (JS/TS y Actions) y Dependabot en verde.
+- Ajustes del repo activados: secret scanning + push protection, alertas y actualizaciones de seguridad de Dependabot, reporte privado de vulnerabilidades, solo _squash merge_, borrar ramas al fusionar, wiki desactivada.
+- `main` protegida con un ruleset: sin borrado ni force-push, historial lineal, cambios solo por PR (0 aprobaciones: proyecto de una persona) y los 5 checks obligatorios, emitidos por GitHub Actions.
+- Problema y solución: el `pnpm` global (10.0) se quedaba colgado al correr los hooks en un proyecto fijado a pnpm 12 → lefthook usa `node_modules/.bin`; anotado en la [guía de arranque](guias/arranque-local.md).
+- Fase 1 cerrada, con retrospectiva en el [roadmap](roadmap.md).
+- Pendiente: fase 2 (contrato `graph.json`). Desde ahora todo cambio entra por rama + PR.
+
 ## 2026-12-04 · Fase 1 · Monorepo local (tareas 1.2–1.4 y 1.6; 1.1, 1.5 y 1.7 parciales)
 
 - Decisión: repo **público con licencia FSL-1.1-MIT** → [ADR-010](decisiones/010-visibilidad-licencia.md) (tarea 0.12). Texto de la licencia tomado de la fuente oficial (fsl.software).
@@ -19,7 +31,7 @@
   - pnpm ≥ 11 reemplazó `onlyBuiltDependencies` por `allowBuilds`; [ADR-009](decisiones/009-linea-base-seguridad.md) actualizado.
   - oxfmt formatea también los `.md` de `docs/` (solo alineación de tablas y estilo de cursivas; contenido sin cambios).
 - Fuera de la carpeta solo quedan cachés globales estándar: store de pnpm y la descarga de pnpm por corepack.
-- Pendiente (requiere autorización): primer commit, crear el repo público en GitHub y push; activar secret scanning + push protection, reporte privado de vulnerabilidades y protección de `main`; ver la CI en verde. El titular del copyright en `LICENSE.md` es `JorgeVidalB`: cambiar por nombre legal si se prefiere.
+- Pendiente (requiere autorización, _resuelto en la entrada siguiente_): primer commit, crear el repo público en GitHub y push; activar secret scanning + push protection, reporte privado de vulnerabilidades y protección de `main`; ver la CI en verde. El titular del copyright en `LICENSE.md` es `JorgeVidalB`: cambiar por nombre legal si se prefiere.
 
 ## 2026-12-04 · Fase 0 · Cierre (tareas 0.3, 0.4, 0.6–0.11)
 

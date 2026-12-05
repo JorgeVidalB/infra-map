@@ -16,8 +16,8 @@
 | Fase | Nombre                      | Resultado al terminar                                                            | Estado        |
 | ---- | --------------------------- | -------------------------------------------------------------------------------- | ------------- |
 | 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                             | ✅ 2026-12-04 |
-| 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde | ⏳ en curso   |
-| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | —             |
+| 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde | ✅ 2026-12-04 |
+| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | ⏳ siguiente  |
 | 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | —             |
 | 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                    | —             |
 | 5    | Lentes                      | Seguridad y comunicación sobre el grafo                                          | —             |
@@ -93,15 +93,21 @@ Objetivo: el monorepo existe, cada app compila, corre un test vacío y tiene CI 
 
 ### Tareas
 
-- [ ] 1.1 _(local hecho 2026-12-04; falta primer commit y crear el repo en GitHub)_ Convertir `~/Desktop/infra-map` en el repo `infra-map` (se queda en el escritorio): `git init`, README, licencia FSL-1.1-MIT ([ADR-010](decisiones/010-visibilidad-licencia.md)), repo **público**, `pnpm-workspace.yaml` y configuración raíz (TS, lint, formato, tests según ADR-008). Subir a GitHub.
+- [x] 1.1 Convertir `~/Desktop/infra-map` en el repo `infra-map` (se queda en el escritorio): `git init`, README, licencia FSL-1.1-MIT ([ADR-010](decisiones/010-visibilidad-licencia.md)), repo **público**, `pnpm-workspace.yaml` y configuración raíz (TS, lint, formato, tests según ADR-008). Subir a GitHub. _(2026-12-04)_
 - [x] 1.2 `apps/analyzer`: Node + TS, `cli.ts` que imprime la versión, un test. _(2026-12-04)_
 - [x] 1.3 `apps/web`: Vite + React + TS + Tailwind, página en blanco, un test. _(2026-12-04)_
 - [x] 1.4 `packages/graph-schema`: paquete vacío que analyzer y web importan vía `workspace:*`. _(2026-12-04)_
-- [ ] 1.5 _(archivos hechos 2026-12-04; falta verla en verde en GitHub)_ CI: un workflow con `turbo --affected` (cambió respecto a "un workflow por app", ver ADR-008). Plantillas: `.gitignore`, `.editorconfig`, plantilla de PR, `CONTRIBUTING.md` corto (ramas `feat/*`, commits convencionales).
+- [x] 1.5 CI: un workflow con `turbo --affected` (cambió respecto a "un workflow por app", ver ADR-008). Plantillas: `.gitignore`, `.editorconfig`, plantilla de PR, `CONTRIBUTING.md` corto (ramas `feat/*`, commits convencionales). _(2026-12-04)_
 - [x] 1.6 Guía de arranque local: `docs/guias/arranque-local.md` (instalar y levantar cada app). _(2026-12-04)_
-- [ ] 1.7 Seguridad base ([ADR-009](decisiones/009-linea-base-seguridad.md)): _(local hecho 2026-12-04; faltan los ajustes en GitHub: secret scanning, push protection, reporte privado de vulnerabilidades, protección de `main`)_ `SECURITY.md`, `.env.example`, lockfile congelado, `allowBuilds`/`strictDepBuilds` y `minimumReleaseAge`, gitleaks (hook + CI), `permissions` mínimos y acciones fijadas por SHA, Dependabot, `pnpm audit`, CodeQL, secret scanning con push protection, `main` protegida (si el repo es privado: gitleaks + Semgrep CE, ver ADR-009).
+- [x] 1.7 Seguridad base ([ADR-009](decisiones/009-linea-base-seguridad.md)): `SECURITY.md`, `.env.example`, lockfile congelado, `allowBuilds`/`strictDepBuilds` y `minimumReleaseAge`, gitleaks (hook + CI), `permissions` mínimos y acciones fijadas por SHA, Dependabot, `pnpm audit`, CodeQL, secret scanning con push protection, `main` protegida (si el repo es privado: gitleaks + Semgrep CE, ver ADR-009). _(2026-12-04)_
 
 Criterio de cierre: el repo en GitHub, CI en verde por app (lint, tipos, tests, audit, CodeQL), `main` protegida y un README que dice qué es y cómo correrlo. `apps/api` se crea en la fase 6.
+
+### Retrospectiva (2026-12-04)
+
+- **Salió:** repo público [JorgeVidalB/infra-map](https://github.com/JorgeVidalB/infra-map) con CI, CodeQL, gitleaks y auditoría en verde desde el primer push; `main` protegida.
+- **Cambió del plan:** un monorepo en lugar de 3–4 repos (ADR-001); CI única con `turbo --affected` (ADR-008); claves de pnpm 12 (`allowBuilds`) en ADR-009.
+- **Aprendido:** el `pnpm` global (10.0) se colgaba con el proyecto fijado a pnpm 12 → los hooks usan `node_modules/.bin`. El token de `gh` no tiene scope `workflow` → el push se hace por SSH.
 
 ---
 
