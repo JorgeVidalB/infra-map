@@ -18,6 +18,7 @@
 - Documentación: [contrato-graph.md](contrato-graph.md) con cada campo, reglas, interpretación en la web y política de versiones.
 - **Cambios de plan:** tipos TS inferidos (no generados); jerarquía plana en vez de las vistas `V` del mock.
 - Hallazgo: TypeBox compilado usa `new Function`, bloqueado por la CSP → se usa validación interpretada.
+- CodeQL marcó en el PR una carrera de archivos (`js/file-system-race`, severidad alta) en `infra-map validate`: revisaba el tamaño con `stat` y leía por ruta. Corregido usando el mismo descriptor para ambas operaciones. Primer hallazgo real de la línea de seguridad (ADR-009).
 - Pendiente: fusionar PR #1 y el PR de la fase 2; luego fase 3 (CLI analizadora).
 
 ## 2026-12-04 · Fase 1 · Publicación y cierre (tareas 1.1, 1.5 y 1.7)
