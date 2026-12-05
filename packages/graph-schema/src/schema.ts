@@ -55,12 +55,12 @@ export const MAX_LEVEL = 4;
 // Primitivos con límites (ADR-009: entrada no confiable, tamaños acotados)
 // ---------------------------------------------------------------------------
 
+/** Caracteres válidos de un id (lo usan también los productores para validar antes de emitir). */
+export const ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._:/@-]*$";
+export const ID_MAX_LENGTH = 200;
+
 /** Identificador estable dentro del grafo (ej. `web`, `nova-api:src/orders`). */
-export const Id = Type.String({
-  minLength: 1,
-  maxLength: 200,
-  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/@-]*$",
-});
+export const Id = Type.String({ minLength: 1, maxLength: ID_MAX_LENGTH, pattern: ID_PATTERN });
 
 const ShortText = Type.String({ minLength: 1, maxLength: 200 });
 const LongText = Type.String({ minLength: 1, maxLength: 2000 });
