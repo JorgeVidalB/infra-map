@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-04 · Fase 2 · Contrato `graph.json` (tareas 2.1–2.5)
+
+- PR #1: `.vscode/extensions.json` con extensiones recomendadas (oxc, Tailwind, Vitest, EditorConfig, GitHub Actions); ESLint, Prettier y Biome marcadas como no deseadas.
+- Decisión: diseño del contrato → [ADR-011](decisiones/011-diseno-contrato-graph.md): nodos en lista plana con `parentId`/`level`, aristas entre cualquier par de nodos (la web dibuja aristas implícitas y nodos "ref"), sin campo de estado (se deriva de los hallazgos), hallazgos en lista aparte, claves en inglés/camelCase.
+- `packages/graph-schema` 0.1.0:
+  - Esquema TypeBox con límites de tamaño, objetos cerrados y URLs solo http(s) (ADR-009).
+  - `validateGraph` (JSON Schema + reglas semánticas: ids únicos, padres, niveles, ciclos, referencias, repos, layout, versión), `assertGraph` y `parseGraphJson` (límite de 50 MB).
+  - `graph.schema.json` generado; un test falla si no está al día.
+  - Ejemplo `examples/nova-store.graph.json` generado por script desde el mock (37 nodos, 42 aristas, 66 hallazgos). Los resúmenes del nodo sistema no se copian (se calculan).
+- Consumo (2.4): `infra-map validate <archivo>` en la CLI (revisa el tamaño antes de leer; códigos 0/1/2) y `readGraphFile` en la web (base de la tarea 4.1).
+- Documentación: [contrato-graph.md](contrato-graph.md) con cada campo, reglas, interpretación en la web y política de versiones.
+- **Cambios de plan:** tipos TS inferidos (no generados); jerarquía plana en vez de las vistas `V` del mock.
+- Hallazgo: TypeBox compilado usa `new Function`, bloqueado por la CSP → se usa validación interpretada.
+- Pendiente: fusionar PR #1 y el PR de la fase 2; luego fase 3 (CLI analizadora).
+
 ## 2026-12-04 · Fase 1 · Publicación y cierre (tareas 1.1, 1.5 y 1.7)
 
 - Titular de la licencia: se deja `JorgeVidalB` (confirmado por el usuario).
