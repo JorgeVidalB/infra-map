@@ -2,7 +2,7 @@
 /**
  * CLI `infra-map` (ADR-003). Solo traduce argumentos a llamadas al core y escribe en consola.
  */
-import { readFile, stat } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { DEFAULT_MAX_BYTES, parseGraphJson } from "@infra-map/graph-schema";
 import { Command } from "commander";
 import { describeValidation, getVersionInfo } from "./core/index.ts";
@@ -21,14 +21,20 @@ program
   .action(async (file: string) => {
     let text: string;
     try {
-      // Revisar el tamaño antes de leer: no cargar en memoria archivos enormes (ADR-009).
-      const { size } = await stat(file);
-      if (size > DEFAULT_MAX_BYTES) {
-        console.error(`error: ${file} pesa ${size} bytes (máximo ${DEFAULT_MAX_BYTES})`);
-        process.exitCode = 2;
-        return;
+      // Revisar el tamaño antes de leer para no cargar archivos enormes (ADR-009). Tamaño y
+      // lectura usan el mismo descriptor: si el archivo se reemplaza en medio, no se cuela otro.
+      const handle = await open(file, "r");
+      try {
+        const { size } = await handle.stat();
+        if (size > DEFAULT_MAX_BYTES) {
+          console.error(`error: ${file} pesa ${size} bytes (máximo ${DEFAULT_MAX_BYTES})`);
+          process.exitCode = 2;
+          return;
+        }
+        text = await handle.readFile({ encoding: "utf8" });
+      } finally {
+        await handle.close();
       }
-      text = await readFile(file, "utf8");
     } catch (error) {
       console.error(
         `error: no se pudo leer ${file}: ${error instanceof Error ? error.message : error}`,
