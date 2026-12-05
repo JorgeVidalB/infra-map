@@ -17,6 +17,7 @@ pnpm está configurado para seguridad de la cadena de suministro (`pnpm-workspac
 
 - No instala versiones publicadas hace menos de 1 día (`minimumReleaseAge`).
 - Bloquea scripts de instalación no aprobados (`strictDepBuilds`, `allowBuilds`). Si una dependencia nueva lo pide, la instalación falla: revisa qué hace y decide con `pnpm approve`.
+- Usa siempre el registro público de npm (`.npmrc` del proyecto), aunque tu `~/.npmrc` apunte a otro (ej. un registro privado del trabajo). Así local y CI resuelven igual y `pnpm audit` funciona.
 
 ## Comandos
 
