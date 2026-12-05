@@ -1,0 +1,671 @@
+<title>Mapa de Infraestructura</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: app shell — sidebar de proyectos | lienzo con zoom por niveles (C4) | panel de detalle */
+:root {
+  --bg: #eef1f5; --panel: #ffffff; --sunken: #e6eaf0; --ink: #152030; --muted: #5b6678; --line: #d5dbe4;
+  --accent: #2b59e6; --accent-soft: #e3e9fd;
+  --ok: #16865a; --warn: #a87400; --err: #cf3445;
+  --ok-soft: #dff3ea; --warn-soft: #fbf0d4; --err-soft: #fbe1e4;
+  --k-front: #2b59e6; --k-back: #7a4fd6; --k-db: #0e8f86; --k-cloud: #2f86bd; --k-ext: #7b8595; --k-actor: #4a5568;
+  --grid: rgba(21, 32, 48, .10);
+  --shadow: 0 1px 2px rgba(21, 32, 48, .06), 0 4px 14px rgba(21, 32, 48, .06);
+  --f-body: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e131b; --panel: #151c27; --sunken: #1b2431; --ink: #e4e9f1; --muted: #8e99ab; --line: #283243;
+    --accent: #7391ff; --accent-soft: #1f2a4a;
+    --ok: #3bc488; --warn: #e8b53d; --err: #ff6b7a;
+    --ok-soft: #14302a; --warn-soft: #342a12; --err-soft: #3a1a20;
+    --k-front: #7391ff; --k-back: #a888f0; --k-db: #3cc2b6; --k-cloud: #6bb6e6; --k-ext: #95a0b0; --k-actor: #a9b3c2;
+    --grid: rgba(228, 233, 241, .08);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e131b; --panel: #151c27; --sunken: #1b2431; --ink: #e4e9f1; --muted: #8e99ab; --line: #283243;
+  --accent: #7391ff; --accent-soft: #1f2a4a;
+  --ok: #3bc488; --warn: #e8b53d; --err: #ff6b7a;
+  --ok-soft: #14302a; --warn-soft: #342a12; --err-soft: #3a1a20;
+  --k-front: #7391ff; --k-back: #a888f0; --k-db: #3cc2b6; --k-cloud: #6bb6e6; --k-ext: #95a0b0; --k-actor: #a9b3c2;
+  --grid: rgba(228, 233, 241, .08);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.45; }
+button { font: inherit; color: inherit; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--f-mono); }
+.icon { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.shell {
+  display: grid; grid-template-columns: 232px minmax(0, 1fr) 330px; gap: 12px;
+  padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  min-height: 100vh;
+}
+
+/* Sidebar */
+.side { display: flex; flex-direction: column; gap: 18px; padding: 14px 4px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; padding: 0 8px; }
+.brand-mark { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; color: var(--panel); }
+.brand-mark .icon { width: 15px; height: 15px; }
+.side h3 { margin: 0 0 6px; padding: 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+.list { display: flex; flex-direction: column; gap: 2px; }
+.item { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 7px; border: 0; background: none; text-align: left; cursor: pointer; width: 100%; }
+.item:hover { background: var(--sunken); }
+.item.active { background: var(--panel); box-shadow: var(--shadow); font-weight: 500; }
+.item .sub { margin-left: auto; font-size: 11px; color: var(--muted); }
+.item.muted { color: var(--muted); cursor: default; }
+.repo { padding: 7px 8px; display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; }
+.repo .icon { color: var(--muted); }
+.repo-name { font-family: var(--f-mono); font-size: 12.5px; }
+.repo-meta { grid-column: 2; font-size: 11.5px; color: var(--muted); }
+.add { display: flex; align-items: center; gap: 8px; margin: 4px 8px 0; padding: 7px 10px; border: 1px dashed var(--line); border-radius: 7px; background: none; color: var(--muted); cursor: pointer; font-size: 12.5px; }
+.add:hover { color: var(--accent); border-color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 8px; }
+.chip { font-family: var(--f-mono); font-size: 11px; padding: 2px 7px; border-radius: 5px; background: var(--sunken); color: var(--ink); white-space: nowrap; }
+.note { padding: 0 8px; font-size: 11.5px; color: var(--muted); }
+
+/* Main */
+.main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 4px 2px; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 15px; min-width: 0; }
+.crumb { border: 0; background: none; padding: 3px 6px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.crumb:hover { background: var(--sunken); color: var(--ink); }
+.crumb.current { color: var(--ink); font-weight: 600; cursor: default; background: none; }
+.crumb-sep { color: var(--muted); opacity: .6; }
+.sample { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: var(--warn-soft); color: var(--warn); font-weight: 500; }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 13px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.btn.primary:hover { filter: brightness(1.08); color: var(--panel); }
+.btn[disabled] { opacity: .6; cursor: progress; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.level { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.level-steps { display: flex; gap: 3px; }
+.level-steps i { width: 18px; height: 4px; border-radius: 2px; background: var(--line); }
+.level-steps i.on { background: var(--accent); }
+.lenses { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--sunken); border-radius: 9px; }
+.lens { border: 0; background: none; padding: 5px 10px; border-radius: 7px; cursor: pointer; font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.lens:hover { color: var(--ink); }
+.lens.on { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-weight: 500; }
+.lens .count { font-family: var(--f-mono); font-size: 10.5px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--warn-soft); color: var(--warn); text-align: center; }
+.lens .count.err { background: var(--err-soft); color: var(--err); }
+
+.canvas-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; overflow-y: hidden; }
+.canvas {
+  position: relative; min-width: 760px; aspect-ratio: 16 / 10; overflow: hidden;
+  background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 22px 22px;
+}
+.scene { position: absolute; inset: 0; will-change: transform, opacity; }
+.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.edge { stroke: var(--line); stroke-width: 1.6; fill: none; }
+.edge.hot { stroke: var(--accent); stroke-width: 2; }
+.edge.faint { opacity: .35; }
+.edge-dash { stroke-dasharray: 5 4; }
+.arrow { fill: var(--line); }
+.arrow.hot { fill: var(--accent); }
+.elabel { position: absolute; transform: translate(-50%, -50%); font-family: var(--f-mono); font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; pointer-events: none; }
+.elabel.hot { color: var(--accent); border-color: var(--accent); }
+.elabel.faint { opacity: .35; }
+
+.node {
+  position: absolute; transform: translate(-50%, -50%); width: 178px; padding: 10px 12px 10px;
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+  cursor: pointer; transition: opacity .2s, border-color .15s, transform .15s;
+}
+.node:hover { border-color: var(--k); }
+.node.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.node.dim { opacity: .32; }
+.node.ref { background: var(--bg); border-style: dashed; box-shadow: none; }
+.node.big { width: 230px; padding: 16px 16px 14px; border-width: 2px; border-color: var(--k); }
+.node.big .n-name { font-size: 17px; }
+.n-kind { display: flex; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--k); }
+.n-kind i { width: 7px; height: 7px; border-radius: 2px; background: var(--k); }
+.n-name { font-weight: 600; font-size: 14px; line-height: 1.25; padding-right: 18px; }
+.n-meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); min-width: 0; }
+.n-meta span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ok); }
+.s-warn .dot, .dot.warn { background: var(--warn); }
+.s-error .dot, .dot.error { background: var(--err); box-shadow: 0 0 0 3px var(--err-soft); }
+.drill { position: absolute; top: 9px; right: 9px; color: var(--muted); }
+.drill .icon { width: 14px; height: 14px; }
+.node:hover .drill { color: var(--accent); }
+.badge { position: absolute; top: -8px; right: -8px; font-family: var(--f-mono); font-size: 10.5px; font-weight: 500; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; display: grid; place-items: center; background: var(--warn); color: var(--panel); }
+.badge.error { background: var(--err); }
+.k-frontend { --k: var(--k-front); } .k-backend { --k: var(--k-back); } .k-database, .k-table { --k: var(--k-db); }
+.k-cloud { --k: var(--k-cloud); } .k-external { --k: var(--k-ext); } .k-actor { --k: var(--k-actor); }
+.k-system, .k-module, .k-file, .k-endpoint { --k: var(--accent); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 11.5px; color: var(--muted); padding: 2px 4px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .sq { width: 8px; height: 8px; border-radius: 2px; background: var(--k); }
+.legend .hint { margin-left: auto; }
+
+/* Detail */
+.detail { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 18px; align-self: start; position: sticky; top: calc(12px + env(safe-area-inset-top, 0px)); min-width: 0; }
+.d-head { display: flex; flex-direction: column; gap: 6px; }
+.d-title { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.d-desc { margin: 0; color: var(--muted); font-size: 13px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; padding: 2px 9px; border-radius: 20px; background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.error { background: var(--err-soft); color: var(--err); }
+.pill.neutral { background: var(--sunken); color: var(--muted); }
+.d-sec h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+.d-sec .chips { padding: 0; }
+.loc { font-family: var(--f-mono); font-size: 12px; padding: 7px 9px; border-radius: 7px; background: var(--sunken); overflow-x: auto; white-space: nowrap; }
+.finds { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.finds li { display: grid; grid-template-columns: 8px 1fr; gap: 9px; align-items: baseline; font-size: 13px; }
+.finds li .dot { transform: translateY(-1px); }
+.lens-group + .lens-group { margin-top: 10px; }
+.lens-name { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.commits { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.commits li { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; font-size: 13px; }
+.sha { font-family: var(--f-mono); font-size: 11.5px; color: var(--accent); padding-top: 1px; }
+.when { grid-column: 2; font-size: 11.5px; color: var(--muted); }
+.empty { font-size: 12.5px; color: var(--muted); margin: 0; }
+.d-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 1180px) {
+  .shell { grid-template-columns: 220px minmax(0, 1fr); }
+  .detail { grid-column: 2; position: static; }
+}
+@media (max-width: 780px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .detail { grid-column: 1; }
+  .side { padding: 4px 0; }
+  .lenses { margin-left: 0; }
+  .legend .hint { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .node, .spin { transition: none; animation: none; }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-repo" viewBox="0 0 24 24"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="brand-mark"><svg class="icon"><use href="#i-layers"/></svg></span>Infra Map</div>
+
+    <section>
+      <h3>Proyectos</h3>
+      <div class="list">
+        <button class="item active" type="button"><span class="dot warn"></span>Nova Store<span class="sub">3 repos</span></button>
+        <button class="item" type="button"><span class="dot"></span>Blog Engine<span class="sub">1 repo</span></button>
+        <button class="item muted" type="button"><span class="dot" style="background:var(--line)"></span>App móvil<span class="sub">sin analizar</span></button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Repositorios</h3>
+      <div class="list">
+        <div class="repo"><svg class="icon"><use href="#i-repo"/></svg><span class="repo-name">nova-web</span><span class="repo-meta">TypeScript · main @ a1c9f3e</span></div>
+        <div class="repo"><svg class="icon"><use href="#i-repo"/></svg><span class="repo-name">nova-api</span><span class="repo-meta">Python · main @ 7be20d1</span></div>
+        <div class="repo"><svg class="icon"><use href="#i-repo"/></svg><span class="repo-name">nova-infra</span><span class="repo-meta">Terraform · main @ 03fd9c2</span></div>
+      </div>
+      <button class="add" type="button" id="addRepo"><svg class="icon"><use href="#i-plus"/></svg>Conectar repositorio</button>
+    </section>
+
+    <section>
+      <h3>Stack detectado · 21</h3>
+      <div class="chips">
+        <span class="chip">React 18</span><span class="chip">Vite</span><span class="chip">TypeScript</span><span class="chip">Tailwind</span>
+        <span class="chip">Django 5</span><span class="chip">DRF</span><span class="chip">Celery</span><span class="chip">PostgreSQL 16</span>
+        <span class="chip">Redis 7</span><span class="chip">Docker</span><span class="chip">Terraform</span><span class="chip">ECS Fargate</span>
+        <span class="chip">Cognito</span><span class="chip">Stripe</span><span class="chip">GitHub Actions</span><span class="chip">+6</span>
+      </div>
+    </section>
+
+    <p class="note" id="sideNote">Detectado a partir de package.json, pyproject.toml, docker-compose.yml, *.tf y .github/workflows.</p>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <nav class="crumbs" id="crumbs" aria-label="Nivel actual"></nav>
+      <span class="sample">Datos de ejemplo</span>
+      <div class="top-right">
+        <span id="lastRun">Analizado hace 12 min</span>
+        <button class="btn" type="button" id="rerun"><svg class="icon"><use href="#i-refresh"/></svg>Re-analizar</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="level"><span class="level-steps" id="steps"><i></i><i></i><i></i><i></i></span><span id="levelName"></span></div>
+      <div class="lenses" id="lenses" role="tablist" aria-label="Lente"></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <div class="canvas" id="canvas">
+        <div class="scene" id="scene"></div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span class="k-frontend"><i class="sq"></i>Front</span>
+      <span class="k-backend"><i class="sq"></i>Back</span>
+      <span class="k-database"><i class="sq"></i>Datos</span>
+      <span class="k-cloud"><i class="sq"></i>Nube</span>
+      <span class="k-external"><i class="sq"></i>Externo</span>
+      <span><i class="dot"></i>OK</span>
+      <span><i class="dot warn"></i>Atención</span>
+      <span><i class="dot error"></i>Falla</span>
+      <span class="hint"><svg class="icon" style="width:13px;height:13px"><use href="#i-expand"/></svg>Clic para entrar al siguiente nivel</span>
+    </div>
+  </main>
+
+  <aside class="detail" id="detail" aria-live="polite"></aside>
+</div>
+
+<script>
+const LEVELS = ['Sistema', 'Contenedores', 'Componentes', 'Detalle'];
+const KIND = {
+  actor: 'Actor', system: 'Sistema', frontend: 'Front', backend: 'Back', database: 'Base de datos', cloud: 'Nube',
+  external: 'Externo', module: 'Módulo', file: 'Archivo', endpoint: 'Endpoint', table: 'Tabla'
+};
+const LENSES = [
+  { id: 'todo', name: 'Todo' },
+  { id: 'seguridad', name: 'Seguridad', edges: ['oauth'] },
+  { id: 'comunicacion', name: 'Comunicación', edges: ['https', 'oauth', 'queue', 'webhook'] },
+  { id: 'datos', name: 'Datos', edges: ['sql', 'fk', 'queue'] },
+  { id: 'despliegue', name: 'Despliegue', edges: [] },
+];
+
+// Cada nodo: lo que el analizador detectó en el repo
+const N = {
+  customers: { name: 'Clientes', kind: 'actor', desc: 'Compran en la tienda web.', lens: {} },
+  admins: { name: 'Equipo interno', kind: 'actor', desc: 'Gestionan catálogo, pedidos y reembolsos.', lens: {} },
+  nova: {
+    name: 'Nova Store', kind: 'system', status: 'warn', changes: 29,
+    desc: 'Tienda en línea con panel administrativo, API, procesamiento de pedidos e infraestructura en AWS.',
+    tech: ['3 repos', '9 contenedores', '21 tecnologías'],
+    lens: {
+      seguridad: [['warn', 'Token de sesión en localStorage (Tienda web)'], ['warn', 'DEBUG activo en staging (API)'], ['warn', 'Redis sin TLS']],
+      comunicacion: [['ok', '51 endpoints REST detectados'], ['ok', 'OAuth 2.0 con Cognito']],
+      datos: [['warn', '2 migraciones pendientes en staging']],
+      despliegue: [['error', 'Último deploy del worker falló'], ['ok', 'CI en GitHub Actions para los 3 repos']],
+    },
+    commits: [['a1c9f3e', 'feat(checkout): cupones en resumen de compra', 'hace 2 h · nova-web'], ['7be20d1', 'fix(orders): estado al cancelar', 'hace 5 h · nova-api'], ['03fd9c2', 'chore: escala worker a 2 tareas', 'ayer · nova-infra']],
+  },
+  stripe: {
+    name: 'Stripe', kind: 'external', desc: 'Pasarela de pagos.', tech: ['stripe-python 8.1'],
+    lens: { comunicacion: [['ok', 'Webhooks → /api/v1/payments/webhook']], seguridad: [['ok', 'Firma de webhook verificada']] },
+  },
+  aws: {
+    name: 'AWS', kind: 'cloud', desc: 'Cuenta de producción (us-east-1).', tech: ['ECS Fargate', 'RDS', 'S3', 'CloudFront', 'API Gateway', 'Cognito'],
+    repo: 'nova-infra', path: 'environments/prod/', lens: { despliegue: [['ok', '38 recursos en Terraform']] },
+  },
+
+  web: {
+    name: 'Tienda web', kind: 'frontend', status: 'warn', changes: 14, repo: 'nova-web', path: 'apps/store/',
+    desc: 'SPA de la tienda. Catálogo, carrito y checkout.', tech: ['React 18', 'Vite 5', 'TypeScript', 'Tailwind 4', 'TanStack Query'],
+    lens: {
+      seguridad: [['warn', 'Token de sesión guardado en localStorage'], ['warn', '2 dependencias con CVE moderado (axios 1.6.2, vite 5.0.8)'], ['ok', 'CSP definida en index.html']],
+      comunicacion: [['ok', 'Consume 18 endpoints de /api/v1 vía API Gateway'], ['ok', 'OAuth 2.0 con Cognito (PKCE)']],
+      despliegue: [['ok', 'GitHub Actions → S3 + CloudFront']],
+    },
+    commits: [['a1c9f3e', 'feat(checkout): cupones en resumen de compra', 'hace 2 h'], ['5d02be1', 'fix(auth): refresco de token al volver a la pestaña', 'ayer'], ['c88a410', 'chore(deps): actualiza react-router a 6.28', 'hace 3 días']],
+  },
+  admin: {
+    name: 'Panel admin', kind: 'frontend', status: 'ok', changes: 3, repo: 'nova-web', path: 'apps/admin/',
+    desc: 'Back office para catálogo y pedidos.', tech: ['React 18', 'Vite 5', 'TypeScript'],
+    lens: {
+      seguridad: [['ok', 'Rutas protegidas por rol admin']],
+      comunicacion: [['ok', 'Consume 9 endpoints de /api/v1']],
+      despliegue: [['ok', 'GitHub Actions → S3 + CloudFront']],
+    },
+    commits: [['e41f7c2', 'feat(orders): filtro por estado', 'hace 4 días']],
+  },
+  gateway: {
+    name: 'API Gateway', kind: 'cloud', status: 'warn', changes: 1, repo: 'nova-infra', path: 'modules/gateway/',
+    desc: 'Entrada única a la API. Valida el JWT antes de enrutar.', tech: ['AWS API Gateway', 'Terraform'],
+    lens: {
+      seguridad: [['ok', 'Autorizador JWT de Cognito'], ['warn', 'CORS permite * en /api/v1/public']],
+      comunicacion: [['ok', '3 integraciones → API principal']],
+      despliegue: [['ok', 'Definido en modules/gateway/main.tf']],
+    },
+    commits: [['9ab31e0', 'feat: ruta /api/v1/coupons', 'hace 2 días']],
+  },
+  cognito: {
+    name: 'Cognito', kind: 'cloud', status: 'ok', repo: 'nova-infra', path: 'modules/auth/',
+    desc: 'Pool de usuarios y emisión de tokens.', tech: ['AWS Cognito'],
+    lens: { seguridad: [['ok', 'MFA opcional habilitado'], ['ok', 'Refresh token de 30 días']], comunicacion: [['ok', 'Hosted UI + /oauth2/token']] },
+  },
+  api: {
+    name: 'API principal', kind: 'backend', status: 'warn', changes: 9, repo: 'nova-api', path: 'src/',
+    desc: 'API REST de pedidos, catálogo, pagos y usuarios.', tech: ['Django 5', 'DRF', 'Python 3.12', 'Gunicorn'],
+    lens: {
+      seguridad: [['warn', 'DEBUG = True en settings/staging.py'], ['ok', 'Validación JWT en middleware']],
+      comunicacion: [['ok', '42 endpoints REST'], ['ok', 'Llama a Stripe desde payments'], ['ok', 'Publica tareas en Redis']],
+      datos: [['warn', '2 migraciones sin aplicar en staging'], ['ok', 'Django ORM · 31 modelos']],
+      despliegue: [['ok', 'Docker · ECS Fargate (2 tareas)']],
+    },
+    commits: [['7be20d1', 'fix(orders): estado al cancelar', 'hace 5 h'], ['1f0c9aa', 'feat(coupons): modelo y endpoint', 'hace 2 días']],
+  },
+  worker: {
+    name: 'Worker de pedidos', kind: 'backend', status: 'error', changes: 2, repo: 'nova-api', path: 'src/workers/',
+    desc: 'Procesa pedidos, genera facturas y envía correos.', tech: ['Celery 5', 'Python 3.12'],
+    lens: {
+      despliegue: [['error', 'Último deploy falló: ECS task exited with code 1'], ['ok', 'Imagen compartida con la API']],
+      comunicacion: [['ok', 'Consume la cola orders'], ['ok', 'Confirma pagos con Stripe']],
+      datos: [['ok', 'Escribe en orders e invoices']],
+    },
+    commits: [['03fd9c2', 'chore: escala worker a 2 tareas', 'ayer · nova-infra'], ['b77e0d4', 'feat(invoices): PDF con folio', 'hace 3 días']],
+  },
+  db: {
+    name: 'PostgreSQL', kind: 'database', status: 'warn', changes: 2, repo: 'nova-api', path: 'src/*/migrations/',
+    desc: 'Base de datos principal (RDS).', tech: ['PostgreSQL 16', 'RDS Multi-AZ'],
+    lens: {
+      datos: [['ok', '31 tablas · 4.2 GB'], ['warn', '2 migraciones pendientes en staging']],
+      seguridad: [['ok', 'Cifrado en reposo (KMS)'], ['ok', 'Sin acceso público']],
+      despliegue: [['ok', 'Backups diarios · retención 7 días']],
+    },
+    commits: [['1f0c9aa', 'migración 0042_coupon', 'hace 2 días']],
+  },
+  redis: {
+    name: 'Redis', kind: 'database', status: 'warn', repo: 'nova-infra', path: 'modules/cache/',
+    desc: 'Broker de Celery y caché.', tech: ['ElastiCache Redis 7'],
+    lens: { datos: [['ok', 'Cola orders · 12 mensajes']], seguridad: [['warn', 'Sin TLS en tránsito']] },
+  },
+
+  router: { name: 'Router', kind: 'module', status: 'ok', repo: 'nova-web', path: 'apps/store/src/routes/', tech: ['React Router 6.28'], desc: '14 rutas, 3 protegidas.', lens: { seguridad: [['ok', 'Rutas privadas envueltas en ProtectedRoute']] } },
+  checkout: { name: 'features/checkout', kind: 'module', status: 'warn', changes: 8, repo: 'nova-web', path: 'apps/store/src/features/checkout/', tech: ['TanStack Query', 'Stripe.js'], desc: 'Carrito, cupones y pago.', lens: { comunicacion: [['ok', '6 endpoints: /cart, /coupons, /payments/intent…']], seguridad: [['warn', 'Monto total calculado en cliente (validar en API)']] }, commits: [['a1c9f3e', 'feat(checkout): cupones en resumen de compra', 'hace 2 h']] },
+  catalog: { name: 'features/catalog', kind: 'module', status: 'ok', changes: 2, repo: 'nova-web', path: 'apps/store/src/features/catalog/', tech: ['TanStack Query'], desc: 'Listado, búsqueda y detalle de productos.', lens: { comunicacion: [['ok', '4 endpoints: /products, /categories…']] } },
+  state: { name: 'Estado global', kind: 'module', status: 'ok', repo: 'nova-web', path: 'apps/store/src/stores/', tech: ['Zustand 4'], desc: 'Carrito persistido y preferencias.', lens: { datos: [['ok', '2 stores persistidos en localStorage']] } },
+  auth: {
+    name: 'Auth y sesión', kind: 'module', status: 'warn', changes: 3, repo: 'nova-web', path: 'apps/store/src/features/auth/',
+    tech: ['Amplify Auth 6', 'JWT'], desc: 'Login con Cognito, refresco de token y protección de rutas.',
+    lens: {
+      seguridad: [['warn', 'Access token persistido en localStorage'], ['ok', 'PKCE habilitado'], ['ok', 'Refresh automático 60 s antes de expirar']],
+      comunicacion: [['ok', 'POST /oauth2/token (Cognito)'], ['ok', 'Inyecta Authorization: Bearer en cada request']],
+    },
+    commits: [['5d02be1', 'fix(auth): refresco de token al volver a la pestaña', 'ayer']],
+  },
+  http: { name: 'Cliente HTTP', kind: 'module', status: 'ok', repo: 'nova-web', path: 'apps/store/src/lib/http.ts', tech: ['fetch', 'TanStack Query 5'], desc: 'Base URL, manejo de errores y reintentos.', lens: { comunicacion: [['ok', 'Base URL: VITE_API_URL'], ['ok', 'Reintenta 401 tras refrescar token']] } },
+
+  provider: { name: 'AuthProvider.tsx', kind: 'file', status: 'ok', repo: 'nova-web', path: 'features/auth/AuthProvider.tsx', desc: 'Contexto de sesión para toda la app.', lens: {} },
+  useSession: { name: 'useSession.ts', kind: 'file', status: 'ok', repo: 'nova-web', path: 'features/auth/useSession.ts', desc: 'Hook con usuario, roles y logout.', lens: {} },
+  storage: { name: 'tokenStorage.ts', kind: 'file', status: 'warn', repo: 'nova-web', path: 'features/auth/tokenStorage.ts', desc: 'Lectura y escritura de tokens.', lens: { seguridad: [['warn', 'localStorage.setItem("access_token", …) en línea 14. Considera memoria + cookie httpOnly.']] } },
+  guard: { name: 'ProtectedRoute.tsx', kind: 'file', status: 'ok', repo: 'nova-web', path: 'features/auth/ProtectedRoute.tsx', desc: 'Redirige a /login sin sesión.', lens: { seguridad: [['ok', 'Usado en /checkout, /orders, /account']] } },
+  interceptor: { name: 'refreshInterceptor.ts', kind: 'file', status: 'ok', repo: 'nova-web', path: 'lib/refreshInterceptor.ts', desc: 'Refresca el token ante un 401 y repite la petición.', lens: { comunicacion: [['ok', 'Una sola petición de refresh en vuelo']] } },
+  tokenEp: { name: 'POST /oauth2/token', kind: 'endpoint', status: 'ok', path: 'auth.nova.example/oauth2/token', desc: 'Intercambio de código y refresh.', lens: { comunicacion: [['ok', 'grant_type: authorization_code, refresh_token']] } },
+
+  orders: { name: 'orders', kind: 'module', status: 'warn', changes: 4, repo: 'nova-api', path: 'src/orders/', tech: ['DRF ViewSets'], desc: 'Pedidos y su ciclo de vida.', lens: { comunicacion: [['ok', '12 endpoints']], datos: [['warn', 'Migración 0018 pendiente en staging']] } },
+  catalogApi: { name: 'catalog', kind: 'module', status: 'ok', changes: 1, repo: 'nova-api', path: 'src/catalog/', tech: ['DRF', 'django-filter'], desc: 'Productos, categorías e inventario.', lens: { comunicacion: [['ok', '15 endpoints']] } },
+  payments: { name: 'payments', kind: 'module', status: 'ok', changes: 2, repo: 'nova-api', path: 'src/payments/', tech: ['stripe-python 8.1'], desc: 'Intents de pago y webhooks.', lens: { comunicacion: [['ok', 'Webhook firmado de Stripe']], seguridad: [['ok', 'Claves en AWS Secrets Manager']] } },
+  coupons: { name: 'coupons', kind: 'module', status: 'warn', changes: 2, repo: 'nova-api', path: 'src/coupons/', tech: ['DRF'], desc: 'Nuevo módulo de cupones.', lens: { datos: [['warn', 'Migración 0042 pendiente en staging']] }, commits: [['1f0c9aa', 'feat(coupons): modelo y endpoint', 'hace 2 días']] },
+  mw: { name: 'Middleware JWT', kind: 'module', status: 'ok', repo: 'nova-api', path: 'src/core/auth.py', tech: ['PyJWT'], desc: 'Valida tokens de Cognito.', lens: { seguridad: [['ok', 'Verifica firma con JWKS en caché']] } },
+  tasks: { name: 'tasks', kind: 'module', status: 'ok', repo: 'nova-api', path: 'src/orders/tasks.py', tech: ['Celery'], desc: 'Encola trabajo para el worker.', lens: { comunicacion: [['ok', 'Publica en la cola orders']] } },
+
+  tOrders: { name: 'orders', kind: 'table', status: 'ok', desc: '182 mil filas.', lens: { datos: [['ok', 'Índice por (customer_id, created_at)']] } },
+  tItems: { name: 'order_items', kind: 'table', status: 'ok', desc: '611 mil filas.', lens: {} },
+  tProducts: { name: 'products', kind: 'table', status: 'ok', desc: '4 300 filas.', lens: {} },
+  tUsers: { name: 'customers', kind: 'table', status: 'ok', desc: '58 mil filas.', lens: { seguridad: [['ok', 'Email y teléfono cifrados']] } },
+  tInvoices: { name: 'invoices', kind: 'table', status: 'ok', desc: '170 mil filas.', lens: {} },
+  tCoupons: { name: 'coupons', kind: 'table', status: 'warn', desc: 'Nueva, pendiente en staging.', lens: { datos: [['warn', 'Migración 0042 no aplicada en staging']] } },
+};
+
+// Vistas por nivel: qué hijos tiene cada nodo y cómo se conectan
+const V = {
+  _top: {
+    nodes: [['customers', 14, 28], ['admins', 14, 74], ['nova', 50, 50], ['stripe', 86, 28], ['aws', 86, 74]],
+    edges: [['customers', 'nova', 'https', 'Compra en línea'], ['admins', 'nova', 'https', 'Gestiona'], ['nova', 'stripe', 'https', 'Pagos'], ['nova', 'aws', 'deploy', 'Corre en']],
+  },
+  nova: {
+    nodes: [['web', 13, 26], ['admin', 13, 74], ['cognito', 38, 13], ['gateway', 38, 50], ['stripe', 38, 87, true], ['api', 63, 28], ['worker', 63, 72], ['db', 88, 28], ['redis', 88, 72]],
+    edges: [['web', 'gateway', 'https', 'HTTPS'], ['admin', 'gateway', 'https', 'HTTPS'], ['web', 'cognito', 'oauth', 'OAuth 2.0'], ['gateway', 'api', 'https', 'proxy'],
+      ['api', 'db', 'sql', 'SQL'], ['api', 'redis', 'queue', 'cola'], ['redis', 'worker', 'queue', 'cola'], ['worker', 'db', 'sql', 'SQL'], ['api', 'stripe', 'https', 'REST'], ['stripe', 'api', 'webhook', 'webhook']],
+  },
+  web: {
+    nodes: [['router', 13, 28], ['auth', 13, 74], ['checkout', 39, 16], ['catalog', 39, 46], ['state', 39, 84], ['http', 65, 46], ['gateway', 89, 30, true], ['cognito', 89, 78, true]],
+    edges: [['router', 'checkout', 'import', ''], ['router', 'catalog', 'import', ''], ['checkout', 'state', 'import', ''], ['checkout', 'http', 'import', ''], ['catalog', 'http', 'import', ''],
+      ['auth', 'http', 'import', 'token'], ['http', 'gateway', 'https', 'HTTPS'], ['auth', 'cognito', 'oauth', 'OAuth 2.0']],
+  },
+  auth: {
+    nodes: [['provider', 14, 30], ['useSession', 14, 72], ['guard', 40, 72], ['storage', 40, 30], ['interceptor', 66, 50], ['tokenEp', 89, 50, false]],
+    edges: [['provider', 'storage', 'import', ''], ['useSession', 'provider', 'import', ''], ['guard', 'useSession', 'import', ''], ['interceptor', 'storage', 'import', ''], ['interceptor', 'tokenEp', 'oauth', 'refresh_token'], ['provider', 'tokenEp', 'oauth', 'authorization_code']],
+  },
+  api: {
+    nodes: [['gateway', 10, 50, true], ['mw', 30, 50], ['orders', 52, 16], ['catalogApi', 52, 50], ['coupons', 52, 84], ['payments', 72, 16], ['tasks', 72, 66], ['stripe', 91, 16, true], ['db', 91, 50, true], ['redis', 91, 84, true]],
+    edges: [['gateway', 'mw', 'https', 'HTTPS'], ['mw', 'orders', 'import', ''], ['mw', 'catalogApi', 'import', ''], ['mw', 'coupons', 'import', ''], ['orders', 'payments', 'import', ''], ['orders', 'tasks', 'import', ''],
+      ['payments', 'stripe', 'https', 'REST'], ['catalogApi', 'db', 'sql', 'ORM'], ['tasks', 'redis', 'queue', 'cola']],
+  },
+  db: {
+    nodes: [['tUsers', 15, 30], ['tOrders', 42, 30], ['tItems', 70, 30], ['tProducts', 88, 70], ['tInvoices', 42, 74], ['tCoupons', 15, 74]],
+    edges: [['tOrders', 'tUsers', 'fk', 'customer_id'], ['tItems', 'tOrders', 'fk', 'order_id'], ['tItems', 'tProducts', 'fk', 'product_id'], ['tInvoices', 'tOrders', 'fk', 'order_id'], ['tOrders', 'tCoupons', 'fk', 'coupon_id']],
+  },
+};
+
+const state = { path: ['_top'], selected: null, lens: 'todo' };
+const $ = (s) => document.querySelector(s);
+const scene = $('#scene');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+const lensItems = (n, lens) => (lens === 'todo' ? Object.values(n.lens || {}).flat() : (n.lens?.[lens] || []));
+const alerts = (items) => items.filter(([s]) => s !== 'ok');
+const worst = (items) => (items.some(([s]) => s === 'error') ? 'error' : items.length ? 'warn' : null);
+const icon = (id) => `<svg class="icon"><use href="#i-${id}"/></svg>`;
+const ctxId = () => state.path[state.path.length - 1];
+
+function renderCrumbs() {
+  const parts = state.path.map((id, i) => {
+    const label = id === '_top' ? 'Nova Store · contexto' : N[id].name;
+    const last = i === state.path.length - 1;
+    return `${i ? '<span class="crumb-sep">/</span>' : ''}<button class="crumb${last ? ' current' : ''}" type="button" data-depth="${i}" ${last ? 'aria-current="page"' : ''}>${label}</button>`;
+  });
+  $('#crumbs').innerHTML = parts.join('');
+  const depth = state.path.length - 1;
+  $('#levelName').textContent = `Nivel ${depth + 1} · ${LEVELS[depth]}`;
+  document.querySelectorAll('#steps i').forEach((el, i) => el.classList.toggle('on', i <= depth));
+}
+
+function renderLenses() {
+  const view = V[ctxId()];
+  $('#lenses').innerHTML = LENSES.map((l) => {
+    const items = view.nodes.filter((r) => !r[3]).flatMap(([id]) => alerts(lensItems(N[id], l.id)));
+    const w = worst(items);
+    const count = l.id !== 'todo' && items.length ? `<span class="count${w === 'error' ? ' err' : ''}">${items.length}</span>` : '';
+    return `<button class="lens${state.lens === l.id ? ' on' : ''}" type="button" role="tab" aria-selected="${state.lens === l.id}" data-lens="${l.id}">${l.name}${count}</button>`;
+  }).join('');
+}
+
+function renderScene() {
+  const view = V[ctxId()];
+  const lens = state.lens;
+  let html = '<svg class="edges" id="edges"></svg>';
+  for (const [id, x, y, isRef] of view.nodes) {
+    const n = N[id];
+    const items = lensItems(n, lens);
+    const al = alerts(items);
+    const dim = lens !== 'todo' && !items.length;
+    const canDrill = !isRef && V[id];
+    const meta = n.changes ? `${n.changes} cambios · 7 d` : (n.tech?.[0] || n.desc || '');
+    const badge = lens !== 'todo' && al.length ? `<span class="badge ${worst(al)}">${al.length}</span>` : '';
+    const cls = ['node', `k-${n.kind}`, `s-${n.status || 'ok'}`, dim && 'dim', isRef && 'ref', state.selected === id && 'sel', n.kind === 'system' && 'big'].filter(Boolean).join(' ');
+    html += `<button type="button" class="${cls}" data-id="${id}" ${canDrill ? 'data-drill="1"' : ''} style="left:${x}%;top:${y}%" aria-label="${n.name}${canDrill ? ', entrar' : ''}">
+      <span class="n-kind"><i></i>${KIND[n.kind]}${isRef ? ' · ref' : ''}</span>
+      <span class="n-name">${n.name}</span>
+      <span class="n-meta">${n.kind === 'actor' ? '' : '<span class="dot"></span>'}<span>${meta}</span></span>
+      ${canDrill ? `<span class="drill">${icon('expand')}</span>` : ''}${badge}
+    </button>`;
+  }
+  scene.innerHTML = html;
+  drawEdges();
+}
+
+function drawEdges() {
+  const view = V[ctxId()];
+  const svg = $('#edges');
+  if (!svg) return;
+  const W = scene.clientWidth, H = scene.clientHeight;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  scene.querySelectorAll('.elabel').forEach((e) => e.remove());
+  const hotKinds = LENSES.find((l) => l.id === state.lens).edges;
+  let paths = `<defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0 10 5 0 10z"/></marker>
+    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow hot" d="M0 0 10 5 0 10z"/></marker></defs>`;
+  const box = (id) => {
+    const el = scene.querySelector(`[data-id="${id}"]`);
+    return { x: el.offsetLeft, y: el.offsetTop, hw: el.offsetWidth / 2 + 5, hh: el.offsetHeight / 2 + 5 };
+  };
+  const clip = (a, dx, dy) => {
+    const t = Math.min(dx ? a.hw / Math.abs(dx) : Infinity, dy ? a.hh / Math.abs(dy) : Infinity);
+    return [a.x + dx * t, a.y + dy * t];
+  };
+  const sel = state.selected;
+  for (const [from, to, kind, label] of view.edges) {
+    const a = box(from), b = box(to);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const [x1, y1] = clip(a, dx, dy);
+    const [x2, y2] = clip(b, -dx, -dy);
+    const hot = state.lens !== 'todo' ? hotKinds.includes(kind) : (sel && (sel === from || sel === to));
+    const faint = (state.lens !== 'todo' && !hot) || (state.lens === 'todo' && sel && !hot && view.nodes.some(([id]) => id === sel));
+    const cls = ['edge', hot && 'hot', faint && 'faint', (kind === 'import' || kind === 'fk') && 'edge-dash'].filter(Boolean).join(' ');
+    paths += `<path class="${cls}" d="M${x1} ${y1} L${x2} ${y2}" marker-end="url(#${hot ? 'ahh' : 'ah'})"/>`;
+    if (label) {
+      const l = document.createElement('span');
+      l.className = `elabel${hot ? ' hot' : ''}${faint ? ' faint' : ''}`;
+      l.style.left = `${(x1 + x2) / 2}px`;
+      l.style.top = `${(y1 + y2) / 2}px`;
+      l.textContent = label;
+      scene.appendChild(l);
+    }
+  }
+  svg.innerHTML = paths;
+}
+
+function renderDetail() {
+  const id = state.selected || (ctxId() === '_top' ? 'nova' : ctxId());
+  const n = N[id];
+  const st = n.status || (n.kind === 'actor' ? null : 'ok');
+  const stLabel = { ok: 'Operando', warn: 'Requiere atención', error: 'Con falla' }[st];
+  const lensesToShow = state.lens === 'todo' ? LENSES.slice(1) : LENSES.filter((l) => l.id === state.lens);
+  const groups = lensesToShow.map((l) => {
+    const items = n.lens?.[l.id] || [];
+    if (!items.length) return state.lens === 'todo' ? '' : `<p class="empty">Sin hallazgos de ${l.name.toLowerCase()} en este nodo.</p>`;
+    return `<div class="lens-group">${state.lens === 'todo' ? `<div class="lens-name">${l.name}</div>` : ''}<ul class="finds">${items.map(([s, t]) => `<li><span class="dot ${s}"></span><span>${t}</span></li>`).join('')}</ul></div>`;
+  }).join('') || '<p class="empty">Sin hallazgos.</p>';
+  const isCtx = id === ctxId();
+  const canDrill = V[id] && !isCtx;
+  const commits = n.commits?.length
+    ? `<ul class="commits">${n.commits.map(([s, m, w]) => `<li><span class="sha">${s}</span><span>${m}</span><span class="when">${w}</span></li>`).join('')}</ul>`
+    : '<p class="empty">Sin cambios en los últimos 7 días.</p>';
+  $('#detail').innerHTML = `
+    <div class="d-head">
+      <span class="n-kind k-${n.kind}"><i></i>${KIND[n.kind]}${isCtx && state.path.length > 1 ? ' · nivel actual' : ''}</span>
+      <h2 class="d-title">${n.name}</h2>
+      ${n.desc ? `<p class="d-desc">${n.desc}</p>` : ''}
+      <div class="pills">${st ? `<span class="pill ${st === 'ok' ? '' : st}"><span class="dot ${st}"></span>${stLabel}</span>` : ''}${n.changes ? `<span class="pill neutral">${n.changes} cambios en 7 días</span>` : ''}</div>
+    </div>
+    ${n.repo || n.path ? `<div class="d-sec"><h4>Ubicación</h4><div class="loc">${n.repo ? n.repo + ' / ' : ''}${n.path || ''}</div></div>` : ''}
+    ${n.tech?.length ? `<div class="d-sec"><h4>Tecnologías detectadas</h4><div class="chips">${n.tech.map((t) => `<span class="chip">${t}</span>`).join('')}</div></div>` : ''}
+    ${n.kind === 'actor' ? '' : `<div class="d-sec"><h4>${state.lens === 'todo' ? 'Hallazgos por lente' : LENSES.find((l) => l.id === state.lens).name}</h4>${groups}</div>`}
+    ${n.kind === 'actor' ? '' : `<div class="d-sec"><h4>Cambios recientes</h4>${commits}</div>`}
+    <div class="d-actions">
+      ${canDrill ? `<button class="btn primary" type="button" data-enter="${id}">${icon('expand')}Entrar a ${n.name}</button>` : ''}
+      ${state.path.length > 1 ? `<button class="btn" type="button" data-up="1">${icon('back')}Subir un nivel</button>` : ''}
+    </div>`;
+}
+
+function renderAll() { renderCrumbs(); renderLenses(); renderScene(); renderDetail(); }
+
+let busy = false;
+async function transition(update, origin, dir) {
+  if (busy) return;
+  if (reduce.matches || !scene.animate) { update(); renderAll(); return; }
+  busy = true;
+  scene.style.transformOrigin = origin;
+  const out = scene.animate(
+    dir === 'in' ? [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.9)', opacity: 0 }] : [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.7)', opacity: 0 }],
+    { duration: 230, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+  await out.finished;
+  update();
+  renderAll();
+  out.cancel();
+  await scene.animate(
+    dir === 'in' ? [{ transform: 'scale(.82)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }] : [{ transform: 'scale(1.25)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }],
+    { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' }).finished;
+  busy = false;
+}
+
+function originOf(id) {
+  const row = V[ctxId()].nodes.find(([n]) => n === id);
+  return row ? `${row[1]}% ${row[2]}%` : '50% 50%';
+}
+
+function enter(id) {
+  transition(() => { state.path.push(id); state.selected = null; }, originOf(id), 'in');
+}
+function goTo(depth) {
+  if (depth >= state.path.length - 1) return;
+  const child = state.path[depth + 1];
+  const parentView = V[state.path[depth]];
+  const row = parentView.nodes.find(([n]) => n === child);
+  transition(() => { state.path = state.path.slice(0, depth + 1); state.selected = child; }, row ? `${row[1]}% ${row[2]}%` : '50% 50%', 'out');
+}
+
+scene.addEventListener('click', (e) => {
+  const node = e.target.closest('.node');
+  if (!node) { if (state.selected) { state.selected = null; renderScene(); renderDetail(); } return; }
+  const id = node.dataset.id;
+  if (node.dataset.drill) { enter(id); return; }
+  state.selected = state.selected === id ? null : id;
+  renderScene(); renderDetail();
+});
+$('#crumbs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-depth]');
+  if (b) goTo(Number(b.dataset.depth));
+});
+$('#lenses').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lens]');
+  if (!b) return;
+  state.lens = b.dataset.lens;
+  renderLenses(); renderScene(); renderDetail();
+});
+$('#detail').addEventListener('click', (e) => {
+  const en = e.target.closest('[data-enter]');
+  if (en) { enter(en.dataset.enter); return; }
+  if (e.target.closest('[data-up]')) goTo(state.path.length - 2);
+});
+$('#rerun').addEventListener('click', () => {
+  const btn = $('#rerun');
+  btn.disabled = true;
+  btn.querySelector('.icon').classList.add('spin');
+  $('#lastRun').textContent = 'Analizando 3 repositorios…';
+  setTimeout(() => {
+    btn.disabled = false;
+    btn.querySelector('.icon').classList.remove('spin');
+    $('#lastRun').textContent = 'Analizado hace un momento · sin cambios nuevos';
+  }, 1800);
+});
+$('#addRepo').addEventListener('click', () => {
+  $('#sideNote').textContent = 'En la versión real esto abre la instalación de la GitHub App para elegir repositorios.';
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.path.length > 1) goTo(state.path.length - 2);
+});
+
+new ResizeObserver(() => drawEdges()).observe(scene);
+renderAll();
+</script>

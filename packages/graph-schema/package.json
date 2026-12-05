@@ -1,0 +1,14 @@
+{
+  "name": "@infra-map/graph-schema",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Contrato graph.json: esquema (TypeBox), tipos y validador. Se define en la fase 2 (ADR-007).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

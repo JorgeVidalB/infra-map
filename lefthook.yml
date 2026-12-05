@@ -1,0 +1,22 @@
+# Hooks de git (ADR-008, ADR-009). Se instalan con `pnpm install` (script prepare).
+# Usan los binarios locales de node_modules/.bin para no depender de la versión global de pnpm.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: secretos
+      run: |
+        if [ ! -x ./.tools/bin/gitleaks ]; then
+          echo "Falta gitleaks: ejecuta 'pnpm tools:gitleaks'"; exit 1
+        fi
+        ./.tools/bin/gitleaks git --pre-commit --staged --redact --verbose
+    - name: formato
+      glob: "*.{ts,tsx,js,mjs,json,css,md,yml,yaml}"
+      run: ./node_modules/.bin/oxfmt --check {staged_files}
+    - name: lint
+      glob: "*.{ts,tsx,js,mjs}"
+      run: ./node_modules/.bin/oxlint --deny-warnings {staged_files}
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: ./node_modules/.bin/commitlint --edit {1}

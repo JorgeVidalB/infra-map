@@ -1,0 +1,194 @@
+# Infra Map — Roadmap
+
+> Plan de trabajo incremental. Cada fase termina en algo que funciona y se puede mostrar.
+> Creado: 2026-12-04. Se actualiza al cerrar cada tarea (marcar `[x]` y anotar fecha).
+> Contexto del producto: [analisis-inicial.md](analisis-inicial.md).
+
+## Cómo se usa este documento
+
+- **Una tarea = una sesión de trabajo corta** (1–3 h). Si una tarea no cabe, se parte.
+- Al cerrar una tarea: marcarla aquí, agregar una entrada en la [bitácora](bitacora.md) y, si se tomó una decisión, escribir su ADR en [decisiones/](decisiones/).
+- Al cerrar una fase: escribir una retrospectiva corta al final de la fase (qué salió, qué cambió del plan).
+- El roadmap puede cambiar; si cambia, se explica en la bitácora en vez de borrar lo anterior.
+
+## Vista general
+
+| Fase | Nombre                      | Resultado al terminar                                                            | Estado        |
+| ---- | --------------------------- | -------------------------------------------------------------------------------- | ------------- |
+| 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                             | ✅ 2026-12-04 |
+| 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde | ⏳ en curso   |
+| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | —             |
+| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | —             |
+| 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                    | —             |
+| 5    | Lentes                      | Seguridad y comunicación sobre el grafo                                          | —             |
+| 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                     | —             |
+| 7    | SaaS                        | Login, GitHub App, análisis automático en worker, deploy                         | —             |
+| 8    | Historial y diffs           | Comparar dos análisis del mismo repo                                             | —             |
+| 9    | Administración de proyectos | Tareas y responsables ligados a nodos                                            | —             |
+
+Hito clave: **al cerrar la fase 3 se valida la idea**. Si el grafo que sale de repos reales no es útil, se ajusta el enfoque antes de invertir en web y back.
+
+---
+
+## Fase 0 — Decisiones técnicas
+
+Objetivo: elegir el software de cada capa y dejar el porqué por escrito. Solo se decide lo que hace falta para las fases 1–4; lo demás queda en "decisiones diferidas" con la fase en la que toca.
+
+### Tareas
+
+- [x] 0.1 Preparar la documentación: `roadmap.md`, `bitacora.md`, `decisiones/` con plantilla. _(2026-12-04)_
+- [x] 0.2 ADR-001 Estructura de repositorios → monorepo pnpm ([ADR-001](decisiones/001-estructura-repositorios.md)) _(2026-12-04)_
+- [x] 0.3 ADR-002 Frontend → React + Vite + React Flow + ELK en worker ([ADR-002](decisiones/002-frontend.md)) _(2026-12-04)_
+- [x] 0.4 ADR-003 Analizador → Node + TS, core + CLI ([ADR-003](decisiones/003-analizador.md)) _(2026-12-04)_
+- [x] 0.5 ADR-004 Backend / API → Fastify + TS ([ADR-004](decisiones/004-backend-api.md)) _(2026-12-04)_
+- [x] 0.6 ADR-005 Base de datos → PostgreSQL + Drizzle ([ADR-005](decisiones/005-base-de-datos.md)) _(2026-12-04)_
+- [x] 0.7 ADR-006 Nube y hosting → Cloudflare Pages, API en Docker, Neon ([ADR-006](decisiones/006-nube-hosting.md)) _(2026-12-04)_
+- [x] 0.8 ADR-007 Contrato `graph.json` → TypeBox ([ADR-007](decisiones/007-contrato-graph-json.md)) _(2026-12-04)_
+- [x] 0.9 ADR-008 Herramientas comunes → pnpm + Turborepo, oxlint/oxfmt, Vitest, Playwright ([ADR-008](decisiones/008-herramientas-comunes.md)) _(2026-12-04)_
+- [x] 0.10 Nombre provisional: **Infra Map**; repo `infra-map`; paquetes `@infra-map/*` _(2026-12-04)_
+- [x] 0.11 ADR-009 Línea base de seguridad ([ADR-009](decisiones/009-linea-base-seguridad.md)) _(2026-12-04, agregada en la sesión)_
+- [x] 0.12 ADR-010 Visibilidad y licencia → público con FSL-1.1-MIT ([ADR-010](decisiones/010-visibilidad-licencia.md)) _(2026-12-04, agregada en la sesión)_
+
+### Stack decidido
+
+> Tabla original "Propuesta inicial" actualizada con lo aceptado en los ADRs.
+
+| Capa          | Propuesta                                                                                                                                      | Por qué                                                                                                                                       | Alternativa a considerar                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Repos         | ✅ Monorepo pnpm: `apps/analyzer`, `apps/web`, `apps/api` (fase 6), `packages/graph-schema`                                                    | Agilidad: el contrato se consume vía `workspace:*`, un PR toca contrato + CLI + web. Ver [ADR-001](decisiones/001-estructura-repositorios.md) | Multi-repo (descartado)                    |
+| Frontend      | ✅ React + TS + Vite + Tailwind + React Flow + ELK.js (Web Worker), Zustand, TanStack Query/Router, Motion, shadcn/ui                          | UI gráfica e interactiva sin bloquear el hilo principal. [ADR-002](decisiones/002-frontend.md)                                                | Cytoscape / Sigma (WebGL) si hiciera falta |
+| Analizador    | ✅ Node + TS: core puro + CLI `commander`; `stack-analyser` tras adaptador                                                                     | El worker de la fase 7 reutiliza el core. [ADR-003](decisiones/003-analizador.md)                                                             | Python (descartado)                        |
+| API           | ✅ Fastify + TS                                                                                                                                | Un solo lenguaje en el monorepo; validación JSON Schema nativa. Ver [ADR-004](decisiones/004-backend-api.md)                                  | Django + DRF, FastAPI (descartados)        |
+| Base de datos | ✅ PostgreSQL + Drizzle; snapshot del grafo en JSONB                                                                                           | Lectura en una consulta; `workspace_id` en todo. [ADR-005](decisiones/005-base-de-datos.md)                                                   | Prisma, MongoDB, Neo4j (descartados)       |
+| Cola / worker | Diferida a fase 7                                                                                                                              | No hace falta hasta que el análisis corre en servidor                                                                                         | Redis + BullMQ, o cola en Postgres         |
+| Nube          | ✅ Cloudflare Pages (web), API en Docker sobre PaaS, Neon (Postgres). AWS vs PaaS en fase 7                                                    | Casi gratis y portable. [ADR-006](decisiones/006-nube-hosting.md)                                                                             | AWS desde el inicio                        |
+| Contrato      | ✅ TypeBox (JSON Schema + tipos TS) con `schemaVersion`                                                                                        | Una definición para analizador, web y API. [ADR-007](decisiones/007-contrato-graph-json.md)                                                   | Zod, JSON Schema a mano                    |
+| Herramientas  | ✅ pnpm + Turborepo, TS estricto, oxlint + oxfmt, Vitest, Playwright, GitHub Actions, Conventional Commits (lefthook + commitlint), Dependabot | Rápidas y escalan con el repo. [ADR-008](decisiones/008-herramientas-comunes.md)                                                              | Biome                                      |
+| Seguridad     | ✅ Repo analizado = entrada no confiable; sin secretos en `graph.json`; cadena de suministro y CI endurecidas                                  | [ADR-009](decisiones/009-linea-base-seguridad.md)                                                                                             | —                                          |
+
+### Decisiones diferidas
+
+| Decisión                                                   | Se toma en                |
+| ---------------------------------------------------------- | ------------------------- |
+| Análisis de código: AST por lenguaje vs heurísticas + LLM  | Fase 5                    |
+| Autenticación de usuarios (librería TS, proveedor externo) | Fase 7                    |
+| Cola y worker                                              | Fase 7                    |
+| GitHub App: permisos y webhooks                            | Fase 7                    |
+| Uso de LLM (proveedor, costo, dónde se ejecuta)            | Fase 5 o posterior        |
+| Nombre definitivo del producto                             | Antes de publicar el SaaS |
+
+### Retrospectiva (2026-12-04)
+
+- **Salió:** stack completo decidido en una sesión, 9 ADRs aceptados.
+- **Cambió del plan:** se volvió al monorepo (ADR-001) tras proponer multi-repo; la API pasó de Django a Fastify (ADR-004) para tener un solo lenguaje; el contrato pasó de JSON Schema a mano a TypeBox (ADR-007); se agregó un ADR de seguridad (009) no previsto.
+- **Riesgo abierto:** `stack-analyser` sin publicar en npm desde 2023; se mitiga con un adaptador (ADR-003).
+
+---
+
+## Fase 1 — Monorepo y esqueletos
+
+> Replanteada el 2026-12-04 tras [ADR-001](decisiones/001-estructura-repositorios.md): un monorepo en lugar de 3–4 repos. Ver [bitácora](bitacora.md).
+
+Objetivo: el monorepo existe, cada app compila, corre un test vacío y tiene CI en verde. Sin funcionalidad todavía.
+
+### Tareas
+
+- [ ] 1.1 _(local hecho 2026-12-04; falta primer commit y crear el repo en GitHub)_ Convertir `~/Desktop/infra-map` en el repo `infra-map` (se queda en el escritorio): `git init`, README, licencia FSL-1.1-MIT ([ADR-010](decisiones/010-visibilidad-licencia.md)), repo **público**, `pnpm-workspace.yaml` y configuración raíz (TS, lint, formato, tests según ADR-008). Subir a GitHub.
+- [x] 1.2 `apps/analyzer`: Node + TS, `cli.ts` que imprime la versión, un test. _(2026-12-04)_
+- [x] 1.3 `apps/web`: Vite + React + TS + Tailwind, página en blanco, un test. _(2026-12-04)_
+- [x] 1.4 `packages/graph-schema`: paquete vacío que analyzer y web importan vía `workspace:*`. _(2026-12-04)_
+- [ ] 1.5 _(archivos hechos 2026-12-04; falta verla en verde en GitHub)_ CI: un workflow con `turbo --affected` (cambió respecto a "un workflow por app", ver ADR-008). Plantillas: `.gitignore`, `.editorconfig`, plantilla de PR, `CONTRIBUTING.md` corto (ramas `feat/*`, commits convencionales).
+- [x] 1.6 Guía de arranque local: `docs/guias/arranque-local.md` (instalar y levantar cada app). _(2026-12-04)_
+- [ ] 1.7 Seguridad base ([ADR-009](decisiones/009-linea-base-seguridad.md)): _(local hecho 2026-12-04; faltan los ajustes en GitHub: secret scanning, push protection, reporte privado de vulnerabilidades, protección de `main`)_ `SECURITY.md`, `.env.example`, lockfile congelado, `allowBuilds`/`strictDepBuilds` y `minimumReleaseAge`, gitleaks (hook + CI), `permissions` mínimos y acciones fijadas por SHA, Dependabot, `pnpm audit`, CodeQL, secret scanning con push protection, `main` protegida (si el repo es privado: gitleaks + Semgrep CE, ver ADR-009).
+
+Criterio de cierre: el repo en GitHub, CI en verde por app (lint, tipos, tests, audit, CodeQL), `main` protegida y un README que dice qué es y cómo correrlo. `apps/api` se crea en la fase 6.
+
+---
+
+## Fase 2 — Contrato `graph.json`
+
+Objetivo: un formato único que produce el analizador y consume la web y la API.
+
+### Tareas
+
+- [ ] 2.1 Escribir el esquema (nodos con `parent_id` y `level`, aristas con `kind`, hallazgos con `lens` y `severity`, posiciones opcionales, metadatos del análisis: repo, commit, fecha, versión del esquema).
+- [ ] 2.2 Pasar el proyecto ficticio "Nova Store" del mock a un `graph.json` de ejemplo que cumpla el esquema.
+- [ ] 2.3 Validador + tipos TS generados; test que valida el ejemplo.
+- [ ] 2.4 Consumir el contrato desde analyzer y web vía `workspace:*` _(antes: publicarlo como paquete; cambió por ADR-001)_.
+- [ ] 2.5 Documentar el contrato: `docs/contrato-graph.md` con cada campo explicado y la política de versiones.
+
+---
+
+## Fase 3 — CLI analizadora (MVP)
+
+Objetivo: `infra-map analyze <ruta> > graph.json` sobre repos reales.
+
+### Tareas
+
+- [ ] 3.1 Interfaz común de detector: `detect(repo) → { nodes, edges, findings }` y el ensamblador que los combina.
+- [ ] 3.2 Detector `package.json` (vía `stack-analyser`): lenguajes, frameworks, librerías.
+- [ ] 3.3 Detector monorepo (pnpm workspaces / turbo): cada app es un contenedor.
+- [ ] 3.4 Detector `docker-compose.yml`: servicios, puertos, BD y relaciones.
+- [ ] 3.5 Detector Python (`requirements.txt` / `pyproject.toml`, Django `settings.py`).
+- [ ] 3.6 Soporte de `.infra-map.yaml` (override del usuario).
+- [ ] 3.7 Probar con 3–5 repos distintos (monorepo TS, Django, uno con Terraform/Docker) y guardar las salidas como fixtures de tests.
+- [ ] 3.8 Revisión del hito: ¿el grafo sirve? Anotar conclusiones en la bitácora.
+
+---
+
+## Fase 4 — Visor web
+
+Objetivo: portar el mock a React leyendo un `graph.json` real.
+
+### Tareas
+
+- [ ] 4.1 Cargar un `graph.json` (arrastrar archivo o URL) y validarlo con el contrato.
+- [ ] 4.2 Lienzo con React Flow + layout ELK para el nivel 1–2.
+- [ ] 4.3 Zoom por niveles: clic para entrar, breadcrumb, "subir un nivel", Esc.
+- [ ] 4.4 Panel de detalle del nodo (ubicación, tecnologías, hallazgos).
+- [ ] 4.5 Barra lateral: proyecto, repos, stack detectado.
+- [ ] 4.6 Primer deploy del visor (sitio estático) con su CI/CD.
+
+---
+
+## Fase 5 — Lentes
+
+- [ ] 5.1 ADR: cómo se analiza el código (AST vs heurísticas + LLM).
+- [ ] 5.2 Lente de comunicación: clientes HTTP, URLs base, endpoints consumidos.
+- [ ] 5.3 Lente de seguridad: librerías de auth, manejo de tokens, secretos en código, dependencias vulnerables.
+- [ ] 5.4 Selector de lentes en la web (atenuar nodos sin datos, resaltar aristas).
+- [ ] 5.5 Lentes de datos y despliegue (migraciones, Dockerfiles, workflows de CI).
+
+---
+
+## Fase 6 — API y base de datos
+
+- [ ] 6.0 Crear `apps/api` (Fastify + TS) en el monorepo con `GET /health`, tests, lint y CI.
+- [ ] 6.1 Modelo de datos (workspace, project, repository, node, edge, finding, analysis_run) con `owner_id` desde el inicio.
+- [ ] 6.2 Endpoints: crear proyecto, subir un análisis, leer el grafo de un proyecto.
+- [ ] 6.3 `infra-map push`: la CLI sube su `graph.json` a la API con un token.
+- [ ] 6.4 La web lee el grafo desde la API en lugar de un archivo.
+- [ ] 6.5 Deploy de la API + Postgres administrado.
+
+---
+
+## Fase 7 — SaaS
+
+- [ ] 7.1 ADRs diferidos: autenticación, cola/worker, GitHub App, nube definitiva.
+- [ ] 7.2 Registro / login y workspaces.
+- [ ] 7.3 GitHub App: conectar repos.
+- [ ] 7.4 Worker que clona y analiza en segundo plano.
+- [ ] 7.5 Webhook de push → re-análisis automático.
+- [ ] 7.6 Estado en vivo: último pipeline de GitHub Actions y health checks.
+
+---
+
+## Fase 8 — Historial y diffs
+
+- [ ] 8.1 Línea de tiempo de análisis por repo.
+- [ ] 8.2 Comparar dos análisis: nodos, aristas y hallazgos que aparecieron o desaparecieron.
+
+## Fase 9 — Administración de proyectos
+
+- [ ] 9.1 Tareas y responsables ligados a nodos.
+- [ ] 9.2 Vista de estado por nodo (qué se está trabajando en cada parte).

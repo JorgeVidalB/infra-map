@@ -1,0 +1,19 @@
+# Dependencias y builds
+node_modules/
+dist/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Herramientas locales (gitleaks, etc.)
+.tools/
+
+# Secretos: nunca se versionan (ADR-009). Solo .env.example.
+.env
+.env.*
+!.env.example
+
+# Sistema / editor
+.DS_Store
+*.log
+.idea/

@@ -1,0 +1,22 @@
+# Decisiones de arquitectura (ADRs)
+
+Cada decisión técnica importante se registra en un archivo corto para saber **qué se decidió, por qué y qué se descartó**.
+
+- Nombre del archivo: `NNN-titulo-corto.md` (ej. `001-estructura-repositorios.md`).
+- Copiar [plantilla.md](plantilla.md).
+- Una decisión no se borra: si cambia, se escribe un ADR nuevo y el anterior pasa a estado **Reemplazada por ADR-NNN**.
+
+## Índice
+
+| ADR                                   | Decisión                                                         | Estado   |
+| ------------------------------------- | ---------------------------------------------------------------- | -------- |
+| [001](001-estructura-repositorios.md) | Estructura de repositorios: monorepo pnpm                        | Aceptada |
+| [002](002-frontend.md)                | Frontend: React + Vite + React Flow + ELK (worker)               | Aceptada |
+| [003](003-analizador.md)              | Analizador: Node + TS, core + CLI, stack-analyser tras adaptador | Aceptada |
+| [004](004-backend-api.md)             | Backend / API: Fastify + TS                                      | Aceptada |
+| [005](005-base-de-datos.md)           | Base de datos: PostgreSQL + Drizzle                              | Aceptada |
+| [006](006-nube-hosting.md)            | Nube: Cloudflare Pages, API en Docker, Neon                      | Aceptada |
+| [007](007-contrato-graph-json.md)     | Contrato `graph.json`: TypeBox (JSON Schema)                     | Aceptada |
+| [008](008-herramientas-comunes.md)    | Herramientas: pnpm + Turborepo, oxlint/oxfmt, Vitest, Playwright | Aceptada |
+| [009](009-linea-base-seguridad.md)    | Línea base de seguridad                                          | Aceptada |
+| [010](010-visibilidad-licencia.md)    | Repo público con licencia FSL-1.1-MIT                            | Aceptada |

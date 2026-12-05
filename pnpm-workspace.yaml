@@ -1,0 +1,21 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Seguridad de la cadena de suministro (ADR-009). Docs: https://pnpm.io/supply-chain-security
+# No instalar versiones publicadas hace menos de 1 día (en minutos).
+minimumReleaseAge: 1440
+# Fallar si un paquete pierde nivel de confianza (ej. deja de publicarse con provenance).
+trustPolicy: no-downgrade
+# Solo dependencias directas pueden venir de git o tarballs.
+blockExoticSubdeps: true
+# Fallar si una dependencia intenta correr scripts de instalación no aprobados.
+strictDepBuilds: true
+# Scripts de instalación permitidos (lista explícita; el resto se bloquea).
+allowBuilds:
+  # Su postinstall instala los hooks; se hace con el script `prepare` en su lugar.
+  lefthook: false
+# Permisos extra que piden los paquetes (pnpm 12). tsdown trae "skills" para agentes de IA: no se usan.
+permissions:
+  tsdown:
+    skills: false

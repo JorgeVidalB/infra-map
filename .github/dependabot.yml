@@ -1,0 +1,26 @@
+# Actualizaciones de dependencias (ADR-009). El cooldown evita versiones recién publicadas.
+version: 2
+updates:
+  - package-ecosystem: npm # cubre pnpm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    groups:
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: ci
