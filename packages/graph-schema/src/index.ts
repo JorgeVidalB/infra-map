@@ -1,7 +1,6 @@
 /**
- * Contrato `graph.json` (ADR-007).
- * Fase 1: solo expone la versión del esquema; la estructura se define en la fase 2.
+ * Contrato `graph.json` (ADR-007, ADR-011): esquema, tipos y validador.
+ * Documentación: docs/contrato-graph.md.
  */
-
-/** Versión semver del esquema. Cambios incompatibles suben la versión mayor. */
-export const SCHEMA_VERSION = "0.0.0";
+export * from "./schema.ts";
+export * from "./validate.ts";

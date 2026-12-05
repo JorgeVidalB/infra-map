@@ -1,0 +1,1601 @@
+{
+  "$schema": "../graph.schema.json",
+  "schemaVersion": "0.1.0",
+  "analysis": {
+    "generatedAt": "2026-12-02T12:00:00.000Z",
+    "generator": {
+      "name": "infra-map-mock",
+      "version": "0.0.0"
+    },
+    "sources": [
+      {
+        "name": "nova-web",
+        "ref": "main",
+        "commit": "a1c9f3e"
+      },
+      {
+        "name": "nova-api",
+        "ref": "main",
+        "commit": "7be20d1"
+      },
+      {
+        "name": "nova-infra",
+        "ref": "main",
+        "commit": "03fd9c2"
+      }
+    ]
+  },
+  "project": {
+    "id": "nova-store",
+    "name": "Nova Store",
+    "description": "Tienda en línea con panel administrativo, API, procesamiento de pedidos e infraestructura en AWS."
+  },
+  "nodes": [
+    {
+      "id": "customers",
+      "level": 1,
+      "kind": "actor",
+      "name": "Clientes",
+      "description": "Compran en la tienda web."
+    },
+    {
+      "id": "admins",
+      "level": 1,
+      "kind": "actor",
+      "name": "Equipo interno",
+      "description": "Gestionan catálogo, pedidos y reembolsos."
+    },
+    {
+      "id": "nova",
+      "level": 1,
+      "kind": "system",
+      "name": "Nova Store",
+      "description": "Tienda en línea con panel administrativo, API, procesamiento de pedidos e infraestructura en AWS."
+    },
+    {
+      "id": "stripe",
+      "level": 1,
+      "kind": "external",
+      "name": "Stripe",
+      "description": "Pasarela de pagos.",
+      "tech": [
+        {
+          "name": "stripe-python",
+          "version": "8.1"
+        }
+      ]
+    },
+    {
+      "id": "aws",
+      "level": 1,
+      "kind": "cloud",
+      "name": "AWS",
+      "description": "Cuenta de producción (us-east-1).",
+      "tech": [
+        {
+          "name": "ECS Fargate"
+        },
+        {
+          "name": "RDS"
+        },
+        {
+          "name": "S3"
+        },
+        {
+          "name": "CloudFront"
+        },
+        {
+          "name": "API Gateway"
+        },
+        {
+          "name": "Cognito"
+        }
+      ],
+      "location": {
+        "repo": "nova-infra",
+        "path": "environments/prod/"
+      }
+    },
+    {
+      "id": "web",
+      "level": 2,
+      "kind": "frontend",
+      "name": "Tienda web",
+      "parentId": "nova",
+      "description": "SPA de la tienda. Catálogo, carrito y checkout.",
+      "tech": [
+        {
+          "name": "React",
+          "version": "18"
+        },
+        {
+          "name": "Vite",
+          "version": "5"
+        },
+        {
+          "name": "TypeScript"
+        },
+        {
+          "name": "Tailwind",
+          "version": "4"
+        },
+        {
+          "name": "TanStack Query"
+        }
+      ],
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 14,
+        "commits": [
+          {
+            "sha": "a1c9f3e",
+            "message": "feat(checkout): cupones en resumen de compra",
+            "date": "2026-12-02T10:00:00.000Z",
+            "repo": "nova-web"
+          },
+          {
+            "sha": "5d02be1",
+            "message": "fix(auth): refresco de token al volver a la pestaña",
+            "date": "2026-12-01T12:00:00.000Z",
+            "repo": "nova-web"
+          },
+          {
+            "sha": "c88a410",
+            "message": "chore(deps): actualiza react-router a 6.28",
+            "date": "2026-11-29T12:00:00.000Z",
+            "repo": "nova-web"
+          }
+        ]
+      }
+    },
+    {
+      "id": "admin",
+      "level": 2,
+      "kind": "frontend",
+      "name": "Panel admin",
+      "parentId": "nova",
+      "description": "Back office para catálogo y pedidos.",
+      "tech": [
+        {
+          "name": "React",
+          "version": "18"
+        },
+        {
+          "name": "Vite",
+          "version": "5"
+        },
+        {
+          "name": "TypeScript"
+        }
+      ],
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/admin/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 3,
+        "commits": [
+          {
+            "sha": "e41f7c2",
+            "message": "feat(orders): filtro por estado",
+            "date": "2026-11-28T12:00:00.000Z",
+            "repo": "nova-web"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gateway",
+      "level": 2,
+      "kind": "cloud",
+      "name": "API Gateway",
+      "parentId": "nova",
+      "description": "Entrada única a la API. Valida el JWT antes de enrutar.",
+      "tech": [
+        {
+          "name": "AWS API Gateway"
+        },
+        {
+          "name": "Terraform"
+        }
+      ],
+      "location": {
+        "repo": "nova-infra",
+        "path": "modules/gateway/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 1,
+        "commits": [
+          {
+            "sha": "9ab31e0",
+            "message": "feat: ruta /api/v1/coupons",
+            "date": "2026-11-30T12:00:00.000Z",
+            "repo": "nova-infra"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cognito",
+      "level": 2,
+      "kind": "cloud",
+      "name": "Cognito",
+      "parentId": "nova",
+      "description": "Pool de usuarios y emisión de tokens.",
+      "tech": [
+        {
+          "name": "AWS Cognito"
+        }
+      ],
+      "location": {
+        "repo": "nova-infra",
+        "path": "modules/auth/"
+      }
+    },
+    {
+      "id": "api",
+      "level": 2,
+      "kind": "backend",
+      "name": "API principal",
+      "parentId": "nova",
+      "description": "API REST de pedidos, catálogo, pagos y usuarios.",
+      "tech": [
+        {
+          "name": "Django",
+          "version": "5"
+        },
+        {
+          "name": "DRF"
+        },
+        {
+          "name": "Python",
+          "version": "3.12"
+        },
+        {
+          "name": "Gunicorn"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 9,
+        "commits": [
+          {
+            "sha": "7be20d1",
+            "message": "fix(orders): estado al cancelar",
+            "date": "2026-12-02T07:00:00.000Z",
+            "repo": "nova-api"
+          },
+          {
+            "sha": "1f0c9aa",
+            "message": "feat(coupons): modelo y endpoint",
+            "date": "2026-11-30T12:00:00.000Z",
+            "repo": "nova-api"
+          }
+        ]
+      }
+    },
+    {
+      "id": "worker",
+      "level": 2,
+      "kind": "backend",
+      "name": "Worker de pedidos",
+      "parentId": "nova",
+      "description": "Procesa pedidos, genera facturas y envía correos.",
+      "tech": [
+        {
+          "name": "Celery",
+          "version": "5"
+        },
+        {
+          "name": "Python",
+          "version": "3.12"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/workers/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 2,
+        "commits": [
+          {
+            "sha": "03fd9c2",
+            "message": "chore: escala worker a 2 tareas",
+            "date": "2026-12-01T12:00:00.000Z",
+            "repo": "nova-infra"
+          },
+          {
+            "sha": "b77e0d4",
+            "message": "feat(invoices): PDF con folio",
+            "date": "2026-11-29T12:00:00.000Z",
+            "repo": "nova-api"
+          }
+        ]
+      }
+    },
+    {
+      "id": "db",
+      "level": 2,
+      "kind": "database",
+      "name": "PostgreSQL",
+      "parentId": "nova",
+      "description": "Base de datos principal (RDS).",
+      "tech": [
+        {
+          "name": "PostgreSQL",
+          "version": "16"
+        },
+        {
+          "name": "RDS Multi-AZ"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/*/migrations/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 2,
+        "commits": [
+          {
+            "sha": "1f0c9aa",
+            "message": "migración 0042_coupon",
+            "date": "2026-11-30T12:00:00.000Z",
+            "repo": "nova-api"
+          }
+        ]
+      }
+    },
+    {
+      "id": "redis",
+      "level": 2,
+      "kind": "database",
+      "name": "Redis",
+      "parentId": "nova",
+      "description": "Broker de Celery y caché.",
+      "tech": [
+        {
+          "name": "ElastiCache Redis",
+          "version": "7"
+        }
+      ],
+      "location": {
+        "repo": "nova-infra",
+        "path": "modules/cache/"
+      }
+    },
+    {
+      "id": "router",
+      "level": 3,
+      "kind": "module",
+      "name": "Router",
+      "parentId": "web",
+      "description": "14 rutas, 3 protegidas.",
+      "tech": [
+        {
+          "name": "React Router",
+          "version": "6.28"
+        }
+      ],
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/routes/"
+      }
+    },
+    {
+      "id": "checkout",
+      "level": 3,
+      "kind": "module",
+      "name": "features/checkout",
+      "parentId": "web",
+      "description": "Carrito, cupones y pago.",
+      "tech": [
+        {
+          "name": "TanStack Query"
+        },
+        {
+          "name": "Stripe.js"
+        }
+      ],
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/features/checkout/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 8,
+        "commits": [
+          {
+            "sha": "a1c9f3e",
+            "message": "feat(checkout): cupones en resumen de compra",
+            "date": "2026-12-02T10:00:00.000Z",
+            "repo": "nova-web"
+          }
+        ]
+      }
+    },
+    {
+      "id": "catalog",
+      "level": 3,
+      "kind": "module",
+      "name": "features/catalog",
+      "parentId": "web",
+      "description": "Listado, búsqueda y detalle de productos.",
+      "tech": [
+        {
+          "name": "TanStack Query"
+        }
+      ],
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/features/catalog/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 2,
+        "commits": []
+      }
+    },
+    {
+      "id": "state",
+      "level": 3,
+      "kind": "module",
+      "name": "Estado global",
+      "parentId": "web",
+      "description": "Carrito persistido y preferencias.",
+      "tech": [
+        {
+          "name": "Zustand",
+          "version": "4"
+        }
+      ],
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/stores/"
+      }
+    },
+    {
+      "id": "auth",
+      "level": 3,
+      "kind": "module",
+      "name": "Auth y sesión",
+      "parentId": "web",
+      "description": "Login con Cognito, refresco de token y protección de rutas.",
+      "tech": [
+        {
+          "name": "Amplify Auth",
+          "version": "6"
+        },
+        {
+          "name": "JWT"
+        }
+      ],
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/features/auth/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 3,
+        "commits": [
+          {
+            "sha": "5d02be1",
+            "message": "fix(auth): refresco de token al volver a la pestaña",
+            "date": "2026-12-01T12:00:00.000Z",
+            "repo": "nova-web"
+          }
+        ]
+      }
+    },
+    {
+      "id": "http",
+      "level": 3,
+      "kind": "module",
+      "name": "Cliente HTTP",
+      "parentId": "web",
+      "description": "Base URL, manejo de errores y reintentos.",
+      "tech": [
+        {
+          "name": "fetch"
+        },
+        {
+          "name": "TanStack Query",
+          "version": "5"
+        }
+      ],
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/lib/http.ts"
+      }
+    },
+    {
+      "id": "provider",
+      "level": 4,
+      "kind": "file",
+      "name": "AuthProvider.tsx",
+      "parentId": "auth",
+      "description": "Contexto de sesión para toda la app.",
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/features/auth/AuthProvider.tsx"
+      }
+    },
+    {
+      "id": "useSession",
+      "level": 4,
+      "kind": "file",
+      "name": "useSession.ts",
+      "parentId": "auth",
+      "description": "Hook con usuario, roles y logout.",
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/features/auth/useSession.ts"
+      }
+    },
+    {
+      "id": "storage",
+      "level": 4,
+      "kind": "file",
+      "name": "tokenStorage.ts",
+      "parentId": "auth",
+      "description": "Lectura y escritura de tokens.",
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/features/auth/tokenStorage.ts"
+      }
+    },
+    {
+      "id": "guard",
+      "level": 4,
+      "kind": "file",
+      "name": "ProtectedRoute.tsx",
+      "parentId": "auth",
+      "description": "Redirige a /login sin sesión.",
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/features/auth/ProtectedRoute.tsx"
+      }
+    },
+    {
+      "id": "interceptor",
+      "level": 4,
+      "kind": "file",
+      "name": "refreshInterceptor.ts",
+      "parentId": "auth",
+      "description": "Refresca el token ante un 401 y repite la petición.",
+      "location": {
+        "repo": "nova-web",
+        "path": "apps/store/src/lib/refreshInterceptor.ts"
+      }
+    },
+    {
+      "id": "tokenEp",
+      "level": 4,
+      "kind": "endpoint",
+      "name": "POST /oauth2/token",
+      "parentId": "auth",
+      "description": "Intercambio de código y refresh.",
+      "url": "https://auth.nova.example/oauth2/token"
+    },
+    {
+      "id": "orders",
+      "level": 3,
+      "kind": "module",
+      "name": "orders",
+      "parentId": "api",
+      "description": "Pedidos y su ciclo de vida.",
+      "tech": [
+        {
+          "name": "DRF ViewSets"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/orders/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 4,
+        "commits": []
+      }
+    },
+    {
+      "id": "catalogApi",
+      "level": 3,
+      "kind": "module",
+      "name": "catalog",
+      "parentId": "api",
+      "description": "Productos, categorías e inventario.",
+      "tech": [
+        {
+          "name": "DRF"
+        },
+        {
+          "name": "django-filter"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/catalog/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 1,
+        "commits": []
+      }
+    },
+    {
+      "id": "payments",
+      "level": 3,
+      "kind": "module",
+      "name": "payments",
+      "parentId": "api",
+      "description": "Intents de pago y webhooks.",
+      "tech": [
+        {
+          "name": "stripe-python",
+          "version": "8.1"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/payments/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 2,
+        "commits": []
+      }
+    },
+    {
+      "id": "coupons",
+      "level": 3,
+      "kind": "module",
+      "name": "coupons",
+      "parentId": "api",
+      "description": "Nuevo módulo de cupones.",
+      "tech": [
+        {
+          "name": "DRF"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/coupons/"
+      },
+      "activity": {
+        "windowDays": 7,
+        "changes": 2,
+        "commits": [
+          {
+            "sha": "1f0c9aa",
+            "message": "feat(coupons): modelo y endpoint",
+            "date": "2026-11-30T12:00:00.000Z",
+            "repo": "nova-api"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mw",
+      "level": 3,
+      "kind": "module",
+      "name": "Middleware JWT",
+      "parentId": "api",
+      "description": "Valida tokens de Cognito.",
+      "tech": [
+        {
+          "name": "PyJWT"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/core/auth.py"
+      }
+    },
+    {
+      "id": "tasks",
+      "level": 3,
+      "kind": "module",
+      "name": "tasks",
+      "parentId": "api",
+      "description": "Encola trabajo para el worker.",
+      "tech": [
+        {
+          "name": "Celery"
+        }
+      ],
+      "location": {
+        "repo": "nova-api",
+        "path": "src/orders/tasks.py"
+      }
+    },
+    {
+      "id": "tOrders",
+      "level": 3,
+      "kind": "table",
+      "name": "orders",
+      "parentId": "db",
+      "description": "182 mil filas."
+    },
+    {
+      "id": "tItems",
+      "level": 3,
+      "kind": "table",
+      "name": "order_items",
+      "parentId": "db",
+      "description": "611 mil filas."
+    },
+    {
+      "id": "tProducts",
+      "level": 3,
+      "kind": "table",
+      "name": "products",
+      "parentId": "db",
+      "description": "4 300 filas."
+    },
+    {
+      "id": "tUsers",
+      "level": 3,
+      "kind": "table",
+      "name": "customers",
+      "parentId": "db",
+      "description": "58 mil filas."
+    },
+    {
+      "id": "tInvoices",
+      "level": 3,
+      "kind": "table",
+      "name": "invoices",
+      "parentId": "db",
+      "description": "170 mil filas."
+    },
+    {
+      "id": "tCoupons",
+      "level": 3,
+      "kind": "table",
+      "name": "coupons",
+      "parentId": "db",
+      "description": "Nueva, pendiente en staging."
+    }
+  ],
+  "edges": [
+    {
+      "from": "customers",
+      "to": "nova",
+      "kind": "https",
+      "label": "Compra en línea"
+    },
+    {
+      "from": "admins",
+      "to": "nova",
+      "kind": "https",
+      "label": "Gestiona"
+    },
+    {
+      "from": "nova",
+      "to": "stripe",
+      "kind": "https",
+      "label": "Pagos"
+    },
+    {
+      "from": "nova",
+      "to": "aws",
+      "kind": "deploy",
+      "label": "Corre en"
+    },
+    {
+      "from": "web",
+      "to": "gateway",
+      "kind": "https",
+      "label": "HTTPS"
+    },
+    {
+      "from": "admin",
+      "to": "gateway",
+      "kind": "https",
+      "label": "HTTPS"
+    },
+    {
+      "from": "web",
+      "to": "cognito",
+      "kind": "oauth",
+      "label": "OAuth 2.0"
+    },
+    {
+      "from": "gateway",
+      "to": "api",
+      "kind": "https",
+      "label": "proxy"
+    },
+    {
+      "from": "api",
+      "to": "db",
+      "kind": "sql",
+      "label": "SQL"
+    },
+    {
+      "from": "api",
+      "to": "redis",
+      "kind": "queue",
+      "label": "cola"
+    },
+    {
+      "from": "redis",
+      "to": "worker",
+      "kind": "queue",
+      "label": "cola"
+    },
+    {
+      "from": "worker",
+      "to": "db",
+      "kind": "sql",
+      "label": "SQL"
+    },
+    {
+      "from": "api",
+      "to": "stripe",
+      "kind": "https",
+      "label": "REST"
+    },
+    {
+      "from": "stripe",
+      "to": "api",
+      "kind": "webhook",
+      "label": "webhook"
+    },
+    {
+      "from": "router",
+      "to": "checkout",
+      "kind": "import"
+    },
+    {
+      "from": "router",
+      "to": "catalog",
+      "kind": "import"
+    },
+    {
+      "from": "checkout",
+      "to": "state",
+      "kind": "import"
+    },
+    {
+      "from": "checkout",
+      "to": "http",
+      "kind": "import"
+    },
+    {
+      "from": "catalog",
+      "to": "http",
+      "kind": "import"
+    },
+    {
+      "from": "auth",
+      "to": "http",
+      "kind": "import",
+      "label": "token"
+    },
+    {
+      "from": "http",
+      "to": "gateway",
+      "kind": "https",
+      "label": "HTTPS"
+    },
+    {
+      "from": "auth",
+      "to": "cognito",
+      "kind": "oauth",
+      "label": "OAuth 2.0"
+    },
+    {
+      "from": "provider",
+      "to": "storage",
+      "kind": "import"
+    },
+    {
+      "from": "useSession",
+      "to": "provider",
+      "kind": "import"
+    },
+    {
+      "from": "guard",
+      "to": "useSession",
+      "kind": "import"
+    },
+    {
+      "from": "interceptor",
+      "to": "storage",
+      "kind": "import"
+    },
+    {
+      "from": "interceptor",
+      "to": "tokenEp",
+      "kind": "oauth",
+      "label": "refresh_token"
+    },
+    {
+      "from": "provider",
+      "to": "tokenEp",
+      "kind": "oauth",
+      "label": "authorization_code"
+    },
+    {
+      "from": "gateway",
+      "to": "mw",
+      "kind": "https",
+      "label": "HTTPS"
+    },
+    {
+      "from": "mw",
+      "to": "orders",
+      "kind": "import"
+    },
+    {
+      "from": "mw",
+      "to": "catalogApi",
+      "kind": "import"
+    },
+    {
+      "from": "mw",
+      "to": "coupons",
+      "kind": "import"
+    },
+    {
+      "from": "orders",
+      "to": "payments",
+      "kind": "import"
+    },
+    {
+      "from": "orders",
+      "to": "tasks",
+      "kind": "import"
+    },
+    {
+      "from": "payments",
+      "to": "stripe",
+      "kind": "https",
+      "label": "REST"
+    },
+    {
+      "from": "catalogApi",
+      "to": "db",
+      "kind": "sql",
+      "label": "ORM"
+    },
+    {
+      "from": "tasks",
+      "to": "redis",
+      "kind": "queue",
+      "label": "cola"
+    },
+    {
+      "from": "tOrders",
+      "to": "tUsers",
+      "kind": "fk",
+      "label": "customer_id"
+    },
+    {
+      "from": "tItems",
+      "to": "tOrders",
+      "kind": "fk",
+      "label": "order_id"
+    },
+    {
+      "from": "tItems",
+      "to": "tProducts",
+      "kind": "fk",
+      "label": "product_id"
+    },
+    {
+      "from": "tInvoices",
+      "to": "tOrders",
+      "kind": "fk",
+      "label": "order_id"
+    },
+    {
+      "from": "tOrders",
+      "to": "tCoupons",
+      "kind": "fk",
+      "label": "coupon_id"
+    }
+  ],
+  "findings": [
+    {
+      "nodeId": "stripe",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Webhooks → /api/v1/payments/webhook"
+    },
+    {
+      "nodeId": "stripe",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Firma de webhook verificada"
+    },
+    {
+      "nodeId": "aws",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "38 recursos en Terraform"
+    },
+    {
+      "nodeId": "web",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Token de sesión guardado en localStorage"
+    },
+    {
+      "nodeId": "web",
+      "lens": "security",
+      "severity": "warn",
+      "message": "2 dependencias con CVE moderado (axios 1.6.2, vite 5.0.8)"
+    },
+    {
+      "nodeId": "web",
+      "lens": "security",
+      "severity": "ok",
+      "message": "CSP definida en index.html"
+    },
+    {
+      "nodeId": "web",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Consume 18 endpoints de /api/v1 vía API Gateway"
+    },
+    {
+      "nodeId": "web",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "OAuth 2.0 con Cognito (PKCE)"
+    },
+    {
+      "nodeId": "web",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions → S3 + CloudFront"
+    },
+    {
+      "nodeId": "admin",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Rutas protegidas por rol admin"
+    },
+    {
+      "nodeId": "admin",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Consume 9 endpoints de /api/v1"
+    },
+    {
+      "nodeId": "admin",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions → S3 + CloudFront"
+    },
+    {
+      "nodeId": "gateway",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autorizador JWT de Cognito"
+    },
+    {
+      "nodeId": "gateway",
+      "lens": "security",
+      "severity": "warn",
+      "message": "CORS permite * en /api/v1/public"
+    },
+    {
+      "nodeId": "gateway",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "3 integraciones → API principal"
+    },
+    {
+      "nodeId": "gateway",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Definido en modules/gateway/main.tf"
+    },
+    {
+      "nodeId": "cognito",
+      "lens": "security",
+      "severity": "ok",
+      "message": "MFA opcional habilitado"
+    },
+    {
+      "nodeId": "cognito",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Refresh token de 30 días"
+    },
+    {
+      "nodeId": "cognito",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Hosted UI + /oauth2/token"
+    },
+    {
+      "nodeId": "api",
+      "lens": "security",
+      "severity": "warn",
+      "message": "DEBUG = True en settings/staging.py"
+    },
+    {
+      "nodeId": "api",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Validación JWT en middleware"
+    },
+    {
+      "nodeId": "api",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "42 endpoints REST"
+    },
+    {
+      "nodeId": "api",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Llama a Stripe desde payments"
+    },
+    {
+      "nodeId": "api",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Publica tareas en Redis"
+    },
+    {
+      "nodeId": "api",
+      "lens": "data",
+      "severity": "warn",
+      "message": "2 migraciones sin aplicar en staging"
+    },
+    {
+      "nodeId": "api",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Django ORM · 31 modelos"
+    },
+    {
+      "nodeId": "api",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Docker · ECS Fargate (2 tareas)"
+    },
+    {
+      "nodeId": "worker",
+      "lens": "deployment",
+      "severity": "error",
+      "message": "Último deploy falló: ECS task exited with code 1"
+    },
+    {
+      "nodeId": "worker",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Imagen compartida con la API"
+    },
+    {
+      "nodeId": "worker",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Consume la cola orders"
+    },
+    {
+      "nodeId": "worker",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Confirma pagos con Stripe"
+    },
+    {
+      "nodeId": "worker",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Escribe en orders e invoices"
+    },
+    {
+      "nodeId": "db",
+      "lens": "data",
+      "severity": "ok",
+      "message": "31 tablas · 4.2 GB"
+    },
+    {
+      "nodeId": "db",
+      "lens": "data",
+      "severity": "warn",
+      "message": "2 migraciones pendientes en staging"
+    },
+    {
+      "nodeId": "db",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Cifrado en reposo (KMS)"
+    },
+    {
+      "nodeId": "db",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Sin acceso público"
+    },
+    {
+      "nodeId": "db",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Backups diarios · retención 7 días"
+    },
+    {
+      "nodeId": "redis",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Cola orders · 12 mensajes"
+    },
+    {
+      "nodeId": "redis",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Sin TLS en tránsito"
+    },
+    {
+      "nodeId": "router",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Rutas privadas envueltas en ProtectedRoute"
+    },
+    {
+      "nodeId": "checkout",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "6 endpoints: /cart, /coupons, /payments/intent…"
+    },
+    {
+      "nodeId": "checkout",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Monto total calculado en cliente (validar en API)"
+    },
+    {
+      "nodeId": "catalog",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "4 endpoints: /products, /categories…"
+    },
+    {
+      "nodeId": "state",
+      "lens": "data",
+      "severity": "ok",
+      "message": "2 stores persistidos en localStorage"
+    },
+    {
+      "nodeId": "auth",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Access token persistido en localStorage"
+    },
+    {
+      "nodeId": "auth",
+      "lens": "security",
+      "severity": "ok",
+      "message": "PKCE habilitado"
+    },
+    {
+      "nodeId": "auth",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Refresh automático 60 s antes de expirar"
+    },
+    {
+      "nodeId": "auth",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "POST /oauth2/token (Cognito)"
+    },
+    {
+      "nodeId": "auth",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Inyecta Authorization: Bearer en cada request"
+    },
+    {
+      "nodeId": "http",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Base URL: VITE_API_URL"
+    },
+    {
+      "nodeId": "http",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Reintenta 401 tras refrescar token"
+    },
+    {
+      "nodeId": "storage",
+      "lens": "security",
+      "severity": "warn",
+      "message": "localStorage.setItem(\"access_token\", …) en línea 14. Considera memoria + cookie httpOnly."
+    },
+    {
+      "nodeId": "guard",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Usado en /checkout, /orders, /account"
+    },
+    {
+      "nodeId": "interceptor",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Una sola petición de refresh en vuelo"
+    },
+    {
+      "nodeId": "tokenEp",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "grant_type: authorization_code, refresh_token"
+    },
+    {
+      "nodeId": "orders",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "12 endpoints"
+    },
+    {
+      "nodeId": "orders",
+      "lens": "data",
+      "severity": "warn",
+      "message": "Migración 0018 pendiente en staging"
+    },
+    {
+      "nodeId": "catalogApi",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "15 endpoints"
+    },
+    {
+      "nodeId": "payments",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Webhook firmado de Stripe"
+    },
+    {
+      "nodeId": "payments",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Claves en AWS Secrets Manager"
+    },
+    {
+      "nodeId": "coupons",
+      "lens": "data",
+      "severity": "warn",
+      "message": "Migración 0042 pendiente en staging"
+    },
+    {
+      "nodeId": "mw",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Verifica firma con JWKS en caché"
+    },
+    {
+      "nodeId": "tasks",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Publica en la cola orders"
+    },
+    {
+      "nodeId": "tOrders",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Índice por (customer_id, created_at)"
+    },
+    {
+      "nodeId": "tUsers",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Email y teléfono cifrados"
+    },
+    {
+      "nodeId": "tCoupons",
+      "lens": "data",
+      "severity": "warn",
+      "message": "Migración 0042 no aplicada en staging"
+    }
+  ],
+  "layout": {
+    "root": {
+      "customers": {
+        "x": 14,
+        "y": 28
+      },
+      "admins": {
+        "x": 14,
+        "y": 74
+      },
+      "nova": {
+        "x": 50,
+        "y": 50
+      },
+      "stripe": {
+        "x": 86,
+        "y": 28
+      },
+      "aws": {
+        "x": 86,
+        "y": 74
+      }
+    },
+    "nova": {
+      "web": {
+        "x": 13,
+        "y": 26
+      },
+      "admin": {
+        "x": 13,
+        "y": 74
+      },
+      "cognito": {
+        "x": 38,
+        "y": 13
+      },
+      "gateway": {
+        "x": 38,
+        "y": 50
+      },
+      "stripe": {
+        "x": 38,
+        "y": 87
+      },
+      "api": {
+        "x": 63,
+        "y": 28
+      },
+      "worker": {
+        "x": 63,
+        "y": 72
+      },
+      "db": {
+        "x": 88,
+        "y": 28
+      },
+      "redis": {
+        "x": 88,
+        "y": 72
+      }
+    },
+    "web": {
+      "router": {
+        "x": 13,
+        "y": 28
+      },
+      "auth": {
+        "x": 13,
+        "y": 74
+      },
+      "checkout": {
+        "x": 39,
+        "y": 16
+      },
+      "catalog": {
+        "x": 39,
+        "y": 46
+      },
+      "state": {
+        "x": 39,
+        "y": 84
+      },
+      "http": {
+        "x": 65,
+        "y": 46
+      },
+      "gateway": {
+        "x": 89,
+        "y": 30
+      },
+      "cognito": {
+        "x": 89,
+        "y": 78
+      }
+    },
+    "auth": {
+      "provider": {
+        "x": 14,
+        "y": 30
+      },
+      "useSession": {
+        "x": 14,
+        "y": 72
+      },
+      "guard": {
+        "x": 40,
+        "y": 72
+      },
+      "storage": {
+        "x": 40,
+        "y": 30
+      },
+      "interceptor": {
+        "x": 66,
+        "y": 50
+      },
+      "tokenEp": {
+        "x": 89,
+        "y": 50
+      }
+    },
+    "api": {
+      "gateway": {
+        "x": 10,
+        "y": 50
+      },
+      "mw": {
+        "x": 30,
+        "y": 50
+      },
+      "orders": {
+        "x": 52,
+        "y": 16
+      },
+      "catalogApi": {
+        "x": 52,
+        "y": 50
+      },
+      "coupons": {
+        "x": 52,
+        "y": 84
+      },
+      "payments": {
+        "x": 72,
+        "y": 16
+      },
+      "tasks": {
+        "x": 72,
+        "y": 66
+      },
+      "stripe": {
+        "x": 91,
+        "y": 16
+      },
+      "db": {
+        "x": 91,
+        "y": 50
+      },
+      "redis": {
+        "x": 91,
+        "y": 84
+      }
+    },
+    "db": {
+      "tUsers": {
+        "x": 15,
+        "y": 30
+      },
+      "tOrders": {
+        "x": 42,
+        "y": 30
+      },
+      "tItems": {
+        "x": 70,
+        "y": 30
+      },
+      "tProducts": {
+        "x": 88,
+        "y": 70
+      },
+      "tInvoices": {
+        "x": 42,
+        "y": 74
+      },
+      "tCoupons": {
+        "x": 15,
+        "y": 74
+      }
+    }
+  }
+}
