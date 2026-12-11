@@ -176,6 +176,16 @@ describe("parseGraphJson", () => {
     expect(parseGraphJson(text).ok).toBe(true);
   });
 
+  it("no cita el contenido en el error de JSON, solo la posición", () => {
+    for (const input of ["CONTENIDO-PRIVADO {", '{"a": CONTENIDO-PRIVADO}', '{"a": 1,\n "b": }']) {
+      const errors = errorsOf2(parseGraphJson(input));
+      expect(errors).toContain("JSON inválido");
+      expect(errors).not.toContain("CONTENIDO");
+    }
+    // Cuando V8 da la posición, se conserva (sin el texto).
+    expect(errorsOf2(parseGraphJson("{ no"))).toBe("JSON inválido (línea 1, columna 3)");
+  });
+
   it("reporta JSON inválido sin lanzar", () => {
     expect(errorsOf2(parseGraphJson("{ no es json"))).toContain("JSON inválido");
   });
