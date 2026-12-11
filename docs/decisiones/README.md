@@ -29,3 +29,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [017](017-detector-python.md)            | Detector Python: `smol-toml`, requirements estricto, `settings.py` por literales, `module` débil          | Aceptada |
 | [018](018-fixtures-repos-reales.md)      | Fixtures de repos reales: archivos reducidos en un JSON, snapshot del grafo y comprobación de fidelidad   | Aceptada |
 | [019](019-override-infra-map-yaml.md)    | Override del usuario con `.infra-map.yaml`: formato estricto por entrada, filtro de secretos, `hide`      | Aceptada |
+| [020](020-entornos-despliegue.md)        | Entornos: preview por PR, `dev` desde `main` y producción por tag con aprobación                          | Aceptada |
