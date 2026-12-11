@@ -5,6 +5,40 @@
 
 ---
 
+## 2026-12-10 · Fase 3 · Detector `package.json` (tarea 3.2)
+
+- PRs #3 (`chore/npmrc`) y #4 (`feat/analyzer-pipeline`, tarea 3.1) abiertos y fusionados con squash, en ese orden. El #4 se actualizó con rebase y volvió a pasar la CI.
+- Dependencia: `@specfy/stack-analyser` 1.27.6 exacta en `apps/analyzer` (no pide scripts de instalación) y `typebox` para validar manifiestos.
+- `overrides` en `pnpm-workspace.yaml`, limitados a los rangos vulnerables:
+  - `yaml` 2.9.1, `nanoid` 5.1.16 y `undici` 6.29.2 (sigue en la rama 6);
+  - `@fastify/busboy` sale del árbol con `undici` 6, así que no lleva override (nota añadida en [ADR-013](decisiones/013-integracion-stack-analyser.md));
+  - `pnpm audit` limpio.
+- Decisión: detector `package.json` → [ADR-014](decisiones/014-detector-package-json.md):
+  - D1: la raíz de un workspace aporta sus tecnologías al sistema;
+  - D2: el tipo sale de una heurística propia (`frontend`/`backend`/`module`);
+  - D3: las `devDependencies` aportan tecnologías, pero no deciden el tipo;
+  - D4: solo se copian versiones con forma de rango simple.
+- Implementado en `apps/analyzer/src/core`:
+  - `tech/`: interfaz `TechCatalog`, implementación sobre `stack-analyser` (único import del paquete, carga bajo demanda, logger silenciado) y tabla de tipos.
+  - `manifest/package-json.ts`: parser estricto con TypeBox (`Value`), `safeVersion` y `parsePackageManager`.
+  - `detect/package-json.ts`: detector `package-json` (prioridad 10), ya en `DEFAULT_DETECTORS`.
+- Tests: 97 en el analizador (51 nuevos). Cubren:
+  - el parser: JSON roto, tipos incorrectos, `__proto__`, anidamiento de 500 000 niveles;
+  - versiones con credenciales;
+  - nombres no válidos;
+  - stdout vacío al cargar y consultar el catálogo;
+  - claves de la tabla de tipos presentes en el catálogo;
+  - rendimiento con la entrada máxima;
+  - la regresión de seguridad con el detector real: secretos falsos en nombre, versiones y `packageManager`, y un `package.json` enlazado hacia fuera.
+- Prueba manual sobre el propio repo: system (pnpm, Turborepo, OxLint, TypeScript, Vitest), `apps/web` como `frontend` (React, Tailwind, Vite) y `apps/analyzer` y `packages/graph-schema` como `module`. `--version` sigue en ~0,1 s.
+- La evaluación descargada en `.tools/eval/` se borró al terminar.
+- **Pendiente:**
+  - 3.3: monorepo; filtrar los `package.json` que no son del workspace y armar la jerarquía.
+  - El catálogo no reconoce `typebox` ni `commander` (ver ADR-014).
+  - Leer commit y ref de `.git/` como texto, sin ejecutar `git`.
+
+---
+
 ## 2026-12-04 · Fase 3 · Pipeline del analizador (tarea 3.1) y evaluación de `stack-analyser`
 
 - PRs #1 (extensiones de VS Code) y #2 (fase 2) fusionados con squash, en ese orden. El #2 se rebasó sobre `main` y volvió a pasar la CI.

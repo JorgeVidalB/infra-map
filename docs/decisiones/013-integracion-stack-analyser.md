@@ -43,3 +43,5 @@
 - Si el paquete se abandona o los overrides dan problemas, se pasa a la opción C sin tocar los detectores.
 - Dependabot vigila la dependencia; cada actualización revisa los overrides.
 - La dependencia y los overrides se agregan en la tarea 3.2, junto con el adaptador y sus tests.
+
+> **Nota (2026-12-10, tarea 3.2):** los overrides se limitan a los rangos vulnerables (ej. `undici@<6.29.1`) para no tocar otras copias, como `undici` 8 o `nanoid` 3. `undici` se mantiene en la rama 6 (6.29.2), sin salto de versión mayor. Esa versión ya no depende de `@fastify/busboy`, que sale del árbol: no hace falta su override. Los usos del paquete se detallan en [ADR-014](014-detector-package-json.md).
