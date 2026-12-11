@@ -4,7 +4,8 @@
  * 2. Semántica: reglas que JSON Schema no expresa (ids únicos, referencias, niveles, ciclos).
  */
 import { Value } from "typebox/value";
-import { Graph, MAX_LEVEL, SCHEMA_VERSION } from "./schema.ts";
+import { MAX_LEVEL, SCHEMA_VERSION } from "./constants.ts";
+import { Graph } from "./schema.ts";
 
 export interface ValidationIssue {
   /** JSON Pointer al valor con problema (ej. `/nodes/3/parentId`). */

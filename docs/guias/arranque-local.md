@@ -26,6 +26,7 @@ pnpm está configurado para seguridad de la cadena de suministro (`pnpm-workspac
 | `pnpm check`                                                         | Formato, lint, tipos, tests y build de todo (lo mismo que la CI)  |
 | `pnpm dev`                                                           | Levanta todas las apps en modo desarrollo                         |
 | `pnpm --filter @infra-map/web dev`                                   | Solo la web (http://localhost:5173)                               |
+| `pnpm --filter @infra-map/web preview`                               | Sirve el build de la web con la CSP de producción (`_headers`)    |
 | `pnpm --filter @infra-map/analyzer dev --help`                       | CLI desde el código fuente                                        |
 | `pnpm build`                                                         | Build de producción (`dist/` en cada app)                         |
 | `node apps/analyzer/dist/cli.mjs --version`                          | CLI compilada                                                     |

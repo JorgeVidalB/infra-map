@@ -175,7 +175,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 ### Tareas
 
 - [x] 4.1 Cargar un `graph.json` (arrastrar o elegir archivo, o un ejemplo incluido) y validarlo con el contrato, con un resumen provisional. Sin carga por URL hasta la fase 6 ([ADR-021](decisiones/021-visor-carga-ejemplos.md)). _(2026-12-11)_
-- [ ] 4.2 Lienzo con React Flow + layout ELK para el nivel 1–2. La validación pasa a un Web Worker junto con ELK ([ADR-021](decisiones/021-visor-carga-ejemplos.md), W5).
+- [x] 4.2 Lienzo con React Flow + layout ELK para el nivel 1–2. La validación pasa a un Web Worker junto con ELK ([ADR-021](decisiones/021-visor-carga-ejemplos.md), W5). Grafo, vistas y layout en el worker; aristas rectas como el mock; CSP sin cambios ([ADR-022](decisiones/022-visor-lienzo-worker.md)). _(2026-12-11)_
 - [ ] 4.3 Zoom por niveles: clic para entrar, breadcrumb, "subir un nivel", Esc.
 - [ ] 4.4 Panel de detalle del nodo (ubicación, tecnologías, hallazgos).
 - [ ] 4.5 Barra lateral: proyecto, repos, stack detectado.

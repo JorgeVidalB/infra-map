@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import type { LaidOutView, PlacedNode } from "../graph/layout.ts";
+import { edgeGeometry, toFlow } from "./to-flow.ts";
+
+const node = (id: string, extra: Partial<PlacedNode> = {}): PlacedNode => ({
+  id,
+  name: id,
+  kind: "backend",
+  level: 1,
+  ref: false,
+  hasChildren: true,
+  x: 10,
+  y: 20,
+  width: 178,
+  height: 96,
+  ...extra,
+});
+
+const view: LaidOutView = {
+  id: "root",
+  source: "elk",
+  nodes: [node("a"), node("b", { ref: true, x: 400 }), node("c", { hasChildren: false, y: 300 })],
+  edges: [
+    { id: "a>b", from: "a", to: "b", kind: "import", implicit: true },
+    { id: "a>c", from: "a", to: "c", kind: "https", label: "REST", implicit: false },
+  ],
+};
+
+describe("toFlow", () => {
+  it("coloca los nodos con su tamaño fijo y sin interacción de edición", () => {
+    const { nodes } = toFlow(view, () => true);
+    expect(nodes[0]).toMatchObject({
+      id: "a",
+      type: "infra",
+      position: { x: 10, y: 20 },
+      width: 178,
+      height: 96,
+      draggable: false,
+      connectable: false,
+    });
+  });
+
+  it("nunca deja entrar en un nodo ref, y respeta canEnter en el resto", () => {
+    const { nodes } = toFlow(view, (candidate) => candidate.hasChildren);
+    expect(nodes.map((n) => n.data.enterable)).toEqual([true, false, false]);
+  });
+
+  it("marca las aristas de código como discontinuas y las implícitas", () => {
+    const { edges } = toFlow(view, () => true);
+    expect(edges[0]?.className).toContain("im-edge-dashed");
+    expect(edges[0]?.className).toContain("im-edge-implicit");
+    expect(edges[1]?.className).not.toContain("im-edge-dashed");
+    expect(edges[1]).toMatchObject({ source: "a", target: "c", label: "REST" });
+  });
+
+  it("descarta las aristas entre nodos que no están en la vista", () => {
+    const broken: LaidOutView = {
+      ...view,
+      edges: [{ id: "a>x", from: "a", to: "x", kind: "https", implicit: false }],
+    };
+    expect(toFlow(broken, () => true).edges).toEqual([]);
+  });
+});
+
+describe("edgeGeometry", () => {
+  const left = node("l", { x: 0, y: 0, width: 100, height: 50 });
+  const right = node("r", { x: 300, y: 0, width: 100, height: 50 });
+
+  it("une los bordes de los nodos, no los centros", () => {
+    const geometry = edgeGeometry(left, right, false);
+    expect(geometry).toMatchObject({ x1: 104, y1: 25, x2: 296, y2: 25, labelX: 200, labelY: 25 });
+  });
+
+  it("separa en paralelo una pareja ida/vuelta y acerca cada etiqueta a su origen", () => {
+    const there = edgeGeometry(left, right, true);
+    const back = edgeGeometry(right, left, true);
+    expect(there?.y1).toBe(34);
+    expect(back?.y1).toBe(16);
+    expect(there?.labelX).toBeLessThan(200);
+    expect(back?.labelX).toBeGreaterThan(200);
+  });
+
+  it("no dibuja nada entre dos nodos con el mismo centro", () => {
+    expect(edgeGeometry(left, left, false)).toBeUndefined();
+  });
+});

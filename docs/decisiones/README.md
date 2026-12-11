@@ -31,3 +31,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [019](019-override-infra-map-yaml.md)    | Override del usuario con `.infra-map.yaml`: formato estricto por entrada, filtro de secretos, `hide`      | Aceptada |
 | [020](020-entornos-despliegue.md)        | Entornos: preview por PR, `dev` desde `main` y producción por tag con aprobación                          | Aceptada |
 | [021](021-visor-carga-ejemplos.md)       | Visor: carga por archivo y ejemplos (sin URL), resumen provisional, dependencias por tarea                | Aceptada |
+| [022](022-visor-lienzo-worker.md)        | Visor: lienzo con React Flow y ELK, grafo en un Web Worker, vistas niveles 1–2, CSP sin cambios           | Aceptada |

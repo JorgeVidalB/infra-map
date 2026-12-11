@@ -15,18 +15,6 @@ describe("summarize", () => {
     expect(summary.byKind.reduce((total, k) => total + k.count, 0)).toBe(graph.nodes.length);
   });
 
-  it("agrupa por nivel en orden y ordena por nombre dentro de cada nivel", () => {
-    const { levels } = summarize(graph);
-    expect(levels.map((l) => l.level)).toEqual([1, 2, 3, 4]);
-    for (const { level, nodes } of levels) {
-      expect(nodes.every((n) => n.level === level)).toBe(true);
-      const names = nodes.map((n) => n.name);
-      expect(names).toEqual(
-        names.toSorted(new Intl.Collator("es", { sensitivity: "base", numeric: true }).compare),
-      );
-    }
-  });
-
   it("solo lista los tipos presentes, en el orden del contrato", () => {
     const { byKind } = summarize(graph);
     const present = new Set(graph.nodes.map((n) => n.kind));

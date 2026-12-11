@@ -1,0 +1,52 @@
+/**
+ * Contrato entre la interfaz y el Web Worker del grafo (tarea 4.2, ADR-022, L3–L4).
+ *
+ * El worker es el dueño del grafo: lo lee, lo valida, lo indexa y responde consultas. Al hilo
+ * principal solo llegan los datos de la cabecera y la vista que se está mirando, nunca el grafo
+ * entero (con 50 000 nodos, clonarlo bloquearía la pantalla igual que validarlo).
+ */
+import type { ValidationIssue } from "@infra-map/graph-schema";
+import type { LaidOutView } from "../graph/layout.ts";
+import type { GraphSummaryData } from "../graph/summary.ts";
+
+export type LoadSource = { type: "file"; file: File } | { type: "example"; id: string };
+
+/** Lo que la interfaz necesita del grafo cargado, sin sus nodos. */
+export interface GraphInfo {
+  project: { id: string; name: string; description?: string };
+  schemaVersion: string;
+  generator: { name: string; version: string };
+  generatedAt: string;
+  summary: GraphSummaryData;
+}
+
+export type LoadResult =
+  | { ok: true; info: GraphInfo; warnings: ValidationIssue[] }
+  | { ok: false; errors: ValidationIssue[]; warnings: ValidationIssue[] };
+
+/** Operaciones sobre el grafo. Las implementa el worker (cliente) y, en los tests, el propio hilo. */
+export interface GraphService {
+  /** Lee y valida un grafo; si es válido, sustituye al anterior. */
+  load: (source: LoadSource) => Promise<LoadResult>;
+  /** Vista con posiciones, o `undefined` si no existe o no hay grafo cargado. */
+  view: (viewId: string) => Promise<LaidOutView | undefined>;
+  /** Libera el grafo. En el worker, lo termina: así se cancela una validación o un layout largos. */
+  dispose: () => void;
+}
+
+export type WorkerRequestBody =
+  | { type: "load"; source: LoadSource }
+  | { type: "view"; viewId: string };
+
+export type WorkerRequest = WorkerRequestBody & { id: number };
+
+/** `error` no lleva mensaje: podría citar el contenido del archivo (ADR-009). */
+export type WorkerResponse = (
+  | { type: "load"; result: LoadResult }
+  | { type: "view"; view?: LaidOutView }
+  | { type: "error" }
+) & { id: number };
+
+export function failure(message: string): LoadResult {
+  return { ok: false, errors: [{ path: "/", message }], warnings: [] };
+}
