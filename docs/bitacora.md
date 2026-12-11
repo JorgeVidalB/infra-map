@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-12-10 · Fase 3 · Detector de monorepo (tarea 3.3)
+
+- PR #5 (tarea 3.2) fusionado con squash.
+- Decisión: detector de monorepo → [ADR-015](decisiones/015-detector-monorepo.md), con las recomendaciones E1–E5 aprobadas:
+  - E1: `yaml` como dependencia directa;
+  - E3: heurística para repos sin workspace;
+  - E4: aristas `import` internas;
+  - E5: `turbo.json` no se lee.
+- **Cambio de plan (E2):** se aprobó `path.matchesGlob`, pero en los tests se vio que su coste es exponencial con patrones como `*a*a*a*a*a*a*b`: un test quedó colgado más de 5 minutos. Se reemplazó por un comparador propio (`*`, `**`, `!`) con programación dinámica y un presupuesto de pasos. Registrado en el ADR.
+- Implementado en `apps/analyzer/src/core`:
+  - `manifest/yaml.ts` (`parseYaml`): esquema `core`, sin tags propios ni fusión `<<`, claves únicas y como mucho 50 alias. Ante cualquier error o aviso, ignora el archivo.
+  - `workspace/workspace.ts`: lee los patrones de `pnpm-workspace.yaml` o de `workspaces`, con límites (200 patrones, 500 caracteres, 8 `*`, caracteres permitidos) y la heurística `isLikelyApp`.
+  - El detector `package-json` pasa a dos pasadas: contenedores solo para los miembros (o según la heurística) y aristas `import` por nombre entre paquetes, solo con dependencias de ejecución.
+  - `PackageJson` expone los patrones de `workspaces`.
+- Bug encontrado por los tests: un YAML no válido se trataba como vacío y descartaba todos los paquetes. Corregido: sin patrones legibles se usa la heurística.
+- Tests: 151 en el analizador (54 nuevos). Cubren:
+  - YAML hostil: tags de JS, bomba de alias, claves repetidas, varios documentos, anidamiento profundo, `__proto__`;
+  - globs: casos normales, patrones peligrosos, rendimiento y determinismo al agotar el presupuesto;
+  - monorepos pnpm, npm y yarn, repos sin workspace y aristas internas;
+  - regresión con un monorepo hostil: secreto en el YAML, 300 patrones de los que colgaban `matchesGlob` y un miembro enlazado fuera.
+- Prueba sobre el propio repo: 3 contenedores y las aristas `apps/analyzer` → `packages/graph-schema` y `apps/web` → `packages/graph-schema`.
+- **Pendiente:**
+  - 3.4: `docker-compose.yml` (reutiliza `parseYaml`).
+  - Leer commit y ref de `.git/` como texto, sin ejecutar `git`.
+
+---
+
 ## 2026-12-10 · Fase 3 · Detector `package.json` (tarea 3.2)
 
 - PRs #3 (`chore/npmrc`) y #4 (`feat/analyzer-pipeline`, tarea 3.1) abiertos y fusionados con squash, en ese orden. El #4 se actualizó con rebase y volvió a pasar la CI.

@@ -17,7 +17,8 @@
     "@infra-map/graph-schema": "workspace:*",
     "@specfy/stack-analyser": "1.27.6",
     "commander": "^15.1.0",
-    "typebox": "^1.4.7"
+    "typebox": "^1.4.7",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "tsdown": "^0.23.8"

@@ -24,13 +24,19 @@ describe("parsePackageJson", () => {
       ]),
       dev: new Map([["vitest", "^5.1.2"]]),
       hasWorkspaces: true,
+      workspaces: ["apps/*"],
       packageManager: "pnpm@12.26.0",
     });
   });
 
   it("acepta workspaces en forma de objeto (yarn)", () => {
-    expect(parsePackageJson('{"workspaces": {"packages": ["a/*"]}}')?.hasWorkspaces).toBe(true);
-    expect(parsePackageJson('{"workspaces": "a/*"}')?.hasWorkspaces).toBe(false);
+    const yarn = parsePackageJson('{"workspaces": {"packages": ["a/*"], "nohoist": ["x"]}}');
+    expect(yarn?.hasWorkspaces).toBe(true);
+    expect(yarn?.workspaces).toEqual(["a/*"]);
+    expect(parsePackageJson('{"workspaces": {}}')?.workspaces).toEqual([]);
+    const invalid = parsePackageJson('{"workspaces": "a/*"}');
+    expect(invalid?.hasWorkspaces).toBe(false);
+    expect(invalid?.workspaces).toEqual([]);
   });
 
   it("devuelve undefined si no es JSON válido o no es un objeto", () => {
@@ -55,6 +61,7 @@ describe("parsePackageJson", () => {
       runtime: new Map([["vue", "^3"]]),
       dev: new Map(),
       hasWorkspaces: false,
+      workspaces: [],
     });
   });
 
@@ -78,6 +85,7 @@ describe("parsePackageJson", () => {
       runtime: new Map(),
       dev: new Map(),
       hasWorkspaces: false,
+      workspaces: [],
     });
   });
 

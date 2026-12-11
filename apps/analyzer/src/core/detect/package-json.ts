@@ -1,15 +1,17 @@
 /**
- * Detector `package-json` (tarea 3.2, ADR-013, ADR-014).
+ * Detector `package-json` (tareas 3.2 y 3.3, ADR-013, ADR-014, ADR-015).
  *
- * - Un contenedor por cada `package.json` indexado (`app:<carpeta>`), colgado del sistema. La
- *   jerarquía del monorepo y qué paquetes son apps llegan en la tarea 3.3.
- * - D1: si la raíz es un workspace (`workspaces` o `pnpm-workspace.yaml`), sus tecnologías van
- *   al nodo sistema en lugar de crear un contenedor hecho solo de herramientas.
+ * - Un contenedor `app:<carpeta>` por cada paquete que es una app, colgado del sistema:
+ *   - en un monorepo (E1–E2), solo los miembros del workspace;
+ *   - sin workspace (E3), todos salvo los de carpetas de pruebas, ejemplos, docs u ocultas.
+ * - D1: si la raíz es un workspace, sus tecnologías van al nodo sistema.
  * - D2: el tipo se infiere de las tecnologías de ejecución (`inferContainerKind`).
  * - D3: las `devDependencies` aportan tecnologías, pero no deciden el tipo.
  * - D4: solo se copian versiones con forma de rango simple (`safeVersion`).
+ * - E4: arista `import` cuando un paquete depende (en ejecución) de otro del repo.
  */
-import type { Tech } from "@infra-map/graph-schema";
+import type { Edge, Tech } from "@infra-map/graph-schema";
+import { compare } from "../repo/reader.ts";
 import { makeId, ROOT_ID } from "../ids.ts";
 import {
   parsePackageJson,
@@ -17,13 +19,19 @@ import {
   safeVersion,
   type PackageJson,
 } from "../manifest/package-json.ts";
-import type { RepoFile } from "../repo/reader.ts";
 import { isNpmName, type TechCatalog, type TechMatch } from "../tech/catalog.ts";
 import { inferContainerKind } from "../tech/kind.ts";
 import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";
+import { isLikelyApp, resolveWorkspace } from "../workspace/workspace.ts";
 import type { Detector, NodeDraft } from "./types.ts";
 
 export const PACKAGE_JSON_DETECTOR_ID = "package-json";
+
+/** Un `package.json` leído y válido. */
+interface Manifest {
+  dir: string;
+  manifest: PackageJson;
+}
 
 /** Crea el detector. El catálogo es inyectable para tests. */
 export function createPackageJsonDetector(
@@ -36,55 +44,99 @@ export function createPackageJsonDetector(
       const files = repo.filesNamed("package.json");
       if (files.length === 0) return {};
       const catalog = await loadCatalog();
-      const pnpmWorkspace = repo.has("pnpm-workspace.yaml");
 
-      const nodes: NodeDraft[] = [];
+      // Primera pasada: leer todos los manifiestos (en serie: presupuesto determinista).
+      const manifests: Manifest[] = [];
       for (const file of files) {
         signal.throwIfAborted();
         // oxlint-disable-next-line no-await-in-loop -- lectura en serie (presupuesto determinista)
         const read = await repo.readText(file.path);
         if (!read.ok) continue;
         const manifest = parsePackageJson(read.text);
-        if (!manifest) continue;
-        const isWorkspaceRoot = file.dir === "" && (manifest.hasWorkspaces || pnpmWorkspace);
-        nodes.push(toNode(file, manifest, catalog, source, isWorkspaceRoot));
+        if (manifest) manifests.push({ dir: file.dir, manifest });
       }
-      return { nodes };
+
+      // Segunda pasada: qué paquetes son apps, según el workspace o la heurística (E3).
+      const rootManifest = manifests.find((m) => m.dir === "")?.manifest;
+      const workspace = await resolveWorkspace(
+        repo,
+        rootManifest,
+        manifests.map((m) => m.dir),
+      );
+      const members = workspace?.members;
+      const isApp = (dir: string): boolean =>
+        members === undefined ? isLikelyApp(dir) : members.has(dir);
+
+      const nodes: NodeDraft[] = [];
+      const containers: (Manifest & { id: string })[] = [];
+      for (const entry of manifests) {
+        if (entry.dir === "" && workspace !== undefined) {
+          nodes.push(systemNode(entry.manifest, catalog, source));
+        } else if (entry.dir === "" || isApp(entry.dir)) {
+          const node = containerNode(entry, catalog, source);
+          nodes.push(node);
+          containers.push({ ...entry, id: node.id });
+        }
+      }
+      return { nodes, edges: internalEdges(containers) };
     },
   };
 }
 
 export const packageJsonDetector: Detector = createPackageJsonDetector();
 
-function toNode(
-  file: RepoFile,
-  manifest: PackageJson,
+/** D1: en la raíz de un workspace el ensamblador fusiona con el sistema (nombre y tipo propios). */
+function systemNode(manifest: PackageJson, catalog: TechCatalog, source: string): NodeDraft {
+  const runtime = catalog.fromDependencies("npm", manifest.runtime.keys());
+  const dev = catalog.fromDependencies("npm", manifest.dev.keys());
+  return {
+    id: ROOT_ID,
+    kind: "system",
+    name: source,
+    tech: collectTech(manifest, catalog, runtime, dev),
+  };
+}
+
+function containerNode(
+  { dir, manifest }: Manifest,
   catalog: TechCatalog,
   source: string,
-  isWorkspaceRoot: boolean,
 ): NodeDraft {
   const runtime = catalog.fromDependencies("npm", manifest.runtime.keys());
   const dev = catalog.fromDependencies("npm", manifest.dev.keys());
-  const tech = collectTech(manifest, catalog, runtime, dev);
-
-  // D1: en la raíz de un workspace el ensamblador fusiona con el sistema (nombre y tipo propios).
-  if (isWorkspaceRoot) return { id: ROOT_ID, kind: "system", name: source, tech };
-
-  const root = file.dir === "";
-  // El nombre solo se usa si es un nombre npm válido: nunca texto libre del repo.
-  const name =
-    manifest.name !== undefined && isNpmName(manifest.name)
-      ? manifest.name
-      : root
-        ? source
-        : file.dir;
+  const root = dir === "";
   return {
-    id: makeId("app", root ? "." : file.dir),
+    id: makeId("app", root ? "." : dir),
     kind: inferContainerKind(runtime),
-    name,
-    tech,
-    location: { repo: source, path: root ? "./" : `${file.dir}/` },
+    // El nombre solo se usa si es un nombre npm válido: nunca texto libre del repo.
+    name: validName(manifest) ?? (root ? source : dir),
+    tech: collectTech(manifest, catalog, runtime, dev),
+    location: { repo: source, path: root ? "./" : `${dir}/` },
   };
+}
+
+function validName(manifest: PackageJson): string | undefined {
+  return manifest.name !== undefined && isNpmName(manifest.name) ? manifest.name : undefined;
+}
+
+/**
+ * E4: arista `import` de A a B si una dependencia de ejecución de A es el nombre de B. Los
+ * nombres repetidos entre paquetes son ambiguos y no generan aristas.
+ */
+function internalEdges(containers: readonly (Manifest & { id: string })[]): Edge[] {
+  const byName = new Map<string, string | null>();
+  for (const { manifest, id } of containers) {
+    const name = validName(manifest);
+    if (name !== undefined) byName.set(name, byName.has(name) ? null : id);
+  }
+  const edges: Edge[] = [];
+  for (const { manifest, id } of containers) {
+    for (const dependency of [...manifest.runtime.keys()].toSorted(compare)) {
+      const target = byName.get(dependency);
+      if (target && target !== id) edges.push({ from: id, to: target, kind: "import" });
+    }
+  }
+  return edges;
 }
 
 /** Node.js, el gestor de paquetes y las tecnologías del catálogo (las de ejecución ganan). */
