@@ -4,6 +4,8 @@
 export {
   isDockerImageName,
   isNpmName,
+  isPythonName,
+  normalizePythonName,
   MAX_DEPENDENCY_NAMES,
   sanitizeDependencyNames,
   type Ecosystem,

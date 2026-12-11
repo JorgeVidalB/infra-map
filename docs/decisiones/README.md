@@ -26,3 +26,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [014](014-detector-package-json.md)      | Detector `package.json`: raíz de workspace al sistema, tipo por heurística propia, solo versiones simples | Aceptada |
 | [015](015-detector-monorepo.md)          | Detector de monorepo: YAML seguro, comparador de globs propio, aristas internas                           | Aceptada |
 | [016](016-detector-docker-compose.md)    | Detector `docker-compose`; contrato 0.2.0 con aristas `depends`                                           | Aceptada |
+| [017](017-detector-python.md)            | Detector Python: `smol-toml`, requirements estricto, `settings.py` por literales, `module` débil          | Aceptada |

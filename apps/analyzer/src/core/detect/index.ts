@@ -3,6 +3,7 @@
  */
 import { dockerComposeDetector } from "./docker-compose.ts";
 import { packageJsonDetector } from "./package-json.ts";
+import { pythonDetector } from "./python.ts";
 import type { Detector } from "./types.ts";
 
 export {
@@ -15,6 +16,11 @@ export {
   PACKAGE_JSON_DETECTOR_ID,
   packageJsonDetector,
 } from "./package-json.ts";
+export { createPythonDetector, PYTHON_DETECTOR_ID, pythonDetector } from "./python.ts";
 export type { DetectContext, Detector, DetectorResult, NodeDraft } from "./types.ts";
 
-export const DEFAULT_DETECTORS: readonly Detector[] = [dockerComposeDetector, packageJsonDetector];
+export const DEFAULT_DETECTORS: readonly Detector[] = [
+  dockerComposeDetector,
+  packageJsonDetector,
+  pythonDetector,
+];

@@ -141,7 +141,7 @@ Objetivo: `infra-map analyze <ruta> > graph.json` sobre repos reales.
 - [x] 3.2 Detector `package.json` (vía `stack-analyser`): lenguajes, frameworks, librerías. Solo su catálogo, tras el adaptador `TechCatalog` ([ADR-013](decisiones/013-integracion-stack-analyser.md), [ADR-014](decisiones/014-detector-package-json.md)). _(2026-12-10)_
 - [x] 3.3 Detector monorepo (pnpm workspaces / npm / yarn): cada paquete del workspace es un contenedor, con aristas `import` entre paquetes internos; se descartan los `package.json` fuera del workspace ([ADR-015](decisiones/015-detector-monorepo.md)). _(2026-12-10)_
 - [x] 3.4 Detector `docker-compose.yml`: servicios, puertos, BD y relaciones (`sql`, `queue` o `depends`, nuevo en el contrato 0.2.0) ([ADR-016](decisiones/016-detector-docker-compose.md)). _(2026-12-10)_
-- [ ] 3.5 Detector Python (`requirements.txt` / `pyproject.toml`, Django `settings.py`).
+- [x] 3.5 Detector Python (`requirements.txt` / `pyproject.toml`, Django `settings.py`): `smol-toml`, formato estricto, `settings.py` por literales y `module` débil en el ensamblador ([ADR-017](decisiones/017-detector-python.md)). _(2026-12-10)_
 - [ ] 3.6 Soporte de `.infra-map.yaml` (override del usuario).
 - [ ] 3.7 Probar con 3–5 repos distintos (monorepo TS, Django, uno con Terraform/Docker) y guardar las salidas como fixtures de tests.
 - [ ] 3.8 Revisión del hito: ¿el grafo sirve? Anotar conclusiones en la bitácora.

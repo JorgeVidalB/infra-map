@@ -142,12 +142,28 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
         devDependencies: { vitest: `https://${FAKE_SECRET}@registry.example/v.tgz` },
         packageManager: `pnpm@https://${FAKE_SECRET}@example.com/pnpm.tgz`,
       }),
-      "config/settings.py": `SECRET_KEY = "${FAKE_SECRET}"\n`,
+      "config/settings.py": `SECRET_KEY = "${FAKE_SECRET}"\nDATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "PASSWORD": "${FAKE_SECRET}"}}\n`,
+      "requirements.txt": [
+        `--index-url https://user:${FAKE_SECRET}@pypi.example/simple`,
+        `-e git+https://${FAKE_SECRET}@github.com/x/y.git#egg=y`,
+        `privado @ https://${FAKE_SECRET}@example.com/p.whl`,
+        `django==${FAKE_SECRET}`,
+        "",
+      ].join("\n"),
+      "worker/pyproject.toml": [
+        "[project]",
+        `name = "worker-${FAKE_SECRET}"`,
+        `dependencies = ["celery @ https://${FAKE_SECRET}@example.com/c.whl"]`,
+        "[[tool.poetry.source]]",
+        `url = "https://u:${FAKE_SECRET}@pypi.example/simple"`,
+        "",
+      ].join("\n"),
       "docker-compose.yml": `services:\n  db:\n    image: postgres\n    environment:\n      POSTGRES_PASSWORD: ${FAKE_SECRET}\n`,
       "grande.json": Buffer.alloc(3 * 1024 * 1024, 0x20),
     });
     await writeFiles(repo.outside, {
       id_rsa: "CONTENIDO-DE-FUERA",
+      "requirements.txt": "contenido-de-fuera\n",
       "package.json": JSON.stringify({ name: "contenido-de-fuera", dependencies: { react: "1" } }),
     });
     await symlink(path.join(repo.outside, "id_rsa"), path.join(repo.root, "id_rsa"));
@@ -155,6 +171,12 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     await symlink(
       path.join(repo.outside, "package.json"),
       path.join(repo.root, "apps/web/package.json"),
+    );
+
+    await writeFiles(repo.root, { "apps/api/README.md": "api" });
+    await symlink(
+      path.join(repo.outside, "requirements.txt"),
+      path.join(repo.root, "apps/api/requirements.txt"),
     );
 
     const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS });
@@ -168,6 +190,14 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     expect(result.graph.nodes.some((n) => n.id === "app:apps/web")).toBe(false);
     // El docker-compose.yml produjo su servicio, sin copiar POSTGRES_PASSWORD.
     expect(result.graph.nodes.find((n) => n.id === "svc:db")?.kind).toBe("database");
+    // El detector python corrió: Django y PostgreSQL (de settings.py) en la raíz, el worker sin
+    // nombre (no es válido) y sin el requirements.txt enlazado hacia fuera.
+    const names = (id: string) =>
+      result.graph.nodes.find((n) => n.id === id)?.tech?.map((t) => t.name);
+    expect(names("app:.")).toEqual(expect.arrayContaining(["Django", "Postgres", "Python"]));
+    expect(result.graph.nodes.find((n) => n.id === "app:worker")?.name).toBe("worker");
+    expect(names("app:worker")).toEqual(["Celery", "Poetry", "Python"]);
+    expect(result.graph.nodes.some((n) => n.id === "app:apps/api")).toBe(false);
   });
 
   it("monorepo hostil: YAML con secreto, patrones que cuelgan globs y miembro enlazado fuera", async () => {
