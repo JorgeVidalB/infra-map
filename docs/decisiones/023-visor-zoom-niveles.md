@@ -63,3 +63,5 @@ Se eligen las opciones en negrita (aprobadas el 2026-12-11). Sin dependencias nu
 - `set-state-in-effect` (oxlint) obligó a derivar durante el render el cambio de vista sin animación. Al abrir la página, el estado inicial ya es "cargando" si la URL pide un ejemplo. Queda una excepción comentada: el efecto inicial llama a `load`, que solo cambia el estado tras el `await`.
 - **Pendiente para el contrato:** un nodo con id `root` choca con la vista raíz (ya pasaba en la 4.2). Conviene reservarlo en la validación, como cambio menor.
 - La 4.4 (panel de detalle) usará el clic en nodos sin hijos para seleccionar, y podría llevar el nodo seleccionado a la URL; se decidirá en su diseño.
+
+> **Nota (2026-12-11, contrato 0.3.0):** el pendiente de las consecuencias quedó resuelto: el contrato reserva el id `root` ([ADR-011](011-diseno-contrato-graph.md), nota) y la web toma `ROOT_VIEW` de `ROOT_VIEW_ID`. El breadcrumb sigue identificando la raíz por su posición, que no depende del id.
