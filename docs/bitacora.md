@@ -11,7 +11,8 @@
 - Decisión: fixtures de repos reales → [ADR-018](decisiones/018-fixtures-repos-reales.md). Cada repo se guarda en un JSON con los archivos que leen los detectores, reducidos, más un snapshot del grafo. No se guardan como archivos sueltos, para que GitHub y Dependabot no los traten como dependencias de este repo.
 - 5 repos con commit fijado y SHA-256: create-t3-turbo (MIT), example-voting-app (Apache-2.0), full-stack-fastapi-template (MIT), bakerydemo (BSD-3) y saleor (BSD-3). Se descargaron como tarball, sin `git`.
 - Script `real-repos`: descarga, extrae, reduce y **comprueba que el grafo reducido es idéntico al del repo completo**. Lo es en los 5. gitleaks no encuentra nada en las fixtures.
-- Tests: 228 en el analizador (6 nuevos: uno por repo y la comprobación de la lista).
+- Tests: 229 en el analizador (7 nuevos: uno por repo, la comprobación de la lista y la validación de `sources.json`).
+- CodeQL marcó dos alertas medias en el script en el PR #9: URL de descarga armada con datos de `sources.json` sin validar (un `name` con `../` habría hecho que el script borrara fuera de `.tools/real/`) y tarball escrito a disco. Corregido: `sources.json` validado con `parseSources` y extracción por la entrada estándar. Nota en [ADR-018](decisiones/018-fixtures-repos-reales.md).
 - **Resultados** (material para la 3.8):
 
   | Repo                        | Nodos | Aristas | Lectura                                                                            |
