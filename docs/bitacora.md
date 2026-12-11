@@ -5,6 +5,44 @@
 
 ---
 
+## 2026-12-10 · Fase 3 · Detector Python (tarea 3.5)
+
+- PR #7 (tarea 3.4) fusionado con squash; esta rama se rebasó sobre `main`.
+- Decisión: detector Python → [ADR-017](decisiones/017-detector-python.md), con las recomendaciones G1–G7 aprobadas:
+  - G1: `smol-toml` 1.9.1 exacta, con tope de 256 KiB;
+  - G2: `requirements*.txt` y `requirements/*.txt` con formato estricto;
+  - G3: `pyproject.toml` (PEP 621, PEP 735, Poetry y uv);
+  - G4: `settings.py` por literales de una lista cerrada;
+  - G5: índice PEP 503 y tabla propia (Flask, FastAPI, drivers);
+  - G6: `app:<carpeta>` con prioridad 8, y `module` débil en el ensamblador;
+  - G7: `isLikelyApp`.
+- Hallazgo en el catálogo: solo tiene 132 reglas Python, que distinguen mayúsculas y no incluyen Flask, FastAPI, psycopg ni redis-py.
+- **Cambio de plan (G3):** la regresión de seguridad mostró que un token con forma de GitHub (`ghp_…`) es un nombre PEP 508 válido, así que el `name` del `pyproject` lo copiaba al grafo. Ahora el nombre también tiene que estar en minúsculas, como en npm; si no, se usa la carpeta. Registrado en el ADR.
+- Otros ajustes durante la implementación:
+  - la versión de un driver (`psycopg2==2.9.9`) ya no se copia como versión de PostgreSQL;
+  - `module` solo es débil en los detectores automáticos, para que el override de la 3.6 pueda ponerlo.
+- Implementado en `apps/analyzer/src/core`:
+  - `manifest/toml.ts` (`parseToml`), `manifest/python.ts` (requirements, pyproject, versiones PEP 440) y `manifest/django.ts`;
+  - `tech/`: ecosistema `python`, `isPythonName`, `normalizePythonName`, `python-extra.ts` y Django, Flask y FastAPI en `BACKEND_KEYS`;
+  - `detect/python.ts` (prioridad 8), ya en `DEFAULT_DETECTORS`;
+  - `assemble.ts`: `module` débil (nota fechada en [ADR-012](decisiones/012-pipeline-analizador.md)).
+- Tests: 222 en el analizador (37 nuevos). Cubren:
+  - TOML hostil: `__proto__`, anidamiento y las entradas de los avisos de `smol-toml`, con tiempo acotado;
+  - requirements con índices, `-e`, URLs, hashes y credenciales;
+  - Poetry con `source`, `git` y `path`;
+  - `settings.py` con `SECRET_KEY` y la contraseña de `DATABASES`;
+  - fusión con compose y `package.json`;
+  - que la tabla propia no duplique el catálogo;
+  - manifiestos enlazados hacia fuera, y la regresión de `analyze.test.ts` ampliada.
+- Prueba manual (Django + Tailwind + worker Celery + compose): la raíz sale `backend` con Django, Postgres y Redis; el worker ya tiene Python, Celery, Redis, AWS y uv; el `pyproject` que solo configura ruff no crea nodo; no se filtran credenciales.
+- **Pendiente:**
+  - abrir y fusionar el PR de la 3.5;
+  - 3.6: `.infra-map.yaml`;
+  - en la 3.8, revisar los tokens en minúsculas con forma de nombre válido (npm y PyPI) y la versión de los drivers npm;
+  - leer commit y ref de `.git/` como texto, sin ejecutar `git`.
+
+---
+
 ## 2026-12-10 · Fase 3 · Detector `docker-compose` (tarea 3.4)
 
 - PR #6 (tarea 3.3) fusionado con squash.

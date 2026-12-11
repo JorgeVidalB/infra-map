@@ -71,3 +71,5 @@ La tarea 3.1 define cómo se conectan los detectores ([ADR-003](003-analizador.m
 - Queda un riesgo residual: si se cambia una carpeta intermedia por un symlink entre la comprobación y la apertura del archivo, la lectura podría escapar. Solo es posible si alguien modifica el repo mientras se analiza, y en la fase 7 lo cubre el aislamiento del contenedor.
 - El contrato exporta `ID_PATTERN` e `ID_MAX_LENGTH` para que el productor valide ids sin duplicar la expresión.
 - `analyze` aún no tiene detectores (`DEFAULT_DETECTORS` vacío): el grafo solo lleva el nodo sistema hasta la 3.2. El test de regresión de secretos y symlinks ya corre sobre esa lista y crece con ella.
+
+> **Nota (2026-12-10, tarea 3.5):** al fusionar nodos, el tipo `module` que viene de un detector automático (prioridad ≤ 99) ya no pisa un tipo más concreto: se trata como un campo vacío. El override del usuario sí puede poner `module`. Motivo y alternativas en [ADR-017](017-detector-python.md) (G6).
