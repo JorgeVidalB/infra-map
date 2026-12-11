@@ -44,6 +44,14 @@ describe("createLocalService", () => {
     expect(again).not.toBe(first);
   });
 
+  it("da la ficha de un nodo solo con un grafo cargado (tarea 4.4)", async () => {
+    const service = createLocalService();
+    expect(await service.node("redis")).toBeUndefined();
+    await service.load({ type: "example", id: "nova-store" });
+    expect((await service.node("redis"))?.name).toBe("Redis");
+    expect(await service.node("no-existe")).toBeUndefined();
+  });
+
   it("solo abre ejemplos de la lista", async () => {
     const result = await createLocalService().load({ type: "example", id: "../../etc/passwd" });
     expect(!result.ok && result.errors[0]?.message).toBe("ejemplo desconocido");
@@ -75,6 +83,7 @@ describe("handleRequest", () => {
     const broken: GraphService = {
       load: () => Promise.reject(new Error("SECRETO del archivo")),
       view: () => Promise.reject(new Error("SECRETO")),
+      node: () => Promise.reject(new Error("SECRETO")),
       dispose: () => {},
     };
     const response = await handleRequest(broken, {
@@ -96,6 +105,11 @@ describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
 
   it("acepta las peticiones conocidas y copia solo sus campos", () => {
     const file = asFile("{}");
+    expect(parseRequest({ id: 4, type: "node", nodeId: "redis", extra: 1 })).toEqual({
+      id: 4,
+      type: "node",
+      nodeId: "redis",
+    });
     expect(parseRequest({ id: 1, type: "view", viewId: "root", extra: "x" })).toEqual({
       id: 1,
       type: "view",
@@ -126,6 +140,9 @@ describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
       { id: 1, type: "view", viewId: "../etc" },
       { id: 1, type: "view", viewId: "" },
       { id: 1, type: "view", viewId: "a".repeat(201) },
+      { id: 1, type: "node", nodeId: "root" },
+      { id: 1, type: "node", nodeId: "<b>" },
+      { id: 1, type: "node" },
       { id: 1, type: "borrar" },
       { id: 1, type: "load" },
       { id: 1, type: "load", source: { type: "file", file: "ruta/a/archivo" } },

@@ -4,7 +4,7 @@
  * la barra lateral (4.5).
  */
 import type { Graph } from "@infra-map/graph-schema";
-import { NODE_KINDS, type NodeKind } from "@infra-map/graph-schema/constants";
+import { NODE_KINDS, type Lens, type NodeKind } from "@infra-map/graph-schema/constants";
 
 /** Nombres visibles de los tipos de nodo. El contrato guarda claves en inglés (ADR-011). */
 export const KIND_LABELS: Readonly<Record<NodeKind, string>> = {
@@ -19,6 +19,14 @@ export const KIND_LABELS: Readonly<Record<NodeKind, string>> = {
   file: "Archivo",
   endpoint: "Endpoint",
   table: "Tabla",
+};
+
+/** Nombres visibles de las lentes (tarea 4.4: los hallazgos se agrupan por lente). */
+export const LENS_LABELS: Readonly<Record<Lens, string>> = {
+  security: "Seguridad",
+  communication: "Comunicación",
+  data: "Datos",
+  deployment: "Despliegue",
 };
 
 export interface KindCount {

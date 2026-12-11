@@ -5,12 +5,15 @@
  * - Tarea 4.3 (ADR-023): zoom por niveles. Se entra en cualquier nodo con hijos (N1); breadcrumb
  *   (N2); Esc sube un nivel (N3); la vista va en la URL con la History API (N4). El estado vive
  *   aquí, en `useState` (N8).
+ * - Tarea 4.4 (ADR-024): panel de detalle del nodo seleccionado o, si no hay, del de la vista
+ *   (D1); un clic en un nodo sin hijos lo selecciona (D2); el nodo va en la URL (D5).
  */
 import type { ValidationIssue } from "@infra-map/graph-schema";
 import { SCHEMA_VERSION } from "@infra-map/graph-schema/constants";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { GraphLoader } from "./components/GraphLoader.tsx";
 import { ValidationErrors } from "./components/ValidationErrors.tsx";
+import { DetailPanel } from "./components/DetailPanel.tsx";
 import { ViewHeader } from "./components/ViewHeader.tsx";
 import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
@@ -26,6 +29,8 @@ type ViewState =
   | { status: "invalid"; source: string; errors: ValidationIssue[] }
   | {
       status: "ready";
+      /** Clave del grafo abierto (una por carga). */
+      graph: string;
       info: GraphInfo;
       warnings: ValidationIssue[];
       view?: LaidOutView | undefined;
@@ -33,7 +38,47 @@ type ViewState =
       pending: boolean;
       /** La última vista pedida no se pudo calcular. */
       failed: boolean;
+      /** Nodo seleccionado para el panel de detalle; siempre uno de la vista. */
+      selected?: string | undefined;
     };
+
+/**
+ * Nodo del panel sin selección (D1): el de la vista o, en la raíz, el sistema si solo hay uno.
+ */
+function contextNode(view: LaidOutView): string | undefined {
+  if (view.id !== ROOT_VIEW) return view.id;
+  const systems = view.nodes.filter((node) => !node.ref && node.kind === "system");
+  return systems.length === 1 ? systems[0]?.id : undefined;
+}
+
+/**
+ * Selección al llegar a una vista. Si viene de la URL o del historial (`restore`), el nodo pedido
+ * si está en la vista. Si no, al subir, el nodo del que se venía (como el mock); al entrar, ninguno.
+ */
+function selectionFor(
+  previous: LaidOutView | undefined,
+  next: LaidOutView,
+  restore: { node: string | undefined } | undefined,
+): string | undefined {
+  const inView = (id: string | undefined) =>
+    id !== undefined && next.nodes.some((node) => node.id === id) ? id : undefined;
+  if (restore) return inView(restore.node);
+  if (!previous || previous.trail.length <= next.trail.length) return undefined;
+  const ids = previous.trail.map((crumb) => crumb.id);
+  const isAncestor = next.trail.every((crumb, i) => ids[i] === crumb.id);
+  return isAncestor ? inView(ids[next.trail.length]) : undefined;
+}
+
+/** Qué muestra el panel: la selección o el nodo de la vista (D1), y si se puede entrar en él. */
+function panelTarget(view: LaidOutView, selected: string | undefined) {
+  const nodeId = selected ?? contextNode(view);
+  const placed = view.nodes.find((node) => node.id === nodeId);
+  return {
+    nodeId,
+    isContext: selected === undefined,
+    canEnter: placed !== undefined && !placed.ref && canEnter(placed),
+  };
+}
 
 /** Cómo queda el historial al mostrar una vista: entrada nueva, la misma o sin tocar ("atrás"). */
 type HistoryMode = "push" | "replace" | "none";
@@ -95,23 +140,31 @@ export function App({ createService = createWorkerService }: AppProps) {
   const graphKey = useRef<string | undefined>(undefined);
   const graphCount = useRef(0);
   const exampleId = useRef<string | undefined>(undefined);
+  /** Última vista mostrada: de ella sale la selección al subir. */
+  const shownView = useRef<LaidOutView | undefined>(undefined);
 
   useEffect(() => () => service.current?.dispose(), []);
 
-  const writeHistory = (mode: HistoryMode, viewId: string) => {
+  const writeHistory = (mode: HistoryMode, viewId: string, node: string | undefined) => {
     const graph = graphKey.current;
     if (mode === "none" || graph === undefined) return;
-    const url = `${location.pathname}${searchFor(exampleId.current, viewId)}`;
-    const entry = historyState({ graph, view: viewId });
+    const url = `${location.pathname}${searchFor(exampleId.current, viewId, node)}`;
+    const entry = historyState({ graph, view: viewId, node });
     if (mode === "push") history.pushState(entry, "", url);
     else history.replaceState(entry, "", url);
   };
 
   /**
    * Pide una vista al worker y la muestra. Con `fallback`, si no existe (id de una URL o del
-   * historial), se muestra `root` y la URL se corrige.
+   * historial), se muestra `root` y la URL se corrige. Con `restore`, el nodo seleccionado viene de
+   * la URL o del historial.
    */
-  const openView = async (viewId: string, mode: HistoryMode, fallback: boolean) => {
+  const openView = async (
+    viewId: string,
+    mode: HistoryMode,
+    fallback: boolean,
+    restore?: { node: string | undefined },
+  ) => {
     const current = service.current;
     if (!current) return;
     const id = ++viewRequest.current;
@@ -119,13 +172,33 @@ export function App({ createService = createWorkerService }: AppProps) {
     const view = await current.view(viewId);
     if (id !== viewRequest.current || current !== service.current) return;
     if (!view && fallback && viewId !== ROOT_VIEW) {
-      await openView(ROOT_VIEW, mode === "push" ? "push" : "replace", false);
+      await openView(ROOT_VIEW, mode === "push" ? "push" : "replace", false, restore);
       return;
     }
+    if (!view) {
+      setState((s) => (s.status === "ready" ? { ...s, pending: false, failed: true } : s));
+      return;
+    }
+    const selected = selectionFor(shownView.current, view, restore);
+    shownView.current = view;
     setState((s) =>
-      s.status === "ready" ? { ...s, pending: false, failed: !view, view: view ?? s.view } : s,
+      s.status === "ready" ? { ...s, pending: false, failed: false, view, selected } : s,
     );
-    if (view) writeHistory(mode, view.id);
+    // Si el nodo pedido no estaba en la vista, la URL se corrige también desde "atrás".
+    const corrected = mode === "none" && restore !== undefined && restore.node !== selected;
+    writeHistory(corrected ? "replace" : mode, view.id, selected);
+  };
+
+  /** Ficha de un nodo para el panel: la calcula el worker (D3). */
+  const loadDetail = async (nodeId: string) => service.current?.node(nodeId);
+
+  /** Selecciona un nodo (o quita la selección) sin añadir entradas al historial (D2, D5). */
+  const select = (nodeId: string | undefined) => {
+    if (state.status !== "ready" || !state.view) return;
+    const selected = nodeId === state.selected ? undefined : nodeId;
+    if (selected === state.selected) return;
+    setState({ ...state, selected });
+    writeHistory("replace", state.view.id, selected);
   };
 
   /** Navegación del usuario (clic, migas, "Subir", Esc): entrada nueva en el historial. */
@@ -141,7 +214,7 @@ export function App({ createService = createWorkerService }: AppProps) {
   const load = async (
     source: string,
     input: LoadSource,
-    target: { example?: string; view?: string; mode: "push" | "replace" },
+    target: { example?: string; view?: string; node?: string; mode: "push" | "replace" },
   ) => {
     const id = ++loadRequest.current;
     viewRequest.current++;
@@ -151,6 +224,7 @@ export function App({ createService = createWorkerService }: AppProps) {
     service.current = next;
     graphKey.current = undefined;
     exampleId.current = undefined;
+    shownView.current = undefined;
     const result = await next.load(input);
     if (id !== loadRequest.current) return;
     if (!result.ok) {
@@ -163,19 +237,29 @@ export function App({ createService = createWorkerService }: AppProps) {
     exampleId.current = target.example;
     setState({
       status: "ready",
+      graph: graphKey.current,
       info: result.info,
       warnings: result.warnings,
       pending: true,
       failed: false,
     });
-    await openView(target.view ?? ROOT_VIEW, target.mode, true);
+    await openView(target.view ?? ROOT_VIEW, target.mode, true, { node: target.node });
   };
 
-  const loadExample = (example: GraphExample, view: string, mode: "push" | "replace") =>
+  const loadExample = (
+    example: GraphExample,
+    target: { view: string; node?: string | undefined },
+    mode: "push" | "replace",
+  ) =>
     void load(
       exampleSource(example),
       { type: "example", id: example.id },
-      { example: example.id, view, mode },
+      {
+        example: example.id,
+        view: target.view,
+        ...(target.node === undefined ? {} : { node: target.node }),
+        mode,
+      },
     );
 
   const onFile = (file: File) => {
@@ -185,7 +269,7 @@ export function App({ createService = createWorkerService }: AppProps) {
   };
   const onExample = (example: GraphExample) => {
     setState({ status: "loading", source: exampleSource(example) });
-    loadExample(example, ROOT_VIEW, "push");
+    loadExample(example, { view: ROOT_VIEW }, "push");
   };
 
   /** Vuelve a la pantalla de carga. */
@@ -196,6 +280,7 @@ export function App({ createService = createWorkerService }: AppProps) {
     service.current = undefined;
     graphKey.current = undefined;
     exampleId.current = undefined;
+    shownView.current = undefined;
     setState({ status: "idle" });
   };
   const reset = () => {
@@ -209,7 +294,7 @@ export function App({ createService = createWorkerService }: AppProps) {
     const example = urlExample();
     if (example) {
       setState({ status: "loading", source: exampleSource(example) });
-      loadExample(example, readUrl(location.search).view, "replace");
+      loadExample(example, readUrl(location.search), "replace");
       return;
     }
     clear();
@@ -220,7 +305,7 @@ export function App({ createService = createWorkerService }: AppProps) {
   // abrir, la URL limpia.
   const onStart = useEffectEvent(() => {
     const example = urlExample();
-    if (example) loadExample(example, readUrl(location.search).view, "replace");
+    if (example) loadExample(example, readUrl(location.search), "replace");
     else if (location.search !== "") cleanUrl("replace");
   });
   // oxlint-disable-next-line react/set-state-in-effect -- `load` solo cambia el estado tras el await
@@ -233,12 +318,12 @@ export function App({ createService = createWorkerService }: AppProps) {
     const open = service.current !== undefined && graphKey.current !== undefined;
     // Una entrada del grafo abierto (también de un archivo, que no va en la URL).
     if (open && entry !== undefined && entry.graph === graphKey.current) {
-      void openView(entry.view, "none", true);
+      void openView(entry.view, "none", true, { node: entry.node });
       return;
     }
     // El mismo ejemplo de otra carga de la página: no hace falta volver a cargarlo.
     if (open && target.example !== undefined && target.example === exampleId.current) {
-      void openView(target.view, "replace", true);
+      void openView(target.view, "replace", true, { node: target.node });
       return;
     }
     openFromUrl();
@@ -279,7 +364,7 @@ export function App({ createService = createWorkerService }: AppProps) {
         <p className="font-mono text-xs text-muted">contrato {SCHEMA_VERSION}</p>
       </header>
       {state.status === "ready" ? (
-        <main className="flex min-h-0 flex-1 flex-col gap-3 px-5 pb-4">
+        <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-4 lg:overflow-hidden">
           <ViewHeader
             info={state.info}
             warnings={state.warnings}
@@ -289,8 +374,27 @@ export function App({ createService = createWorkerService }: AppProps) {
             onNavigate={navigate}
             onClose={reset}
           />
-          <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border border-line">
-            {state.view && <GraphCanvas view={state.view} canEnter={canEnter} onEnter={navigate} />}
+          {/* En pantallas estrechas, el panel va debajo del lienzo y la página se desplaza (D7). */}
+          <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row">
+            <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border border-line">
+              {state.view && (
+                <GraphCanvas
+                  view={state.view}
+                  canEnter={canEnter}
+                  onEnter={navigate}
+                  selectedId={state.selected}
+                  onSelect={select}
+                />
+              )}
+            </div>
+            {state.view && (
+              <DetailPanel
+                key={state.graph}
+                {...panelTarget(state.view, state.selected)}
+                loadDetail={loadDetail}
+                onEnter={navigate}
+              />
+            )}
           </div>
           <Legend />
         </main>
