@@ -1,11 +1,18 @@
 /**
- * Constantes del contrato `graph.json` sin TypeBox (ADR-022): versión, enumeraciones y niveles.
+ * Constantes del contrato `graph.json` sin TypeBox (ADR-022): versión, ids, enumeraciones y niveles.
  * Se exportan también como `@infra-map/graph-schema/constants` para que el hilo principal de la web
  * las use sin cargar TypeBox; la validación corre en el Web Worker.
  */
 
 /** Versión semver del esquema. Cambios incompatibles suben la versión mayor. */
 export const SCHEMA_VERSION = "0.2.0";
+
+/**
+ * Caracteres válidos de un id (lo usan también los productores para validar antes de emitir, y la
+ * web para validar el id de vista que llega en la URL, ADR-023).
+ */
+export const ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._:/@-]*$";
+export const ID_MAX_LENGTH = 200;
 
 // ---------------------------------------------------------------------------
 // Enumeraciones
