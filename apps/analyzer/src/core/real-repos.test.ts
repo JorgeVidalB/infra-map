@@ -6,7 +6,7 @@
 import { validateGraph } from "@infra-map/graph-schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeRepo, type TempRepo } from "../test/fixtures.ts";
-import { fixtureKind, readBundle, readSources } from "../test/real-repos.ts";
+import { fixtureKind, parseSources, readBundle, SOURCES } from "../test/real-repos.ts";
 import { analyze } from "./analyze.ts";
 
 let repo: TempRepo | undefined;
@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 const now = () => new Date("2026-12-10T12:00:00Z");
-const sources = await readSources();
+const sources = SOURCES;
 
 describe("repos reales (tarea 3.7)", () => {
   it("hay entre 3 y 5 repos, con commit fijado y licencia", () => {
@@ -27,6 +27,31 @@ describe("repos reales (tarea 3.7)", () => {
       expect(source.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(source.license).not.toBe("");
     }
+  });
+
+  it("sources.json rechaza valores que escaparían de la URL o de .tools/real/", () => {
+    const good = sources[0];
+    expect(good).toBeDefined();
+    const bad: Record<string, string>[] = [
+      { name: "../fuera" },
+      { name: "a/b" },
+      { name: "" },
+      { repo: "org/.." },
+      { repo: "org/repo/../../x" },
+      { repo: "org/repo?x=1" },
+      { repo: "user@evil.example/repo" },
+      { commit: "main" },
+      { commit: "../../x" },
+      { sha256: "abc" },
+      { license: "MIT; rm -rf" },
+    ];
+    for (const change of bad) {
+      expect(() => parseSources([{ ...good, ...change }])).toThrow(TypeError);
+    }
+    expect(() => parseSources([good, good])).toThrow(TypeError);
+    expect(() => parseSources([{ ...good, why: 1 }])).toThrow(TypeError);
+    expect(() => parseSources({})).toThrow(TypeError);
+    expect(parseSources([good])).toEqual([good]);
   });
 
   for (const source of sources) {

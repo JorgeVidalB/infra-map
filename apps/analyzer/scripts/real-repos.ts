@@ -4,9 +4,10 @@
  *   pnpm --filter @infra-map/analyzer real-repos [nombre…]
  *
  * Para cada repo de `src/test/real-repos/sources.json`:
- * 1. Descarga el tarball del commit fijado a `.tools/real/<nombre>/` (sin `git`: ADR-012) y
- *    comprueba su SHA-256. Si ya está descargado y coincide, lo reutiliza.
- * 2. Lo extrae con `tar` en una carpeta propia. Nunca se ejecuta nada del repo (ADR-009).
+ * 1. Descarga a memoria el tarball del commit fijado (sin `git`: ADR-012) y comprueba su
+ *    SHA-256. Los campos de `sources.json` ya vienen validados (`parseSources`).
+ * 2. Lo extrae con `tar` (por la entrada estándar: el tarball no se guarda) en
+ *    `.tools/real/<nombre>/src`. Nunca se ejecuta nada del repo (ADR-009).
  * 3. Lee los archivos con `RepoReader` (límites, sin symlinks) y guarda los que leen los
  *    detectores en `<nombre>.files.json`, reducidos (`fixtureKind`). Añade `.keep` en las
  *    carpetas de hasta 2 niveles, para que existan los contextos de `build` de compose.
@@ -15,11 +16,10 @@
  * Los snapshots (`<nombre>.graph.json`) los escribe el test: `vitest run -u`.
  * Al terminar, `.tools/real/` se puede borrar.
  */
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 import { analyze } from "../src/core/analyze.ts";
 import { Diagnostics } from "../src/core/diagnostics.ts";
 import { resolveLimits } from "../src/core/limits.ts";
@@ -27,14 +27,13 @@ import { compare, RepoReader } from "../src/core/repo/reader.ts";
 import { writeFiles } from "../src/test/fixtures.ts";
 import {
   fixtureKind,
-  readSources,
   REAL_REPOS_DIR,
   reduceSettings,
+  SOURCES,
   type RealRepoBundle,
   type RealRepoSource,
 } from "../src/test/real-repos.ts";
 
-const run = promisify(execFile);
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const WORK = path.join(ROOT, ".tools", "real");
 const now = () => new Date("2026-12-10T12:00:00Z");
@@ -42,7 +41,7 @@ const LICENSE_NAMES = ["LICENSE", "LICENSE.md", "LICENSE.txt", "LICENSE.rst", "C
 
 async function main(): Promise<void> {
   const only = new Set(process.argv.slice(2));
-  const sources = (await readSources()).filter((s) => only.size === 0 || only.has(s.name));
+  const sources = SOURCES.filter((s) => only.size === 0 || only.has(s.name));
   for (const source of sources) {
     // oxlint-disable-next-line no-await-in-loop -- un repo detrás de otro (descargas y disco)
     await buildFixture(source);
@@ -51,13 +50,11 @@ async function main(): Promise<void> {
 
 async function buildFixture(source: RealRepoSource): Promise<void> {
   const work = path.join(WORK, source.name);
-  const tarball = path.join(work, "src.tar.gz");
   const src = path.join(work, "src");
-  await mkdir(work, { recursive: true });
-  await download(source, tarball);
+  const tarball = await download(source);
   await rm(src, { recursive: true, force: true });
-  await mkdir(src);
-  await run("tar", ["-xzf", tarball, "-C", src, "--strip-components=1"]);
+  await mkdir(src, { recursive: true });
+  await extract(tarball, src);
 
   const reader = await RepoReader.open(src, {
     limits: resolveLimits(),
@@ -108,15 +105,30 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
   console.log(`${source.name}: ${count} archivos, ${full.graph.nodes.length} nodos, idéntico`);
 }
 
-async function download(source: RealRepoSource, file: string): Promise<void> {
-  const cached = await readFile(file).catch(() => undefined);
-  if (cached && sha256(cached) === source.sha256) return;
-  const url = `https://codeload.github.com/${source.repo}/tar.gz/${source.commit}`;
-  const response = await fetch(url);
+/** Tarball del commit fijado, en memoria y solo si su SHA-256 coincide con el de `sources.json`. */
+async function download(source: RealRepoSource): Promise<Buffer> {
+  const url = new URL(`https://codeload.github.com/${source.repo}/tar.gz/${source.commit}`);
+  if (url.origin !== "https://codeload.github.com")
+    throw new Error(`${source.name}: URL no válida`);
+  const response = await fetch(url, { redirect: "error" });
   if (!response.ok) throw new Error(`${source.name}: descarga fallida (${response.status})`);
   const data = Buffer.from(await response.arrayBuffer());
   if (sha256(data) !== source.sha256) throw new Error(`${source.name}: el SHA-256 no coincide`);
-  await writeFile(file, data);
+  return data;
+}
+
+/** `tar -xz` leyendo de la entrada estándar. bsdtar y GNU tar rechazan rutas absolutas y `..`. */
+function extract(tarball: Buffer, dir: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tar = spawn("tar", ["-xzf", "-", "-C", dir, "--strip-components=1"], {
+      stdio: ["pipe", "ignore", "inherit"],
+    });
+    tar.on("error", reject);
+    tar.on("close", (code) =>
+      code === 0 ? resolve() : reject(new Error(`tar terminó con código ${code}`)),
+    );
+    tar.stdin.end(tarball);
+  });
 }
 
 function sha256(data: Buffer): string {

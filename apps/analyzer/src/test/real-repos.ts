@@ -12,6 +12,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { detectDjangoSettings } from "../core/manifest/django.ts";
+import sourcesJson from "./real-repos/sources.json" with { type: "json" };
 
 export const REAL_REPOS_DIR = path.join(import.meta.dirname, "real-repos");
 
@@ -38,10 +39,58 @@ export interface RealRepoBundle {
   files: Record<string, string>;
 }
 
-export async function readSources(): Promise<RealRepoSource[]> {
-  const text = await readFile(path.join(REAL_REPOS_DIR, "sources.json"), "utf8");
-  return JSON.parse(text) as RealRepoSource[];
+/** Nombre corto: se usa en rutas (`.tools/real/<nombre>`), así que nada de `/`, `.` ni `..`. */
+const SOURCE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
+/** `propietario/repo` de GitHub. Se usa en la URL de descarga. */
+const GITHUB_REPO = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
+const COMMIT = /^[0-9a-f]{40}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+/** Identificador SPDX simple (`MIT`, `Apache-2.0`, `BSD-3-Clause`). */
+const SPDX = /^[A-Za-z0-9.+-]{1,50}$/;
+
+/**
+ * Valida `sources.json` campo por campo. Sus valores acaban en una URL de descarga y en rutas
+ * que el script borra con `rm -r`: un nombre como `../x` o un repo con `..` no deben llegar ahí.
+ * Lanza si alguna entrada no cumple el formato.
+ */
+export function parseSources(value: unknown): RealRepoSource[] {
+  if (!Array.isArray(value)) throw new TypeError("sources.json debe ser una lista");
+  const names = new Set<string>();
+  return value.map((entry: unknown, i): RealRepoSource => {
+    const field = (key: string): string => {
+      const v =
+        entry !== null && typeof entry === "object" && Object.hasOwn(entry, key)
+          ? (entry as Record<string, unknown>)[key]
+          : undefined;
+      if (typeof v !== "string") throw new TypeError(`sources.json[${i}].${key} no es un texto`);
+      return v;
+    };
+    const source = {
+      name: field("name"),
+      repo: field("repo"),
+      commit: field("commit"),
+      sha256: field("sha256"),
+      license: field("license"),
+      why: field("why"),
+    };
+    const repoName = source.repo.split("/")[1];
+    const valid =
+      SOURCE_NAME.test(source.name) &&
+      GITHUB_REPO.test(source.repo) &&
+      repoName !== "." &&
+      repoName !== ".." &&
+      COMMIT.test(source.commit) &&
+      SHA256.test(source.sha256) &&
+      SPDX.test(source.license) &&
+      !names.has(source.name);
+    if (!valid) throw new TypeError(`sources.json[${i}] no cumple el formato`);
+    names.add(source.name);
+    return source;
+  });
 }
+
+/** Los repos de `sources.json`, ya validados. */
+export const SOURCES: readonly RealRepoSource[] = parseSources(sourcesJson);
 
 export async function readBundle(name: string): Promise<RealRepoBundle> {
   const text = await readFile(path.join(REAL_REPOS_DIR, `${name}.files.json`), "utf8");
