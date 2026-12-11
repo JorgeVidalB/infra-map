@@ -11,9 +11,17 @@ export {
   createPackageJsonDetector,
   DEFAULT_DETECTORS,
   dockerComposeDetector,
+  infraMapYamlDetector,
   packageJsonDetector,
 } from "./detect/index.ts";
-export type { DetectContext, Detector, DetectorResult, NodeDraft } from "./detect/types.ts";
+export type {
+  DetectContext,
+  Detector,
+  DetectorResult,
+  DetectorWarning,
+  NodeDraft,
+  NodePatch,
+} from "./detect/types.ts";
 export type { AnalysisWarning, WarningCode } from "./diagnostics.ts";
 export { makeId, ROOT_ID } from "./ids.ts";
 export { DEFAULT_LIMITS, resolveLimits, type Limits } from "./limits.ts";

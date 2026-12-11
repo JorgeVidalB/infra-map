@@ -54,6 +54,12 @@ describe("repos reales (tarea 3.7)", () => {
     expect(parseSources([good])).toEqual([good]);
   });
 
+  it("la fixture guarda el .infra-map.yaml de la raíz y no los de subcarpetas", () => {
+    expect(fixtureKind(".infra-map.yaml")).toBe("copy");
+    expect(fixtureKind("apps/web/.infra-map.yaml")).toBeUndefined();
+    expect(fixtureKind(".infra-map.yml")).toBeUndefined();
+  });
+
   for (const source of sources) {
     it(`${source.name}: grafo igual al snapshot`, async () => {
       const bundle = await readBundle(source.name);

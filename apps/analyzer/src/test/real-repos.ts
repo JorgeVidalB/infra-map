@@ -12,6 +12,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { isComposeFile } from "../core/detect/docker-compose.ts";
+import { OVERRIDE_FILE } from "../core/detect/infra-map-yaml.ts";
 import { detectDjangoSettings } from "../core/manifest/django.ts";
 import { isRequirementsFile } from "../core/manifest/python.ts";
 import sourcesJson from "./real-repos/sources.json" with { type: "json" };
@@ -118,6 +119,8 @@ export function fixtureKind(relPath: string): FixtureKind | undefined {
   const name = path.posix.basename(relPath);
   const dir = path.posix.basename(path.posix.dirname(relPath));
   // Los mismos predicados que los detectores: un compose de pruebas no se lee ni se guarda.
+  // El override del usuario solo se lee en la raíz (ADR-019, H1).
+  if (relPath === OVERRIDE_FILE) return "copy";
   if (COPY_NAMES.has(name) || isComposeFile(name) || isRequirementsFile(name)) {
     return "copy";
   }

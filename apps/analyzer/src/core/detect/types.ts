@@ -11,11 +11,29 @@ import type { RepoReader } from "../repo/reader.ts";
 /** Nodo tal como lo emite un detector: sin `level` (lo calcula el ensamblador). */
 export type NodeDraft = Omit<Node, "level">;
 
+/**
+ * Corrección parcial de un nodo (ADR-019): solo los campos que cambian. Si el nodo no existe, se
+ * crea cuando trae `kind` y `name`. Solo la aceptan los detectores no automáticos (prioridad ≥ 100).
+ */
+export type NodePatch = Pick<NodeDraft, "id"> & Partial<Omit<NodeDraft, "id">>;
+
+/** Aviso de un detector. Nunca cita el contenido del repo (ADR-009). */
+export interface DetectorWarning {
+  message: string;
+  /** Ruta relativa del archivo al que se refiere. */
+  path?: string;
+}
+
 export interface DetectorResult {
   nodes?: NodeDraft[];
   edges?: Edge[];
   /** Nunca deben incluir el valor de un secreto: solo tipo y ubicación (ADR-009). */
   findings?: Finding[];
+  /** Correcciones parciales. Solo de detectores no automáticos (override del usuario). */
+  patches?: NodePatch[];
+  /** Ids de nodos que se ocultan con sus descendientes. Solo de detectores no automáticos. */
+  hide?: string[];
+  warnings?: DetectorWarning[];
 }
 
 export interface DetectContext {

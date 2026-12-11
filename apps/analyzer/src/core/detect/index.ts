@@ -1,7 +1,9 @@
 /**
- * Detectores que usa `analyze` por defecto. Se agregan a partir de la tarea 3.2.
+ * Detectores que usa `analyze` por defecto. Se agregan a partir de la tarea 3.2; el override del
+ * usuario (`infra-map-yaml`, 3.6) también es uno más.
  */
 import { dockerComposeDetector } from "./docker-compose.ts";
+import { infraMapYamlDetector } from "./infra-map-yaml.ts";
 import { packageJsonDetector } from "./package-json.ts";
 import { pythonDetector } from "./python.ts";
 import type { Detector } from "./types.ts";
@@ -12,15 +14,29 @@ export {
   dockerComposeDetector,
 } from "./docker-compose.ts";
 export {
+  INFRA_MAP_YAML_DETECTOR_ID,
+  infraMapYamlDetector,
+  OVERRIDE_FILE,
+  OVERRIDE_PRIORITY,
+} from "./infra-map-yaml.ts";
+export {
   createPackageJsonDetector,
   PACKAGE_JSON_DETECTOR_ID,
   packageJsonDetector,
 } from "./package-json.ts";
 export { createPythonDetector, PYTHON_DETECTOR_ID, pythonDetector } from "./python.ts";
-export type { DetectContext, Detector, DetectorResult, NodeDraft } from "./types.ts";
+export type {
+  DetectContext,
+  Detector,
+  DetectorResult,
+  DetectorWarning,
+  NodeDraft,
+  NodePatch,
+} from "./types.ts";
 
 export const DEFAULT_DETECTORS: readonly Detector[] = [
   dockerComposeDetector,
+  infraMapYamlDetector,
   packageJsonDetector,
   pythonDetector,
 ];
