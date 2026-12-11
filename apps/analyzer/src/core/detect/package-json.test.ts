@@ -239,6 +239,87 @@ describe("detector package-json en monorepos (tarea 3.3, ADR-015)", () => {
     expect(graph.nodes[0]?.tech).toContainEqual({ name: "Express", version: "^5.0.0" });
   });
 
+  it("paquetes de configuración: no son contenedores (nota 2026-12-11)", async () => {
+    const { graph } = await run({
+      "package.json": json({ name: "mono", devDependencies: { "@acme/prettier-config": "*" } }),
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n  - tooling/*\n",
+      "apps/web/package.json": json({
+        name: "@acme/web",
+        dependencies: { "@acme/ui": "workspace:*", "@acme/shared-config": "workspace:*" },
+        devDependencies: { "@acme/eslint": "workspace:*", "@acme/test-utils": "workspace:*" },
+      }),
+      // Por uso: solo se usan en desarrollo.
+      "packages/eslint/package.json": json({ name: "@acme/eslint" }),
+      "packages/test-utils/package.json": json({ name: "@acme/test-utils" }),
+      // Por convención: carpeta tooling/ o nombre *-config / tsconfig.
+      "tooling/github/package.json": json({ name: "@acme/github" }),
+      "packages/tsconfig/package.json": json({ name: "@acme/tsconfig" }),
+      "tooling/prettier/package.json": json({ name: "@acme/prettier-config" }),
+      // Se quedan: se usa en ejecución, o tiene interfaz aunque esté en tooling/.
+      "packages/shared-config/package.json": json({ name: "@acme/shared-config" }),
+      "packages/ui/package.json": json({ name: "@acme/ui", dependencies: { react: "^19.0.0" } }),
+      "tooling/storybook/package.json": json({
+        name: "@acme/storybook",
+        dependencies: { react: "^19.0.0" },
+      }),
+      // Sin uso ni convención: una librería normal.
+      "packages/utils/package.json": json({ name: "@acme/utils" }),
+    });
+    expect(graph.nodes.map((n) => n.id)).toEqual([
+      ROOT_ID,
+      "app:apps/web",
+      "app:packages/shared-config",
+      "app:packages/ui",
+      "app:packages/utils",
+      "app:tooling/storybook",
+    ]);
+  });
+
+  it("sin workspace no se ocultan paquetes de configuración", async () => {
+    const { graph } = await run({
+      "web/package.json": json({ name: "web", devDependencies: { "eslint-config": "*" } }),
+      "config/package.json": json({ name: "eslint-config" }),
+    });
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:config", "app:web"]);
+  });
+
+  it("linters y lenguaje solo de desarrollo van al sistema en un workspace", async () => {
+    const { graph } = await run({
+      "package.json": json({ workspaces: ["apps/*"], devDependencies: { turbo: "^2.0.0" } }),
+      "apps/web/package.json": json({
+        name: "web",
+        dependencies: { react: "^19.0.0" },
+        devDependencies: {
+          typescript: "^5.9.0",
+          eslint: "^9.0.0",
+          prettier: "^3.0.0",
+          vite: "^7.0.0",
+          vitest: "^3.0.0",
+        },
+      }),
+      "apps/lint-server/package.json": json({
+        name: "lint-server",
+        dependencies: { eslint: "^9.0.0", express: "^5.0.0" },
+        devDependencies: { eslint: "^9.0.0", typescript: "^5.9.0" },
+      }),
+    });
+    const names = (id: string) => graph.nodes.find((n) => n.id === id)?.tech?.map((t) => t.name);
+    expect(names(ROOT_ID)).toEqual(["Eslint", "NodeJS", "Prettier", "Turborepo", "Typescript"]);
+    expect(names("app:apps/web")).toEqual(["NodeJS", "React", "Vite", "Vitest"]);
+    // En ejecución se queda en el contenedor.
+    expect(names("app:apps/lint-server")).toEqual(["Eslint", "Express", "NodeJS"]);
+  });
+
+  it("repo de un solo paquete: linters y lenguaje se quedan en su contenedor", async () => {
+    const { graph } = await run({
+      "package.json": json({ name: "api", devDependencies: { typescript: "^5.9.0" } }),
+    });
+    expect(graph.nodes.find((n) => n.id === "app:.")?.tech).toContainEqual({
+      name: "Typescript",
+      version: "^5.9.0",
+    });
+  });
+
   it("pnpm-workspace.yaml sin packages: solo la raíz", async () => {
     const { graph } = await run({
       "package.json": json({ name: "mono" }),

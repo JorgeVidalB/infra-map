@@ -9,6 +9,10 @@
  * - D3: las `devDependencies` aportan tecnologías, pero no deciden el tipo.
  * - D4: solo se copian versiones con forma de rango simple (`safeVersion`).
  * - E4: arista `import` cuando un paquete depende (en ejecución) de otro del repo.
+ * - Ruido en monorepos (nota 2026-12-11 en ADR-015 y ADR-014):
+ *   - los paquetes de configuración (`@acme/eslint-config`, `tsconfig`…) no son contenedores;
+ *   - los linters y el lenguaje (ESLint, Prettier, TypeScript) que un miembro solo usa en
+ *     desarrollo van al nodo sistema en lugar de repetirse en cada contenedor.
  */
 import type { Edge, Tech } from "@infra-map/graph-schema";
 import { compare } from "../repo/reader.ts";
@@ -26,6 +30,18 @@ import { isLikelyApp, resolveWorkspace } from "../workspace/workspace.ts";
 import type { Detector, NodeDraft } from "./types.ts";
 
 export const PACKAGE_JSON_DETECTOR_ID = "package-json";
+
+/**
+ * Categorías del catálogo que, si un miembro de un workspace solo las usa en desarrollo, se
+ * muestran en el sistema: son herramientas del repo, no del contenedor.
+ */
+const WORKSPACE_TOOL_TYPES: ReadonlySet<string> = new Set(["language", "linter"]);
+
+/** Carpetas donde un monorepo suele guardar sus paquetes de configuración. */
+const CONFIG_DIRS: ReadonlySet<string> = new Set(["config", "configs", "tooling"]);
+
+/** Nombre (sin scope) de un paquete de configuración: `eslint-config`, `tsconfig`, `config`. */
+const CONFIG_NAME = /(?:^|-)(?:ts)?config$/;
 
 /** Un `package.json` leído y válido. */
 interface Manifest {
@@ -67,16 +83,28 @@ export function createPackageJsonDetector(
       const isApp = (dir: string): boolean =>
         members === undefined ? isLikelyApp(dir) : members.has(dir);
 
+      const candidates = manifests.filter((m) => m.dir !== "" && isApp(m.dir));
+      const isModule = (m: PackageJson) =>
+        inferContainerKind(catalog.fromDependencies("npm", m.runtime.keys())) === "module";
+      const config =
+        members === undefined ? new Set<string>() : configPackages(candidates, isModule);
+
       const nodes: NodeDraft[] = [];
       const containers: (Manifest & { id: string })[] = [];
+      const workspaceTools: Tech[] = [];
       for (const entry of manifests) {
         if (entry.dir === "" && workspace !== undefined) {
           nodes.push(systemNode(entry.manifest, catalog, source));
-        } else if (entry.dir === "" || isApp(entry.dir)) {
-          const node = containerNode(entry, catalog, source);
+        } else if (entry.dir === "" || (isApp(entry.dir) && !config.has(entry.dir))) {
+          const { node, tools } = containerNode(entry, catalog, source, workspace !== undefined);
           nodes.push(node);
+          workspaceTools.push(...tools);
           containers.push({ ...entry, id: node.id });
         }
+      }
+      if (workspaceTools.length > 0) {
+        // El ensamblador fusiona este nodo con el sistema: solo aporta tecnologías.
+        nodes.push({ id: ROOT_ID, kind: "system", name: source, tech: workspaceTools });
       }
       return { nodes, edges: internalEdges(containers) };
     },
@@ -97,22 +125,69 @@ function systemNode(manifest: PackageJson, catalog: TechCatalog, source: string)
   };
 }
 
+/**
+ * Contenedor de un paquete. En un workspace, los linters y el lenguaje que el paquete solo usa en
+ * desarrollo salen aparte (`tools`, sin versión) para ir al sistema.
+ */
 function containerNode(
   { dir, manifest }: Manifest,
   catalog: TechCatalog,
   source: string,
-): NodeDraft {
+  inWorkspace: boolean,
+): { node: NodeDraft; tools: Tech[] } {
   const runtime = catalog.fromDependencies("npm", manifest.runtime.keys());
-  const dev = catalog.fromDependencies("npm", manifest.dev.keys());
+  const allDev = catalog.fromDependencies("npm", manifest.dev.keys());
+  const runtimeKeys = new Set(runtime.map((m) => m.key));
+  const isTool = (m: TechMatch) =>
+    inWorkspace && WORKSPACE_TOOL_TYPES.has(m.type) && !runtimeKeys.has(m.key);
+  const dev = allDev.filter((m) => !isTool(m));
+  const tools = allDev.filter(isTool).map((m): Tech => ({ name: m.name }));
   const root = dir === "";
   return {
-    id: makeId("app", root ? "." : dir),
-    kind: inferContainerKind(runtime),
-    // El nombre solo se usa si es un nombre npm válido: nunca texto libre del repo.
-    name: validName(manifest) ?? (root ? source : dir),
-    tech: collectTech(manifest, catalog, runtime, dev),
-    location: { repo: source, path: root ? "./" : `${dir}/` },
+    node: {
+      id: makeId("app", root ? "." : dir),
+      kind: inferContainerKind(runtime),
+      // El nombre solo se usa si es un nombre npm válido: nunca texto libre del repo.
+      name: validName(manifest) ?? (root ? source : dir),
+      tech: collectTech(manifest, catalog, runtime, dev),
+      location: { repo: source, path: root ? "./" : `${dir}/` },
+    },
+    tools,
   };
+}
+
+/**
+ * Carpetas de los miembros que son paquetes de configuración y no contenedores. Lo son si ningún
+ * otro miembro depende de ellos en ejecución, son `module` (sin interfaz, servidor ni datos) y
+ * además:
+ * - algún miembro los usa en desarrollo (`@acme/eslint-config` en `devDependencies`), o
+ * - siguen la convención: carpeta `tooling/`, `config/` o `configs/`, o nombre `*-config` o
+ *   `tsconfig`.
+ * Un paquete que otro usa en ejecución nunca se oculta.
+ */
+function configPackages(
+  members: readonly Manifest[],
+  isModule: (manifest: PackageJson) => boolean,
+): Set<string> {
+  const runtimeUsed = new Set<string>();
+  const devUsed = new Set<string>();
+  for (const { manifest } of members) {
+    for (const name of manifest.runtime.keys()) runtimeUsed.add(name);
+    for (const name of manifest.dev.keys()) devUsed.add(name);
+  }
+  const config = new Set<string>();
+  for (const { dir, manifest } of members) {
+    const name = validName(manifest);
+    if (name !== undefined && runtimeUsed.has(name)) continue;
+    if (!isModule(manifest)) continue;
+    const byUse = name !== undefined && devUsed.has(name);
+    const parents = dir.split("/").slice(0, -1);
+    const byConvention =
+      parents.some((part) => CONFIG_DIRS.has(part)) ||
+      (name !== undefined && CONFIG_NAME.test(name.split("/").at(-1) ?? ""));
+    if (byUse || byConvention) config.add(dir);
+  }
+  return config;
 }
 
 function validName(manifest: PackageJson): string | undefined {

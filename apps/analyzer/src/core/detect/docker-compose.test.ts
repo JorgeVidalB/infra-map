@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FAKE_SECRET, makeRepo, writeFiles, type TempRepo } from "../../test/fixtures.ts";
 import { analyze } from "../analyze.ts";
 import { ROOT_ID } from "../ids.ts";
-import { createDockerComposeDetector, dockerComposeDetector } from "./docker-compose.ts";
+import {
+  createDockerComposeDetector,
+  dockerComposeDetector,
+  isComposeFile,
+} from "./docker-compose.ts";
 import { packageJsonDetector } from "./package-json.ts";
 
 let repo: TempRepo | undefined;
@@ -136,6 +140,58 @@ describe("detector docker-compose (tarea 3.4, ADR-016)", () => {
       "compose.yaml.bak": "services:\n  b: {image: postgres}\n",
     });
     expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID]);
+  });
+
+  it("ignora las variantes de pruebas (nota 2026-12-11)", async () => {
+    expect(isComposeFile("docker-compose.yml")).toBe(true);
+    expect(isComposeFile("compose.override.yaml")).toBe(true);
+    expect(isComposeFile("docker-compose.images.yml")).toBe(true);
+    expect(isComposeFile("compose.latest.yml")).toBe(true);
+    expect(isComposeFile("docker-compose.test.yml")).toBe(false);
+    expect(isComposeFile("docker-compose.Tests.yml")).toBe(false);
+    expect(isComposeFile("compose.e2e-local.yaml")).toBe(false);
+    expect(isComposeFile("compose.ci.yml")).toBe(false);
+    const { graph } = await run({
+      "docker-compose.yml": "services:\n  db: {image: postgres:16}\n",
+      "result/docker-compose.test.yml": "services:\n  db: {image: postgres:9.4}\n",
+    });
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "svc:db"]);
+  });
+
+  it("dockerfile en una subcarpeta con manifiesto: la app es esa subcarpeta", async () => {
+    const { graph } = await run({
+      "compose.yaml": [
+        "services:",
+        "  backend:",
+        "    build: {context: ., dockerfile: backend/Dockerfile}",
+        "    ports: ['8000:8000']",
+        "  worker:",
+        "    build: {context: ., dockerfile: services/worker/docker/Dockerfile}",
+        "  proxy:",
+        "    build: {context: ., dockerfile: docker/proxy.Dockerfile}",
+        "  web:",
+        "    build: {context: ./web, dockerfile: ../backend/Dockerfile}",
+        "  fixture:",
+        "    build: {context: ., dockerfile: tests/app/Dockerfile}",
+        "",
+      ].join("\n"),
+      "backend/pyproject.toml": '[project]\nname = "backend"\n',
+      "services/worker/requirements.txt": "celery\n",
+      "services/worker/docker/entrypoint.sh": "",
+      "docker/proxy.conf": "",
+      "web/package.json": "{}",
+      "tests/app/package.json": "{}",
+    });
+    expect(graph.nodes.map((n) => [n.id, n.description])).toEqual([
+      [ROOT_ID, undefined],
+      // `docker/` sin manifiesto y `tests/` (no es una app): el servicio queda en el contexto.
+      ["app:.", undefined],
+      ["app:backend", "Puertos: 8000→8000"],
+      // Sube desde `docker/` hasta la carpeta con requirements.txt.
+      ["app:services/worker", undefined],
+      // Un dockerfile fuera del contexto no cambia la app.
+      ["app:web", undefined],
+    ]);
   });
 
   it("dependencias a servicios inexistentes o a sí mismo no generan aristas", async () => {

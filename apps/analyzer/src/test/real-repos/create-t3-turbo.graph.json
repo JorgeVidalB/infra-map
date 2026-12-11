@@ -24,6 +24,9 @@
       "name": "create-t3-turbo",
       "tech": [
         {
+          "name": "Eslint"
+        },
+        {
           "name": "NodeJS"
         },
         {
@@ -53,17 +56,11 @@
           "name": "Better Auth"
         },
         {
-          "name": "Eslint"
-        },
-        {
           "name": "ExpoJS",
           "version": "~54.0.20"
         },
         {
           "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
         },
         {
           "name": "React"
@@ -73,9 +70,6 @@
         },
         {
           "name": "Tailwind"
-        },
-        {
-          "name": "Typescript"
         }
       ],
       "location": {
@@ -94,17 +88,11 @@
           "name": "Better Auth"
         },
         {
-          "name": "Eslint"
-        },
-        {
           "name": "Next.js",
           "version": "^16.0.9"
         },
         {
           "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
         },
         {
           "name": "React"
@@ -114,9 +102,6 @@
         },
         {
           "name": "Tailwind"
-        },
-        {
-          "name": "Typescript"
         },
         {
           "name": "Zod"
@@ -138,13 +123,7 @@
           "name": "Better Auth"
         },
         {
-          "name": "Eslint"
-        },
-        {
           "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
         },
         {
           "name": "React"
@@ -162,9 +141,6 @@
         {
           "name": "Tanstack Start",
           "version": "^1.135.2"
-        },
-        {
-          "name": "Typescript"
         },
         {
           "name": "Vite"
@@ -186,19 +162,10 @@
       "name": "@acme/api",
       "tech": [
         {
-          "name": "Eslint"
-        },
-        {
           "name": "NodeJS"
         },
         {
-          "name": "Prettier"
-        },
-        {
           "name": "TRPC"
-        },
-        {
-          "name": "Typescript"
         },
         {
           "name": "Zod"
@@ -220,16 +187,7 @@
           "name": "Better Auth"
         },
         {
-          "name": "Eslint"
-        },
-        {
           "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
-        },
-        {
-          "name": "Typescript"
         },
         {
           "name": "Zod"
@@ -252,16 +210,7 @@
           "version": "^0.44.7"
         },
         {
-          "name": "Eslint"
-        },
-        {
           "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
-        },
-        {
-          "name": "Typescript"
         },
         {
           "name": "Vercel Postgres",
@@ -284,13 +233,7 @@
       "name": "@acme/ui",
       "tech": [
         {
-          "name": "Eslint"
-        },
-        {
           "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
         },
         {
           "name": "Radix Icons",
@@ -302,9 +245,6 @@
         },
         {
           "name": "React"
-        },
-        {
-          "name": "Typescript"
         },
         {
           "name": "Zod"
@@ -323,16 +263,7 @@
       "name": "@acme/validators",
       "tech": [
         {
-          "name": "Eslint"
-        },
-        {
           "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
-        },
-        {
-          "name": "Typescript"
         },
         {
           "name": "Zod"
@@ -341,113 +272,6 @@
       "location": {
         "repo": "create-t3-turbo",
         "path": "packages/validators/"
-      }
-    },
-    {
-      "id": "app:tooling/eslint",
-      "parentId": "system",
-      "level": 2,
-      "kind": "module",
-      "name": "@acme/eslint-config",
-      "tech": [
-        {
-          "name": "Eslint"
-        },
-        {
-          "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
-        },
-        {
-          "name": "Typescript"
-        }
-      ],
-      "location": {
-        "repo": "create-t3-turbo",
-        "path": "tooling/eslint/"
-      }
-    },
-    {
-      "id": "app:tooling/github",
-      "parentId": "system",
-      "level": 2,
-      "kind": "module",
-      "name": "@acme/github",
-      "tech": [
-        {
-          "name": "NodeJS"
-        }
-      ],
-      "location": {
-        "repo": "create-t3-turbo",
-        "path": "tooling/github/"
-      }
-    },
-    {
-      "id": "app:tooling/prettier",
-      "parentId": "system",
-      "level": 2,
-      "kind": "module",
-      "name": "@acme/prettier-config",
-      "tech": [
-        {
-          "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
-        },
-        {
-          "name": "Typescript"
-        }
-      ],
-      "location": {
-        "repo": "create-t3-turbo",
-        "path": "tooling/prettier/"
-      }
-    },
-    {
-      "id": "app:tooling/tailwind",
-      "parentId": "system",
-      "level": 2,
-      "kind": "module",
-      "name": "@acme/tailwind-config",
-      "tech": [
-        {
-          "name": "Eslint"
-        },
-        {
-          "name": "NodeJS"
-        },
-        {
-          "name": "Prettier"
-        },
-        {
-          "name": "Tailwind"
-        },
-        {
-          "name": "Typescript"
-        }
-      ],
-      "location": {
-        "repo": "create-t3-turbo",
-        "path": "tooling/tailwind/"
-      }
-    },
-    {
-      "id": "app:tooling/typescript",
-      "parentId": "system",
-      "level": 2,
-      "kind": "module",
-      "name": "@acme/tsconfig",
-      "tech": [
-        {
-          "name": "NodeJS"
-        }
-      ],
-      "location": {
-        "repo": "create-t3-turbo",
-        "path": "tooling/typescript/"
       }
     }
   ],

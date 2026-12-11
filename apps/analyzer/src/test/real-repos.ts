@@ -11,7 +11,9 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { isComposeFile } from "../core/detect/docker-compose.ts";
 import { detectDjangoSettings } from "../core/manifest/django.ts";
+import { isRequirementsFile } from "../core/manifest/python.ts";
 import sourcesJson from "./real-repos/sources.json" with { type: "json" };
 
 export const REAL_REPOS_DIR = path.join(import.meta.dirname, "real-repos");
@@ -105,8 +107,6 @@ const COPY_NAMES: ReadonlySet<string> = new Set([
   "pnpm-workspace.yaml",
   "pyproject.toml",
 ]);
-const COMPOSE_FILE = /^(?:docker-)?compose(?:\.[A-Za-z0-9_-]{1,50})?\.ya?ml$/;
-const REQUIREMENTS_FILE = /^requirements(?:[-_.][A-Za-z0-9_.-]{1,50})?\.txt$/;
 const LOCK_FILES: ReadonlySet<string> = new Set(["poetry.lock", "uv.lock"]);
 
 /**
@@ -117,7 +117,8 @@ const LOCK_FILES: ReadonlySet<string> = new Set(["poetry.lock", "uv.lock"]);
 export function fixtureKind(relPath: string): FixtureKind | undefined {
   const name = path.posix.basename(relPath);
   const dir = path.posix.basename(path.posix.dirname(relPath));
-  if (COPY_NAMES.has(name) || COMPOSE_FILE.test(name) || REQUIREMENTS_FILE.test(name)) {
+  // Los mismos predicados que los detectores: un compose de pruebas no se lee ni se guarda.
+  if (COPY_NAMES.has(name) || isComposeFile(name) || isRequirementsFile(name)) {
     return "copy";
   }
   if (dir === "requirements" && name.endsWith(".txt")) return "copy";

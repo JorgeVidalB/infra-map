@@ -224,6 +224,7 @@ describe("parsePyproject (G3)", () => {
       dev: new Map(),
       isProject: true,
       usesPoetry: false,
+      isUvWorkspace: false,
     });
   });
 
@@ -233,6 +234,14 @@ describe("parsePyproject (G3)", () => {
     expect(isSafeProjectName(FAKE_SECRET)).toBe(false);
     expect(isSafeProjectName("Django")).toBe(false);
     expect(parsePyproject(`[project]\nname = "${FAKE_SECRET}"\n`)?.name).toBeUndefined();
+  });
+
+  it("raíz de un workspace de uv: [tool.uv.workspace] como tabla", () => {
+    const root =
+      '[dependency-groups]\ndev = ["ruff"]\n[tool.uv.workspace]\nmembers = ["backend"]\n';
+    expect(parsePyproject(root)).toMatchObject({ isUvWorkspace: true, isProject: false });
+    expect(parsePyproject("[tool.uv]\nworkspace = 1\n")?.isUvWorkspace).toBe(false);
+    expect(parsePyproject('[project]\nname = "x"\n')?.isUvWorkspace).toBe(false);
   });
 
   it("solo configuración de herramientas: no es un proyecto", () => {

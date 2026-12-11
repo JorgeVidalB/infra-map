@@ -22,6 +22,8 @@ export interface ComposeService {
   image?: string;
   /** Carpeta de `build` (relativa al archivo), si es local. */
   buildContext?: string;
+  /** `build.dockerfile` (relativo al contexto), si es una ruta local. Nunca llega al grafo. */
+  dockerfile?: string;
   /** Puertos ya normalizados (ej. `8080→80`, `5432`, `53→53/udp`). */
   ports: string[];
   /** Servicios de `depends_on` y `links`, con la clave de origen. */
@@ -42,10 +44,13 @@ export function parseCompose(text: string): Map<string, ComposeService> | undefi
     const spec = raw === null ? {} : raw;
     if (!isRecord(spec)) continue;
     const image = own(spec, "image");
-    const buildContext = parseBuild(own(spec, "build"));
+    const build = own(spec, "build");
+    const buildContext = parseBuild(build);
+    const dockerfile = buildContext === undefined ? undefined : parseDockerfile(build);
     result.set(name, {
       ...(typeof image === "string" ? { image } : {}),
       ...(buildContext === undefined ? {} : { buildContext }),
+      ...(dockerfile === undefined ? {} : { dockerfile }),
       ports: parsePorts(own(spec, "ports")),
       dependsOn: [
         ...serviceNames(own(spec, "depends_on")).map((s) => ({
@@ -67,9 +72,25 @@ function parseBuild(value: unknown): string | undefined {
   else return undefined;
   if (typeof context !== "string" || context.length === 0 || context.length > 1000)
     return undefined;
-  // Remotos (`https://…`, `git@host:repo`) o con variables: no son una carpeta del repo.
-  if (context.includes(":") || context.includes("${")) return undefined;
-  return context;
+  return isLocalPath(context) ? context : undefined;
+}
+
+/**
+ * `build.dockerfile` si es una ruta local (ej. `backend/Dockerfile`). Solo sirve para saber de qué
+ * carpeta es el servicio (ADR-016, nota 2026-12-11); el archivo no se lee.
+ */
+function parseDockerfile(build: unknown): string | undefined {
+  if (!isRecord(build)) return undefined;
+  const dockerfile = own(build, "dockerfile");
+  if (typeof dockerfile !== "string" || dockerfile.length === 0 || dockerfile.length > 1000) {
+    return undefined;
+  }
+  return isLocalPath(dockerfile) ? dockerfile : undefined;
+}
+
+/** Remotos (`https://…`, `git@host:repo`) o con variables: no son una ruta del repo. */
+function isLocalPath(value: string): boolean {
+  return !value.includes(":") && !value.includes("${");
 }
 
 /** `depends_on` como lista de nombres o como objeto `nombre → { condition }`. */

@@ -29,6 +29,16 @@ export interface PythonManifest {
   isProject: boolean;
   /** `true` si usa Poetry (`[tool.poetry]`). */
   usesPoetry: boolean;
+  /** `true` si es la raíz de un workspace de uv (`[tool.uv.workspace]`). */
+  isUvWorkspace: boolean;
+}
+
+/** `requirements.txt` y variantes (`requirements-dev.txt`, `requirements_prod.txt`…). */
+const REQUIREMENTS_FILE = /^requirements(?:[-_.][A-Za-z0-9_.-]{1,50})?\.txt$/;
+
+/** `true` si el nombre es un `requirements.txt` o una variante (`requirements-dev.txt`). */
+export function isRequirementsFile(name: string): boolean {
+  return REQUIREMENTS_FILE.test(name);
 }
 
 /** Líneas físicas máximas de un `requirements.txt` que se procesan. */
@@ -182,8 +192,9 @@ export function parsePyproject(text: string): PythonManifest | undefined {
   }
 
   const tool = table(document, "tool");
+  const uv = table(tool, "uv");
   // uv: `dev-dependencies` (anterior a PEP 735).
-  addRequirementList(dev, field(table(tool, "uv"), "dev-dependencies"));
+  addRequirementList(dev, field(uv, "dev-dependencies"));
 
   // Poetry: [tool.poetry.dependencies] es de ejecución; `dev-dependencies` y los grupos
   // ([tool.poetry.group.<nombre>.dependencies]), de desarrollo.
@@ -203,6 +214,7 @@ export function parsePyproject(text: string): PythonManifest | undefined {
     dev,
     isProject: project !== undefined || poetry !== undefined,
     usesPoetry: poetry !== undefined,
+    isUvWorkspace: table(uv, "workspace") !== undefined,
   };
 }
 
