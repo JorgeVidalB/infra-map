@@ -11,6 +11,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./constants": "./src/constants.ts",
     "./graph.schema.json": "./graph.schema.json",
     "./examples/*": "./examples/*"
   },
