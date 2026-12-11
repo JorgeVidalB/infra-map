@@ -13,9 +13,10 @@
  * Es lógica pura, sin React ni React Flow: corre en el Web Worker y se prueba en Node.
  */
 import type { EdgeKind, Graph, Node, NodeKind, Severity } from "@infra-map/graph-schema";
+import { ROOT_VIEW_ID } from "@infra-map/graph-schema/constants";
 
-/** Id de la vista de nivel 1 (la misma clave que usa `layout` en el contrato). */
-export const ROOT_VIEW = "root";
+/** Id de la vista de nivel 1 (la misma clave que usa `layout`; reservado en el contrato). */
+export const ROOT_VIEW = ROOT_VIEW_ID;
 
 export interface ViewNode {
   id: string;
