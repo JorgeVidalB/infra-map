@@ -48,3 +48,31 @@ export function inferContainerKind(techs: readonly TechInfo[]): ContainerKind {
   if (techs.some((t) => BACKEND_TYPES.has(t.type) || BACKEND_KEYS.has(t.key))) return "backend";
   return "module";
 }
+
+/**
+ * Categorías de servicios remotos (3.8, P2–P3). La versión de su paquete es la del cliente o
+ * driver, no la del servicio: `pg: "^8.8.0"` no es Postgres 8 y `elasticsearch==5.5.3` no dice
+ * qué Elasticsearch corre. La del servicio llega por la imagen de docker-compose.
+ */
+export const SERVICE_TYPES: ReadonlySet<string> = new Set([
+  "ai",
+  "analytics",
+  "auth",
+  "cloud",
+  "cms",
+  "collaboration",
+  "communication",
+  "db",
+  "hosting",
+  "monitoring",
+  "notification",
+  "payment",
+  "queue",
+  "saas",
+  "storage",
+]);
+
+/** `true` si la versión de la dependencia puede copiarse como versión de la tecnología. */
+export function versionDescribesTech(tech: TechInfo): boolean {
+  return !SERVICE_TYPES.has(tech.type);
+}

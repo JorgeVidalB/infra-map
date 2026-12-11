@@ -121,7 +121,8 @@ describe("detector python (tarea 3.5, ADR-017)", () => {
       ],
     });
     expect(node(graph, "app:worker")).toMatchObject({
-      tech: [{ name: "Celery", version: ">=5" }, { name: "Python" }, { name: "uv" }],
+      // Celery es `queue` en el catálogo: su versión no se copia (3.8, P3; pérdida aceptada).
+      tech: [{ name: "Celery" }, { name: "Python" }, { name: "uv" }],
     });
   });
 

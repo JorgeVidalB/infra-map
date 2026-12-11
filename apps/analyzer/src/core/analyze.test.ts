@@ -243,6 +243,24 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     expect(result.graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:apps/web"]);
   });
 
+  it("nombres con forma de token en minúsculas: se usa la carpeta (3.8, P1)", async () => {
+    const hex = ["deadbeef", "0123456789abcdef", "0123456789ab"].join("");
+    repo = await makeRepo({
+      "web/package.json": JSON.stringify({ name: hex }),
+      "api/pyproject.toml": `[project]\nname = "api-${hex}"\ndependencies = ["fastapi"]\n`,
+      "docker-compose.yml": `services:\n  ${FAKE_SECRET}: {image: redis}\n  ${hex}: {image: postgres}\n  web: {build: ./web, depends_on: [${hex}]}\n`,
+    });
+    const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS });
+    const everything = JSON.stringify(result);
+    expect(validateGraph(result.graph).ok).toBe(true);
+    expect(everything).not.toContain(hex);
+    expect(everything).not.toContain(FAKE_SECRET);
+    const name = (id: string) => result.graph.nodes.find((n) => n.id === id)?.name;
+    expect(name("app:web")).toBe("web");
+    expect(name("app:api")).toBe("api");
+    expect(result.graph.nodes.some((n) => n.id.startsWith("svc:"))).toBe(false);
+  });
+
   it("override hostil: secretos, ids que escapan, URLs peligrosas y archivo enlazado fuera", async () => {
     repo = await makeRepo({
       "package.json": JSON.stringify({ name: "demo" }),

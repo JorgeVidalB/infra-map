@@ -44,7 +44,8 @@ describe("detector package-json", () => {
         tech: [
           { name: "Fastify", version: "^5.6.0" },
           { name: "NodeJS" },
-          { name: "Postgres", version: "^8.16.0" },
+          // La versión de `pg` es la del driver, no la de Postgres (3.8, P2).
+          { name: "Postgres" },
           { name: "Typescript" },
           { name: "Vitest", version: "^5.1.2" },
           { name: "pnpm", version: "12.26.0" },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_SECRET } from "../test/fixtures.ts";
-import { looksLikeSecret } from "./secrets.ts";
+import { hasRandomRun, isSafeName, looksLikeSecret, RANDOM_RUN_MIN } from "./secrets.ts";
 
 /** Une las partes en tiempo de ejecución: así gitleaks no ve un secreto en el código fuente. */
 const fake = (...parts: string[]) => parts.join("");
@@ -49,5 +49,35 @@ describe("looksLikeSecret (ADR-019, H5)", () => {
       looksLikeSecret(text);
     }
     expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe("isSafeName (3.8, P1)", () => {
+  /** Token hexadecimal en minúsculas: un nombre válido de npm y de PyPI sin forma conocida. */
+  const HEX = fake("deadbeef", "0123456789abcdef", "0123456789ab");
+
+  it("rechaza tokens en minúsculas que son nombres válidos de npm o PyPI", () => {
+    expect(isSafeName(HEX)).toBe(false);
+    expect(isSafeName(`api-${HEX}`)).toBe(false);
+    expect(isSafeName(fake("xoxb", "-", "1234567890-abcdef"))).toBe(false);
+    expect(isSafeName(FAKE_SECRET)).toBe(false);
+  });
+
+  it("acepta nombres legibles, aunque sean largos o lleven números", () => {
+    const names = [
+      "@acme/eslint-config",
+      "full-stack-fastapi-template",
+      "saleor",
+      "react-email-v2",
+      "worker_2024.core",
+      "abcdefghijklmnopqrstuvwxyzabcdef", // larga pero sin dígitos
+      `${"a".repeat(RANDOM_RUN_MIN - 3)}12`, // con dígitos pero corta
+    ];
+    expect(names.filter((name) => !isSafeName(name))).toEqual([]);
+  });
+
+  it("hasRandomRun corta la serie en cada separador", () => {
+    expect(hasRandomRun("abc123-def456-ghi789-jkl012-mno345")).toBe(false);
+    expect(hasRandomRun("abc123def456ghi789jkl012mno345")).toBe(true);
   });
 });
