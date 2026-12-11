@@ -86,3 +86,5 @@ Se eligen las opciones en negrita.
   - la versión de un driver npm (`pg: "8"` → Postgres 8) sigue copiándose; la regla de G6 se podría aplicar también a npm;
   - Pipenv, PDM, los workspaces de uv y las aristas entre paquetes Python;
   - ver si `settings.py` con `dj-database-url` es frecuente en repos reales.
+
+> **Nota (2026-12-11, correcciones de la 3.8):** la raíz de un workspace de uv (`[tool.uv.workspace]`) **sin** `[project]` ya no crea `app:.`. Sus tecnologías (Python, uv y las de `[dependency-groups]`) van al nodo sistema, como D1 de [ADR-014](014-detector-package-json.md) con la raíz de un workspace npm. En full-stack-fastapi-template, el `pyproject.toml` raíz solo tenía `dependency-groups` y creaba un `app:.` falso. Si la raíz tiene `[project]`, uv la trata como miembro del workspace y sigue siendo una app. Los `members` del workspace no se leen: cada miembro sigue siendo una app por su propio manifiesto.

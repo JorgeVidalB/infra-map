@@ -5,6 +5,47 @@
 
 ---
 
+## 2026-12-11 · Fase 3 · Correcciones de la 3.8 (hallazgos 1–4 de los repos reales)
+
+- El usuario eligió hacer primero estas correcciones y dejar la 3.6 para después: así `.infra-map.yaml` solo tendrá que cubrir lo que las heurísticas no resuelven.
+- Decisiones aprobadas (notas fechadas en los ADR):
+  1. Se ignoran las variantes de compose de pruebas (`test`, `tests`, `testing`, `e2e`, `ci` en el sufijo) → [ADR-016](decisiones/016-detector-docker-compose.md).
+  2. `build.dockerfile` en una subcarpeta del contexto: la app es la carpeta más cercana al `dockerfile` con un manifiesto; si no hay, el contexto. Solo consulta el índice → [ADR-016](decisiones/016-detector-docker-compose.md).
+  3. La raíz de un workspace de uv sin `[project]` aporta sus tecnologías al sistema (D1) → [ADR-017](decisiones/017-detector-python.md).
+  4. Ruido en monorepos:
+     - los paquetes de configuración (por uso en desarrollo o por convención de carpeta o nombre, y nunca si alguien los usa en ejecución) no son contenedores → [ADR-015](decisiones/015-detector-monorepo.md);
+     - los linters y el lenguaje que un miembro solo usa en desarrollo van al sistema → [ADR-014](decisiones/014-detector-package-json.md).
+- `fixtureKind` usa ahora los mismos predicados que los detectores (`isComposeFile`, `isRequirementsFile`). Las fixtures se regeneraron: los 5 repos siguen siendo idénticos al completo. Solo cambió la del voting-app, que ya no guarda el compose de pruebas. `.tools/real/` se borró al terminar.
+- **Resultado** (snapshots actualizados con `vitest run -u`):
+
+  | Repo                        | Antes      | Ahora   | Cambio                                                                             |
+  | --------------------------- | ---------- | ------- | ---------------------------------------------------------------------------------- |
+  | create-t3-turbo             | 14 nodos   | 9 nodos | Sin los 5 de `tooling/`; ESLint, Prettier y TypeScript solo en el sistema          |
+  | example-voting-app          | 10 nodos   | 7 nodos | Sin `sut` ni el `db` y `redis` duplicados del compose de pruebas; 5 aristas, no 14 |
+  | full-stack-fastapi-template | 9 nodos    | 8 nodos | Sin `app:.`: el `backend` del compose es `app:backend`; Python y uv al sistema     |
+  | bakerydemo, saleor          | sin cambio | —       | —                                                                                  |
+
+- Limitación nueva: el servicio `playwright` de full-stack-fastapi-template (`dockerfile: frontend/…`) se fusiona con `app:frontend` y le aporta el puerto 9323 y aristas hacia `backend` y `mailpit`.
+- Tests: 239 en el analizador (10 nuevos). La regresión de seguridad se amplió con un `dockerfile` que sale de la raíz y un compose de pruebas.
+- **Pendiente:**
+  - abrir y fusionar el PR de esta rama;
+  - 3.6: `.infra-map.yaml` (primero, propuesta de diseño);
+  - 3.8: revisión del hito, con los pendientes ya anotados (tokens en minúsculas con forma de nombre, versión de drivers npm, versión de un cliente que se llama como su servicio, leer commit y ref de `.git/` como texto).
+
+---
+
+## 2026-12-10 · Fusión de los PRs #8 y #9 (sin tarea nueva)
+
+> Entrada escrita el 2026-12-11: no se escribió al cerrar la sesión.
+
+- PRs #8 (tarea 3.5) y #9 (tarea 3.7) fusionados con squash en `main` (`46e404f`).
+- En el PR #9, CodeQL marcó dos alertas medias en `scripts/real-repos.ts`, corregidas antes de fusionar (detalle en la nota de [ADR-018](decisiones/018-fixtures-repos-reales.md)):
+  - `sources.json` se importa como módulo y se valida con `parseSources`: un `name` con `../` hacía que el script borrara fuera de `.tools/real/`;
+  - el tarball verificado se extrae por la entrada estándar, sin guardarlo.
+- `pnpm check` en verde: 229 tests en el analizador, 32 en el contrato y 4 en la web.
+
+---
+
 ## 2026-12-10 · Fase 3 · Repos reales como fixtures (tarea 3.7)
 
 - PR #8 (tarea 3.5) fusionado con squash; esta rama (`feat/analyzer-real-repos`) se rebasó sobre `main`.
@@ -32,7 +73,7 @@
   6. La versión de un cliente que se llama como su servicio (`elasticsearch==5.5.3`) se toma como versión del servicio.
 - `.tools/real/` se borró al terminar.
 - **Pendiente:**
-  - abrir y fusionar el PR de esta rama;
+  - abrir y fusionar el PR de esta rama _(resuelto en la entrada siguiente: PR #9)_;
   - 3.6: `.infra-map.yaml`;
   - 3.8: revisión del hito con estos hallazgos;
   - leer commit y ref de `.git/` como texto, sin ejecutar `git`.

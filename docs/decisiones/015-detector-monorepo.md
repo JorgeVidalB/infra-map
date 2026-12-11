@@ -62,3 +62,5 @@ Se eligen las opciones en negrita.
 - Los patrones con llaves (`{a,b}/*`), clases o `?` se ignoran. Si aparecen en repos reales (tarea 3.7), se pueden admitir con expansión acotada.
 - `parseYaml` queda listo para la 3.4 (`docker-compose.yml`).
 - Las `devDependencies` internas (configuraciones compartidas) no generan aristas, para no llenar el mapa de flechas hacia `tsconfig` o `eslint-config`.
+
+> **Nota (2026-12-11, correcciones de la 3.8):** en un workspace con patrones legibles, los **paquetes de configuración** dejan de ser contenedores. Un miembro lo es si ningún otro miembro depende de él en ejecución, su tipo es `module` y además: algún miembro lo usa en `devDependencies`, o está en una carpeta `tooling/`, `config/` o `configs/`, o su nombre (sin scope) termina en `config` o `tsconfig`. En create-t3-turbo eran 5 de 14 nodos (`@acme/eslint-config`, `@acme/tsconfig`…). Opciones valoradas: solo por uso (se escapaba `tooling/github`), solo por convención (frágil) o dejarlo al override (3.6). Sin workspace (E3) no se aplica. Un paquete que otro usa en ejecución nunca se oculta.
