@@ -5,6 +5,28 @@
 
 ---
 
+## 2026-12-11 · Fase 3 · Tarea 3.6: `.infra-map.yaml`
+
+- PR #10 (correcciones de la 3.8) fusionado con squash en `main` (`5a5003f`), con CI en verde y sin alertas de CodeQL.
+- Diseño de la 3.6 aprobado (H1–H7) → [ADR-019](decisiones/019-override-infra-map-yaml.md); guía de uso en [guias/infra-map-yaml.md](guias/infra-map-yaml.md).
+  - Solo `.infra-map.yaml` en la raíz, con `version: 1`. Permite corregir nodos con campos parciales, crear nodos (con `kind` y `name`), añadir aristas y ocultar nodos con sus descendientes.
+  - Validación estricta entrada por entrada. Los avisos dicen la posición (`nodes[3]`) y nunca citan el contenido.
+  - Filtro `looksLikeSecret` (`core/secrets.ts`), que se podrá reutilizar en la 3.8 para los nombres de npm y PyPI.
+- Ensamblador ([ADR-012](decisiones/012-pipeline-analizador.md), nota):
+  - `patches` y `hide`, solo de detectores no automáticos;
+  - avisos de detector con el código `detector-warning`;
+  - del sistema solo se toman `tech` y `description`.
+- `fixtureKind` copia el `.infra-map.yaml` de la raíz. Fixtures regeneradas: los 5 repos siguen idénticos y sin cambios, porque ninguno tiene el archivo. `.tools/real/` se borró.
+- Tests: 289 en el analizador (50 nuevos). La regresión de seguridad suma tres casos:
+  - un override con secretos, ids con `../`, URLs peligrosas y controles de dirección;
+  - cuatro archivos hostiles que se ignoran enteros: tag de código, bomba de alias, varios documentos y archivo enorme;
+  - un `.infra-map.yaml` enlazado fuera de la raíz.
+- **Pendiente:**
+  - PR de la 3.6;
+  - 3.8: revisión del hito.
+
+---
+
 ## 2026-12-11 · Fase 3 · Correcciones de la 3.8 (hallazgos 1–4 de los repos reales)
 
 - El usuario eligió hacer primero estas correcciones y dejar la 3.6 para después: así `.infra-map.yaml` solo tendrá que cubrir lo que las heurísticas no resuelven.
