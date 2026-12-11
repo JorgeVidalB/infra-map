@@ -27,5 +27,57 @@
       "version": "19"
     }
   },
-  "ignorePatterns": ["**/dist/**", "**/coverage/**", "docs/mock/**"]
+  "ignorePatterns": ["**/dist/**", "**/coverage/**", "docs/mock/**"],
+  "overrides": [
+    {
+      "files": ["apps/web/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@infra-map/graph-schema",
+                "allowTypeImports": true,
+                "message": "El hilo principal usa @infra-map/graph-schema/constants; la raíz carga TypeBox, que va en el Web Worker (ADR-022)."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@xyflow/*"],
+                "message": "React Flow solo se usa dentro de apps/web/src/graph-view (ADR-002, ADR-022)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/worker/**",
+        "apps/web/src/graph/read-graph-file.ts",
+        "apps/web/src/**/*.test.ts",
+        "apps/web/src/**/*.test.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@xyflow/*"],
+                "message": "React Flow solo se usa dentro de apps/web/src/graph-view (ADR-002, ADR-022)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/graph-view/**"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
 }

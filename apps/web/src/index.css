@@ -1,1 +1,302 @@
 @import "tailwindcss";
+
+/*
+ * Tokens del mock (docs/mock/infra-map-mock.html), ADR-022 L10–L11. Claro u oscuro según el
+ * sistema. Fuentes del sistema: la CSP (`font-src 'self'`) no admite Google Fonts y no se alojan
+ * fuentes propias por ahora.
+ */
+:root {
+  --bg: #eef1f5;
+  --panel: #ffffff;
+  --sunken: #e6eaf0;
+  --ink: #152030;
+  --muted: #5b6678;
+  --line: #d5dbe4;
+  --line-strong: #a9b3c2;
+  --accent: #2b59e6;
+  --accent-soft: #e3e9fd;
+  --ok: #16865a;
+  --warn: #a87400;
+  --err: #cf3445;
+  --ok-soft: #dff3ea;
+  --warn-soft: #fbf0d4;
+  --err-soft: #fbe1e4;
+  --k-front: #2b59e6;
+  --k-back: #7a4fd6;
+  --k-db: #0e8f86;
+  --k-cloud: #2f86bd;
+  --k-ext: #7b8595;
+  --k-actor: #4a5568;
+  --grid: rgba(21, 32, 48, 0.14);
+  --shadow: 0 1px 2px rgba(21, 32, 48, 0.06), 0 4px 14px rgba(21, 32, 48, 0.06);
+  --f-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e131b;
+    --panel: #151c27;
+    --sunken: #1b2431;
+    --ink: #e4e9f1;
+    --muted: #8e99ab;
+    --line: #283243;
+    --line-strong: #4a5568;
+    --accent: #7391ff;
+    --accent-soft: #1f2a4a;
+    --ok: #3bc488;
+    --warn: #e8b53d;
+    --err: #ff6b7a;
+    --ok-soft: #14302a;
+    --warn-soft: #342a12;
+    --err-soft: #3a1a20;
+    --k-front: #7391ff;
+    --k-back: #a888f0;
+    --k-db: #3cc2b6;
+    --k-cloud: #6bb6e6;
+    --k-ext: #95a0b0;
+    --k-actor: #a9b3c2;
+    --grid: rgba(228, 233, 241, 0.1);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.25);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-err: var(--err);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn-soft: var(--warn-soft);
+  --color-err-soft: var(--err-soft);
+  --font-sans: var(--f-body);
+  --font-mono: var(--f-mono);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body);
+}
+
+/* Color por tipo de nodo (como el mock). */
+.k-frontend {
+  --k: var(--k-front);
+}
+.k-backend {
+  --k: var(--k-back);
+}
+.k-database,
+.k-table {
+  --k: var(--k-db);
+}
+.k-cloud {
+  --k: var(--k-cloud);
+}
+.k-external {
+  --k: var(--k-ext);
+}
+.k-actor {
+  --k: var(--k-actor);
+}
+.k-system,
+.k-module,
+.k-file,
+.k-endpoint {
+  --k: var(--accent);
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Lienzo (graph-view): tema de React Flow con los tokens del mock.                            */
+/* ------------------------------------------------------------------------------------------ */
+
+.im-canvas {
+  --xy-background-color: var(--panel);
+  --xy-background-pattern-color: var(--grid);
+  --xy-edge-stroke: var(--line-strong);
+  --xy-edge-stroke-width: 1.6;
+  --xy-edge-label-color: var(--muted);
+  --xy-edge-label-background-color: var(--panel);
+  --xy-controls-button-background-color: var(--panel);
+  --xy-controls-button-background-color-hover: var(--sunken);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-border-color: var(--line);
+  --xy-node-border-radius: 10px;
+}
+
+.im-canvas .react-flow__node-infra {
+  /* La tarjeta la dibuja InfraNode; el contenedor de React Flow no añade nada. */
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.im-edge-dashed .react-flow__edge-path {
+  stroke-dasharray: 5 4;
+}
+
+.im-edge .react-flow__edge-text {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+}
+
+.im-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.im-node {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  transition: border-color 0.15s;
+}
+
+.im-node-body {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+}
+
+.im-node-enterable {
+  cursor: pointer;
+}
+.im-node-enterable:hover {
+  border-color: var(--k);
+}
+.im-node-enterable .im-node-body {
+  cursor: pointer;
+}
+.im-node-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.im-node-ref {
+  background: var(--bg);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.im-node-big {
+  border-width: 2px;
+  border-color: var(--k);
+}
+.im-node-big .im-node-body {
+  padding: 16px;
+}
+.im-node-big .im-node-name {
+  font-size: 17px;
+}
+
+.im-node-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--k);
+}
+.im-node-kind i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--k);
+}
+
+.im-node-name {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-right: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.im-node-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.im-node-meta-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.im-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.im-dot-ok {
+  background: var(--ok);
+}
+.im-dot-warn {
+  background: var(--warn);
+}
+.im-dot-error {
+  background: var(--err);
+  box-shadow: 0 0 0 3px var(--err-soft);
+}
+
+.im-node-drill {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: var(--muted);
+}
+.im-node-enterable:hover .im-node-drill {
+  color: var(--accent);
+}
+
+.im-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .im-node {
+    transition: none;
+  }
+}
