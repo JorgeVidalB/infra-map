@@ -19,7 +19,7 @@
 | 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde | ✅ 2026-12-04 |
 | 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | ✅ 2026-12-04 |
 | 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | ✅ 2026-12-11 |
-| 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                    | —             |
+| 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                    | ⏳ en curso   |
 | 5    | Lentes                      | Seguridad y comunicación sobre el grafo                                          | —             |
 | 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                     | —             |
 | 7    | SaaS                        | Login, GitHub App, análisis automático en worker, deploy                         | —             |
@@ -174,8 +174,8 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 
 ### Tareas
 
-- [ ] 4.1 Cargar un `graph.json` (arrastrar archivo o URL) y validarlo con el contrato.
-- [ ] 4.2 Lienzo con React Flow + layout ELK para el nivel 1–2.
+- [x] 4.1 Cargar un `graph.json` (arrastrar o elegir archivo, o un ejemplo incluido) y validarlo con el contrato, con un resumen provisional. Sin carga por URL hasta la fase 6 ([ADR-021](decisiones/021-visor-carga-ejemplos.md)). _(2026-12-11)_
+- [ ] 4.2 Lienzo con React Flow + layout ELK para el nivel 1–2. La validación pasa a un Web Worker junto con ELK ([ADR-021](decisiones/021-visor-carga-ejemplos.md), W5).
 - [ ] 4.3 Zoom por niveles: clic para entrar, breadcrumb, "subir un nivel", Esc.
 - [ ] 4.4 Panel de detalle del nodo (ubicación, tecnologías, hallazgos).
 - [ ] 4.5 Barra lateral: proyecto, repos, stack detectado.

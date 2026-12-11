@@ -5,6 +5,41 @@
 
 ---
 
+## 2026-12-11 · Fase 4 · Tarea 4.1: cargar y validar un `graph.json`
+
+- PR #13 (cierre de la fase 3 y ADR-020) fusionado con squash (`2a64175`).
+- Diseño de la 4.1 aprobado (W1–W5) → [ADR-021](decisiones/021-visor-carga-ejemplos.md):
+  - carga + resumen provisional;
+  - archivo o ejemplos, sin URL;
+  - ejemplos: Nova Store + el grafo de este repo;
+  - dependencias en la tarea que las usa;
+  - validación en el hilo principal, midiendo.
+- **Web:**
+  - `GraphLoader`, `ValidationErrors` y `GraphSummary` (provisional);
+  - los ejemplos se cargan bajo demanda;
+  - una carga nueva descarta la anterior;
+  - 14 tests, entre ellos uno con HTML inyectado en el grafo que comprueba que se pinta como texto.
+- **Hallazgo (corregido en el contrato):** `parseGraphJson` devolvía el mensaje de `JSON.parse`, que cita un trozo del archivo. Ahora solo da la línea y la columna.
+- **Repo:**
+  - `.infra-map.yaml` en la raíz con nombres y descripciones; es el primer uso real del override;
+  - script `web-example`, con un test que avisa si el ejemplo queda desfasado (solo compara la estructura).
+- **W5 medido:**
+
+  | Nodos  | Tamaño | Validación |
+  | ------ | ------ | ---------- |
+  | 1 000  | 0,5 MB | 40 ms      |
+  | 10 000 | 4,6 MB | 274 ms     |
+  | 50 000 | 23 MB  | 1,3 s      |
+
+  En la 4.2, la validación pasa a un Web Worker junto con ELK.
+
+- `pnpm check` en verde: 295 tests en el analizador, 33 en el contrato y 14 en la web.
+- **Pendiente:**
+  - PR de la 4.1;
+  - 4.2: lienzo con React Flow + ELK. Primero, propuesta de diseño y PR de dependencias aparte.
+
+---
+
 ## 2026-12-11 · Fase 3 · Tarea 3.8: revisión del hito y cierre de la fase 3
 
 - PRs fusionados con squash, todos con CI en verde y sin alertas de CodeQL:
