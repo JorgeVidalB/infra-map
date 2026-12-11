@@ -5,6 +5,36 @@
 
 ---
 
+## 2026-12-10 · Fase 3 · Detector `docker-compose` (tarea 3.4)
+
+- PR #6 (tarea 3.3) fusionado con squash.
+- Decisión: detector `docker-compose` → [ADR-016](decisiones/016-detector-docker-compose.md), con las recomendaciones F1–F4 aprobadas:
+  - F1: tipo de arista `depends` en el contrato;
+  - F2: puertos en la descripción;
+  - F3: no se leen variables de entorno;
+  - F4: se ignoran `include`, `extends` y `profiles`.
+- **Contrato 0.2.0:** nuevo tipo de arista `depends`. Se regeneraron `graph.schema.json` y el ejemplo, y se añadió el historial de versiones en [contrato-graph.md](contrato-graph.md). Los grafos 0.1.0 siguen siendo válidos (hay test).
+- Implementado en `apps/analyzer/src/core`:
+  - `manifest/compose.ts`: `parseCompose` (solo `image`, `build`, `ports`, `depends_on` y `links`) y `normalizeImage`.
+  - `tech/`: ecosistema `docker` en `TechCatalog`, con `isDockerImageName`.
+  - `detect/docker-compose.ts`: detector con prioridad 5, ya en `DEFAULT_DETECTORS`.
+- Problemas encontrados por los tests:
+  - un `build: git@github.com:…` se tomaba como carpeta local; ahora se rechaza todo contexto con `:`;
+  - el catálogo llama "Mysql" a MySQL (dato del catálogo, no se corrige).
+- Tests: 185 en el analizador (34 nuevos) y 32 en el contrato (2 nuevos). Cubren:
+  - formatos de puertos (corto, largo, rangos, IPv6, inválidos);
+  - `depends_on` en forma de lista y de objeto, y `links`;
+  - `build` remotos, absolutos o fuera de la raíz;
+  - variantes `override`, fusión con `package.json`, carpetas excluidas;
+  - secretos en `environment`, `command`, `labels`, en la etiqueta de la imagen y en los puertos;
+  - un compose enlazado hacia fuera.
+- Prueba manual con un proyecto de ejemplo (web, API, worker, Postgres, Redis): aristas `sql` hacia Postgres, `depends` hacia Redis y web → API. La contraseña de `DATABASE_URL` no aparece en el grafo.
+- **Pendiente:**
+  - 3.5: Python (`requirements.txt`, `pyproject.toml`, Django `settings.py`).
+  - Leer commit y ref de `.git/` como texto, sin ejecutar `git`.
+
+---
+
 ## 2026-12-10 · Fase 3 · Detector de monorepo (tarea 3.3)
 
 - PR #5 (tarea 3.2) fusionado con squash.
