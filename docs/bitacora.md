@@ -23,7 +23,8 @@
 - **Licencia de ELK:** `public/licenses/`, con un test que la compara con la del paquete.
 - **CSP sin cambios.** `vite preview` sirve `_headers`. Comprobado en Chrome (headless, por CDP) con la CSP de producción: el worker carga, sin violaciones ni errores, en claro y en oscuro.
 - **Medidas:** ELK coloca 500 nodos en ~90 ms y 1 000 en ~155 ms.
-- `pnpm check` en verde: 295 tests en el analizador, 33 en el contrato y 45 en la web.
+- **PR #16:** CodeQL marcó `js/missing-origin-check` en el worker. Corregido con comprobación de origen y validación de la forma del mensaje (nota en el ADR-022). La alerta estaba en `refs/pull/16/merge`, no en `/head`: hay que consultar las dos refs.
+- `pnpm check` en verde: 295 tests en el analizador, 33 en el contrato y 48 en la web.
 - **Pendiente:**
   - PR de la 4.2;
   - 4.3: zoom por niveles (clic, breadcrumb, "subir", Esc), con TanStack Router y nivel en la URL.
