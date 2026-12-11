@@ -27,6 +27,9 @@ const out = (detector: string, result: DetectorResult, priority = 0): DetectorOu
   result,
 });
 
+/** El nodo `app` tras ensamblar. */
+const appNode = (outputs: DetectorOutput[]) => run(outputs).graph.nodes.find((n) => n.id === "app");
+
 describe("assemble", () => {
   it("sin detectores produce solo el nodo sistema", () => {
     const { graph } = run([]);
@@ -83,6 +86,18 @@ describe("assemble", () => {
         { name: "Vite", version: "8" },
       ]);
     }
+  });
+
+  it("module no pisa un tipo concreto, salvo si lo pone el usuario (ADR-017, G6)", () => {
+    const compose = out("compose", { nodes: [{ id: "app", kind: "backend", name: "worker" }] }, 5);
+    const pkg = out("pkg", { nodes: [{ id: "app", kind: "module", name: "@demo/worker" }] }, 10);
+    // El nombre sí lo pone el de mayor prioridad; el tipo concreto se conserva.
+    expect(appNode([compose, pkg])).toMatchObject({ kind: "backend", name: "@demo/worker" });
+    // Un tipo concreto sí pisa a module, y entre tipos concretos manda la prioridad.
+    const web = out("web", { nodes: [{ id: "app", kind: "frontend", name: "w" }] }, 20);
+    expect(appNode([compose, pkg, web])).toMatchObject({ kind: "frontend" });
+    const user = out("override", { nodes: [{ id: "app", kind: "module", name: "lib" }] }, 1000);
+    expect(appNode([compose, pkg, user])).toMatchObject({ kind: "module", name: "lib" });
   });
 
   it("el nodo sistema acepta tecnologías pero no cambia de tipo, nombre ni nivel", () => {

@@ -22,12 +22,15 @@ export const FRONTEND_KEYS: ReadonlySet<string> = new Set([
 /** Categorías que indican un servicio con estado o acceso a datos. */
 const BACKEND_TYPES: ReadonlySet<string> = new Set(["db", "orm", "queue"]);
 
-/** Frameworks de servidor HTTP. */
+/** Frameworks de servidor HTTP: Node (ADR-014) y Python (tarea 3.5, ADR-017). */
 export const BACKEND_KEYS: ReadonlySet<string> = new Set([
   "adonisjs",
+  "django",
   "elysiajs",
   "express",
+  "fastapi",
   "fastify",
+  "flask",
   "honojs",
   "koa",
   "nestjs",

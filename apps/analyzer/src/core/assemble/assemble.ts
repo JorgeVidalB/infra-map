@@ -3,7 +3,7 @@
  *
  * - Crea el nodo sistema (nivel 1) y cuelga de él los nodos sin padre.
  * - Fusiona nodos con el mismo id: unión de tecnologías; en el resto de campos gana el detector
- *   de mayor prioridad.
+ *   de mayor prioridad. En los detectores automáticos, `module` no pisa un tipo más concreto.
  * - Calcula `level` desde `parentId`. Nodos con padre inexistente pasan al sistema; nodos a más de
  *   4 niveles o en un ciclo se descartan con advertencia.
  * - Recorta textos a los límites del contrato: el contenido viene de un repo no confiable y no
@@ -51,6 +51,8 @@ const LONG = 2000;
 const PATH = 1000;
 const VERSION = 50;
 const MAX_TECH = 100;
+/** Prioridades de los detectores automáticos: 0–99 (ADR-012). Desde 100, decide el usuario. */
+const MAX_AUTOMATIC_PRIORITY = 99;
 
 export function assemble(input: AssembleInput): Graph {
   const { diagnostics } = input;
@@ -61,7 +63,8 @@ export function assemble(input: AssembleInput): Graph {
 
   const root: NodeDraft = { id: ROOT_ID, kind: "system", name: clamp(input.project.name, SHORT) };
   const drafts = new Map<string, NodeDraft>([[ROOT_ID, root]]);
-  for (const { detector, result } of outputs) {
+  for (const { detector, priority, result } of outputs) {
+    const automatic = priority <= MAX_AUTOMATIC_PRIORITY;
     for (const draft of result.nodes ?? []) {
       if (!VALID_ID.test(draft.id) || draft.id.length > ID_MAX_LENGTH) {
         diagnostics.warn("invalid-node", `${detector}: id de nodo no válido`);
@@ -70,11 +73,12 @@ export function assemble(input: AssembleInput): Graph {
       if (draft.id === ROOT_ID) {
         // El sistema solo acepta tecnologías y descripción: su tipo, nombre y nivel son fijos.
         const system = drafts.get(ROOT_ID) ?? root;
-        drafts.set(ROOT_ID, mergeNode(system, { ...draft, kind: "system", name: root.name }));
+        const fixed = { ...draft, kind: "system" as const, name: root.name };
+        drafts.set(ROOT_ID, mergeNode(system, fixed, automatic));
         continue;
       }
       const current = drafts.get(draft.id);
-      drafts.set(draft.id, current ? mergeNode(current, draft) : draft);
+      drafts.set(draft.id, current ? mergeNode(current, draft, automatic) : draft);
     }
   }
 
@@ -128,8 +132,15 @@ function levelOf(id: string, parents: ReadonlyMap<string, string>): number | und
   return level;
 }
 
-function mergeNode(base: NodeDraft, over: NodeDraft): NodeDraft {
+/**
+ * `automatic`: `over` viene de un detector automático. Entonces `module`, el tipo por defecto
+ * (librería o sin señales), no pisa un tipo más concreto, igual que un campo vacío: Django con un
+ * `package.json` solo para Tailwind sigue siendo `backend` (ADR-017, G6). El override del
+ * usuario sí puede poner `module`.
+ */
+function mergeNode(base: NodeDraft, over: NodeDraft, automatic: boolean): NodeDraft {
   const merged: NodeDraft = { ...base, ...stripUndefined(over) };
+  if (automatic && over.kind === "module") merged.kind = base.kind;
   const tech = mergeTech(base.tech, over.tech);
   if (tech) merged.tech = tech;
   return merged;

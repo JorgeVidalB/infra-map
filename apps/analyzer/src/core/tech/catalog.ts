@@ -7,8 +7,8 @@
  */
 import { compare } from "../repo/reader.ts";
 
-/** Ecosistemas soportados: paquetes npm e imágenes Docker. `python` se agrega en la tarea 3.5. */
-export type Ecosystem = "npm" | "docker";
+/** Ecosistemas soportados: paquetes npm, imágenes Docker y paquetes de PyPI (tarea 3.5). */
+export type Ecosystem = "npm" | "docker" | "python";
 
 /** Tecnología del catálogo. `key` es estable; `name` es el nombre visible. */
 export interface TechInfo {
@@ -60,15 +60,43 @@ export function isDockerImageName(name: string): boolean {
   return name.length <= DOCKER_IMAGE_MAX_LENGTH && DOCKER_IMAGE.test(name);
 }
 
+/** Longitud máxima de un nombre de paquete de PyPI (PyPI no fija una; se acota aquí). */
+export const PYTHON_NAME_MAX_LENGTH = 100;
+
+/** Nombre de proyecto de PyPI (PEP 508): letras, números y `._-`, empieza y acaba en alfanumérico. */
+const PYTHON_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/;
+
+/** `true` si `name` es un nombre de paquete de PyPI válido (PEP 508). */
+export function isPythonName(name: string): boolean {
+  return name.length <= PYTHON_NAME_MAX_LENGTH && PYTHON_NAME.test(name);
+}
+
+/**
+ * Forma normalizada de un nombre de PyPI (PEP 503): minúsculas y cada serie de `-`, `_` o `.`
+ * convertida en un `-`. `Django`, `django` y `DJANGO` son el mismo paquete; también
+ * `sentry_sdk` y `sentry-sdk`.
+ */
+export function normalizePythonName(name: string): string {
+  return name.toLowerCase().replaceAll(/[-_.]+/g, "-");
+}
+
+/** `true` si `name` es válido en el ecosistema. */
+function isValidName(ecosystem: Ecosystem, name: string): boolean {
+  if (ecosystem === "npm") return isNpmName(name);
+  if (ecosystem === "docker") return isDockerImageName(name);
+  return isPythonName(name);
+}
+
 /**
  * Prepara la entrada del catálogo: descarta nombres no válidos, quita repetidos, ordena (para que
- * el resultado no dependa del orden del manifiesto) y recorta a `MAX_DEPENDENCY_NAMES`.
+ * el resultado no dependa del orden del manifiesto) y recorta a `MAX_DEPENDENCY_NAMES`. Los
+ * nombres de PyPI salen normalizados (PEP 503).
  */
 export function sanitizeDependencyNames(ecosystem: Ecosystem, names: Iterable<string>): string[] {
   const valid = new Set<string>();
   for (const name of names) {
-    const ok = ecosystem === "npm" ? isNpmName(name) : isDockerImageName(name);
-    if (ok) valid.add(name);
+    if (!isValidName(ecosystem, name)) continue;
+    valid.add(ecosystem === "python" ? normalizePythonName(name) : name);
   }
   return [...valid].toSorted(compare).slice(0, MAX_DEPENDENCY_NAMES);
 }

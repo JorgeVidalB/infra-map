@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   isDockerImageName,
   isNpmName,
+  isPythonName,
   MAX_DEPENDENCY_NAMES,
+  normalizePythonName,
   sanitizeDependencyNames,
 } from "./catalog.ts";
 import { BACKEND_KEYS, FRONTEND_KEYS, inferContainerKind } from "./kind.ts";
-import { loadStackAnalyserCatalog } from "./stack-analyser.ts";
+import { PYTHON_EXTRA_DEPENDENCIES, PYTHON_EXTRA_TECHS } from "./python-extra.ts";
+import { loadStackAnalyserCatalog, pythonIndex } from "./stack-analyser.ts";
 
 describe("catálogo de stack-analyser (ADR-013)", () => {
   // Primero: mide la carga del módulo, que es cuando el paquete podría escribir algo.
@@ -78,6 +81,10 @@ describe("catálogo de stack-analyser (ADR-013)", () => {
       "pnpm",
       "yarn",
       "bunsh",
+      "python",
+      "poetry",
+      "uv",
+      ...Object.values(PYTHON_EXTRA_DEPENDENCIES),
     ].filter((key) => catalog.byKey(key) === undefined);
     expect(missing).toEqual([]);
   });
@@ -109,6 +116,89 @@ describe("catálogo de imágenes Docker", () => {
     const start = performance.now();
     isDockerImageName(`${"a-".repeat(120)}!`);
     isDockerImageName(`${"a.".repeat(120)}/!`);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+});
+
+describe("catálogo Python (tarea 3.5, ADR-017, G5)", () => {
+  it("compara nombres normalizados (PEP 503): mayúsculas, guiones y puntos dan igual", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    const keys = (name: string) => catalog.fromDependencies("python", [name]).map((m) => m.key);
+    for (const name of ["Django", "django", "DJANGO"]) expect(keys(name)).toEqual(["django"]);
+    for (const name of ["SQLAlchemy", "sqlalchemy"]) expect(keys(name)).toEqual(["sqlalchemy"]);
+    for (const name of ["sentry_sdk", "sentry-sdk", "Sentry.SDK"]) {
+      expect(keys(name)).toEqual(["sentry"]);
+    }
+    expect(keys("PyMySQL")).toEqual(["mysql"]);
+    expect(catalog.fromDependencies("python", ["Django"])[0]?.dependency).toBe("django");
+  });
+
+  it("completa el catálogo con la tabla propia (Flask, FastAPI, drivers)", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    const matches = catalog.fromDependencies("python", [
+      "Flask",
+      "fastapi",
+      "psycopg2-binary",
+      "redis",
+      "pika",
+      "no-existe-este-paquete",
+    ]);
+    expect(matches.map((m) => [m.key, m.name, m.type])).toEqual([
+      ["fastapi", "FastAPI", "framework"],
+      ["flask", "Flask", "framework"],
+      ["postgresql", "Postgres", "db"],
+      ["rabbitmq", "RabbitMQ", "queue"],
+      ["redis", "Redis", "db"],
+    ]);
+  });
+
+  it("la tabla propia no duplica el catálogo (revisar al actualizar stack-analyser)", async () => {
+    const { dependencies, tech } = await import("@specfy/stack-analyser");
+    const fromCatalog = new Set(
+      dependencies.list.python.map((r) => normalizePythonName(r.match.source.slice(1, -1))),
+    );
+    const duplicated = Object.keys(PYTHON_EXTRA_DEPENDENCIES).filter((n) => fromCatalog.has(n));
+    expect(duplicated).toEqual([]);
+    const known: Readonly<Record<string, unknown>> = tech.indexed;
+    expect(Object.keys(PYTHON_EXTRA_TECHS).filter((key) => Object.hasOwn(known, key))).toEqual([]);
+    expect(Object.keys(PYTHON_EXTRA_DEPENDENCIES).every((n) => n === normalizePythonName(n))).toBe(
+      true,
+    );
+  });
+
+  it("pythonIndex suma la tabla propia e ignora reglas que no son nombres literales", () => {
+    const index = pythonIndex([
+      { match: /^Foo_Bar$/, tech: "foo" },
+      { match: /^foo-bar$/, tech: "foo" },
+      { match: /^bar.*$/, tech: "bar" },
+    ]);
+    expect(index.get("foo-bar")).toEqual(["foo"]);
+    expect(index.has("bar")).toBe(false);
+    expect(index.get("flask")).toEqual(["flask"]);
+  });
+
+  it("todas las reglas Python del catálogo son nombres literales", async () => {
+    const { dependencies } = await import("@specfy/stack-analyser");
+    const literal = /^\^[A-Za-z0-9._-]+\$$/;
+    expect(dependencies.list.python.filter((r) => !literal.test(r.match.source))).toEqual([]);
+  });
+
+  it("isPythonName y normalizePythonName (PEP 508, PEP 503)", () => {
+    expect(isPythonName("Django")).toBe(true);
+    expect(isPythonName("zope.interface")).toBe(true);
+    expect(isPythonName("a")).toBe(true);
+    expect(isPythonName("-a")).toBe(false);
+    expect(isPythonName("a-")).toBe(false);
+    expect(isPythonName("a b")).toBe(false);
+    expect(isPythonName("@scope/a")).toBe(false);
+    expect(isPythonName("a".repeat(101))).toBe(false);
+    expect(normalizePythonName("Foo__Bar.-baz")).toBe("foo-bar-baz");
+    expect(sanitizeDependencyNames("python", ["Django", "django", "x y", "Flask"])).toEqual([
+      "django",
+      "flask",
+    ]);
+    const start = performance.now();
+    isPythonName(`${"a-".repeat(49)}!`);
     expect(performance.now() - start).toBeLessThan(100);
   });
 });
