@@ -6,7 +6,7 @@
 import { Type, type Static } from "typebox";
 
 /** Versión semver del esquema. Cambios incompatibles suben la versión mayor. */
-export const SCHEMA_VERSION = "0.1.0";
+export const SCHEMA_VERSION = "0.2.0";
 
 // ---------------------------------------------------------------------------
 // Enumeraciones
@@ -39,6 +39,8 @@ export const EDGE_KINDS = [
   "import",
   "fk",
   "deploy",
+  // 0.2.0: dependencia sin protocolo conocido (ej. `depends_on` de docker-compose, ADR-016).
+  "depends",
 ] as const;
 
 /** Lentes (vistas transversales). Los nombres visibles los traduce la web. */

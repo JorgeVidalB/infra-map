@@ -1,6 +1,6 @@
 # Contrato `graph.json`
 
-Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.1.0**.
+Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.2.0**.
 
 - Fuente de verdad: [`packages/graph-schema/src/schema.ts`](../packages/graph-schema/src/schema.ts) (TypeBox, [ADR-007](decisiones/007-contrato-graph-json.md)).
 - JSON Schema generado: [`packages/graph-schema/graph.schema.json`](../packages/graph-schema/graph.schema.json).
@@ -11,7 +11,7 @@ Formato único que produce el analizador y consumen la web y la API. Versión ac
 
 ```json
 {
-  "schemaVersion": "0.1.0",
+  "schemaVersion": "0.2.0",
   "analysis": {
     "generatedAt": "2026-12-04T12:00:00Z",
     "generator": { "name": "infra-map", "version": "0.1.0" },
@@ -77,12 +77,12 @@ No se aceptan campos desconocidos en ningún objeto (`additionalProperties: fals
 
 ## Arista
 
-| Campo   | Descripción                                                                                 |
-| ------- | ------------------------------------------------------------------------------------------- |
-| `from`  | Id del nodo origen.                                                                         |
-| `to`    | Id del nodo destino (distinto de `from`).                                                   |
-| `kind`  | `https`, `grpc`, `websocket`, `oauth`, `sql`, `queue`, `webhook`, `import`, `fk`, `deploy`. |
-| `label` | Texto corto opcional (ej. `OAuth 2.0`, `customer_id`).                                      |
+| Campo   | Descripción                                                                                                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from`  | Id del nodo origen.                                                                                                                                                                          |
+| `to`    | Id del nodo destino (distinto de `from`).                                                                                                                                                    |
+| `kind`  | `https`, `grpc`, `websocket`, `oauth`, `sql`, `queue`, `webhook`, `import`, `fk`, `deploy`, `depends` (dependencia sin protocolo conocido, ej. `depends_on` de docker-compose; desde 0.2.0). |
+| `label` | Texto corto opcional (ej. `OAuth 2.0`, `customer_id`).                                                                                                                                       |
 
 Una arista puede unir nodos de **niveles distintos** (ej. un módulo con una base de datos). Ver [cómo se dibuja](#cómo-lo-interpreta-la-web).
 
@@ -140,6 +140,13 @@ Reglas de presentación ([ADR-011](decisiones/011-diseno-contrato-graph.md)); no
 - En `0.x` el contrato aún puede cambiar con minors incompatibles; se estabiliza en `1.0.0` al cerrar la fase 4.
 - Un cambio mayor llega con una función de migración para leer archivos viejos (la API guarda análisis históricos).
 - Como productor y consumidores están en el mismo monorepo, se actualizan juntos en el mismo PR.
+
+Historial:
+
+| Versión | Fecha      | Cambio                                                                                                                    |
+| ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 0.1.0   | 2026-12-04 | Versión inicial ([ADR-011](decisiones/011-diseno-contrato-graph.md)).                                                     |
+| 0.2.0   | 2026-12-10 | Tipo de arista `depends` para dependencias sin protocolo conocido ([ADR-016](decisiones/016-detector-docker-compose.md)). |
 
 ## Herramientas
 
