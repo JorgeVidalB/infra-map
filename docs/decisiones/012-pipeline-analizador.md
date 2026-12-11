@@ -73,3 +73,5 @@ La tarea 3.1 define cómo se conectan los detectores ([ADR-003](003-analizador.m
 - `analyze` aún no tiene detectores (`DEFAULT_DETECTORS` vacío): el grafo solo lleva el nodo sistema hasta la 3.2. El test de regresión de secretos y symlinks ya corre sobre esa lista y crece con ella.
 
 > **Nota (2026-12-10, tarea 3.5):** al fusionar nodos, el tipo `module` que viene de un detector automático (prioridad ≤ 99) ya no pisa un tipo más concreto: se trata como un campo vacío. El override del usuario sí puede poner `module`. Motivo y alternativas en [ADR-017](017-detector-python.md) (G6).
+
+> **Nota (2026-12-11, tarea 3.6):** el ensamblador acepta del override del usuario (prioridad ≥ 100) correcciones parciales de nodos (`patches`) y nodos ocultos (`hide`). Un nodo oculto se quita con sus descendientes, sus aristas y sus hallazgos. Si un detector automático los manda, se ignoran con un aviso. Del nodo sistema solo se toman `tech` y `description`, venga de quien venga. Los detectores pueden devolver avisos (`warnings`), que pasan a la salida con el código `detector-warning`. Detalle en [ADR-019](019-override-infra-map-yaml.md).

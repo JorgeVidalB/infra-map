@@ -217,6 +217,131 @@ describe("assemble", () => {
   });
 });
 
+describe("assemble: override del usuario (ADR-019)", () => {
+  const detected = out(
+    "auto",
+    {
+      nodes: [
+        { id: "app", kind: "backend", name: "api", tech: [{ name: "Express", version: "^4" }] },
+        { id: "lib", kind: "module", name: "lib", parentId: "app" },
+        { id: "db", kind: "database", name: "db" },
+        { id: "tooling", kind: "module", name: "tooling" },
+      ],
+      edges: [
+        { from: "app", to: "db", kind: "sql" },
+        { from: "tooling", to: "db", kind: "depends" },
+      ],
+      findings: [{ nodeId: "tooling", lens: "security", severity: "warn", message: "x" }],
+    },
+    10,
+  );
+
+  it("corrige campos sueltos de un nodo existente; su module sí pisa un tipo concreto", () => {
+    const { graph, warnings } = run([
+      detected,
+      out(
+        "user",
+        { patches: [{ id: "app", kind: "module", tech: [{ name: "Express", version: "5.1.0" }] }] },
+        1000,
+      ),
+    ]);
+    expect(warnings).toEqual([]);
+    expect(graph.nodes.find((n) => n.id === "app")).toMatchObject({
+      kind: "module",
+      name: "api",
+      tech: [{ name: "Express", version: "5.1.0" }],
+    });
+  });
+
+  it("crea nodos nuevos con kind y name; sin ellos los descarta con aviso", () => {
+    const { graph, warnings } = run([
+      detected,
+      out(
+        "user",
+        {
+          patches: [
+            { id: "ext:stripe", kind: "external", name: "Stripe" },
+            { id: "ext:incompleto", name: "Sin tipo" },
+          ],
+          edges: [{ from: "app", to: "ext:stripe", kind: "https" }],
+        },
+        1000,
+      ),
+    ]);
+    expect(graph.nodes.find((n) => n.id === "ext:stripe")).toMatchObject({
+      level: 2,
+      kind: "external",
+    });
+    expect(graph.nodes.some((n) => n.id === "ext:incompleto")).toBe(false);
+    expect(graph.edges).toContainEqual({ from: "app", to: "ext:stripe", kind: "https" });
+    expect(warnings.map((w) => w.message)).toEqual([
+      "user: ext:incompleto no existe y le falta kind o name",
+    ]);
+  });
+
+  it("oculta nodos con sus descendientes, aristas y hallazgos, sin avisos por ellos", () => {
+    const { graph, warnings } = run([
+      detected,
+      out("user", { hide: ["app", "tooling", "nada"] }, 1000),
+    ]);
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "db"]);
+    expect(graph.edges).toEqual([]);
+    expect(graph.findings).toEqual([]);
+    expect(warnings.map((w) => w.message)).toEqual(["nada: no existe; no se oculta"]);
+  });
+
+  it("no oculta el sistema y del sistema solo toma tecnologías y descripción", () => {
+    const { graph, warnings } = run([
+      detected,
+      out(
+        "user",
+        {
+          hide: [ROOT_ID],
+          patches: [
+            {
+              id: ROOT_ID,
+              kind: "backend",
+              name: "Otro",
+              url: "https://x.dev",
+              description: "Tienda",
+            },
+          ],
+        },
+        1000,
+      ),
+    ]);
+    expect(graph.nodes[0]).toEqual({
+      id: ROOT_ID,
+      level: 1,
+      kind: "system",
+      name: "Demo",
+      description: "Tienda",
+    });
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("los detectores automáticos no pueden corregir ni ocultar", () => {
+    const { graph, warnings } = run([
+      detected,
+      out("auto2", { patches: [{ id: "app", name: "pisado" }], hide: ["db"] }, 99),
+    ]);
+    expect(graph.nodes.find((n) => n.id === "app")?.name).toBe("api");
+    expect(graph.nodes.some((n) => n.id === "db")).toBe(true);
+    expect(warnings.map((w) => w.message)).toEqual([
+      "auto2: solo el override puede corregir u ocultar",
+    ]);
+  });
+
+  it("pasa los avisos de los detectores, recortados y con su ruta", () => {
+    const { warnings } = run([
+      out("user", { warnings: [{ message: "x".repeat(500), path: ".infra-map.yaml" }] }, 1000),
+    ]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({ code: "detector-warning", path: ".infra-map.yaml" });
+    expect(warnings[0]?.message.length).toBeLessThanOrEqual(210);
+  });
+});
+
 describe("clamp", () => {
   it("no parte emojis al recortar", () => {
     const text = "😀".repeat(10);

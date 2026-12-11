@@ -242,4 +242,69 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     expect(everything).not.toContain("contenido-de-fuera");
     expect(result.graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:apps/web"]);
   });
+
+  it("override hostil: secretos, ids que escapan, URLs peligrosas y archivo enlazado fuera", async () => {
+    repo = await makeRepo({
+      "package.json": JSON.stringify({ name: "demo" }),
+      ".infra-map.yaml": [
+        "version: 1",
+        "nodes:",
+        `  - {id: app:., description: 'token ${FAKE_SECRET}'}`,
+        `  - {id: 'ext:${FAKE_SECRET}', name: x, kind: external}`,
+        "  - {id: '../../etc/passwd', name: contenido-citado, kind: external}",
+        "  - {id: ext:a, name: a, kind: external, url: 'javascript:contenido-citado()'}",
+        `  - {id: ext:b, name: b, kind: external, url: 'https://u:${FAKE_SECRET}@x.dev'}`,
+        '  - {id: ext:c, name: "a\\u202Econtenido-citado", kind: external}',
+        "  - {id: ext:d, name: d, kind: external, script: contenido-citado}",
+        "edges:",
+        `  - {from: app:., to: ext:d, kind: https, label: '${FAKE_SECRET}'}`,
+        `hide: ['app:${FAKE_SECRET}', system]`,
+        "",
+      ].join("\n"),
+    });
+    const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS });
+    const everything = JSON.stringify(result);
+    expect(validateGraph(result.graph).ok).toBe(true);
+    expect(everything).not.toContain(FAKE_SECRET);
+    expect(everything).not.toContain("contenido-citado");
+    expect(everything).not.toContain("passwd");
+    // Nada del override pasó: solo el sistema y la app de package.json.
+    expect(result.graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:."]);
+    expect(result.graph.edges).toEqual([]);
+  });
+
+  it.each([
+    ["tag de código", "version: 1\nnodes: !!js/function 'function () { return 1 }'\n"],
+    [
+      "bomba de alias",
+      `version: 1\na: &a [x, x, x, x, x, x, x, x]\nb: &b [${"*a, ".repeat(60)}*a]\n`,
+    ],
+    ["demasiado grande", `version: 1\n# ${"x".repeat(300 * 1024)}\n`],
+    ["varios documentos", "version: 1\n---\nversion: 1\nhide: [app:.]\n"],
+  ])("override hostil ignorado entero: %s", async (_, text) => {
+    repo = await makeRepo({
+      "package.json": JSON.stringify({ name: "demo" }),
+      ".infra-map.yaml": text,
+    });
+    const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS });
+    expect(validateGraph(result.graph).ok).toBe(true);
+    expect(result.graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:."]);
+    expect(result.warnings.map((w) => w.code)).toEqual(["detector-warning"]);
+    expect(JSON.stringify(result)).not.toContain("function");
+  });
+
+  it("no sigue un .infra-map.yaml enlazado fuera de la raíz", async () => {
+    repo = await makeRepo({ "package.json": JSON.stringify({ name: "demo" }) });
+    await writeFiles(repo.outside, {
+      "override.yaml":
+        "version: 1\nnodes: [{id: ext:fuera, name: contenido-de-fuera, kind: external}]\n",
+    });
+    await symlink(
+      path.join(repo.outside, "override.yaml"),
+      path.join(repo.root, ".infra-map.yaml"),
+    );
+    const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS });
+    expect(JSON.stringify(result)).not.toContain("contenido-de-fuera");
+    expect(result.graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:."]);
+  });
 });

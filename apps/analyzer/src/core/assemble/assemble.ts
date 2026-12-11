@@ -4,6 +4,9 @@
  * - Crea el nodo sistema (nivel 1) y cuelga de él los nodos sin padre.
  * - Fusiona nodos con el mismo id: unión de tecnologías; en el resto de campos gana el detector
  *   de mayor prioridad. En los detectores automáticos, `module` no pisa un tipo más concreto.
+ * - Del sistema solo se toman `tech` y `description`: su tipo, nombre y nivel son fijos.
+ * - Los detectores no automáticos (override del usuario, ADR-019) pueden además corregir nodos
+ *   con `patches` y ocultar nodos con `hide`, junto con sus descendientes y sus aristas.
  * - Calcula `level` desde `parentId`. Nodos con padre inexistente pasan al sistema; nodos a más de
  *   4 niveles o en un ciclo se descartan con advertencia.
  * - Recorta textos a los límites del contrato: el contenido viene de un repo no confiable y no
@@ -26,7 +29,7 @@ import {
   type Tech,
 } from "@infra-map/graph-schema";
 import type { Diagnostics } from "../diagnostics.ts";
-import type { DetectorResult, NodeDraft } from "../detect/types.ts";
+import type { DetectorResult, NodeDraft, NodePatch } from "../detect/types.ts";
 import { ROOT_ID } from "../ids.ts";
 import { compare } from "../repo/reader.ts";
 
@@ -63,23 +66,47 @@ export function assemble(input: AssembleInput): Graph {
 
   const root: NodeDraft = { id: ROOT_ID, kind: "system", name: clamp(input.project.name, SHORT) };
   const drafts = new Map<string, NodeDraft>([[ROOT_ID, root]]);
+  const hidden = new Set<string>();
   for (const { detector, priority, result } of outputs) {
     const automatic = priority <= MAX_AUTOMATIC_PRIORITY;
+    for (const warning of result.warnings ?? []) {
+      diagnostics.warn(
+        "detector-warning",
+        `${detector}: ${clamp(warning.message, SHORT)}`,
+        warning.path,
+      );
+    }
     for (const draft of result.nodes ?? []) {
-      if (!VALID_ID.test(draft.id) || draft.id.length > ID_MAX_LENGTH) {
+      if (!validId(draft.id)) {
         diagnostics.warn("invalid-node", `${detector}: id de nodo no válido`);
-        continue;
-      }
-      if (draft.id === ROOT_ID) {
-        // El sistema solo acepta tecnologías y descripción: su tipo, nombre y nivel son fijos.
-        const system = drafts.get(ROOT_ID) ?? root;
-        const fixed = { ...draft, kind: "system" as const, name: root.name };
-        drafts.set(ROOT_ID, mergeNode(system, fixed, automatic));
         continue;
       }
       const current = drafts.get(draft.id);
       drafts.set(draft.id, current ? mergeNode(current, draft, automatic) : draft);
     }
+    if (automatic) {
+      if ((result.patches?.length ?? 0) > 0 || (result.hide?.length ?? 0) > 0) {
+        diagnostics.warn("invalid-node", `${detector}: solo el override puede corregir u ocultar`);
+      }
+      continue;
+    }
+    for (const patch of result.patches ?? []) {
+      applyPatch(drafts, patch, detector, diagnostics);
+    }
+    for (const id of result.hide ?? []) {
+      if (validId(id) && id !== ROOT_ID) hidden.add(id);
+      else diagnostics.warn("invalid-node", `${detector}: no se puede ocultar ese nodo`);
+    }
+  }
+  // El sistema solo acepta tecnologías y descripción: su tipo, nombre y nivel son fijos.
+  const system = drafts.get(ROOT_ID) ?? root;
+  drafts.set(ROOT_ID, {
+    ...root,
+    ...(system.tech === undefined ? {} : { tech: system.tech }),
+    ...(system.description === undefined ? {} : { description: system.description }),
+  });
+  for (const id of hidden) {
+    if (!drafts.has(id)) diagnostics.warn("invalid-node", `${id}: no existe; no se oculta`);
   }
 
   // Padres: si no existe, se cuelga del sistema.
@@ -95,7 +122,12 @@ export function assemble(input: AssembleInput): Graph {
   }
 
   const nodes: Node[] = [];
+  const removed = new Set<string>();
   for (const [id, draft] of drafts) {
+    if (isHidden(id, parents, hidden)) {
+      removed.add(id);
+      continue;
+    }
     const level = levelOf(id, parents);
     if (level === undefined) {
       diagnostics.warn("invalid-node", `${id}: más de ${MAX_LEVEL} niveles o ciclo; se descarta`);
@@ -115,9 +147,55 @@ export function assemble(input: AssembleInput): Graph {
     },
     project: { id: input.project.id, name: clamp(input.project.name, SHORT) },
     nodes: sortedNodes,
-    edges: collectEdges(outputs, ids, diagnostics),
-    findings: collectFindings(outputs, ids, diagnostics),
+    edges: collectEdges(outputs, ids, removed, diagnostics),
+    findings: collectFindings(outputs, ids, removed, diagnostics),
   });
+}
+
+function validId(id: string): boolean {
+  return VALID_ID.test(id) && id.length <= ID_MAX_LENGTH;
+}
+
+/**
+ * Aplica una corrección del override: sobre un nodo existente gana en todos los campos (incluso
+ * `module`); si no existe, lo crea solo si trae `kind` y `name`.
+ */
+function applyPatch(
+  drafts: Map<string, NodeDraft>,
+  patch: NodePatch,
+  detector: string,
+  diagnostics: Diagnostics,
+): void {
+  if (!validId(patch.id)) {
+    diagnostics.warn("invalid-node", `${detector}: id de nodo no válido`);
+    return;
+  }
+  const current = drafts.get(patch.id);
+  if (current) {
+    drafts.set(patch.id, mergeNode(current, patch, false));
+    return;
+  }
+  const { kind, name } = patch;
+  if (kind === undefined || name === undefined) {
+    diagnostics.warn("invalid-node", `${detector}: ${patch.id} no existe y le falta kind o name`);
+    return;
+  }
+  drafts.set(patch.id, { ...patch, kind, name });
+}
+
+/** `true` si el nodo o alguno de sus antepasados está oculto. Acotado por si hay un ciclo. */
+function isHidden(
+  id: string,
+  parents: ReadonlyMap<string, string>,
+  hidden: ReadonlySet<string>,
+): boolean {
+  if (hidden.size === 0) return false;
+  let current = id;
+  for (let step = 0; step <= MAX_LEVEL && current !== ROOT_ID; step++) {
+    if (hidden.has(current)) return true;
+    current = parents.get(current) ?? ROOT_ID;
+  }
+  return false;
 }
 
 /** Nivel C4 subiendo por los padres; `undefined` si pasa de 4 o hay un ciclo. */
@@ -138,7 +216,7 @@ function levelOf(id: string, parents: ReadonlyMap<string, string>): number | und
  * `package.json` solo para Tailwind sigue siendo `backend` (ADR-017, G6). El override del
  * usuario sí puede poner `module`.
  */
-function mergeNode(base: NodeDraft, over: NodeDraft, automatic: boolean): NodeDraft {
+function mergeNode(base: NodeDraft, over: NodePatch, automatic: boolean): NodeDraft {
   const merged: NodeDraft = { ...base, ...stripUndefined(over) };
   if (automatic && over.kind === "module") merged.kind = base.kind;
   const tech = mergeTech(base.tech, over.tech);
@@ -208,11 +286,14 @@ function sanitizeUrl(url: string | undefined): string | undefined {
 function collectEdges(
   outputs: readonly DetectorOutput[],
   ids: ReadonlySet<string>,
+  removed: ReadonlySet<string>,
   diagnostics: Diagnostics,
 ): Edge[] {
   const edges = new Map<string, Edge>();
   for (const { detector, result } of outputs) {
     for (const edge of result.edges ?? []) {
+      // Las aristas de un nodo oculto desaparecen con él, sin aviso.
+      if (removed.has(edge.from) || removed.has(edge.to)) continue;
       if (!ids.has(edge.from) || !ids.has(edge.to) || edge.from === edge.to) {
         diagnostics.warn(
           "invalid-edge",
@@ -237,11 +318,13 @@ function collectEdges(
 function collectFindings(
   outputs: readonly DetectorOutput[],
   ids: ReadonlySet<string>,
+  removed: ReadonlySet<string>,
   diagnostics: Diagnostics,
 ): Finding[] {
   const findings = new Map<string, Finding>();
   for (const { detector, result } of outputs) {
     for (const finding of result.findings ?? []) {
+      if (removed.has(finding.nodeId)) continue;
       const message = clamp(finding.message, LONG);
       if (!ids.has(finding.nodeId) || !message) {
         diagnostics.warn(

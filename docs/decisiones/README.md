@@ -28,3 +28,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [016](016-detector-docker-compose.md)    | Detector `docker-compose`; contrato 0.2.0 con aristas `depends`                                           | Aceptada |
 | [017](017-detector-python.md)            | Detector Python: `smol-toml`, requirements estricto, `settings.py` por literales, `module` débil          | Aceptada |
 | [018](018-fixtures-repos-reales.md)      | Fixtures de repos reales: archivos reducidos en un JSON, snapshot del grafo y comprobación de fidelidad   | Aceptada |
+| [019](019-override-infra-map-yaml.md)    | Override del usuario con `.infra-map.yaml`: formato estricto por entrada, filtro de secretos, `hide`      | Aceptada |

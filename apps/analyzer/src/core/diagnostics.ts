@@ -13,6 +13,7 @@ export type WarningCode =
   | "max-files"
   | "timeout"
   | "detector-failed"
+  | "detector-warning"
   | "invalid-node"
   | "invalid-edge"
   | "invalid-finding"
