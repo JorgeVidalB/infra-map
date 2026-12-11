@@ -18,6 +18,36 @@ import {
   type WorkerResponse,
 } from "./protocol.ts";
 
+/**
+ * Origen aceptable para un mensaje al worker: vacío (el de un worker dedicado, que solo recibe de
+ * la página que lo creó) o el del propio sitio.
+ */
+export function isTrustedOrigin(origin: string, ownOrigin: string): boolean {
+  return origin === "" || origin === ownOrigin;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** Valida la forma de un mensaje al worker. Devuelve `undefined` si no es una petición conocida. */
+export function parseRequest(data: unknown): WorkerRequest | undefined {
+  if (!isObject(data) || !Number.isSafeInteger(data.id)) return undefined;
+  const id = data.id as number;
+  if (data.type === "view") {
+    return typeof data.viewId === "string" ? { id, type: "view", viewId: data.viewId } : undefined;
+  }
+  if (data.type !== "load" || !isObject(data.source)) return undefined;
+  const { source } = data;
+  if (source.type === "file" && source.file instanceof File) {
+    return { id, type: "load", source: { type: "file", file: source.file } };
+  }
+  if (source.type === "example" && typeof source.id === "string") {
+    return { id, type: "load", source: { type: "example", id: source.id } };
+  }
+  return undefined;
+}
+
 async function read(source: LoadSource): Promise<ValidationResult | LoadResult> {
   if (source.type === "file") return readGraphFile(source.file);
   // Solo ejemplos de la lista: el id no se usa para construir ninguna ruta.

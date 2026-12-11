@@ -2,7 +2,7 @@ import example from "@infra-map/graph-schema/examples/nova-store.graph.json?raw"
 import { describe, expect, it } from "vitest";
 import { ROOT_VIEW } from "../graph/views.ts";
 import type { GraphService } from "./protocol.ts";
-import { createLocalService, handleRequest } from "./service.ts";
+import { createLocalService, handleRequest, isTrustedOrigin, parseRequest } from "./service.ts";
 
 const asFile = (text: string) => new File([text], "graph.json", { type: "application/json" });
 
@@ -68,5 +68,51 @@ describe("handleRequest", () => {
       source: { type: "example", id: "nova-store" },
     });
     expect(response).toEqual({ id: 1, type: "error" });
+  });
+});
+
+describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
+  it("solo acepta el origen vacío de un worker dedicado o el propio", () => {
+    expect(isTrustedOrigin("", "https://infra-map.example")).toBe(true);
+    expect(isTrustedOrigin("https://infra-map.example", "https://infra-map.example")).toBe(true);
+    expect(isTrustedOrigin("https://evil.example", "https://infra-map.example")).toBe(false);
+    expect(isTrustedOrigin("null", "https://infra-map.example")).toBe(false);
+  });
+
+  it("acepta las peticiones conocidas y copia solo sus campos", () => {
+    const file = asFile("{}");
+    expect(parseRequest({ id: 1, type: "view", viewId: "root", extra: "x" })).toEqual({
+      id: 1,
+      type: "view",
+      viewId: "root",
+    });
+    expect(parseRequest({ id: 2, type: "load", source: { type: "file", file } })).toEqual({
+      id: 2,
+      type: "load",
+      source: { type: "file", file },
+    });
+    expect(
+      parseRequest({ id: 3, type: "load", source: { type: "example", id: "nova-store" } }),
+    ).toEqual({
+      id: 3,
+      type: "load",
+      source: { type: "example", id: "nova-store" },
+    });
+  });
+
+  it("rechaza mensajes con otra forma", () => {
+    const rejected: unknown[] = [
+      null,
+      "texto",
+      { type: "view", viewId: "root" },
+      { id: "1", type: "view", viewId: "root" },
+      { id: 1.5, type: "view", viewId: "root" },
+      { id: 1, type: "view", viewId: 7 },
+      { id: 1, type: "borrar" },
+      { id: 1, type: "load" },
+      { id: 1, type: "load", source: { type: "file", file: "ruta/a/archivo" } },
+      { id: 1, type: "load", source: { type: "url", url: "https://evil.example" } },
+    ];
+    for (const data of rejected) expect(parseRequest(data)).toBeUndefined();
   });
 });
