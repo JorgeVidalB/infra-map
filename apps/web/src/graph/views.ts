@@ -8,6 +8,7 @@
  * - **Nodos "ref":** si una arista sale de la vista hacia otra rama, se dibuja el nodo de esa rama
  *   que cuelga del mismo ancestro que la vista (punteado, sin poder entrar).
  * - **Estado** = peor severidad de los hallazgos del nodo y de sus descendientes.
+ * - **Ruta** (`trail`, tarea 4.3, ADR-023): las vistas desde la raíz hasta esta, para el breadcrumb.
  *
  * Es lógica pura, sin React ni React Flow: corre en el Web Worker y se prueba en Node.
  */
@@ -41,6 +42,14 @@ export interface ViewEdge {
   implicit: boolean;
 }
 
+/** Una miga del breadcrumb: una vista de la ruta. */
+export interface ViewCrumb {
+  /** `root` o el id del nodo. */
+  id: string;
+  /** Nombre del nodo; en `root`, el del proyecto. */
+  name: string;
+}
+
 export interface GraphView {
   /** `root` o el id del nodo que se mira por dentro. */
   id: string;
@@ -48,6 +57,8 @@ export interface GraphView {
   title?: string;
   /** Vista a la que se sube; ausente en `root`. */
   parentView?: string;
+  /** Ruta desde `root` (primera) hasta esta vista (última). */
+  trail: ViewCrumb[];
   nodes: ViewNode[];
   edges: ViewEdge[];
 }
@@ -122,6 +133,10 @@ function toViewNode(index: GraphIndex, node: Node, ref: boolean): ViewNode {
   };
 }
 
+function toCrumb(node: Node): ViewCrumb {
+  return { id: node.id, name: node.name };
+}
+
 /**
  * Calcula una vista. Devuelve `undefined` si la vista no existe (id desconocido) o si el nodo no
  * tiene hijos.
@@ -177,9 +192,12 @@ export function buildView(index: GraphIndex, viewId: string): GraphView | undefi
     });
   }
 
+  const root: ViewCrumb = { id: ROOT_VIEW, name: index.graph.project.name };
+  const path = owner ? lineage(index, owner.id).toReversed() : [];
   return {
     id: isRoot ? ROOT_VIEW : viewId,
     ...(owner ? { title: owner.name, parentView: owner.parentId ?? ROOT_VIEW } : {}),
+    trail: [root, ...path.map(toCrumb)],
     nodes: [
       ...members.map((node) => toViewNode(index, node, false)),
       ...[...refs.values()].map((node) => toViewNode(index, node, true)),

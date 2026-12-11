@@ -178,6 +178,16 @@ describe("buildView con Nova Store (mismas vistas que el mock)", () => {
     expect(ids(buildView(index, "web"), true)).toEqual(["cognito", "gateway"]);
   });
 
+  it("la ruta (trail) va de la raíz, con el nombre del proyecto, a la vista (tarea 4.3)", () => {
+    expect(buildView(index, ROOT_VIEW)?.trail).toEqual([{ id: ROOT_VIEW, name: "Nova Store" }]);
+    expect(buildView(index, "auth")?.trail).toEqual([
+      { id: ROOT_VIEW, name: "Nova Store" },
+      { id: "nova", name: "Nova Store" },
+      { id: "web", name: "Tienda web" },
+      { id: "auth", name: "Auth y sesión" },
+    ]);
+  });
+
   it("todas las vistas del layout del ejemplo cubren sus nodos", () => {
     const { layout } = index.graph;
     for (const [viewId, positions] of Object.entries(layout ?? {})) {

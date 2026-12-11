@@ -19,6 +19,7 @@ const node = (id: string, extra: Partial<PlacedNode> = {}): PlacedNode => ({
 const view: LaidOutView = {
   id: "root",
   source: "elk",
+  trail: [{ id: "root", name: "Proyecto" }],
   nodes: [node("a"), node("b", { ref: true, x: 400 }), node("c", { hasChildren: false, y: 300 })],
   edges: [
     { id: "a>b", from: "a", to: "b", kind: "import", implicit: true },

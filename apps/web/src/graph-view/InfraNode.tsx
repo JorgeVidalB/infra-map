@@ -60,7 +60,7 @@ function InfraNodeView({ data }: NodeProps<InfraFlowNode>) {
   );
 
   return (
-    <div className={classes} data-testid={`node-${node.id}`}>
+    <div className={classes} data-testid={`node-${node.id}`} data-node-id={node.id}>
       <Handle type="target" position={Position.Left} isConnectable={false} className="im-handle" />
       {enterable ? (
         <button
