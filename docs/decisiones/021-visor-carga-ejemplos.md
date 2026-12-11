@@ -52,3 +52,5 @@ Se eligen las opciones en negrita.
 - La CSP de producción no cambia.
 - Al cambiar los paquetes, el `.infra-map.yaml` o los detectores, hay que regenerar el ejemplo de este repo: el test lo indica.
 - La 4.2 sustituye `GraphSummary` por el lienzo. `summarize` y los nombres de los tipos (`KIND_LABELS`) se reutilizan en la barra lateral (4.5).
+
+> **Nota (2026-12-11, tarea 4.2):** la validación pasó a un Web Worker junto con las vistas y el layout ELK, como se previó en W5. `GraphSummary` desapareció y `summarize` se quedó solo con los recuentos. Los ejemplos los carga el worker por su id. Detalle en [ADR-022](022-visor-lienzo-worker.md).

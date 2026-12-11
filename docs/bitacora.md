@@ -5,6 +5,31 @@
 
 ---
 
+## 2026-12-11 · Fase 4 · Tarea 4.2: lienzo con React Flow y ELK (niveles 1 y 2)
+
+- Diseño aprobado (L0–L11) → [ADR-022](decisiones/022-visor-lienzo-worker.md).
+- **PR #15 (dependencias)** fusionado con squash (`513b847`), con CI en verde y sin alertas de CodeQL:
+  - `@xyflow/react` 13.1.0 (MIT) y `elkjs` `^0.12.2` (EPL-2.0; la 0.13.0 está deprecada);
+  - ambos con provenance, sin scripts de instalación, `eval` ni `new Function`; `pnpm audit` limpio.
+- **Web:**
+  - el Web Worker es el dueño del grafo: lee, valida, indexa y calcula vistas con ELK. Al hilo principal solo llegan la cabecera y la vista;
+  - vistas según `contrato-graph.md` (aristas implícitas, refs y estado agregado). Las de Nova Store coinciden con el mock;
+  - `graph-view/` con React Flow; oxlint prohíbe `@xyflow/*` fuera de esa carpeta;
+  - se entra en un nodo de nivel 1 y se sube con un botón; el resto de la navegación es de la 4.3;
+  - tokens del mock en variables CSS, claro/oscuro según el sistema, fuentes del sistema;
+  - `GraphSummary` eliminado; `summarize` solo con recuentos.
+- **Cambio sobre lo aprobado (L7), documentado en el ADR-022:** las curvas bezier daban vueltas con las posiciones del contrato. Las aristas son rectas entre bordes, como el mock, y las parejas ida/vuelta van en paralelo.
+- **Contrato:** constantes en `constants.ts` (`@infra-map/graph-schema/constants`), sin cambio de versión. Así el hilo principal no carga TypeBox (bundle de 542 a 484 KB).
+- **Licencia de ELK:** `public/licenses/`, con un test que la compara con la del paquete.
+- **CSP sin cambios.** `vite preview` sirve `_headers`. Comprobado en Chrome (headless, por CDP) con la CSP de producción: el worker carga, sin violaciones ni errores, en claro y en oscuro.
+- **Medidas:** ELK coloca 500 nodos en ~90 ms y 1 000 en ~155 ms.
+- `pnpm check` en verde: 295 tests en el analizador, 33 en el contrato y 45 en la web.
+- **Pendiente:**
+  - PR de la 4.2;
+  - 4.3: zoom por niveles (clic, breadcrumb, "subir", Esc), con TanStack Router y nivel en la URL.
+
+---
+
 ## 2026-12-11 · Fase 4 · Tarea 4.1: cargar y validar un `graph.json`
 
 - PR #13 (cierre de la fase 3 y ADR-020) fusionado con squash (`2a64175`).
