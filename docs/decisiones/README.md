@@ -24,3 +24,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [012](012-pipeline-analizador.md)        | Pipeline del analizador: `RepoReader` con límites, detectores, ensamblador                                | Aceptada |
 | [013](013-integracion-stack-analyser.md) | `stack-analyser`: solo su catálogo, tras un adaptador, con overrides                                      | Aceptada |
 | [014](014-detector-package-json.md)      | Detector `package.json`: raíz de workspace al sistema, tipo por heurística propia, solo versiones simples | Aceptada |
+| [015](015-detector-monorepo.md)          | Detector de monorepo: YAML seguro, comparador de globs propio, aristas internas                           | Aceptada |
