@@ -5,6 +5,7 @@
  *   `environment`, `env_file`, `secrets`, `command` ni `labels`: ahí viven las credenciales.
  * - Todo valor que llega al grafo pasa por un formato estricto; lo demás se descarta.
  */
+import { isSafeName } from "../secrets.ts";
 import { parseYaml } from "./yaml.ts";
 
 /** Servicios máximos por archivo; el resto se ignora. */
@@ -16,6 +17,14 @@ export const MAX_DEPENDENCIES = 100;
 
 /** Nombre de servicio según la especificación de Compose. */
 const SERVICE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/;
+
+/**
+ * Nombre de servicio que puede llegar al grafo (id y nombre del nodo): formato de Compose y sin
+ * forma de secreto (3.8, P1). Un token `ghp_…` cumple el formato de Compose.
+ */
+function isServiceName(name: string): boolean {
+  return SERVICE_NAME.test(name) && isSafeName(name);
+}
 
 export interface ComposeService {
   /** `image` tal cual (puede llevar etiqueta, digest o variables). */
@@ -39,7 +48,7 @@ export function parseCompose(text: string): Map<string, ComposeService> | undefi
 
   const result = new Map<string, ComposeService>();
   for (const [name, raw] of Object.entries(services).slice(0, MAX_SERVICES)) {
-    if (!SERVICE_NAME.test(name)) continue;
+    if (!isServiceName(name)) continue;
     // Un servicio vacío (`db:`) es válido en Compose; se trata como objeto vacío.
     const spec = raw === null ? {} : raw;
     if (!isRecord(spec)) continue;
@@ -96,7 +105,7 @@ function isLocalPath(value: string): boolean {
 /** `depends_on` como lista de nombres o como objeto `nombre → { condition }`. */
 function serviceNames(value: unknown): string[] {
   const names = Array.isArray(value) ? value : isRecord(value) ? Object.keys(value) : [];
-  return names.filter((n): n is string => typeof n === "string" && SERVICE_NAME.test(n));
+  return names.filter((n): n is string => typeof n === "string" && isServiceName(n));
 }
 
 /** `links`: `servicio` o `servicio:alias`. */
@@ -105,7 +114,7 @@ function linkNames(value: unknown): string[] {
   return value
     .filter((l): l is string => typeof l === "string")
     .map((l) => l.split(":")[0] ?? "")
-    .filter((n) => SERVICE_NAME.test(n));
+    .filter((n) => isServiceName(n));
 }
 
 const PORT = String.raw`\d{1,5}(?:-\d{1,5})?`;

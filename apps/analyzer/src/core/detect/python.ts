@@ -31,7 +31,7 @@ import {
   type TechInfo,
   type TechMatch,
 } from "../tech/catalog.ts";
-import { inferContainerKind } from "../tech/kind.ts";
+import { inferContainerKind, versionDescribesTech } from "../tech/kind.ts";
 import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";
 import { isLikelyApp } from "../workspace/workspace.ts";
 import type { Detector, NodeDraft } from "./types.ts";
@@ -187,7 +187,8 @@ function versionOf(deps: PythonDependencies, match: TechMatch): string | undefin
   const sameName =
     normalizePythonName(match.key) === match.dependency ||
     normalizePythonName(match.name) === match.dependency;
-  return sameName ? deps.get(match.dependency) : undefined;
+  // Aunque se llame igual, un cliente no dice la versión de su servicio (3.8, P3).
+  return sameName && versionDescribesTech(match) ? deps.get(match.dependency) : undefined;
 }
 
 function appNode(

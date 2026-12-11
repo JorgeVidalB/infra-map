@@ -11,6 +11,7 @@
  * Las dependencias se guardan por su nombre normalizado (PEP 503), con su versión si es simple.
  */
 import { compare } from "../repo/reader.ts";
+import { isSafeName } from "../secrets.ts";
 import { isPythonName, normalizePythonName } from "../tech/catalog.ts";
 import { safeVersion } from "./package-json.ts";
 import { parseToml } from "./toml.ts";
@@ -166,10 +167,11 @@ export function isDevGroup(name: string): boolean {
 /**
  * Nombre de proyecto que se puede mostrar: PEP 508 y en minúsculas, como exige npm. PEP 508
  * admite mayúsculas y `_`, así que un token con forma de GitHub (`ghp_…`) pasaría: lo encontró la
- * regresión de seguridad (ADR-017). Con mayúsculas se usa el nombre de la carpeta.
+ * regresión de seguridad (ADR-017). Con mayúsculas se usa el nombre de la carpeta. Además pasa
+ * `isSafeName`: un token en minúsculas también puede ser un nombre válido (3.8, P1).
  */
 export function isSafeProjectName(name: string): boolean {
-  return isPythonName(name) && name === name.toLowerCase();
+  return isPythonName(name) && name === name.toLowerCase() && isSafeName(name);
 }
 
 /** Lee `pyproject.toml`. `undefined` si no es TOML válido o pasa del tamaño máximo. */

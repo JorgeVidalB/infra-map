@@ -17,6 +17,7 @@
 import type { Edge, Tech } from "@infra-map/graph-schema";
 import { compare } from "../repo/reader.ts";
 import { makeId, ROOT_ID } from "../ids.ts";
+import { isSafeName } from "../secrets.ts";
 import {
   parsePackageJson,
   parsePackageManager,
@@ -24,7 +25,7 @@ import {
   type PackageJson,
 } from "../manifest/package-json.ts";
 import { isNpmName, type TechCatalog, type TechMatch } from "../tech/catalog.ts";
-import { inferContainerKind } from "../tech/kind.ts";
+import { inferContainerKind, versionDescribesTech } from "../tech/kind.ts";
 import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";
 import { isLikelyApp, resolveWorkspace } from "../workspace/workspace.ts";
 import type { Detector, NodeDraft } from "./types.ts";
@@ -191,7 +192,8 @@ function configPackages(
 }
 
 function validName(manifest: PackageJson): string | undefined {
-  return manifest.name !== undefined && isNpmName(manifest.name) ? manifest.name : undefined;
+  const { name } = manifest;
+  return name !== undefined && isNpmName(name) && isSafeName(name) ? name : undefined;
 }
 
 /**
@@ -214,6 +216,14 @@ function internalEdges(containers: readonly (Manifest & { id: string })[]): Edge
   return edges;
 }
 
+/**
+ * Versión declarada de la dependencia, si es un rango simple y describe a la tecnología: la de un
+ * cliente o driver no es la de su servicio (3.8, P2), así que `pg: "^8"` no es Postgres 8.
+ */
+function versionOf(deps: ReadonlyMap<string, string>, match: TechMatch): string | undefined {
+  return versionDescribesTech(match) ? safeVersion(deps.get(match.dependency)) : undefined;
+}
+
 /** Node.js, el gestor de paquetes y las tecnologías del catálogo (las de ejecución ganan). */
 function collectTech(
   manifest: PackageJson,
@@ -233,11 +243,7 @@ function collectTech(
   const managerInfo = manager && catalog.byKey(manager.key);
   if (manager && managerInfo) add(managerInfo.key, managerInfo.name, manager.version);
 
-  for (const match of runtime) {
-    add(match.key, match.name, safeVersion(manifest.runtime.get(match.dependency)));
-  }
-  for (const match of dev) {
-    add(match.key, match.name, safeVersion(manifest.dev.get(match.dependency)));
-  }
+  for (const match of runtime) add(match.key, match.name, versionOf(manifest.runtime, match));
+  for (const match of dev) add(match.key, match.name, versionOf(manifest.dev, match));
   return [...byKey.values()];
 }

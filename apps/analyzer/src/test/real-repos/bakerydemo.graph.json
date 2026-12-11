@@ -41,8 +41,7 @@
           "name": "Django"
         },
         {
-          "name": "Elasticsearch",
-          "version": "==5.5.3"
+          "name": "Elasticsearch"
         },
         {
           "name": "Eslint",

@@ -54,3 +54,8 @@ Se eligen las opciones en negrita.
 - El catálogo se carga bajo demanda (~250 ms) solo si hay algún `package.json`: `validate` y `--version` no lo pagan.
 
 > **Nota (2026-12-11, correcciones de la 3.8):** en un workspace, las tecnologías de categoría `linter` (ESLint, Prettier, Biome) o `language` (TypeScript) que un miembro solo tiene en `devDependencies` van al nodo sistema (sin versión) en lugar de repetirse en cada contenedor. Si el miembro las usa en ejecución, se quedan. Vite, Tailwind, los frameworks de tests y el resto de categorías no cambian: dicen algo de cada app. En un repo de un solo paquete tampoco cambia nada. Opciones descartadas: quitar de cada miembro lo que ya declara la raíz (se escapaba ESLint y las apps perderían Vite si la raíz lo declara), un campo `dev` en el contrato (cambio de contrato, y el ruido seguiría hasta la fase 4) o dejarlo a la web.
+
+> **Nota (2026-12-11, revisión de la 3.8, P1 y P2):**
+>
+> - **Nombres.** El `name` del manifiesto, además de ser un nombre npm válido, tiene que pasar `isSafeName`: sin forma de secreto ni series alfanuméricas aleatorias de 24 o más caracteres. Si no, se usa la carpeta. Un nombre así tampoco genera aristas `import`. Detalle en la nota de la misma fecha de [ADR-017](017-detector-python.md).
+> - **Versiones (D4).** La versión de una dependencia no se copia si la tecnología es un servicio remoto (`SERVICE_TYPES`): `pg: "^8.8.0"` ya no es Postgres 8 (example-voting-app) ni `@vercel/postgres` da versión a Vercel Postgres (create-t3-turbo). Opción descartada: la regla de "mismo nombre" de Python, que habría quitado versiones legítimas (`next` → Next.js, `drizzle-orm` → Drizzle).

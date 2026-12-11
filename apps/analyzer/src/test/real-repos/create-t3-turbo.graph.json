@@ -213,8 +213,7 @@
           "name": "NodeJS"
         },
         {
-          "name": "Vercel Postgres",
-          "version": "^0.10.0"
+          "name": "Vercel Postgres"
         },
         {
           "name": "Zod"

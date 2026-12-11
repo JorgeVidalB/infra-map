@@ -7,7 +7,7 @@ import {
   normalizePythonName,
   sanitizeDependencyNames,
 } from "./catalog.ts";
-import { BACKEND_KEYS, FRONTEND_KEYS, inferContainerKind } from "./kind.ts";
+import { BACKEND_KEYS, FRONTEND_KEYS, inferContainerKind, versionDescribesTech } from "./kind.ts";
 import { PYTHON_EXTRA_DEPENDENCIES, PYTHON_EXTRA_TECHS } from "./python-extra.ts";
 import { loadStackAnalyserCatalog, pythonIndex } from "./stack-analyser.ts";
 
@@ -87,6 +87,27 @@ describe("catálogo de stack-analyser (ADR-013)", () => {
       ...Object.values(PYTHON_EXTRA_DEPENDENCIES),
     ].filter((key) => catalog.byKey(key) === undefined);
     expect(missing).toEqual([]);
+  });
+
+  it("la versión de un servicio remoto no se toma de su cliente (3.8, P2–P3)", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    const describes = (key: string) => {
+      const tech = catalog.byKey(key);
+      if (!tech) throw new Error(`${key} no está en el catálogo`);
+      return versionDescribesTech(tech);
+    };
+    const services = [
+      "postgresql",
+      "redis",
+      "elasticsearch",
+      "rabbitmq",
+      "aws",
+      "sentry",
+      "stripe",
+    ];
+    const libraries = ["nextjs", "express", "django", "react", "prisma", "vite"];
+    expect(services.filter(describes)).toEqual([]);
+    expect(libraries.filter((key) => !describes(key))).toEqual([]);
   });
 
   it("responde rápido con la entrada máxima (las reglas son expresiones regulares)", async () => {

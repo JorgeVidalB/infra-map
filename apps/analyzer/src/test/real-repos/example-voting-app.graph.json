@@ -39,8 +39,7 @@
           "name": "NodeJS"
         },
         {
-          "name": "Postgres",
-          "version": "^8.8.0"
+          "name": "Postgres"
         },
         {
           "name": "Socket.io",
