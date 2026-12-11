@@ -18,7 +18,7 @@
 | 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                             | ✅ 2026-12-04 |
 | 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde | ✅ 2026-12-04 |
 | 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | ✅ 2026-12-04 |
-| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | ⏳ en curso   |
+| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | ✅ 2026-12-11 |
 | 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                    | —             |
 | 5    | Lentes                      | Seguridad y comunicación sobre el grafo                                          | —             |
 | 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                     | —             |
@@ -144,7 +144,27 @@ Objetivo: `infra-map analyze <ruta> > graph.json` sobre repos reales.
 - [x] 3.5 Detector Python (`requirements.txt` / `pyproject.toml`, Django `settings.py`): `smol-toml`, formato estricto, `settings.py` por literales y `module` débil en el ensamblador ([ADR-017](decisiones/017-detector-python.md)). _(2026-12-10)_
 - [x] 3.6 Soporte de `.infra-map.yaml` (override del usuario): corregir, crear, unir y ocultar nodos, con formato estricto por entrada y filtro de secretos ([ADR-019](decisiones/019-override-infra-map-yaml.md), [guía](guias/infra-map-yaml.md)). _(2026-12-11)_
 - [x] 3.7 Probar con 3–5 repos distintos (monorepo TS, Django, uno con Terraform/Docker) y guardar las salidas como fixtures de tests. 5 repos (create-t3-turbo, example-voting-app, full-stack-fastapi-template, bakerydemo, saleor); sin Terraform, porque aún no hay detector ([ADR-018](decisiones/018-fixtures-repos-reales.md)). _(2026-12-10)_
-- [ ] 3.8 Revisión del hito: ¿el grafo sirve? Anotar conclusiones en la bitácora.
+- [x] 3.8 Revisión del hito: ¿el grafo sirve? Anotar conclusiones en la bitácora. Sí para el nivel 2; correcciones de los repos reales (PR #10) y P1–P3 (PR #12); P4 pasa a la 7.7 (conclusiones en la [bitácora](bitacora.md)). _(2026-12-11)_
+
+### Retrospectiva (2026-12-11)
+
+- **Salió:**
+  - el pipeline seguro (`RepoReader`, detectores en serie y ensamblador);
+  - cuatro detectores (package-json con monorepo, docker-compose y Python) y el override `.infra-map.yaml`;
+  - el contrato 0.2.0 y los ADR 012 a 019;
+  - una regresión de seguridad que crece con cada detector;
+  - 5 repos reales como fixtures, con comprobación de fidelidad.
+- **Cambió del plan:**
+  - `path.matchesGlob` se cambió por un comparador propio: tenía coste exponencial ([ADR-015](decisiones/015-detector-monorepo.md));
+  - los nombres de proyecto tienen que estar en minúsculas y pasar `isSafeName`, porque los tests encontraron tokens con forma de nombre válido;
+  - la 3.8 incluyó dos rondas de correcciones antes de cerrar;
+  - leer commit y ref de `.git/` (P4) se pospuso a la 7.7;
+  - no hay repo con Terraform, porque no hay detector.
+- **Riesgos abiertos:**
+  - el filtro de secretos es una red de seguridad, no una garantía;
+  - la calidad depende del catálogo de `stack-analyser`;
+  - no hay detectores de .NET, Go ni Java;
+  - los monolitos salen como un solo nodo hasta el nivel 3 (decisión AST frente a heurísticas en la 5.1, diferida).
 
 ---
 
@@ -159,7 +179,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 - [ ] 4.3 Zoom por niveles: clic para entrar, breadcrumb, "subir un nivel", Esc.
 - [ ] 4.4 Panel de detalle del nodo (ubicación, tecnologías, hallazgos).
 - [ ] 4.5 Barra lateral: proyecto, repos, stack detectado.
-- [ ] 4.6 Primer deploy del visor (sitio estático) con su CI/CD.
+- [ ] 4.6 Primer deploy del visor (sitio estático) con su CI/CD, con previews por PR, `dev` desde `main` y producción por tag ([ADR-020](decisiones/020-entornos-despliegue.md)).
 
 ---
 
@@ -192,6 +212,12 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 - [ ] 7.4 Worker que clona y analiza en segundo plano.
 - [ ] 7.5 Webhook de push → re-análisis automático.
 - [ ] 7.6 Estado en vivo: último pipeline de GitHub Actions y health checks.
+- [ ] 7.7 Commit y ref en `analysis.sources`. En el worker llegan de la API de GitHub. En la CLI local se leen `.git/HEAD`, la ref suelta o `packed-refs` como texto, sin ejecutar `git` ([ADR-012](decisiones/012-pipeline-analizador.md)):
+  - con las garantías de `RepoReader`;
+  - SHA de 40 o 64 caracteres hexadecimales y ref `refs/heads/[A-Za-z0-9._/-]{1,100}`, con filtro de secretos;
+  - sin seguir `gitdir:`.
+
+  Diseño aprobado el 2026-12-11 (P4 de la 3.8).
 
 ---
 

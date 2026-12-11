@@ -5,6 +5,47 @@
 
 ---
 
+## 2026-12-11 · Fase 3 · Tarea 3.8: revisión del hito y cierre de la fase 3
+
+- PRs fusionados con squash, todos con CI en verde y sin alertas de CodeQL:
+  - **#11** (3.6, `.infra-map.yaml`), `3c98fad`;
+  - **#12** (P1–P3 de la 3.8), `a4f3e93`.
+- **P1–P3 aprobados e implementados** (notas en [ADR-014](decisiones/014-detector-package-json.md), [ADR-016](decisiones/016-detector-docker-compose.md) y [ADR-017](decisiones/017-detector-python.md)):
+  - **P1:** `isSafeName` en los nombres de npm, de PyPI y de los servicios de compose. Ampliado a compose porque su formato admitía un `ghp_…` que llegaba al id del nodo.
+  - **P2–P3:** no se copia la versión de un cliente o driver de un servicio remoto (`SERVICE_TYPES`). Cambian 3 snapshots: Postgres en voting-app, Vercel Postgres en create-t3-turbo y Elasticsearch en bakerydemo.
+- **P4 (commit y ref de `.git/`) pasa al backlog** como tarea 7.7, con el diseño aprobado. Motivos: en el SaaS llegarán de la API de GitHub, y no compensa añadir ahora una lectura de disco nueva ([ADR-012](decisiones/012-pipeline-analizador.md), nota).
+- **Entornos:** el usuario eligió la opción C → [ADR-020](decisiones/020-entornos-despliegue.md):
+  - preview por PR;
+  - `dev` automático desde `main`;
+  - producción por tag `v*` con aprobación manual;
+  - se monta en la 4.6.
+
+### Conclusiones del hito: ¿el grafo sirve?
+
+**Sí, para el nivel 2 (contenedores y topología).** Se sigue con la fase 4 sin cambiar de enfoque.
+
+| Repo                        | Nodos | Aristas | Valoración                                                               |
+| --------------------------- | ----- | ------- | ------------------------------------------------------------------------ |
+| create-t3-turbo             | 9     | 13      | Muy útil: apps, paquetes e imports internos; herramientas en el sistema  |
+| example-voting-app          | 7     | 5       | Útil: topología de compose correcta; el worker .NET sale sin tecnologías |
+| full-stack-fastapi-template | 8     | 4       | Útil: backend, frontend, BD y proxy; `playwright` fusionado con frontend |
+| bakerydemo                  | 4     | 2       | Correcto pero pobre: un monolito Django es un solo nodo                  |
+| saleor                      | 2     | 0       | Pobre: monolito sin compose; solo el stack                               |
+
+**Huecos**, y qué fase los cubre:
+
+- **Monolitos, nivel 3:** fase 5. Antes hay que tomar la decisión diferida de AST frente a heurísticas (5.1).
+- **Relaciones que solo están en el código o en variables de entorno:** lente de comunicación (5.2).
+- **Lenguajes sin detector (.NET, Go, Java) e imágenes fuera del catálogo (`mailpit`):** detectores nuevos cuando un repo real los pida.
+- **Servicios externos (Stripe, S3…):** de momento, con `.infra-map.yaml`. Después, con la lente de comunicación.
+- **Terraform y Dockerfiles sueltos:** lente de despliegue (5.5).
+
+Fase 3 cerrada en el roadmap, con su retrospectiva.
+
+- **Siguiente:** fase 4, el visor web. Empieza por la 4.1: cargar un `graph.json` y validarlo con el contrato, que es la primera pantalla útil.
+
+---
+
 ## 2026-12-11 · Fase 3 · Tarea 3.6: `.infra-map.yaml`
 
 - PR #10 (correcciones de la 3.8) fusionado con squash en `main` (`5a5003f`), con CI en verde y sin alertas de CodeQL.
