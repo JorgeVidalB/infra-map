@@ -167,4 +167,34 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     expect(result.graph.nodes.find((n) => n.id === "app:.")?.kind).toBe("backend");
     expect(result.graph.nodes.some((n) => n.id === "app:apps/web")).toBe(false);
   });
+
+  it("monorepo hostil: YAML con secreto, patrones que cuelgan globs y miembro enlazado fuera", async () => {
+    const hostile = `${"*a".repeat(4)}b`;
+    repo = await makeRepo({
+      "package.json": JSON.stringify({ name: "mono" }),
+      "pnpm-workspace.yaml": [
+        `# token: ${FAKE_SECRET}`,
+        "packages:",
+        "  - apps/*",
+        ...Array.from({ length: 300 }, () => `  - '${hostile}'`),
+        `  - '../${FAKE_SECRET}/*'`,
+        "  - '{a,b}/*'",
+        "",
+      ].join("\n"),
+      "apps/web/package.json": JSON.stringify({ name: "web" }),
+    });
+    await writeFiles(repo.outside, {
+      "malo/package.json": JSON.stringify({ name: "contenido-de-fuera" }),
+    });
+    await symlink(path.join(repo.outside, "malo"), path.join(repo.root, "apps/malo"));
+
+    const start = performance.now();
+    const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS });
+    expect(performance.now() - start).toBeLessThan(10_000);
+    const everything = JSON.stringify(result);
+    expect(validateGraph(result.graph).ok).toBe(true);
+    expect(everything).not.toContain(FAKE_SECRET);
+    expect(everything).not.toContain("contenido-de-fuera");
+    expect(result.graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:apps/web"]);
+  });
 });

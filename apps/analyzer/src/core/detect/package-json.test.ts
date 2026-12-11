@@ -57,7 +57,7 @@ describe("detector package-json", () => {
   it("raíz de workspace (D1): sus tecnologías van al sistema y cada paquete es un contenedor", async () => {
     const { graph } = await run({
       "package.json": json({ name: "mono", devDependencies: { turbo: "^2.11.0" } }),
-      "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n",
       "apps/web/package.json": json({
         name: "@demo/web",
         dependencies: { react: "^19.1.0" },
@@ -143,6 +143,108 @@ describe("detector package-json", () => {
     const { graph, warnings } = await analyze(repo.root, { now, detectors: [detector] });
     expect(loaded).toBe(false);
     expect(warnings).toEqual([]);
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID]);
+  });
+});
+
+describe("detector package-json en monorepos (tarea 3.3, ADR-015)", () => {
+  it("solo los miembros del workspace son contenedores (E1, E2)", async () => {
+    const { graph } = await run({
+      "package.json": json({ name: "mono" }),
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/**\n  - '!**/test/**'\n",
+      "apps/web/package.json": json({ name: "@demo/web" }),
+      "apps/web/test/fixture/package.json": json({ name: "fixture" }),
+      "packages/ui/button/package.json": json({ name: "@demo/button" }),
+      "packages/test/package.json": json({ name: "@demo/test-utils" }),
+      "examples/basic/package.json": json({ name: "example" }),
+      ".tools/eval/package.json": json({ name: "herramienta" }),
+    });
+    expect(graph.nodes.map((n) => n.id)).toEqual([
+      ROOT_ID,
+      "app:apps/web",
+      "app:packages/ui/button",
+    ]);
+  });
+
+  it("workspaces de npm/yarn en forma de objeto", async () => {
+    const { graph } = await run({
+      "package.json": json({ workspaces: { packages: ["services/*"] } }),
+      "services/api/package.json": json({ name: "api" }),
+      "tools/script/package.json": json({ name: "script" }),
+    });
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:services/api"]);
+  });
+
+  it("aristas import entre paquetes internos por nombre (E4)", async () => {
+    const { graph } = await run({
+      "package.json": json({ workspaces: ["apps/*", "packages/*"] }),
+      "apps/web/package.json": json({
+        name: "@demo/web",
+        dependencies: { "@demo/schema": "workspace:*", "@demo/ui": "^1.0.0", react: "^19.0.0" },
+        devDependencies: { "@demo/config": "workspace:*" },
+      }),
+      "apps/api/package.json": json({
+        name: "@demo/api",
+        dependencies: { "@demo/schema": "workspace:^", "@demo/api": "workspace:*" },
+      }),
+      "packages/schema/package.json": json({ name: "@demo/schema" }),
+      "packages/ui/package.json": json({ name: "@demo/ui" }),
+      "packages/config/package.json": json({ name: "@demo/config" }),
+    });
+    expect(graph.edges).toEqual([
+      { from: "app:apps/api", to: "app:packages/schema", kind: "import" },
+      { from: "app:apps/web", to: "app:packages/schema", kind: "import" },
+      { from: "app:apps/web", to: "app:packages/ui", kind: "import" },
+    ]);
+  });
+
+  it("nombres repetidos entre paquetes no generan aristas (ambiguos)", async () => {
+    const { graph } = await run({
+      "package.json": json({ workspaces: ["*"] }),
+      "a/package.json": json({ name: "dup" }),
+      "b/package.json": json({ name: "dup" }),
+      "c/package.json": json({ name: "c", dependencies: { dup: "workspace:*" } }),
+    });
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:a", "app:b", "app:c"]);
+    expect(graph.edges).toEqual([]);
+  });
+
+  it("repo sin workspace: descarta pruebas, ejemplos, docs y carpetas ocultas (E3)", async () => {
+    const { graph } = await run({
+      "frontend/package.json": json({ name: "frontend", dependencies: { vue: "^3.5.0" } }),
+      "backend/package.json": json({ name: "backend", dependencies: { koa: "^3.0.0" } }),
+      "backend/tests/fixtures/package.json": json({ name: "fixture" }),
+      "docs/package.json": json({ name: "docs" }),
+      "examples/demo/package.json": json({ name: "demo" }),
+      ".github/actions/x/package.json": json({ name: "action" }),
+    });
+    expect(graph.nodes.map((n) => [n.id, n.kind])).toEqual([
+      [ROOT_ID, "system"],
+      ["app:backend", "backend"],
+      ["app:frontend", "frontend"],
+    ]);
+  });
+
+  it("pnpm-workspace.yaml ilegible: la raíz sigue siendo el sistema y se usa la heurística", async () => {
+    const { graph } = await run({
+      "package.json": json({ name: "mono", dependencies: { express: "^5.0.0" } }),
+      "pnpm-workspace.yaml": "packages: !!js/function 'x'\n",
+      "apps/web/package.json": json({ name: "web" }),
+      "apps/web/test/package.json": json({ name: "test" }),
+    });
+    expect(graph.nodes.map((n) => [n.id, n.kind])).toEqual([
+      [ROOT_ID, "system"],
+      ["app:apps/web", "module"],
+    ]);
+    expect(graph.nodes[0]?.tech).toContainEqual({ name: "Express", version: "^5.0.0" });
+  });
+
+  it("pnpm-workspace.yaml sin packages: solo la raíz", async () => {
+    const { graph } = await run({
+      "package.json": json({ name: "mono" }),
+      "pnpm-workspace.yaml": "onlyBuiltDependencies: []\n",
+      "apps/web/package.json": json({ name: "web" }),
+    });
     expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID]);
   });
 });

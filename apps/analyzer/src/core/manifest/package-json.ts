@@ -26,6 +26,8 @@ export interface PackageJson {
   dev: ReadonlyMap<string, string>;
   /** `true` si declara `workspaces` (raíz de un monorepo npm/yarn/bun). */
   hasWorkspaces: boolean;
+  /** Patrones de `workspaces` (lista o `{ packages }`), sin filtrar. Vacío si no hay. */
+  workspaces: readonly string[];
   /** `packageManager` tal cual (ej. `pnpm@12.26.0`), si es un string. */
   packageManager?: string;
 }
@@ -48,15 +50,28 @@ export function parsePackageJson(text: string): PackageJson | undefined {
   const dev = new Map<string, string>();
   addDependencies(dev, field("devDependencies"));
 
+  const workspaces = field("workspaces");
+  const hasWorkspaces = Value.Check(Workspaces, workspaces);
   const name = field("name");
   const packageManager = field("packageManager");
   return {
     ...(typeof name === "string" ? { name } : {}),
     runtime,
     dev,
-    hasWorkspaces: Value.Check(Workspaces, field("workspaces")),
+    hasWorkspaces,
+    workspaces: hasWorkspaces ? workspacePatterns(workspaces) : [],
     ...(typeof packageManager === "string" ? { packageManager } : {}),
   };
+}
+
+/** Patrones de un `workspaces` ya validado: la lista, o `packages` en la forma de objeto. */
+function workspacePatterns(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((p): p is string => typeof p === "string");
+  if (value !== null && typeof value === "object" && Object.hasOwn(value, "packages")) {
+    const { packages } = value as { packages?: unknown };
+    if (Array.isArray(packages)) return packages.filter((p): p is string => typeof p === "string");
+  }
+  return [];
 }
 
 /** Agrega las dependencias de un campo si es un objeto `nombre → versión`; la primera gana. */
