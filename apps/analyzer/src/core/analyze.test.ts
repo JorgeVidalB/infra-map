@@ -135,18 +135,36 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     repo = await makeRepo({
       ".env": `GITHUB_TOKEN=${FAKE_SECRET}\nDATABASE_URL=postgres://u:${FAKE_SECRET}@db/x\n`,
       ".env.example": "GITHUB_TOKEN=\n",
-      "package.json": JSON.stringify({ name: "demo", dependencies: { pg: "8" } }),
+      "package.json": JSON.stringify({
+        name: `demo-${FAKE_SECRET}`,
+        description: FAKE_SECRET,
+        dependencies: { pg: "8", express: `git+https://x:${FAKE_SECRET}@github.com/e/e.git` },
+        devDependencies: { vitest: `https://${FAKE_SECRET}@registry.example/v.tgz` },
+        packageManager: `pnpm@https://${FAKE_SECRET}@example.com/pnpm.tgz`,
+      }),
       "config/settings.py": `SECRET_KEY = "${FAKE_SECRET}"\n`,
       "docker-compose.yml": `services:\n  db:\n    image: postgres\n    environment:\n      POSTGRES_PASSWORD: ${FAKE_SECRET}\n`,
       "grande.json": Buffer.alloc(3 * 1024 * 1024, 0x20),
     });
-    await writeFiles(repo.outside, { id_rsa: "CONTENIDO-DE-FUERA" });
+    await writeFiles(repo.outside, {
+      id_rsa: "CONTENIDO-DE-FUERA",
+      "package.json": JSON.stringify({ name: "contenido-de-fuera", dependencies: { react: "1" } }),
+    });
     await symlink(path.join(repo.outside, "id_rsa"), path.join(repo.root, "id_rsa"));
+    await writeFiles(repo.root, { "apps/web/README.md": "web" });
+    await symlink(
+      path.join(repo.outside, "package.json"),
+      path.join(repo.root, "apps/web/package.json"),
+    );
 
     const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS });
     const everything = JSON.stringify(result);
     expect(validateGraph(result.graph).ok).toBe(true);
     expect(everything).not.toContain(FAKE_SECRET);
     expect(everything).not.toContain("CONTENIDO-DE-FUERA");
+    expect(everything).not.toContain("contenido-de-fuera");
+    // Los detectores sí corrieron: el package.json de la raíz produjo su contenedor.
+    expect(result.graph.nodes.find((n) => n.id === "app:.")?.kind).toBe("backend");
+    expect(result.graph.nodes.some((n) => n.id === "app:apps/web")).toBe(false);
   });
 });

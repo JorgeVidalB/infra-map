@@ -1,0 +1,148 @@
+import { symlink } from "node:fs/promises";
+import path from "node:path";
+import { validateGraph } from "@infra-map/graph-schema";
+import { afterEach, describe, expect, it } from "vitest";
+import { FAKE_SECRET, makeRepo, writeFiles, type TempRepo } from "../../test/fixtures.ts";
+import { analyze } from "../analyze.ts";
+import { ROOT_ID } from "../ids.ts";
+import { createPackageJsonDetector, packageJsonDetector } from "./package-json.ts";
+
+let repo: TempRepo | undefined;
+afterEach(async () => {
+  await repo?.cleanup();
+  repo = undefined;
+});
+
+const now = () => new Date("2026-12-10T12:00:00Z");
+const run = async (files: Record<string, string>, name = "demo") => {
+  repo = await makeRepo(files);
+  const result = await analyze(repo.root, { now, name, detectors: [packageJsonDetector] });
+  expect(validateGraph(result.graph).ok).toBe(true);
+  return result;
+};
+const json = (value: unknown) => JSON.stringify(value);
+
+describe("detector package-json", () => {
+  it("repo de un solo paquete: un contenedor en la raíz con su stack", async () => {
+    const { graph, warnings } = await run({
+      "package.json": json({
+        name: "api",
+        dependencies: { fastify: "^5.6.0", pg: "^8.16.0" },
+        devDependencies: { vitest: "^5.1.2", typescript: "workspace:*" },
+        packageManager: "pnpm@12.26.0",
+      }),
+    });
+    expect(warnings).toEqual([]);
+    expect(graph.nodes).toEqual([
+      { id: ROOT_ID, level: 1, kind: "system", name: "demo" },
+      {
+        id: "app:.",
+        parentId: ROOT_ID,
+        level: 2,
+        kind: "backend",
+        name: "api",
+        tech: [
+          { name: "Fastify", version: "^5.6.0" },
+          { name: "NodeJS" },
+          { name: "Postgres", version: "^8.16.0" },
+          { name: "Typescript" },
+          { name: "Vitest", version: "^5.1.2" },
+          { name: "pnpm", version: "12.26.0" },
+        ],
+        location: { repo: "demo", path: "./" },
+      },
+    ]);
+  });
+
+  it("raíz de workspace (D1): sus tecnologías van al sistema y cada paquete es un contenedor", async () => {
+    const { graph } = await run({
+      "package.json": json({ name: "mono", devDependencies: { turbo: "^2.11.0" } }),
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+      "apps/web/package.json": json({
+        name: "@demo/web",
+        dependencies: { react: "^19.1.0" },
+      }),
+      "apps/api/package.json": json({ dependencies: { express: "^5.0.0" } }),
+      "packages/schema/package.json": json({
+        name: "@demo/schema",
+        dependencies: { typebox: "^1.4.7" },
+        devDependencies: { react: "^19.1.0" },
+      }),
+    });
+    expect(graph.nodes.map((n) => [n.id, n.kind, n.name, n.level])).toEqual([
+      [ROOT_ID, "system", "demo", 1],
+      ["app:apps/api", "backend", "apps/api", 2],
+      ["app:apps/web", "frontend", "@demo/web", 2],
+      // D3: react solo en devDependencies no lo convierte en frontend.
+      ["app:packages/schema", "module", "@demo/schema", 2],
+    ]);
+    expect(graph.nodes[0]?.tech).toEqual([
+      { name: "NodeJS" },
+      { name: "Turborepo", version: "^2.11.0" },
+    ]);
+    expect(graph.nodes.some((n) => n.id === "app:.")).toBe(false);
+  });
+
+  it("también reconoce workspaces de npm/yarn en el package.json", async () => {
+    const { graph } = await run({
+      "package.json": json({ workspaces: ["apps/*"] }),
+      "apps/web/package.json": json({ dependencies: { vue: "^3.5.0" } }),
+    });
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:apps/web"]);
+  });
+
+  it("ignora manifiestos rotos y usa la carpeta si el nombre no es válido", async () => {
+    const { graph } = await run({
+      "a/package.json": "{ roto",
+      "b/package.json": json({ name: "No Es Un Nombre NPM" }),
+      "c/package.json": "[]",
+    });
+    expect(graph.nodes.map((n) => [n.id, n.name, n.kind])).toEqual([
+      [ROOT_ID, "demo", "system"],
+      ["app:b", "b", "module"],
+    ]);
+  });
+
+  it("no copia versiones ni nombres que puedan llevar credenciales (D4, ADR-009)", async () => {
+    const { graph } = await run({
+      "package.json": json({
+        name: `api-${FAKE_SECRET}`,
+        dependencies: {
+          express: `git+https://x:${FAKE_SECRET}@github.com/expressjs/express.git`,
+          pg: `https://${FAKE_SECRET}@registry.example/pg.tgz`,
+        },
+        packageManager: `pnpm@https://${FAKE_SECRET}@example.com/pnpm.tgz`,
+      }),
+    });
+    expect(JSON.stringify(graph)).not.toContain(FAKE_SECRET);
+    expect(graph.nodes[1]?.tech).toEqual([
+      { name: "Express" },
+      { name: "NodeJS" },
+      { name: "Postgres" },
+      { name: "pnpm" },
+    ]);
+  });
+
+  it("no lee un package.json que es symlink hacia fuera", async () => {
+    repo = await makeRepo({});
+    await writeFiles(repo.outside, {
+      "package.json": json({ name: "fuera", dependencies: { react: "1" } }),
+    });
+    await symlink(path.join(repo.outside, "package.json"), path.join(repo.root, "package.json"));
+    const { graph } = await analyze(repo.root, { now, detectors: [packageJsonDetector] });
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID]);
+  });
+
+  it("sin package.json no carga el catálogo ni emite nada", async () => {
+    let loaded = false;
+    const detector = createPackageJsonDetector(() => {
+      loaded = true;
+      return Promise.reject(new Error("no debería cargarse"));
+    });
+    repo = await makeRepo({ "README.md": "# hola" });
+    const { graph, warnings } = await analyze(repo.root, { now, detectors: [detector] });
+    expect(loaded).toBe(false);
+    expect(warnings).toEqual([]);
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID]);
+  });
+});
