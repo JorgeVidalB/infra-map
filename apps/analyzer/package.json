@@ -17,6 +17,7 @@
     "@infra-map/graph-schema": "workspace:*",
     "@specfy/stack-analyser": "1.27.6",
     "commander": "^15.1.0",
+    "smol-toml": "1.9.1",
     "typebox": "^1.4.7",
     "yaml": "2.9.1"
   },
