@@ -3,6 +3,7 @@ import { FAKE_SECRET } from "../../test/fixtures.ts";
 import { MAX_PORTS, normalizeImage, parseCompose } from "./compose.ts";
 
 const one = (yaml: string, name = "app") => parseCompose(yaml)?.get(name);
+const dockerfile = (build: string) => one(`services:\n  app:\n    build: ${build}\n`)?.dockerfile;
 
 describe("parseCompose (ADR-016)", () => {
   it("lee image, build, ports y dependencias", () => {
@@ -47,6 +48,15 @@ describe("parseCompose (ADR-016)", () => {
     expect(service?.buildContext).toBe("web");
     expect(service?.dependsOn).toEqual([{ service: "db", via: "depends_on" }]);
     expect(one("services:\n  app:\n    build: {dockerfile: x}\n")?.buildContext).toBe(".");
+  });
+
+  it("dockerfile solo si es una ruta local y el build es local", () => {
+    expect(dockerfile("{context: ., dockerfile: backend/Dockerfile}")).toBe("backend/Dockerfile");
+    expect(dockerfile("{dockerfile: 'C:/x/Dockerfile'}")).toBeUndefined();
+    expect(dockerfile("{dockerfile: '${DOCKERFILE}'}")).toBeUndefined();
+    expect(dockerfile("{dockerfile: 3}")).toBeUndefined();
+    expect(dockerfile("./api")).toBeUndefined();
+    expect(dockerfile("{context: 'https://x/y.git', dockerfile: a/Dockerfile}")).toBeUndefined();
   });
 
   it("ignora build remotos o con variables", () => {

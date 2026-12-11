@@ -10,13 +10,16 @@
  * - G5: el catálogo compara nombres normalizados (PEP 503) y se completa con `python-extra.ts`.
  * - G6: un contenedor `app:<carpeta>` por app, que se fusiona con el de `package.json` o con el
  *   `build` de docker-compose. Prioridad 8 (entre docker-compose, 5, y package-json, 10).
+ * - La raíz de un workspace de uv sin `[project]` no es una app: sus tecnologías van al sistema,
+ *   como la raíz de un workspace npm (D1 de ADR-014; nota 2026-12-11 en ADR-017).
  * - G7: solo carpetas que pasan `isLikelyApp` (ADR-015). Sin aristas entre paquetes Python.
  */
 import type { Tech } from "@infra-map/graph-schema";
-import { makeId } from "../ids.ts";
+import { makeId, ROOT_ID } from "../ids.ts";
 import { detectDjangoSettings } from "../manifest/django.ts";
 import {
   isDevGroup,
+  isRequirementsFile,
   parsePyproject,
   parseRequirementsTxt,
   type PythonDependencies,
@@ -35,8 +38,6 @@ import type { Detector, NodeDraft } from "./types.ts";
 
 export const PYTHON_DETECTOR_ID = "python";
 
-/** `requirements.txt` y variantes (`requirements-dev.txt`, `requirements_prod.txt`…). */
-const REQUIREMENTS_FILE = /^requirements(?:[-_.][A-Za-z0-9_.-]{1,50})?\.txt$/;
 /** Archivo dentro de una carpeta `requirements/` (`base.txt`, `production.txt`…). */
 const REQUIREMENTS_DIR_FILE = /^[A-Za-z0-9_.-]{1,60}\.txt$/;
 /** Módulo dentro de una carpeta `settings/` de Django (`base.py`, `production.py`…). */
@@ -50,6 +51,10 @@ interface PythonApp {
   dev: Map<string, string | undefined>;
   /** `true` si hay un manifiesto que la declara (requirements o un proyecto en pyproject). */
   declared: boolean;
+  /** `true` si un `pyproject.toml` declara un proyecto (`[project]` o `[tool.poetry]`). */
+  isProject: boolean;
+  /** `true` si su `pyproject.toml` es la raíz de un workspace de uv. */
+  isUvWorkspace: boolean;
   usesPoetry: boolean;
   /** Claves de tecnología encontradas en `settings.py`. */
   settings: Set<string>;
@@ -81,6 +86,8 @@ export function createPythonDetector(
           mergeInto(app.runtime, manifest.runtime);
           mergeInto(app.dev, manifest.dev);
           app.declared ||= manifest.isProject || manifest.runtime.size + manifest.dev.size > 0;
+          app.isProject ||= manifest.isProject;
+          app.isUvWorkspace ||= manifest.isUvWorkspace;
           app.usesPoetry ||= manifest.usesPoetry;
         } else {
           const dependencies = parseRequirementsTxt(read.text);
@@ -91,7 +98,11 @@ export function createPythonDetector(
         apps.set(dir, app);
       }
       for (const [dir, app] of apps) if (!app.declared) apps.delete(dir);
-      if (apps.size === 0) return {};
+      // Raíz de un workspace de uv sin `[project]`: solo herramientas del workspace (D1).
+      const root = apps.get("");
+      const workspaceRoot = root?.isUvWorkspace === true && !root.isProject ? root : undefined;
+      if (workspaceRoot) apps.delete("");
+      if (apps.size === 0 && !workspaceRoot) return {};
 
       // settings.py: solo se leen si tienen una app Python por encima.
       for (const file of repo.files().filter(isSettingsFile)) {
@@ -105,9 +116,15 @@ export function createPythonDetector(
       }
 
       const catalog = await loadCatalog();
+      const has = (name: string) => repo.has(name);
       const nodes: NodeDraft[] = [...apps.values()]
         .toSorted((a, b) => compare(a.dir, b.dir))
-        .map((app) => appNode(app, catalog, source, (name) => repo.has(name)));
+        .map((app) => appNode(app, catalog, source, has));
+      if (workspaceRoot) {
+        // El ensamblador lo fusiona con el sistema: solo cuentan sus tecnologías.
+        const { tech } = appNode(workspaceRoot, catalog, source, has);
+        nodes.unshift({ id: ROOT_ID, kind: "system", name: source, ...(tech ? { tech } : {}) });
+      }
       return { nodes };
     },
   };
@@ -118,7 +135,7 @@ export const pythonDetector: Detector = createPythonDetector();
 /** Carpeta de la app a la que pertenece un manifiesto, o `undefined` si no es un manifiesto. */
 function manifestApp(file: RepoFile): string | undefined {
   if (!isLikelyApp(file.dir)) return undefined;
-  if (file.name === "pyproject.toml" || REQUIREMENTS_FILE.test(file.name)) return file.dir;
+  if (file.name === "pyproject.toml" || isRequirementsFile(file.name)) return file.dir;
   const parts = file.dir.split("/");
   if (parts.at(-1) === "requirements" && REQUIREMENTS_DIR_FILE.test(file.name)) {
     return parts.slice(0, -1).join("/");
@@ -149,6 +166,8 @@ function newApp(dir: string): PythonApp {
     runtime: new Map(),
     dev: new Map(),
     declared: false,
+    isProject: false,
+    isUvWorkspace: false,
     usesPoetry: false,
     settings: new Set(),
   };

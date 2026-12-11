@@ -137,6 +137,45 @@ describe("detector python (tarea 3.5, ADR-017)", () => {
     expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID]);
   });
 
+  it("raíz de un workspace de uv sin [project]: tecnologías al sistema, sin app:. (D1)", async () => {
+    const { graph } = await run({
+      "pyproject.toml": [
+        "[dependency-groups]",
+        'dev = ["sentry-sdk>=2"]',
+        "[tool.uv.workspace]",
+        'members = ["backend"]',
+        "",
+      ].join("\n"),
+      "uv.lock": "",
+      "backend/pyproject.toml": '[project]\nname = "backend"\ndependencies = ["fastapi"]\n',
+      "backend/settings.py": "",
+    });
+    expect(graph.nodes.map((n) => [n.id, n.kind])).toEqual([
+      [ROOT_ID, "system"],
+      ["app:backend", "backend"],
+    ]);
+    expect(node(graph, ROOT_ID)).toMatchObject({
+      tech: [{ name: "Python" }, { name: "Sentry" }, { name: "uv" }],
+    });
+  });
+
+  it("raíz de un workspace de uv con [project]: es una app (miembro del workspace)", async () => {
+    const { graph } = await run({
+      "pyproject.toml": [
+        "[project]",
+        'name = "mono"',
+        'dependencies = ["flask"]',
+        "[tool.uv.workspace]",
+        'members = ["libs/*"]',
+        "",
+      ].join("\n"),
+    });
+    expect(graph.nodes.map((n) => [n.id, n.kind])).toEqual([
+      [ROOT_ID, "system"],
+      ["app:.", "backend"],
+    ]);
+  });
+
   it("sin manifiestos no carga el catálogo", async () => {
     let loads = 0;
     const detector = createPythonDetector(() => {

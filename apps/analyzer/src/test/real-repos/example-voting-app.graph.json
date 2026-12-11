@@ -29,7 +29,7 @@
       "level": 2,
       "kind": "backend",
       "name": "result",
-      "description": "Puertos: 8081→80, 9229→9229, 80",
+      "description": "Puertos: 8081→80, 9229→9229",
       "tech": [
         {
           "name": "Express",
@@ -53,17 +53,6 @@
       }
     },
     {
-      "id": "app:result/tests",
-      "parentId": "system",
-      "level": 2,
-      "kind": "backend",
-      "name": "sut",
-      "location": {
-        "repo": "example-voting-app",
-        "path": "result/tests/"
-      }
-    },
-    {
       "id": "app:seed-data",
       "parentId": "system",
       "level": 2,
@@ -80,7 +69,7 @@
       "level": 2,
       "kind": "backend",
       "name": "vote",
-      "description": "Puertos: 8080→80, 80",
+      "description": "Puertos: 8080→80",
       "tech": [
         {
           "name": "Flask"
@@ -140,39 +129,6 @@
         "repo": "example-voting-app",
         "path": "docker-compose.yml"
       }
-    },
-    {
-      "id": "svc:result/db",
-      "parentId": "system",
-      "level": 2,
-      "kind": "database",
-      "name": "db",
-      "tech": [
-        {
-          "name": "Postgres",
-          "version": "9.4"
-        }
-      ],
-      "location": {
-        "repo": "example-voting-app",
-        "path": "result/docker-compose.test.yml"
-      }
-    },
-    {
-      "id": "svc:result/redis",
-      "parentId": "system",
-      "level": 2,
-      "kind": "database",
-      "name": "redis",
-      "tech": [
-        {
-          "name": "Redis"
-        }
-      ],
-      "location": {
-        "repo": "example-voting-app",
-        "path": "result/docker-compose.test.yml"
-      }
     }
   ],
   "edges": [
@@ -180,36 +136,6 @@
       "from": "app:result",
       "to": "svc:db",
       "kind": "sql",
-      "label": "depends_on"
-    },
-    {
-      "from": "app:result",
-      "to": "svc:result/db",
-      "kind": "sql",
-      "label": "depends_on"
-    },
-    {
-      "from": "app:result",
-      "to": "svc:result/redis",
-      "kind": "depends",
-      "label": "depends_on"
-    },
-    {
-      "from": "app:result/tests",
-      "to": "app:result",
-      "kind": "depends",
-      "label": "depends_on"
-    },
-    {
-      "from": "app:result/tests",
-      "to": "app:vote",
-      "kind": "depends",
-      "label": "depends_on"
-    },
-    {
-      "from": "app:result/tests",
-      "to": "app:worker",
-      "kind": "depends",
       "label": "depends_on"
     },
     {
@@ -225,18 +151,6 @@
       "label": "depends_on"
     },
     {
-      "from": "app:vote",
-      "to": "svc:result/db",
-      "kind": "sql",
-      "label": "depends_on"
-    },
-    {
-      "from": "app:vote",
-      "to": "svc:result/redis",
-      "kind": "depends",
-      "label": "depends_on"
-    },
-    {
       "from": "app:worker",
       "to": "svc:db",
       "kind": "sql",
@@ -245,18 +159,6 @@
     {
       "from": "app:worker",
       "to": "svc:redis",
-      "kind": "depends",
-      "label": "depends_on"
-    },
-    {
-      "from": "app:worker",
-      "to": "svc:result/db",
-      "kind": "sql",
-      "label": "depends_on"
-    },
-    {
-      "from": "app:worker",
-      "to": "svc:result/redis",
       "kind": "depends",
       "label": "depends_on"
     }

@@ -24,29 +24,21 @@
       "name": "full-stack-fastapi-template",
       "tech": [
         {
+          "name": "Biome JS"
+        },
+        {
           "name": "NodeJS"
-        }
-      ]
-    },
-    {
-      "id": "app:.",
-      "parentId": "system",
-      "level": 2,
-      "kind": "backend",
-      "name": "full-stack-fastapi-template",
-      "description": "Puertos: 8000→8000, 9323→9323",
-      "tech": [
+        },
         {
           "name": "Python"
         },
         {
+          "name": "Typescript"
+        },
+        {
           "name": "uv"
         }
-      ],
-      "location": {
-        "repo": "full-stack-fastapi-template",
-        "path": "./"
-      }
+      ]
     },
     {
       "id": "app:backend",
@@ -54,6 +46,7 @@
       "level": 2,
       "kind": "backend",
       "name": "app",
+      "description": "Puertos: 8000→8000",
       "tech": [
         {
           "name": "FastAPI"
@@ -79,11 +72,8 @@
       "level": 2,
       "kind": "frontend",
       "name": "frontend",
+      "description": "Puertos: 9323→9323",
       "tech": [
-        {
-          "name": "Biome JS",
-          "version": "^2.6.9"
-        },
         {
           "name": "Lucide Icons",
           "version": "^1.81.0"
@@ -116,10 +106,6 @@
           "version": "^1.170.46"
         },
         {
-          "name": "Typescript",
-          "version": "^6.0.3"
-        },
-        {
           "name": "Vite",
           "version": "^8.3.8"
         },
@@ -140,10 +126,6 @@
       "kind": "frontend",
       "name": "emails",
       "tech": [
-        {
-          "name": "Biome JS",
-          "version": "^2.6.9"
-        },
         {
           "name": "NodeJS"
         },
@@ -229,13 +211,19 @@
   ],
   "edges": [
     {
-      "from": "app:.",
+      "from": "app:backend",
       "to": "svc:db",
       "kind": "sql",
       "label": "depends_on"
     },
     {
-      "from": "app:.",
+      "from": "app:frontend",
+      "to": "app:backend",
+      "kind": "depends",
+      "label": "depends_on"
+    },
+    {
+      "from": "app:frontend",
       "to": "svc:mailpit",
       "kind": "depends",
       "label": "depends_on"

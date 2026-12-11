@@ -158,7 +158,18 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
         `url = "https://u:${FAKE_SECRET}@pypi.example/simple"`,
         "",
       ].join("\n"),
-      "docker-compose.yml": `services:\n  db:\n    image: postgres\n    environment:\n      POSTGRES_PASSWORD: ${FAKE_SECRET}\n`,
+      "docker-compose.yml": [
+        "services:",
+        "  db:",
+        "    image: postgres",
+        "    environment:",
+        `      POSTGRES_PASSWORD: ${FAKE_SECRET}`,
+        "  api:",
+        `    build: {context: ., dockerfile: '../../${FAKE_SECRET}/Dockerfile'}`,
+        "",
+      ].join("\n"),
+      // Variante de pruebas: se ignora entera (nota 2026-12-11 en ADR-016).
+      "docker-compose.test.yml": "services:\n  contenido-de-pruebas: {image: redis}\n",
       "grande.json": Buffer.alloc(3 * 1024 * 1024, 0x20),
     });
     await writeFiles(repo.outside, {
@@ -185,7 +196,9 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     expect(everything).not.toContain(FAKE_SECRET);
     expect(everything).not.toContain("CONTENIDO-DE-FUERA");
     expect(everything).not.toContain("contenido-de-fuera");
-    // Los detectores sí corrieron: el package.json de la raíz produjo su contenedor.
+    expect(everything).not.toContain("contenido-de-pruebas");
+    // Los detectores sí corrieron: el package.json de la raíz produjo su contenedor. El `api` del
+    // compose, con un `dockerfile` que sale de la raíz, sigue siendo la raíz.
     expect(result.graph.nodes.find((n) => n.id === "app:.")?.kind).toBe("backend");
     expect(result.graph.nodes.some((n) => n.id === "app:apps/web")).toBe(false);
     // El docker-compose.yml produjo su servicio, sin copiar POSTGRES_PASSWORD.
