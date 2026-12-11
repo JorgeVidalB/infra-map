@@ -7,8 +7,10 @@ import pkg from "../../package.json" with { type: "json" };
 
 export { analyze, GENERATOR, type AnalyzeOptions, type AnalyzeResult } from "./analyze.ts";
 export {
+  createDockerComposeDetector,
   createPackageJsonDetector,
   DEFAULT_DETECTORS,
+  dockerComposeDetector,
   packageJsonDetector,
 } from "./detect/index.ts";
 export type { DetectContext, Detector, DetectorResult, NodeDraft } from "./detect/types.ts";

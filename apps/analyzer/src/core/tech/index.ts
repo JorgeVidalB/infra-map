@@ -2,6 +2,7 @@
  * Detección de tecnologías (ADR-013): interfaz `TechCatalog` y su implementación actual.
  */
 export {
+  isDockerImageName,
   isNpmName,
   MAX_DEPENDENCY_NAMES,
   sanitizeDependencyNames,

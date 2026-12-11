@@ -307,7 +307,8 @@
               "webhook",
               "import",
               "fk",
-              "deploy"
+              "deploy",
+              "depends"
             ]
           },
           "label": {

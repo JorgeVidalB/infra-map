@@ -7,8 +7,8 @@
  */
 import { compare } from "../repo/reader.ts";
 
-/** Ecosistemas soportados. `python` se agrega en la tarea 3.5. */
-export type Ecosystem = "npm";
+/** Ecosistemas soportados: paquetes npm e imágenes Docker. `python` se agrega en la tarea 3.5. */
+export type Ecosystem = "npm" | "docker";
 
 /** Tecnología del catálogo. `key` es estable; `name` es el nombre visible. */
 export interface TechInfo {
@@ -45,6 +45,21 @@ export function isNpmName(name: string): boolean {
   return name.length <= NPM_NAME_MAX_LENGTH && NPM_NAME.test(name);
 }
 
+/** Longitud máxima de un nombre de imagen Docker (sin etiqueta ni digest). */
+export const DOCKER_IMAGE_MAX_LENGTH = 255;
+
+/**
+ * Nombre de imagen Docker sin etiqueta ni digest: registro opcional (con puerto) y rutas en
+ * minúsculas (ej. `postgres`, `bitnami/postgresql`, `docker.elastic.co/elasticsearch/x`).
+ */
+const DOCKER_IMAGE =
+  /^(?:[a-z0-9.-]+(?::\d{1,5})?\/)?[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*$/;
+
+/** `true` si `name` es un nombre de imagen Docker válido (sin etiqueta ni digest). */
+export function isDockerImageName(name: string): boolean {
+  return name.length <= DOCKER_IMAGE_MAX_LENGTH && DOCKER_IMAGE.test(name);
+}
+
 /**
  * Prepara la entrada del catálogo: descarta nombres no válidos, quita repetidos, ordena (para que
  * el resultado no dependa del orden del manifiesto) y recorta a `MAX_DEPENDENCY_NAMES`.
@@ -52,7 +67,8 @@ export function isNpmName(name: string): boolean {
 export function sanitizeDependencyNames(ecosystem: Ecosystem, names: Iterable<string>): string[] {
   const valid = new Set<string>();
   for (const name of names) {
-    if (ecosystem === "npm" && isNpmName(name)) valid.add(name);
+    const ok = ecosystem === "npm" ? isNpmName(name) : isDockerImageName(name);
+    if (ok) valid.add(name);
   }
   return [...valid].toSorted(compare).slice(0, MAX_DEPENDENCY_NAMES);
 }

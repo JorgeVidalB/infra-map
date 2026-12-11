@@ -148,6 +148,22 @@ describe("validación semántica", () => {
     expect(result.warnings[0]?.message).toContain("más nueva");
   });
 
+  it("acepta sin advertencias un grafo de una versión menor anterior (0.1.0)", () => {
+    const result = validateGraph(variant((g) => Object.assign(g, { schemaVersion: "0.1.0" })));
+    expect(result.ok).toBe(true);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("acepta aristas depends (0.2.0)", () => {
+    const result = validateGraph(
+      variant((g) => {
+        const edge = g.edges[0]!;
+        Object.assign(edge, { kind: "depends", label: "depends_on" });
+      }),
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it("assertGraph lanza un error con el detalle", () => {
     expect(() => assertGraph({})).toThrow(/graph.json inválido/);
   });

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isNpmName, MAX_DEPENDENCY_NAMES, sanitizeDependencyNames } from "./catalog.ts";
+import {
+  isDockerImageName,
+  isNpmName,
+  MAX_DEPENDENCY_NAMES,
+  sanitizeDependencyNames,
+} from "./catalog.ts";
 import { BACKEND_KEYS, FRONTEND_KEYS, inferContainerKind } from "./kind.ts";
 import { loadStackAnalyserCatalog } from "./stack-analyser.ts";
 
@@ -83,6 +88,28 @@ describe("catálogo de stack-analyser (ADR-013)", () => {
     const start = performance.now();
     catalog.fromDependencies("npm", names);
     expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
+describe("catálogo de imágenes Docker", () => {
+  it("traduce imágenes conocidas", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    const keys = (image: string) => catalog.fromDependencies("docker", [image]).map((m) => m.key);
+    expect(keys("postgres")).toEqual(["postgresql"]);
+    expect(keys("bitnami/kafka")).toEqual(["apache_kafka"]);
+    expect(keys("ghcr.io/acme/app")).toEqual([]);
+  });
+
+  it("isDockerImageName", () => {
+    expect(isDockerImageName("postgres")).toBe(true);
+    expect(isDockerImageName("localhost:5000/org/app")).toBe(true);
+    expect(isDockerImageName("Postgres")).toBe(false);
+    expect(isDockerImageName("postgres:16")).toBe(false);
+    expect(isDockerImageName("a".repeat(256))).toBe(false);
+    const start = performance.now();
+    isDockerImageName(`${"a-".repeat(120)}!`);
+    isDockerImageName(`${"a.".repeat(120)}/!`);
+    expect(performance.now() - start).toBeLessThan(100);
   });
 });
 

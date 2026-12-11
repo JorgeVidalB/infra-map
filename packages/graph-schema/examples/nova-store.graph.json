@@ -1,6 +1,6 @@
 {
   "$schema": "../graph.schema.json",
-  "schemaVersion": "0.1.0",
+  "schemaVersion": "0.2.0",
   "analysis": {
     "generatedAt": "2026-12-02T12:00:00.000Z",
     "generator": {

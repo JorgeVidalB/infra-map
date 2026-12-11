@@ -166,6 +166,8 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     // Los detectores sí corrieron: el package.json de la raíz produjo su contenedor.
     expect(result.graph.nodes.find((n) => n.id === "app:.")?.kind).toBe("backend");
     expect(result.graph.nodes.some((n) => n.id === "app:apps/web")).toBe(false);
+    // El docker-compose.yml produjo su servicio, sin copiar POSTGRES_PASSWORD.
+    expect(result.graph.nodes.find((n) => n.id === "svc:db")?.kind).toBe("database");
   });
 
   it("monorepo hostil: YAML con secreto, patrones que cuelgan globs y miembro enlazado fuera", async () => {

@@ -140,7 +140,7 @@ Objetivo: `infra-map analyze <ruta> > graph.json` sobre repos reales.
 - [x] 3.1 Interfaz común de detector: `detect(repo) → { nodes, edges, findings }` y el ensamblador que los combina. Incluye `RepoReader` (lectura segura con límites) y `infra-map analyze` ([ADR-012](decisiones/012-pipeline-analizador.md)). _(2026-12-04)_
 - [x] 3.2 Detector `package.json` (vía `stack-analyser`): lenguajes, frameworks, librerías. Solo su catálogo, tras el adaptador `TechCatalog` ([ADR-013](decisiones/013-integracion-stack-analyser.md), [ADR-014](decisiones/014-detector-package-json.md)). _(2026-12-10)_
 - [x] 3.3 Detector monorepo (pnpm workspaces / npm / yarn): cada paquete del workspace es un contenedor, con aristas `import` entre paquetes internos; se descartan los `package.json` fuera del workspace ([ADR-015](decisiones/015-detector-monorepo.md)). _(2026-12-10)_
-- [ ] 3.4 Detector `docker-compose.yml`: servicios, puertos, BD y relaciones.
+- [x] 3.4 Detector `docker-compose.yml`: servicios, puertos, BD y relaciones (`sql`, `queue` o `depends`, nuevo en el contrato 0.2.0) ([ADR-016](decisiones/016-detector-docker-compose.md)). _(2026-12-10)_
 - [ ] 3.5 Detector Python (`requirements.txt` / `pyproject.toml`, Django `settings.py`).
 - [ ] 3.6 Soporte de `.infra-map.yaml` (override del usuario).
 - [ ] 3.7 Probar con 3–5 repos distintos (monorepo TS, Django, uno con Terraform/Docker) y guardar las salidas como fixtures de tests.
