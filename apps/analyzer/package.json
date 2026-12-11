@@ -12,7 +12,8 @@
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "real-repos": "node scripts/real-repos.ts"
+    "real-repos": "node scripts/real-repos.ts",
+    "web-example": "node src/cli.ts analyze ../.. --name infra-map -o ../web/src/examples/infra-map.graph.json"
   },
   "dependencies": {
     "@infra-map/graph-schema": "workspace:*",

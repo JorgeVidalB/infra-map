@@ -168,8 +168,20 @@ export function parseGraphJson(
   try {
     data = JSON.parse(text);
   } catch (error) {
-    const message = `JSON inválido: ${error instanceof Error ? error.message : String(error)}`;
-    return { ok: false, errors: [{ path: "/", message }], warnings: [] };
+    return { ok: false, errors: [{ path: "/", message: jsonErrorMessage(error) }], warnings: [] };
   }
   return validateGraph(data);
+}
+
+/**
+ * Mensaje de un error de `JSON.parse` sin citar el archivo: el de V8 incluye un trozo del texto
+ * (`"CONTENIDO"... is not valid JSON`), que puede ser privado (ADR-009). Solo se copia la posición.
+ */
+function jsonErrorMessage(error: unknown): string {
+  const text = error instanceof Error ? error.message : "";
+  const lineColumn = /\(line (\d{1,9}) column (\d{1,9})\)/.exec(text);
+  if (lineColumn) return `JSON inválido (línea ${lineColumn[1]}, columna ${lineColumn[2]})`;
+  const position = /at position (\d{1,12})/.exec(text);
+  if (position) return `JSON inválido (posición ${position[1]})`;
+  return "JSON inválido";
 }

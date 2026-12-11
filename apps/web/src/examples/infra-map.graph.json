@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "0.2.0",
+  "analysis": {
+    "generatedAt": "2026-12-11T16:39:20.454Z",
+    "generator": {
+      "name": "infra-map",
+      "version": "0.0.0"
+    },
+    "sources": [
+      {
+        "name": "infra-map"
+      }
+    ]
+  },
+  "project": {
+    "id": "infra-map",
+    "name": "infra-map"
+  },
+  "nodes": [
+    {
+      "id": "system",
+      "level": 1,
+      "kind": "system",
+      "name": "infra-map",
+      "description": "SaaS que analiza repositorios y muestra su infraestructura como un mapa navegable.",
+      "tech": [
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "OxLint",
+          "version": "^1.96.0"
+        },
+        {
+          "name": "Turborepo",
+          "version": "^2.11.13"
+        },
+        {
+          "name": "Typescript",
+          "version": "^7.0.2"
+        },
+        {
+          "name": "Vitest",
+          "version": "^5.1.2"
+        },
+        {
+          "name": "pnpm",
+          "version": "12.26.0"
+        }
+      ]
+    },
+    {
+      "id": "app:apps/analyzer",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "Analizador (CLI)",
+      "description": "Lee un repo sin ejecutar su código y genera graph.json.",
+      "tech": [
+        {
+          "name": "Commander"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "TypeBox"
+        },
+        {
+          "name": "YAML"
+        },
+        {
+          "name": "smol-toml"
+        }
+      ],
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/analyzer/"
+      }
+    },
+    {
+      "id": "app:apps/web",
+      "parentId": "system",
+      "level": 2,
+      "kind": "frontend",
+      "name": "Visor web",
+      "description": "SPA que carga un graph.json y dibuja el mapa.",
+      "tech": [
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "React",
+          "version": "^19.3.1"
+        },
+        {
+          "name": "Tailwind",
+          "version": "^4.3.5"
+        },
+        {
+          "name": "Testing Library",
+          "version": "^10.4.2"
+        },
+        {
+          "name": "Vite",
+          "version": "^8.4.1"
+        }
+      ],
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/web/"
+      }
+    },
+    {
+      "id": "app:packages/graph-schema",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "Contrato graph.json",
+      "description": "Esquema, tipos y validador que comparten el analizador y la web.",
+      "tech": [
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "TypeBox"
+        }
+      ],
+      "location": {
+        "repo": "infra-map",
+        "path": "packages/graph-schema/"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "app:apps/analyzer",
+      "to": "app:packages/graph-schema",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/web",
+      "to": "app:packages/graph-schema",
+      "kind": "import"
+    }
+  ],
+  "findings": []
+}

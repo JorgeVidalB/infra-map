@@ -1,0 +1,16 @@
+# Correcciones del mapa de este repo (ADR-019). Guía: docs/guias/infra-map-yaml.md
+version: 1
+nodes:
+  - id: system
+    description: SaaS que analiza repositorios y muestra su infraestructura como un mapa navegable.
+  - id: app:apps/analyzer
+    name: Analizador (CLI)
+    description: Lee un repo sin ejecutar su código y genera graph.json.
+    tech: [{ name: TypeBox }, { name: Commander }, { name: YAML }, { name: smol-toml }]
+  - id: app:apps/web
+    name: Visor web
+    description: SPA que carga un graph.json y dibuja el mapa.
+  - id: app:packages/graph-schema
+    name: Contrato graph.json
+    description: Esquema, tipos y validador que comparten el analizador y la web.
+    tech: [{ name: TypeBox }]
