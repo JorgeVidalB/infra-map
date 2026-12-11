@@ -163,6 +163,15 @@ describe("assemble", () => {
     expect(warnings).toHaveLength(2);
   });
 
+  it("descarta el id reservado de la vista raíz, también desde el override (contrato 0.3.0)", () => {
+    const { graph, warnings } = run([
+      out("d", { nodes: [{ id: "root", kind: "module", name: "x" }] }),
+      out("override", { patches: [{ id: "root", kind: "external", name: "y" }] }, 1000),
+    ]);
+    expect(graph.nodes.map((n) => n.id)).toEqual([ROOT_ID]);
+    expect(warnings.map((w) => w.code)).toEqual(["invalid-node", "invalid-node"]);
+  });
+
   it("quita aristas repetidas, bucles y aristas a nodos inexistentes", () => {
     const nodes = [
       { id: "a", kind: "frontend", name: "a" },

@@ -5,7 +5,7 @@
  */
 
 /** Versión semver del esquema. Cambios incompatibles suben la versión mayor. */
-export const SCHEMA_VERSION = "0.2.0";
+export const SCHEMA_VERSION = "0.3.0";
 
 /**
  * Caracteres válidos de un id (lo usan también los productores para validar antes de emitir, y la
@@ -13,6 +13,12 @@ export const SCHEMA_VERSION = "0.2.0";
  */
 export const ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._:/@-]*$";
 export const ID_MAX_LENGTH = 200;
+
+/**
+ * Id de la vista de nivel 1 (la clave de `layout` y la que usa la web). Desde 0.3.0 está reservado:
+ * ningún nodo puede llamarse así, porque su vista chocaría con la raíz.
+ */
+export const ROOT_VIEW_ID = "root";
 
 // ---------------------------------------------------------------------------
 // Enumeraciones

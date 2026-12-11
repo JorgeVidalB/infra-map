@@ -2,7 +2,7 @@
 
 Analiza repositorios y muestra su infraestructura (front, back, base de datos, nube) como un **mapa navegable** con zoom por niveles ([modelo C4](https://c4model.com)) y vistas de seguridad, comunicación, datos y despliegue.
 
-> Estado: en desarrollo, fase 3 (CLI analizadora). Contrato `graph.json` 0.2.0 listo: [docs/contrato-graph.md](docs/contrato-graph.md). Nombre provisional. Ver el [roadmap](docs/roadmap.md).
+> Estado: en desarrollo, fase 3 (CLI analizadora). Contrato `graph.json` 0.3.0 listo: [docs/contrato-graph.md](docs/contrato-graph.md). Nombre provisional. Ver el [roadmap](docs/roadmap.md).
 
 ## Estructura
 

@@ -19,6 +19,7 @@ import {
   ID_MAX_LENGTH,
   ID_PATTERN,
   MAX_LEVEL,
+  ROOT_VIEW_ID,
   SCHEMA_VERSION,
   type Edge,
   type Finding,
@@ -152,8 +153,9 @@ export function assemble(input: AssembleInput): Graph {
   });
 }
 
+/** Id con la forma del contrato y que no sea el reservado de la vista raíz (contrato 0.3.0). */
 function validId(id: string): boolean {
-  return VALID_ID.test(id) && id.length <= ID_MAX_LENGTH;
+  return VALID_ID.test(id) && id.length <= ID_MAX_LENGTH && id !== ROOT_VIEW_ID;
 }
 
 /**
