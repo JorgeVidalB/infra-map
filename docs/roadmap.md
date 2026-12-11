@@ -176,7 +176,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 
 - [x] 4.1 Cargar un `graph.json` (arrastrar o elegir archivo, o un ejemplo incluido) y validarlo con el contrato, con un resumen provisional. Sin carga por URL hasta la fase 6 ([ADR-021](decisiones/021-visor-carga-ejemplos.md)). _(2026-12-11)_
 - [x] 4.2 Lienzo con React Flow + layout ELK para el nivel 1–2. La validación pasa a un Web Worker junto con ELK ([ADR-021](decisiones/021-visor-carga-ejemplos.md), W5). Grafo, vistas y layout en el worker; aristas rectas como el mock; CSP sin cambios ([ADR-022](decisiones/022-visor-lienzo-worker.md)). _(2026-12-11)_
-- [ ] 4.3 Zoom por niveles: clic para entrar, breadcrumb, "subir un nivel", Esc.
+- [x] 4.3 Zoom por niveles: clic para entrar, breadcrumb, "subir un nivel", Esc. Vista en la URL con la History API (TanStack Router en la fase 6), transición con Web Animations y caché de vistas en el worker ([ADR-023](decisiones/023-visor-zoom-niveles.md)). _(2026-12-11)_
 - [ ] 4.4 Panel de detalle del nodo (ubicación, tecnologías, hallazgos).
 - [ ] 4.5 Barra lateral: proyecto, repos, stack detectado.
 - [ ] 4.6 Primer deploy del visor (sitio estático) con su CI/CD, con previews por PR, `dev` desde `main` y producción por tag ([ADR-020](decisiones/020-entornos-despliegue.md)).
@@ -199,7 +199,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 - [ ] 6.1 Modelo de datos (workspace, project, repository, node, edge, finding, analysis_run) con `owner_id` desde el inicio.
 - [ ] 6.2 Endpoints: crear proyecto, subir un análisis, leer el grafo de un proyecto.
 - [ ] 6.3 `infra-map push`: la CLI sube su `graph.json` a la API con un token.
-- [ ] 6.4 La web lee el grafo desde la API en lugar de un archivo.
+- [ ] 6.4 La web lee el grafo desde la API en lugar de un archivo. Entra TanStack Router para las rutas ([ADR-023](decisiones/023-visor-zoom-niveles.md)).
 - [ ] 6.5 Deploy de la API + Postgres administrado.
 
 ---

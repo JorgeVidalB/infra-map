@@ -54,3 +54,5 @@ Se eligen las opciones en negrita.
 - La 4.2 sustituye `GraphSummary` por el lienzo. `summarize` y los nombres de los tipos (`KIND_LABELS`) se reutilizan en la barra lateral (4.5).
 
 > **Nota (2026-12-11, tarea 4.2):** la validación pasó a un Web Worker junto con las vistas y el layout ELK, como se previó en W5. `GraphSummary` desapareció y `summarize` se quedó solo con los recuentos. Los ejemplos los carga el worker por su id. Detalle en [ADR-022](022-visor-lienzo-worker.md).
+
+> **Nota (2026-12-11, tarea 4.3):** TanStack Router no entra en la 4.3 sino en la fase 6, cuando la web lea proyectos de la API y tenga varias pantallas. La vista va en la URL (`?ejemplo=…&vista=…`) con la History API, sin dependencias; solo los ejemplos son enlazables. Detalle en [ADR-023](023-visor-zoom-niveles.md).

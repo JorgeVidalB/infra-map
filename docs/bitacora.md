@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-12-11 · Fase 4 · Tarea 4.3: zoom por niveles
+
+- **PR #16 (lienzo, 4.2)** fusionado con squash (`56892ad`), con CI en verde. CodeQL marcó `js/missing-origin-check` solo en `refs/pull/16/merge`, no en `/head`; se corrigió antes de fusionar. Desde entonces se consultan las dos refs.
+- Diseño de la 4.3 (N1–N8) aprobado el 2026-12-11 → [ADR-023](decisiones/023-visor-zoom-niveles.md). Sin dependencias nuevas.
+- **Web:**
+  - se entra en cualquier nodo con hijos, del nivel 1 al 4; nunca en un ref (N1);
+  - breadcrumb con la ruta que calcula el worker (`trail`); al subir, el foco vuelve al nodo del que se venía (N2);
+  - Esc sube un nivel, salvo en un campo de texto o con un diálogo abierto (N3);
+  - `?ejemplo=…&vista=…` con la History API; "atrás" navega, también con un archivo gracias a `history.state` (N4);
+  - transición con Web Animations desde el nodo (230/300 ms), sin animación con `prefers-reduced-motion` (N5);
+  - caché de vistas en el worker, vaciada al cargar otro grafo (N6); `fitView` en cada vista (N7); estado en `useState` (N8).
+- **Seguridad (ADR-009):** la URL y `history.state` se validan. `ejemplo` solo si está en `EXAMPLES`; `vista` con `ID_PATTERN` y 200 caracteres como mucho, y si no existe, `root` con la URL corregida. El worker valida también el `viewId` de cada mensaje. Tests con parámetros hostiles (rutas, URLs, `__proto__`, HTML, `javascript:`, ids largos o inexistentes).
+- **Contrato:** `ID_PATTERN` e `ID_MAX_LENGTH` pasan a `constants.ts`, sin cambio de versión.
+- **Hallazgos al comprobarlo en Chrome** (headless, CSP de producción con `vite preview`):
+  - sin violaciones de CSP ni errores, en claro y en oscuro; la animación corre;
+  - `fitView` no dejaba margen desde la 4.2: en React Flow 13 un `padding` numérico son píxeles. Pasa a `"10%"` (nota en el [ADR-022](decisiones/022-visor-lienzo-worker.md));
+  - una navegación en plena llegada dejaba la animación anterior corriendo; ahora se cancela.
+- **TanStack Router pasa a la fase 6** (6.4), con nota en el [ADR-021](decisiones/021-visor-carga-ejemplos.md) y el [ADR-002](decisiones/002-frontend.md).
+- Bundle principal: de 485 a 492 KB (162 KB con gzip).
+- `pnpm check` en verde: 295 tests en el analizador, 33 en el contrato y 83 en la web.
+- **Pendiente:**
+  - PR de la 4.3;
+  - contrato: reservar el id `root`, que choca con la vista raíz (cambio menor, por aprobar);
+  - 4.4: panel de detalle, con los datos del nodo pedidos al worker.
+
+---
+
 ## 2026-12-11 · Fase 4 · Tarea 4.2: lienzo con React Flow y ELK (niveles 1 y 2)
 
 - Diseño aprobado (L0–L11) → [ADR-022](decisiones/022-visor-lienzo-worker.md).

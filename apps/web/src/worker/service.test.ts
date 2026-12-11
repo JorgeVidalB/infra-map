@@ -29,6 +29,21 @@ describe("createLocalService", () => {
     expect(await service.view(ROOT_VIEW)).toBeUndefined();
   });
 
+  it("guarda cada vista calculada y la olvida al cargar otro grafo (tarea 4.3, N6)", async () => {
+    const service = createLocalService();
+    await service.load({ type: "example", id: "nova-store" });
+    const [first, second] = await Promise.all([service.view("web"), service.view("web")]);
+    expect(first).toBeDefined();
+    expect(second).toBe(first);
+    expect(await service.view("web")).toBe(first);
+    // Una vista que no existe no se guarda, pero se sigue respondiendo igual.
+    expect(await service.view("no-existe")).toBeUndefined();
+    await service.load({ type: "example", id: "nova-store" });
+    const again = await service.view("web");
+    expect(again).toEqual(first);
+    expect(again).not.toBe(first);
+  });
+
   it("solo abre ejemplos de la lista", async () => {
     const result = await createLocalService().load({ type: "example", id: "../../etc/passwd" });
     expect(!result.ok && result.errors[0]?.message).toBe("ejemplo desconocido");
@@ -108,6 +123,9 @@ describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
       { id: "1", type: "view", viewId: "root" },
       { id: 1.5, type: "view", viewId: "root" },
       { id: 1, type: "view", viewId: 7 },
+      { id: 1, type: "view", viewId: "../etc" },
+      { id: 1, type: "view", viewId: "" },
+      { id: 1, type: "view", viewId: "a".repeat(201) },
       { id: 1, type: "borrar" },
       { id: 1, type: "load" },
       { id: 1, type: "load", source: { type: "file", file: "ruta/a/archivo" } },

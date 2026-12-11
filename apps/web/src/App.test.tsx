@@ -1,6 +1,6 @@
 import example from "@infra-map/graph-schema/examples/nova-store.graph.json?raw";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
 import { createLocalService } from "./worker/service.ts";
 
@@ -26,6 +26,11 @@ function chooseFile(file: File) {
   const input = screen.getByLabelText<HTMLInputElement>("Elegir archivo");
   fireEvent.change(input, { target: { files: [file] } });
 }
+
+beforeEach(() => {
+  // jsdom comparte la URL entre tests.
+  history.replaceState(null, "", "/");
+});
 
 describe("App (tareas 4.1 y 4.2)", () => {
   it("muestra el nombre del producto y la pantalla de carga", () => {
@@ -63,18 +68,6 @@ describe("App (tareas 4.1 y 4.2)", () => {
     expect(screen.queryByText("Analizador (CLI)")).toBeNull();
   });
 
-  it("en la 4.2 no se entra más allá del nivel 2, ni en un nodo ref", async () => {
-    renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /Nova Store/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Nova Store.*Entrar/ }));
-    const web = await screen.findByTestId("node-web");
-    // Tienda web tiene hijos (nivel 3), pero en la 4.2 no es un botón.
-    expect(within(web).queryByRole("button")).toBeNull();
-    const stripe = screen.getByTestId("node-stripe");
-    expect(stripe).toHaveClass("im-node-ref");
-    expect(within(stripe).queryByRole("button")).toBeNull();
-  });
-
   it("abre los ejemplos y permite abrir otro", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: /Infra Map/ }));
@@ -108,5 +101,241 @@ describe("App (tareas 4.1 y 4.2)", () => {
     expect(screen.getByText("<script>alert(1)</script>")).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tarea 4.3: zoom por niveles (ADR-023)
+// ---------------------------------------------------------------------------
+
+/** Entra en un nodo con el botón de su tarjeta. */
+async function enter(nodeId: string) {
+  const node = await screen.findByTestId(`node-${nodeId}`);
+  fireEvent.click(within(node).getByRole("button"));
+}
+
+const level = (text: string) => screen.findByText(text);
+const trail = () => within(screen.getByRole("navigation", { name: "Ruta" }));
+
+async function openNovaStore() {
+  renderApp();
+  fireEvent.click(screen.getByRole("button", { name: /Nova Store/ }));
+  await level("Nivel 1 · Sistema");
+}
+
+/** Nova Store hasta el nivel 4: Nova Store › Tienda web › Auth y sesión. */
+async function goToLevel4() {
+  await openNovaStore();
+  await enter("nova");
+  await level("Nivel 2 · Contenedores");
+  await enter("web");
+  await level("Nivel 3 · Componentes");
+  await enter("auth");
+  await level("Nivel 4 · Detalle");
+}
+
+function pressEscape(target: Element | Document = document) {
+  fireEvent.keyDown(target, { key: "Escape" });
+}
+
+/** "Atrás" del navegador: jsdom dispara `popstate` en una tarea aparte. */
+async function goBack() {
+  await act(async () => {
+    history.back();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+}
+
+describe("zoom por niveles (tarea 4.3)", () => {
+  it("navega Nova Store hasta el nivel 4 con la URL y el breadcrumb al día (N1, N2, N4)", async () => {
+    await goToLevel4();
+    expect(await screen.findByTestId("node-provider")).toBeInTheDocument();
+    expect(location.search).toBe("?ejemplo=nova-store&vista=auth");
+    const crumbs = trail();
+    expect(crumbs.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Nova Store · contexto",
+      "/Nova Store",
+      "/Tienda web",
+      "/Auth y sesión",
+    ]);
+    // La actual no es un botón y lleva aria-current.
+    expect(crumbs.getByText("Auth y sesión")).toHaveAttribute("aria-current", "page");
+    expect(crumbs.queryByRole("button", { name: "Auth y sesión" })).toBeNull();
+    expect(crumbs.getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("no entra en un nodo sin hijos ni en un ref", async () => {
+    await openNovaStore();
+    await enter("nova");
+    await enter("web");
+    await level("Nivel 3 · Componentes");
+    expect(within(screen.getByTestId("node-router")).queryByRole("button")).toBeNull();
+    const refs = document.querySelectorAll(".im-node-ref");
+    expect(refs.length).toBeGreaterThan(0);
+    for (const ref of refs) expect(within(ref as HTMLElement).queryByRole("button")).toBeNull();
+  });
+
+  it("vuelve por las migas y el foco vuelve al nodo del que se venía (N2)", async () => {
+    await goToLevel4();
+    fireEvent.click(trail().getByRole("button", { name: "Nova Store" }));
+    await level("Nivel 2 · Contenedores");
+    expect(location.search).toBe("?ejemplo=nova-store&vista=nova");
+    await waitFor(() => {
+      expect(within(screen.getByTestId("node-web")).getByRole("button")).toHaveFocus();
+    });
+    fireEvent.click(trail().getByRole("button", { name: "Nova Store · contexto" }));
+    await level("Nivel 1 · Sistema");
+    expect(location.search).toBe("?ejemplo=nova-store");
+    await waitFor(() => {
+      expect(within(screen.getByTestId("node-nova")).getByRole("button")).toHaveFocus();
+    });
+  });
+
+  it("Esc sube un nivel, salvo en un campo de texto o con un diálogo abierto (N3)", async () => {
+    await goToLevel4();
+    pressEscape();
+    await level("Nivel 3 · Componentes");
+    await waitFor(() => {
+      expect(within(screen.getByTestId("node-auth")).getByRole("button")).toHaveFocus();
+    });
+
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    pressEscape(input);
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    pressEscape();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("Nivel 3 · Componentes")).toBeInTheDocument();
+    input.remove();
+    dialog.remove();
+
+    pressEscape();
+    await level("Nivel 2 · Contenedores");
+    pressEscape();
+    await level("Nivel 1 · Sistema");
+    // En la raíz, Esc no hace nada.
+    pressEscape();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("Nivel 1 · Sistema")).toBeInTheDocument();
+  });
+
+  it('"atrás" del navegador sube por las vistas visitadas (N4, popstate)', async () => {
+    await goToLevel4();
+    await goBack();
+    await level("Nivel 3 · Componentes");
+    expect(location.search).toBe("?ejemplo=nova-store&vista=web");
+    await goBack();
+    await level("Nivel 2 · Contenedores");
+    await goBack();
+    await level("Nivel 1 · Sistema");
+    // Antes del ejemplo estaba la pantalla de carga.
+    await goBack();
+    expect(await screen.findByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
+  });
+
+  it("con un archivo, la URL no lleva el grafo pero 'atrás' funciona", async () => {
+    renderApp();
+    chooseFile(asFile(example));
+    await level("Nivel 1 · Sistema");
+    await enter("nova");
+    await level("Nivel 2 · Contenedores");
+    expect(location.search).toBe("");
+    await goBack();
+    await level("Nivel 1 · Sistema");
+  });
+
+  it("abre el ejemplo y la vista de un enlace", async () => {
+    history.replaceState(null, "", "/?ejemplo=nova-store&vista=auth");
+    renderApp();
+    await level("Nivel 4 · Detalle");
+    expect(screen.getByTestId("node-provider")).toBeInTheDocument();
+  });
+});
+
+describe("parámetros de URL hostiles (tarea 4.3, ADR-009)", () => {
+  /** Sin un ejemplo de la lista no se abre nada y la URL se limpia. */
+  const nothing = [
+    "?vista=web",
+    "?ejemplo=../../etc/passwd",
+    "?ejemplo=https://evil.example/graph.json",
+    "?ejemplo=__proto__",
+    "?ejemplo=NOVA-STORE",
+  ];
+
+  /** Con el ejemplo, la vista inválida o inexistente pasa a la raíz y la URL se corrige. */
+  const corrected: [string, string][] = [
+    ["?ejemplo=nova-store&vista=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "?ejemplo=nova-store"],
+    ["?ejemplo=nova-store&vista=javascript:alert(1)", "?ejemplo=nova-store"],
+    ["?ejemplo=nova-store&vista=no-existe", "?ejemplo=nova-store"],
+    [`?ejemplo=nova-store&vista=${"a".repeat(201)}`, "?ejemplo=nova-store"],
+    ["?ejemplo=nova-store&vista=router", "?ejemplo=nova-store"],
+    ["?ejemplo=nova-store&vista=web&otro=1", "?ejemplo=nova-store&vista=web"],
+  ];
+
+  it.each(nothing)("%s no abre nada", (search) => {
+    history.replaceState(null, "", `/${search}`);
+    renderApp();
+    expect(screen.getByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
+    expect(location.search).toBe("");
+  });
+
+  it.each(corrected)("%s → %s", async (search, expected) => {
+    history.replaceState(null, "", `/${search}`);
+    const { container } = renderApp();
+    await screen.findByRole("heading", { name: "Nova Store" });
+    await waitFor(() => expect(location.search).toBe(expected));
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.textContent).not.toContain("alert(1)");
+  });
+});
+
+type Animate = (keyframes: Keyframe[], options: KeyframeAnimationOptions) => Animation;
+
+const animate = vi.fn<Animate>(
+  () => ({ finished: Promise.resolve(), cancel: () => {} }) as unknown as Animation,
+);
+const originalAnimate = HTMLElement.prototype.animate;
+
+function stubReducedMotion(reduce: boolean) {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({ matches: reduce && query.includes("reduce") })),
+  );
+}
+
+function animationDurations() {
+  return animate.mock.calls.map(([, options]) => options.duration);
+}
+
+describe("transición entre vistas (tarea 4.3, N5)", () => {
+  beforeEach(() => {
+    animate.mockClear();
+    HTMLElement.prototype.animate = animate as unknown as typeof originalAnimate;
+  });
+
+  afterEach(() => {
+    HTMLElement.prototype.animate = originalAnimate;
+    vi.unstubAllGlobals();
+  });
+
+  it("anima la salida y la llegada como el mock", async () => {
+    stubReducedMotion(false);
+    await openNovaStore();
+    await enter("nova");
+    // La cabecera cambia en cuanto llega la vista; el lienzo, al terminar la salida.
+    await level("Nivel 2 · Contenedores");
+    await waitFor(() => expect(animationDurations()).toEqual([230, 300]));
+    expect(await screen.findByTestId("node-web")).toBeInTheDocument();
+  });
+
+  it("sin animación con prefers-reduced-motion", async () => {
+    stubReducedMotion(true);
+    await goToLevel4();
+    pressEscape();
+    await level("Nivel 3 · Componentes");
+    expect(animate).not.toHaveBeenCalled();
   });
 });

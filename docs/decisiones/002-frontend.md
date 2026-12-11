@@ -31,3 +31,5 @@ SPA con **React + TypeScript + Vite + Tailwind**, y:
 - **Escalabilidad del dibujo:** el zoom C4 limita lo que se pinta a un nivel a la vez (decenas a cientos de nodos), rango cómodo para React Flow. Además: virtualización de nodos fuera de pantalla (`onlyRenderVisibleElements`), nodos memoizados y agrupación cuando un nivel supere ~500 nodos.
 - El renderizado se aísla detrás de un módulo `graph-view` que recibe el grafo ya calculado; si algún día hace falta WebGL, se cambia ese módulo sin tocar el resto.
 - La landing pública, si existe, va aparte (no condiciona la app).
+
+> **Nota (2026-12-11, tarea 4.3):** el visor lleva la vista en la URL con la History API, sin router; TanStack Router entra en la fase 6, con varias pantallas. Zustand y Motion siguen pendientes de la tarea que los necesite. Ver [ADR-023](023-visor-zoom-niveles.md).

@@ -1,11 +1,15 @@
 /**
  * Cabecera del lienzo (tarea 4.2, ADR-022): proyecto, vista actual con su nivel, "Subir un nivel",
- * recuentos (de `summarize`) y avisos de validación. El breadcrumb completo llega en la 4.3.
+ * recuentos (de `summarize`) y avisos de validación.
+ *
+ * Tarea 4.3 (ADR-023, N2): breadcrumb con la ruta que calcula el worker (`view.trail`). Cada miga es
+ * un botón salvo la actual, que lleva `aria-current`. La raíz se llama "‹proyecto› · contexto".
  *
  * Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React.
  */
 import type { ValidationIssue } from "@infra-map/graph-schema";
 import type { LaidOutView } from "../graph/layout.ts";
+import type { ViewCrumb } from "../graph/views.ts";
 import type { GraphInfo } from "../worker/protocol.ts";
 
 interface ViewHeaderProps {
@@ -14,7 +18,8 @@ interface ViewHeaderProps {
   view?: LaidOutView | undefined;
   pending: boolean;
   failed: boolean;
-  onUp: (viewId: string) => void;
+  /** Ir a una vista de la ruta (migas y "Subir un nivel"). */
+  onNavigate: (viewId: string) => void;
   onClose: () => void;
 }
 
@@ -28,25 +33,20 @@ export function ViewHeader({
   view,
   pending,
   failed,
-  onUp,
+  onNavigate,
   onClose,
 }: ViewHeaderProps) {
-  const level = view?.nodes.find((node) => !node.ref)?.level ?? 1;
+  const level = view?.trail.length ?? 1;
   const { summary } = info;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-lg font-semibold break-words">{info.project.name}</h2>
-        {view?.title !== undefined && (
-          <p className="flex items-center gap-1 text-sm text-muted">
-            <span aria-hidden="true">›</span>
-            <span className="font-medium text-ink">{view.title}</span>
-          </p>
-        )}
+        {view && <Breadcrumb trail={view.trail} onNavigate={onNavigate} />}
         {view?.parentView !== undefined && (
           <button
             type="button"
-            onClick={() => view.parentView !== undefined && onUp(view.parentView)}
+            onClick={() => view.parentView !== undefined && onNavigate(view.parentView)}
             className="rounded-lg border border-line bg-panel px-3 py-1 text-sm hover:border-accent hover:text-accent"
           >
             ← Subir un nivel
@@ -99,5 +99,43 @@ export function ViewHeader({
         </ul>
       )}
     </div>
+  );
+}
+
+/** La primera miga es siempre la raíz (se mira la posición: un nodo podría llamarse `root`). */
+function crumbLabel(crumb: ViewCrumb, i: number): string {
+  return i === 0 ? `${crumb.name} · contexto` : crumb.name;
+}
+
+function Breadcrumb({
+  trail,
+  onNavigate,
+}: {
+  trail: readonly ViewCrumb[];
+  onNavigate: (viewId: string) => void;
+}) {
+  return (
+    <nav aria-label="Ruta">
+      <ol className="flex flex-wrap items-center gap-1 text-sm text-muted">
+        {trail.map((crumb, i) => (
+          <li key={crumb.id} className="flex items-center gap-1">
+            {i > 0 && <span aria-hidden="true">/</span>}
+            {i === trail.length - 1 ? (
+              <span aria-current="page" className="px-1 font-medium text-ink break-words">
+                {crumbLabel(crumb, i)}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigate(crumb.id)}
+                className="rounded px-1 break-words hover:text-accent"
+              >
+                {crumbLabel(crumb, i)}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }

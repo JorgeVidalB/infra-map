@@ -1,11 +1,16 @@
 /**
  * Servicio del grafo (ADR-022, L3): leer, validar, indexar y calcular vistas con su layout. Es el
  * código que corre dentro del Web Worker (`graph.worker.ts`); los tests lo usan en el propio hilo.
+ *
+ * Caché de vistas (tarea 4.3, ADR-023, N6): cada vista se calcula una vez por grafo. Volver a una
+ * vista (subir, migas, "atrás") no repite ELK. Solo se guardan las vistas que existen: su número
+ * está acotado por los nodos con hijos, y un id inventado no ocupa memoria.
  */
 import { parseGraphJson, type Graph, type ValidationResult } from "@infra-map/graph-schema";
 import { EXAMPLES } from "../graph/examples.ts";
-import { layoutView } from "../graph/layout.ts";
+import { layoutView, type LaidOutView } from "../graph/layout.ts";
 import { readGraphFile } from "../graph/read-graph-file.ts";
+import { isViewId } from "../graph/view-id.ts";
 import { summarize } from "../graph/summary.ts";
 import { buildView, indexGraph, type GraphIndex } from "../graph/views.ts";
 import {
@@ -35,7 +40,7 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
   if (!isObject(data) || !Number.isSafeInteger(data.id)) return undefined;
   const id = data.id as number;
   if (data.type === "view") {
-    return typeof data.viewId === "string" ? { id, type: "view", viewId: data.viewId } : undefined;
+    return isViewId(data.viewId) ? { id, type: "view", viewId: data.viewId } : undefined;
   }
   if (data.type !== "load" || !isObject(data.source)) return undefined;
   const { source } = data;
@@ -71,11 +76,20 @@ function infoOf(graph: Graph): GraphInfo {
   };
 }
 
+async function compute(index: GraphIndex, viewId: string): Promise<LaidOutView | undefined> {
+  const view = buildView(index, viewId);
+  return view ? layoutView(view, index.graph) : undefined;
+}
+
 export function createLocalService(): GraphService {
   let index: GraphIndex | undefined;
+  /** Vistas ya pedidas de este grafo. Se guarda la promesa: dos peticiones seguidas comparten ELK. */
+  let views = new Map<string, Promise<LaidOutView | undefined>>();
+
   return {
     load: async (source) => {
       index = undefined;
+      views = new Map();
       let result: ValidationResult | LoadResult;
       try {
         result = await read(source);
@@ -90,11 +104,23 @@ export function createLocalService(): GraphService {
     },
     view: async (viewId) => {
       if (!index) return undefined;
-      const view = buildView(index, viewId);
-      return view ? layoutView(view, index.graph) : undefined;
+      const cached = views.get(viewId);
+      if (cached) return cached;
+      const cache = views;
+      const pending = compute(index, viewId);
+      cache.set(viewId, pending);
+      // Solo se queda lo que existe y se pudo calcular; un fallo se puede reintentar.
+      const forget = () => {
+        if (cache.get(viewId) === pending) cache.delete(viewId);
+      };
+      void pending.then((view) => {
+        if (!view) forget();
+      }, forget);
+      return pending;
     },
     dispose: () => {
       index = undefined;
+      views = new Map();
     },
   };
 }
