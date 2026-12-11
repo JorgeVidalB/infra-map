@@ -1,0 +1,42 @@
+[
+  {
+    "name": "create-t3-turbo",
+    "repo": "t3-oss/create-t3-turbo",
+    "commit": "8f945b7bb3bfb3ca8358d48b1ff0214079bc11ee",
+    "sha256": "8f604cc387db633ebb20c8a858569e9144b8e6c15811276fde2deb80bf4149d6",
+    "license": "MIT",
+    "why": "Monorepo TS (pnpm + Turborepo) con Next.js, Expo y paquetes internos"
+  },
+  {
+    "name": "example-voting-app",
+    "repo": "dockersamples/example-voting-app",
+    "commit": "63e9150ca17af4ed05880d4245e486481f73fcb4",
+    "sha256": "f993741770ec58274d9d4d3d81b072887e5bc2af66bcafc474927d42a9dcfad4",
+    "license": "Apache-2.0",
+    "why": "docker-compose políglota: Python, Node, .NET, Redis y PostgreSQL"
+  },
+  {
+    "name": "full-stack-fastapi-template",
+    "repo": "fastapi/full-stack-fastapi-template",
+    "commit": "a79cf1cd4c4b3884b24a9361844726736ae423fb",
+    "sha256": "bb1207a7280be903339def94f155f4d86955faf691b7d5490c11a0a7c85d1aaf",
+    "license": "MIT",
+    "why": "FastAPI + React con compose y workspace de uv"
+  },
+  {
+    "name": "bakerydemo",
+    "repo": "wagtail/bakerydemo",
+    "commit": "b9db42707b62473786a4583d491ecb36aa327972",
+    "sha256": "4a46285b51993a76f85910753aa4b6a4f8d4e7fa789583dedc0557c63cd29808",
+    "license": "BSD-3-Clause",
+    "why": "Django con requirements y settings"
+  },
+  {
+    "name": "saleor",
+    "repo": "saleor/saleor",
+    "commit": "a500e153ff548eb7e197acbbce59a3aa42a86621",
+    "sha256": "62a3afa0699069360baf1c7a500093f53bdd34bdd3a1694cd3ec885e66116021",
+    "license": "BSD-3-Clause",
+    "why": "Django grande con pyproject (uv) y sin compose"
+  }
+]

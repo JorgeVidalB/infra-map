@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "0.2.0",
+  "analysis": {
+    "generatedAt": "2026-12-10T12:00:00.000Z",
+    "generator": {
+      "name": "infra-map",
+      "version": "0.0.0"
+    },
+    "sources": [
+      {
+        "name": "full-stack-fastapi-template"
+      }
+    ]
+  },
+  "project": {
+    "id": "full-stack-fastapi-template",
+    "name": "full-stack-fastapi-template"
+  },
+  "nodes": [
+    {
+      "id": "system",
+      "level": 1,
+      "kind": "system",
+      "name": "full-stack-fastapi-template",
+      "tech": [
+        {
+          "name": "NodeJS"
+        }
+      ]
+    },
+    {
+      "id": "app:.",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "full-stack-fastapi-template",
+      "description": "Puertos: 8000→8000, 9323→9323",
+      "tech": [
+        {
+          "name": "Python"
+        },
+        {
+          "name": "uv"
+        }
+      ],
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "./"
+      }
+    },
+    {
+      "id": "app:backend",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "app",
+      "tech": [
+        {
+          "name": "FastAPI"
+        },
+        {
+          "name": "Postgres"
+        },
+        {
+          "name": "Python"
+        },
+        {
+          "name": "Sentry"
+        }
+      ],
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "backend/"
+      }
+    },
+    {
+      "id": "app:frontend",
+      "parentId": "system",
+      "level": 2,
+      "kind": "frontend",
+      "name": "frontend",
+      "tech": [
+        {
+          "name": "Biome JS",
+          "version": "^2.6.9"
+        },
+        {
+          "name": "Lucide Icons",
+          "version": "^1.81.0"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Playwright",
+          "version": "1.65.1"
+        },
+        {
+          "name": "Radix UI",
+          "version": "^2.1.17"
+        },
+        {
+          "name": "React",
+          "version": "^19.3.1"
+        },
+        {
+          "name": "React Icons",
+          "version": "^5.7.0"
+        },
+        {
+          "name": "Tailwind",
+          "version": "^4.2.1"
+        },
+        {
+          "name": "TanStack Router",
+          "version": "^1.170.46"
+        },
+        {
+          "name": "Typescript",
+          "version": "^6.0.3"
+        },
+        {
+          "name": "Vite",
+          "version": "^8.3.8"
+        },
+        {
+          "name": "Zod",
+          "version": "^4.6.7"
+        }
+      ],
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "frontend/"
+      }
+    },
+    {
+      "id": "app:packages/react-email",
+      "parentId": "system",
+      "level": 2,
+      "kind": "frontend",
+      "name": "emails",
+      "tech": [
+        {
+          "name": "Biome JS",
+          "version": "^2.6.9"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "React",
+          "version": "^19.3.1"
+        },
+        {
+          "name": "React Email",
+          "version": "6.11.16"
+        }
+      ],
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "packages/react-email/"
+      }
+    },
+    {
+      "id": "svc:adminer",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "adminer",
+      "description": "Puertos: 8080→8080",
+      "tech": [
+        {
+          "name": "Adminer"
+        }
+      ],
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "compose.yml"
+      }
+    },
+    {
+      "id": "svc:db",
+      "parentId": "system",
+      "level": 2,
+      "kind": "database",
+      "name": "db",
+      "description": "Puertos: 5432→5432",
+      "tech": [
+        {
+          "name": "Postgres",
+          "version": "18"
+        }
+      ],
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "compose.yml"
+      }
+    },
+    {
+      "id": "svc:mailpit",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "mailpit",
+      "description": "Puertos: 8025→8025, 1025→1025",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "compose.yml"
+      }
+    },
+    {
+      "id": "svc:proxy",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "proxy",
+      "description": "Puertos: 80→80, 443→443, 8090→8080",
+      "tech": [
+        {
+          "name": "Traefik",
+          "version": "v3.7"
+        }
+      ],
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "compose.yml"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "app:.",
+      "to": "svc:db",
+      "kind": "sql",
+      "label": "depends_on"
+    },
+    {
+      "from": "app:.",
+      "to": "svc:mailpit",
+      "kind": "depends",
+      "label": "depends_on"
+    },
+    {
+      "from": "svc:adminer",
+      "to": "svc:db",
+      "kind": "sql",
+      "label": "depends_on"
+    }
+  ],
+  "findings": []
+}

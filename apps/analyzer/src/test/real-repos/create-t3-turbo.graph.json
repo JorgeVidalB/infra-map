@@ -1,0 +1,522 @@
+{
+  "schemaVersion": "0.2.0",
+  "analysis": {
+    "generatedAt": "2026-12-10T12:00:00.000Z",
+    "generator": {
+      "name": "infra-map",
+      "version": "0.0.0"
+    },
+    "sources": [
+      {
+        "name": "create-t3-turbo"
+      }
+    ]
+  },
+  "project": {
+    "id": "create-t3-turbo",
+    "name": "create-t3-turbo"
+  },
+  "nodes": [
+    {
+      "id": "system",
+      "level": 1,
+      "kind": "system",
+      "name": "create-t3-turbo",
+      "tech": [
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "Turborepo",
+          "version": "^2.5.8"
+        },
+        {
+          "name": "Typescript"
+        },
+        {
+          "name": "pnpm",
+          "version": "10.19.0"
+        }
+      ]
+    },
+    {
+      "id": "app:apps/expo",
+      "parentId": "system",
+      "level": 2,
+      "kind": "frontend",
+      "name": "@acme/expo",
+      "tech": [
+        {
+          "name": "Better Auth"
+        },
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "ExpoJS",
+          "version": "~54.0.20"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "React"
+        },
+        {
+          "name": "TRPC"
+        },
+        {
+          "name": "Tailwind"
+        },
+        {
+          "name": "Typescript"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "apps/expo/"
+      }
+    },
+    {
+      "id": "app:apps/nextjs",
+      "parentId": "system",
+      "level": 2,
+      "kind": "frontend",
+      "name": "@acme/nextjs",
+      "tech": [
+        {
+          "name": "Better Auth"
+        },
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "Next.js",
+          "version": "^16.0.9"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "React"
+        },
+        {
+          "name": "TRPC"
+        },
+        {
+          "name": "Tailwind"
+        },
+        {
+          "name": "Typescript"
+        },
+        {
+          "name": "Zod"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "apps/nextjs/"
+      }
+    },
+    {
+      "id": "app:apps/tanstack-start",
+      "parentId": "system",
+      "level": 2,
+      "kind": "frontend",
+      "name": "@acme/tanstack-start",
+      "tech": [
+        {
+          "name": "Better Auth"
+        },
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "React"
+        },
+        {
+          "name": "TRPC"
+        },
+        {
+          "name": "Tailwind"
+        },
+        {
+          "name": "TanStack Router",
+          "version": "^1.135.2"
+        },
+        {
+          "name": "Tanstack Start",
+          "version": "^1.135.2"
+        },
+        {
+          "name": "Typescript"
+        },
+        {
+          "name": "Vite"
+        },
+        {
+          "name": "Zod"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "apps/tanstack-start/"
+      }
+    },
+    {
+      "id": "app:packages/api",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@acme/api",
+      "tech": [
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "TRPC"
+        },
+        {
+          "name": "Typescript"
+        },
+        {
+          "name": "Zod"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/api/"
+      }
+    },
+    {
+      "id": "app:packages/auth",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@acme/auth",
+      "tech": [
+        {
+          "name": "Better Auth"
+        },
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "Typescript"
+        },
+        {
+          "name": "Zod"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/auth/"
+      }
+    },
+    {
+      "id": "app:packages/db",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "@acme/db",
+      "tech": [
+        {
+          "name": "Drizzle ORM",
+          "version": "^0.44.7"
+        },
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "Typescript"
+        },
+        {
+          "name": "Vercel Postgres",
+          "version": "^0.10.0"
+        },
+        {
+          "name": "Zod"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/"
+      }
+    },
+    {
+      "id": "app:packages/ui",
+      "parentId": "system",
+      "level": 2,
+      "kind": "frontend",
+      "name": "@acme/ui",
+      "tech": [
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "Radix Icons",
+          "version": "^1.3.2"
+        },
+        {
+          "name": "Radix UI",
+          "version": "^1.4.3"
+        },
+        {
+          "name": "React"
+        },
+        {
+          "name": "Typescript"
+        },
+        {
+          "name": "Zod"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/ui/"
+      }
+    },
+    {
+      "id": "app:packages/validators",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@acme/validators",
+      "tech": [
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "Typescript"
+        },
+        {
+          "name": "Zod"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/validators/"
+      }
+    },
+    {
+      "id": "app:tooling/eslint",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@acme/eslint-config",
+      "tech": [
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "Typescript"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "tooling/eslint/"
+      }
+    },
+    {
+      "id": "app:tooling/github",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@acme/github",
+      "tech": [
+        {
+          "name": "NodeJS"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "tooling/github/"
+      }
+    },
+    {
+      "id": "app:tooling/prettier",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@acme/prettier-config",
+      "tech": [
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "Typescript"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "tooling/prettier/"
+      }
+    },
+    {
+      "id": "app:tooling/tailwind",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@acme/tailwind-config",
+      "tech": [
+        {
+          "name": "Eslint"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Prettier"
+        },
+        {
+          "name": "Tailwind"
+        },
+        {
+          "name": "Typescript"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "tooling/tailwind/"
+      }
+    },
+    {
+      "id": "app:tooling/typescript",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@acme/tsconfig",
+      "tech": [
+        {
+          "name": "NodeJS"
+        }
+      ],
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "tooling/typescript/"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "app:apps/nextjs",
+      "to": "app:packages/api",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/nextjs",
+      "to": "app:packages/auth",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/nextjs",
+      "to": "app:packages/db",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/nextjs",
+      "to": "app:packages/ui",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/nextjs",
+      "to": "app:packages/validators",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/tanstack-start",
+      "to": "app:packages/api",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/tanstack-start",
+      "to": "app:packages/auth",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/tanstack-start",
+      "to": "app:packages/db",
+      "kind": "import"
+    },
+    {
+      "from": "app:apps/tanstack-start",
+      "to": "app:packages/ui",
+      "kind": "import"
+    },
+    {
+      "from": "app:packages/api",
+      "to": "app:packages/auth",
+      "kind": "import"
+    },
+    {
+      "from": "app:packages/api",
+      "to": "app:packages/db",
+      "kind": "import"
+    },
+    {
+      "from": "app:packages/api",
+      "to": "app:packages/validators",
+      "kind": "import"
+    },
+    {
+      "from": "app:packages/auth",
+      "to": "app:packages/db",
+      "kind": "import"
+    }
+  ],
+  "findings": []
+}

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "0.2.0",
+  "analysis": {
+    "generatedAt": "2026-12-10T12:00:00.000Z",
+    "generator": {
+      "name": "infra-map",
+      "version": "0.0.0"
+    },
+    "sources": [
+      {
+        "name": "saleor"
+      }
+    ]
+  },
+  "project": {
+    "id": "saleor",
+    "name": "saleor"
+  },
+  "nodes": [
+    {
+      "id": "system",
+      "level": 1,
+      "kind": "system",
+      "name": "saleor"
+    },
+    {
+      "id": "app:.",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "saleor",
+      "tech": [
+        {
+          "name": "AWS"
+        },
+        {
+          "name": "Celery"
+        },
+        {
+          "name": "Cloud Storage"
+        },
+        {
+          "name": "Django",
+          "version": "~=5.2.20"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "OpenTelemetry"
+        },
+        {
+          "name": "Postgres"
+        },
+        {
+          "name": "Python"
+        },
+        {
+          "name": "Redis"
+        },
+        {
+          "name": "Sentry"
+        },
+        {
+          "name": "uv"
+        }
+      ],
+      "location": {
+        "repo": "saleor",
+        "path": "./"
+      }
+    }
+  ],
+  "edges": [],
+  "findings": []
+}

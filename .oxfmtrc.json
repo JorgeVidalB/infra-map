@@ -6,6 +6,7 @@
     "LICENSE.md",
     "pnpm-lock.yaml",
     "packages/graph-schema/graph.schema.json",
-    "packages/graph-schema/examples/**"
+    "packages/graph-schema/examples/**",
+    "apps/analyzer/src/test/real-repos/**"
   ]
 }
