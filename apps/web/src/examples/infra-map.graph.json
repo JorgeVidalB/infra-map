@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "0.2.0",
+  "schemaVersion": "0.3.0",
   "analysis": {
-    "generatedAt": "2026-12-11T16:39:20.454Z",
+    "generatedAt": "2026-12-11T23:19:38.374Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"

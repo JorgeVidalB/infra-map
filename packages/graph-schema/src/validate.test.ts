@@ -121,6 +121,15 @@ describe("validación semántica", () => {
         ),
       "no declarado",
     ],
+    [
+      "id reservado de la vista raíz",
+      (g: Graph) =>
+        Object.assign(
+          g.nodes.find((n) => n.id === "stripe")!,
+          { id: "root" },
+        ),
+      "reservado",
+    ],
     ["vista de layout inexistente", (g: Graph) => Object.assign(g.layout!, { nada: {} }), "vista"],
     [
       "versión mayor incompatible",
