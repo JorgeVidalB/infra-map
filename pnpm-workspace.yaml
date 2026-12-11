@@ -19,3 +19,13 @@ allowBuilds:
 permissions:
   tsdown:
     skills: false
+# Versiones corregidas de dependencias de @specfy/stack-analyser (ADR-013). Se limitan a los rangos
+# vulnerables para no tocar otras copias. Revisar en cada actualización de stack-analyser.
+overrides:
+  # Desbordamiento de pila con YAML muy anidado.
+  "yaml@>=2.0.0 <2.8.3": ^2.8.3
+  # Bucles e integer overflow en generadores no seguros.
+  "nanoid@>=4.0.0 <5.1.16": ^5.1.16
+  # Llega por @actions/core (solo el punto de entrada de GitHub Action; no se carga). undici 6
+  # ya no depende de @fastify/busboy, que sale del árbol sin override propio.
+  "undici@<6.29.1": ^6.29.1
