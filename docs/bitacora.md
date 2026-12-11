@@ -5,6 +5,40 @@
 
 ---
 
+## 2026-12-10 · Fase 3 · Repos reales como fixtures (tarea 3.7)
+
+- PR #8 (tarea 3.5) fusionado con squash; esta rama (`feat/analyzer-real-repos`) se rebasó sobre `main`.
+- Decisión: fixtures de repos reales → [ADR-018](decisiones/018-fixtures-repos-reales.md). Cada repo se guarda en un JSON con los archivos que leen los detectores, reducidos, más un snapshot del grafo. No se guardan como archivos sueltos, para que GitHub y Dependabot no los traten como dependencias de este repo.
+- 5 repos con commit fijado y SHA-256: create-t3-turbo (MIT), example-voting-app (Apache-2.0), full-stack-fastapi-template (MIT), bakerydemo (BSD-3) y saleor (BSD-3). Se descargaron como tarball, sin `git`.
+- Script `real-repos`: descarga, extrae, reduce y **comprueba que el grafo reducido es idéntico al del repo completo**. Lo es en los 5. gitleaks no encuentra nada en las fixtures.
+- Tests: 229 en el analizador (7 nuevos: uno por repo, la comprobación de la lista y la validación de `sources.json`).
+- CodeQL marcó dos alertas medias en el script en el PR #9: URL de descarga armada con datos de `sources.json` sin validar (un `name` con `../` habría hecho que el script borrara fuera de `.tools/real/`) y tarball escrito a disco. Corregido: `sources.json` validado con `parseSources` y extracción por la entrada estándar. Nota en [ADR-018](decisiones/018-fixtures-repos-reales.md).
+- **Resultados** (material para la 3.8):
+
+  | Repo                        | Nodos | Aristas | Lectura                                                                            |
+  | --------------------------- | ----- | ------- | ---------------------------------------------------------------------------------- |
+  | create-t3-turbo             | 14    | 13      | Apps, paquetes y aristas `import` correctos; 5 paquetes de `tooling/` son ruido    |
+  | example-voting-app          | 10    | 14      | Topología correcta, pero el compose de tests duplica `db`, `redis` y añade `sut`   |
+  | full-stack-fastapi-template | 9     | 3       | El `backend` del compose se pega a la raíz (`context: .`, `dockerfile: backend/…`) |
+  | bakerydemo                  | 4     | 2       | Correcto: Django con Postgres, Redis y Elasticsearch                               |
+  | saleor                      | 2     | 0       | Correcto pero pobre: un monolito Django es un solo nodo                            |
+
+- **Hallazgos para la 3.8:**
+  1. Las variantes de compose de pruebas (`docker-compose.test.yml`) deberían ignorarse, como los requirements de desarrollo.
+  2. Un `build` con `dockerfile` en una subcarpeta debería ir a la app de esa carpeta.
+  3. Un `pyproject` raíz de un workspace de uv, que solo tiene `dependency-groups`, crea un `app:.` falso. Debería tratarse como D1 (tecnologías al sistema).
+  4. Ruido: los paquetes de configuración (`@acme/eslint-config`, `tsconfig`…) como contenedores, y TypeScript, ESLint y Prettier repetidos en cada nodo.
+  5. Sin detector: el worker .NET del voting-app sale sin tecnologías. Faltan relaciones por variables de entorno (frontend → API), que corresponden a la lente de comunicación (fase 5).
+  6. La versión de un cliente que se llama como su servicio (`elasticsearch==5.5.3`) se toma como versión del servicio.
+- `.tools/real/` se borró al terminar.
+- **Pendiente:**
+  - abrir y fusionar el PR de esta rama;
+  - 3.6: `.infra-map.yaml`;
+  - 3.8: revisión del hito con estos hallazgos;
+  - leer commit y ref de `.git/` como texto, sin ejecutar `git`.
+
+---
+
 ## 2026-12-10 · Fase 3 · Detector Python (tarea 3.5)
 
 - PR #7 (tarea 3.4) fusionado con squash; esta rama se rebasó sobre `main`.

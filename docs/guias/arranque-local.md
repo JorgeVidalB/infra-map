@@ -21,17 +21,18 @@ pnpm está configurado para seguridad de la cadena de suministro (`pnpm-workspac
 
 ## Comandos
 
-| Comando                                                              | Qué hace                                                         |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `pnpm check`                                                         | Formato, lint, tipos, tests y build de todo (lo mismo que la CI) |
-| `pnpm dev`                                                           | Levanta todas las apps en modo desarrollo                        |
-| `pnpm --filter @infra-map/web dev`                                   | Solo la web (http://localhost:5173)                              |
-| `pnpm --filter @infra-map/analyzer dev --help`                       | CLI desde el código fuente                                       |
-| `pnpm build`                                                         | Build de producción (`dist/` en cada app)                        |
-| `node apps/analyzer/dist/cli.mjs --version`                          | CLI compilada                                                    |
-| `pnpm --filter @infra-map/analyzer dev analyze <ruta> -o graph.json` | Analiza un repo (solo lee archivos; límites en `--help`)         |
-| `pnpm format`                                                        | Formatea todo con oxfmt                                          |
-| `pnpm secrets:scan`                                                  | Busca secretos en todo el historial de git                       |
+| Comando                                                              | Qué hace                                                          |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `pnpm check`                                                         | Formato, lint, tipos, tests y build de todo (lo mismo que la CI)  |
+| `pnpm dev`                                                           | Levanta todas las apps en modo desarrollo                         |
+| `pnpm --filter @infra-map/web dev`                                   | Solo la web (http://localhost:5173)                               |
+| `pnpm --filter @infra-map/analyzer dev --help`                       | CLI desde el código fuente                                        |
+| `pnpm build`                                                         | Build de producción (`dist/` en cada app)                         |
+| `node apps/analyzer/dist/cli.mjs --version`                          | CLI compilada                                                     |
+| `pnpm --filter @infra-map/analyzer dev analyze <ruta> -o graph.json` | Analiza un repo (solo lee archivos; límites en `--help`)          |
+| `pnpm --filter @infra-map/analyzer real-repos`                       | Regenera las fixtures de repos reales (descarga a `.tools/real/`) |
+| `pnpm format`                                                        | Formatea todo con oxfmt                                           |
+| `pnpm secrets:scan`                                                  | Busca secretos en todo el historial de git                        |
 
 ## Hooks de git
 

@@ -1,0 +1,40 @@
+{
+  "source": {
+    "repo": "wagtail/bakerydemo",
+    "commit": "b9db42707b62473786a4583d491ecb36aa327972",
+    "url": "https://github.com/wagtail/bakerydemo/tree/b9db42707b62473786a4583d491ecb36aa327972",
+    "license": "BSD-3-Clause"
+  },
+  "licenseText": "Copyright (c) 2017-present Torchbox Ltd and individual contributors.\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification,\nare permitted provided that the following conditions are met:\n\n* Redistributions of source code must retain the above copyright notice,\n  this list of conditions and the following disclaimer.\n\n* Redistributions in binary form must reproduce the above copyright\n notice, this list of conditions and the following disclaimer in the\n documentation and/or other materials provided with the distribution.\n\n* Neither the name of Torchbox nor the names of its contributors may be used\n  to endorse or promote products derived from this software without\n  specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR\nANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;\nLOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON\nANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n",
+  "files": {
+    ".agents/.keep": "",
+    ".agents/skills/.keep": "",
+    ".github/.keep": "",
+    ".github/workflows/.keep": "",
+    "bakerydemo/.keep": "",
+    "bakerydemo/base/.keep": "",
+    "bakerydemo/blog/.keep": "",
+    "bakerydemo/breads/.keep": "",
+    "bakerydemo/locations/.keep": "",
+    "bakerydemo/media/.keep": "",
+    "bakerydemo/people/.keep": "",
+    "bakerydemo/recipes/.keep": "",
+    "bakerydemo/search/.keep": "",
+    "bakerydemo/settings/__init__.py": "",
+    "bakerydemo/settings/base.py": "            \"ENGINE\": \"django.db.backends.sqlite3\",\n",
+    "bakerydemo/settings/dev.py": "",
+    "bakerydemo/settings/production.py": "            \"BACKEND\": \"django_redis.cache.RedisCache\",\n            \"BACKEND\": \"django_redis.cache.RedisCache\",\n",
+    "bakerydemo/settings/test.py": "",
+    "bakerydemo/static/.keep": "",
+    "bakerydemo/templates/.keep": "",
+    "docker-compose.yml": "services:\n  db:\n    environment:\n      POSTGRES_DB: app_db\n      POSTGRES_USER: app_user\n      POSTGRES_PASSWORD: changeme\n    restart: unless-stopped\n    image: postgres:18.1\n    expose:\n      - '5432'\n    volumes:\n      - postgres_data:/var/lib/postgresql\n\n  redis:\n    restart: unless-stopped\n    image: redis:8.4\n    expose:\n      - '6379'\n\n  app:\n    environment:\n      DJANGO_SECRET_KEY: changeme\n      DATABASE_URL: postgres://app_user:changeme@db/app_db\n      REDIS_URL: redis://redis\n      DJANGO_SETTINGS_MODULE: bakerydemo.settings.dev\n    build:\n      context: .\n      dockerfile: ./Dockerfile\n    volumes:\n      - ./bakerydemo:/code/bakerydemo\n      - bakerydemo_media:/code/bakerydemo/media\n    links:\n      - db:db\n      - redis:redis\n    ports:\n      - '8000:8000'\n    depends_on:\n      - db\n      - redis\n\nvolumes:\n  postgres_data:\n  bakerydemo_media:\n",
+    "etc/.keep": "",
+    "package.json": "{\n  \"name\": \"bakerydemo\",\n  \"version\": \"1.0.0\",\n  \"repository\": \"https://github.com/wagtail/bakerydemo\",\n  \"private\": true,\n  \"devEngines\": {\n    \"packageManager\": {\n      \"name\": \"npm\"\n    }\n  },\n  \"devDependencies\": {\n    \"@eslint/js\": \"^9.39.2\",\n    \"@wagtail/stylelint-config-wagtail\": \"^2.0.0\",\n    \"eslint\": \"^9.39.2\",\n    \"globals\": \"^16.5.0\",\n    \"prettier\": \"^3.8.3\",\n    \"stylelint\": \"^17.13.0\"\n  },\n  \"scripts\": {\n    \"fix:js\": \"eslint --ext .js --fix .\",\n    \"fix:css\": \"stylelint --fix **/*.css\",\n    \"format\": \"prettier --write \\\"**/?(.)*.{css,js,json,yaml,yml}\\\"\",\n    \"lint:js\": \"eslint --ext .js --report-unused-disable-directives .\",\n    \"lint:css\": \"stylelint **/*.css\",\n    \"lint:format\": \"prettier --check \\\"**/?(.)*.{css,js,json,yaml,yml}\\\"\",\n    \"lint\": \"npm run lint:js && npm run lint:css && npm run lint:format\"\n  }\n}\n",
+    "public/.keep": "",
+    "requirements.txt": "-r requirements/production.txt\n",
+    "requirements/base.txt": "Django>=6.0,<6.1\npython-dotenv>=1.2.1,<2\nwagtail>=8.1,<8.2\nwagtail-font-awesome-svg>=1,<2\ndjango-debug-toolbar>=4.2,<5\ndjango-extensions>=4.1,<5\ndj-database-url>=3.1.0,<4\nwhitenoise>=6.11.0,<7\n",
+    "requirements/development.txt": "-r base.txt\nruff==0.15.15\ncurlylint==0.13.1\ndjhtml==3.0.10\n",
+    "requirements/production.txt": "-r base.txt\nelasticsearch==5.5.3\n# Additional dependencies for Heroku, AWS, and Google Cloud deployment\nuwsgi>=2.0.17,<2.1\npsycopg[binary]>=3.3.3,<3.4\nboto3>=1.42,<1.43\ngoogle-cloud-storage>=3.9.0,<4\ndjango-storages>=1.14.6,<2\n# For retrieving credentials and signing requests to Elasticsearch\naws-requests-auth==0.4.3\ndjango-redis>=6.0.0,<7\ndjango-basic-auth-ip-whitelist>=0.8,<0.9\n",
+    "vagrant/.keep": ""
+  }
+}

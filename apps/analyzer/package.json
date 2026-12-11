@@ -11,7 +11,8 @@
     "dev": "node src/cli.ts",
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "real-repos": "node scripts/real-repos.ts"
   },
   "dependencies": {
     "@infra-map/graph-schema": "workspace:*",

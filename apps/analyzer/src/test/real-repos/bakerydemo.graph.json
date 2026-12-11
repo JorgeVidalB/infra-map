@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "0.2.0",
+  "analysis": {
+    "generatedAt": "2026-12-10T12:00:00.000Z",
+    "generator": {
+      "name": "infra-map",
+      "version": "0.0.0"
+    },
+    "sources": [
+      {
+        "name": "bakerydemo"
+      }
+    ]
+  },
+  "project": {
+    "id": "bakerydemo",
+    "name": "bakerydemo"
+  },
+  "nodes": [
+    {
+      "id": "system",
+      "level": 1,
+      "kind": "system",
+      "name": "bakerydemo"
+    },
+    {
+      "id": "app:.",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "bakerydemo",
+      "description": "Puertos: 8000→8000",
+      "tech": [
+        {
+          "name": "AWS"
+        },
+        {
+          "name": "Cloud Storage"
+        },
+        {
+          "name": "Django"
+        },
+        {
+          "name": "Elasticsearch",
+          "version": "==5.5.3"
+        },
+        {
+          "name": "Eslint",
+          "version": "^9.39.2"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Postgres"
+        },
+        {
+          "name": "Prettier",
+          "version": "^3.8.3"
+        },
+        {
+          "name": "Python"
+        },
+        {
+          "name": "Redis"
+        },
+        {
+          "name": "SQLite"
+        }
+      ],
+      "location": {
+        "repo": "bakerydemo",
+        "path": "./"
+      }
+    },
+    {
+      "id": "svc:db",
+      "parentId": "system",
+      "level": 2,
+      "kind": "database",
+      "name": "db",
+      "tech": [
+        {
+          "name": "Postgres",
+          "version": "18.1"
+        }
+      ],
+      "location": {
+        "repo": "bakerydemo",
+        "path": "docker-compose.yml"
+      }
+    },
+    {
+      "id": "svc:redis",
+      "parentId": "system",
+      "level": 2,
+      "kind": "database",
+      "name": "redis",
+      "tech": [
+        {
+          "name": "Redis",
+          "version": "8.4"
+        }
+      ],
+      "location": {
+        "repo": "bakerydemo",
+        "path": "docker-compose.yml"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "app:.",
+      "to": "svc:db",
+      "kind": "sql",
+      "label": "depends_on"
+    },
+    {
+      "from": "app:.",
+      "to": "svc:redis",
+      "kind": "depends",
+      "label": "depends_on"
+    }
+  ],
+  "findings": []
+}

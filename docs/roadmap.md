@@ -143,7 +143,7 @@ Objetivo: `infra-map analyze <ruta> > graph.json` sobre repos reales.
 - [x] 3.4 Detector `docker-compose.yml`: servicios, puertos, BD y relaciones (`sql`, `queue` o `depends`, nuevo en el contrato 0.2.0) ([ADR-016](decisiones/016-detector-docker-compose.md)). _(2026-12-10)_
 - [x] 3.5 Detector Python (`requirements.txt` / `pyproject.toml`, Django `settings.py`): `smol-toml`, formato estricto, `settings.py` por literales y `module` débil en el ensamblador ([ADR-017](decisiones/017-detector-python.md)). _(2026-12-10)_
 - [ ] 3.6 Soporte de `.infra-map.yaml` (override del usuario).
-- [ ] 3.7 Probar con 3–5 repos distintos (monorepo TS, Django, uno con Terraform/Docker) y guardar las salidas como fixtures de tests.
+- [x] 3.7 Probar con 3–5 repos distintos (monorepo TS, Django, uno con Terraform/Docker) y guardar las salidas como fixtures de tests. 5 repos (create-t3-turbo, example-voting-app, full-stack-fastapi-template, bakerydemo, saleor); sin Terraform, porque aún no hay detector ([ADR-018](decisiones/018-fixtures-repos-reales.md)). _(2026-12-10)_
 - [ ] 3.8 Revisión del hito: ¿el grafo sirve? Anotar conclusiones en la bitácora.
 
 ---
