@@ -22,6 +22,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "typebox": "^1.4.7"
+    "typebox": "^1.4.8"
   }
 }
