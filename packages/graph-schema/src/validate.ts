@@ -4,7 +4,7 @@
  * 2. Semántica: reglas que JSON Schema no expresa (ids únicos, referencias, niveles, ciclos).
  */
 import { Value } from "typebox/value";
-import { MAX_LEVEL, SCHEMA_VERSION } from "./constants.ts";
+import { MAX_LEVEL, ROOT_VIEW_ID, SCHEMA_VERSION } from "./constants.ts";
 import { Graph } from "./schema.ts";
 
 export interface ValidationIssue {
@@ -75,6 +75,7 @@ function checkSemantics(graph: Graph): ValidationIssue[] {
   const nodes = new Map<string, Graph["nodes"][number]>();
   graph.nodes.forEach((n, i) => {
     if (nodes.has(n.id)) add(`/nodes/${i}/id`, `id de nodo duplicado: ${n.id}`);
+    if (n.id === ROOT_VIEW_ID) add(`/nodes/${i}/id`, `id reservado para la vista raíz: ${n.id}`);
     nodes.set(n.id, n);
   });
 
@@ -139,7 +140,7 @@ function checkSemantics(graph: Graph): ValidationIssue[] {
 
   // Layout: vistas y nodos deben existir
   for (const [view, positions] of Object.entries(graph.layout ?? {})) {
-    if (view !== "root" && !nodes.has(view))
+    if (view !== ROOT_VIEW_ID && !nodes.has(view))
       add(`/layout/${view}`, `vista de un nodo inexistente: ${view}`);
     for (const id of Object.keys(positions)) {
       if (!nodes.has(id)) add(`/layout/${view}/${id}`, `posición de un nodo inexistente: ${id}`);

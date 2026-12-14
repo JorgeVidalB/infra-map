@@ -1,6 +1,6 @@
 # Contrato `graph.json`
 
-Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.2.0**.
+Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.3.0**.
 
 - Fuente de verdad: [`packages/graph-schema/src/schema.ts`](../packages/graph-schema/src/schema.ts) (TypeBox, [ADR-007](decisiones/007-contrato-graph-json.md)).
 - JSON Schema generado: [`packages/graph-schema/graph.schema.json`](../packages/graph-schema/graph.schema.json).
@@ -11,7 +11,7 @@ Formato único que produce el analizador y consumen la web y la API. Versión ac
 
 ```json
 {
-  "schemaVersion": "0.2.0",
+  "schemaVersion": "0.3.0",
   "analysis": {
     "generatedAt": "2026-12-04T12:00:00Z",
     "generator": { "name": "infra-map", "version": "0.1.0" },
@@ -64,7 +64,7 @@ No se aceptan campos desconocidos en ningún objeto (`additionalProperties: fals
 
 | Campo         | Tipo                                | Descripción                                                                                                       |
 | ------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `id`          | string                              | Único en el grafo. Letras, números y `. _ : / @ -`; máx. 200.                                                     |
+| `id`          | string                              | Único en el grafo. Letras, números y `. _ : / @ -`; máx. 200. `root` está reservado (desde 0.3.0).                |
 | `parentId`    | string                              | Nodo que lo contiene. Ausente = nivel 1.                                                                          |
 | `level`       | 1–4                                 | Nivel C4: 1 sistema, 2 contenedores, 3 componentes, 4 detalle. Debe ser el del padre + 1.                         |
 | `kind`        | enum                                | `actor`, `system`, `frontend`, `backend`, `database`, `cloud`, `external`, `module`, `file`, `endpoint`, `table`. |
@@ -101,7 +101,7 @@ Una arista puede unir nodos de **niveles distintos** (ej. un módulo con una bas
 
 Opcional. `{ [vista]: { [nodeId]: { x, y } } }`, con `x`, `y` en porcentaje del lienzo (0–100).
 
-- `vista` es el id del nodo que se está viendo por dentro, o `root` para el nivel 1.
+- `vista` es el id del nodo que se está viendo por dentro, o `root` para el nivel 1. Por eso ningún nodo puede tener el id `root`.
 - Puede incluir posiciones de nodos externos a la vista (nodos "ref").
 - Si falta una vista o un nodo, la web lo posiciona con ELK.
 
@@ -109,7 +109,7 @@ Opcional. `{ [vista]: { [nodeId]: { x, y } } }`, con `x`, `y` en porcentaje del 
 
 Además del JSON Schema:
 
-- Ids de nodo y nombres de repo únicos.
+- Ids de nodo y nombres de repo únicos. Ningún nodo usa el id reservado `root` (desde 0.3.0).
 - `parentId` existe, no hay ciclos, y `level` = nivel del padre + 1 (nodos sin padre: nivel 1).
 - `from`, `to` y `nodeId` apuntan a nodos existentes; ninguna arista une un nodo consigo mismo.
 - Todo `location.repo` está declarado en `analysis.sources`.
@@ -143,10 +143,11 @@ Reglas de presentación ([ADR-011](decisiones/011-diseno-contrato-graph.md)); no
 
 Historial:
 
-| Versión | Fecha      | Cambio                                                                                                                    |
-| ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 0.1.0   | 2026-12-04 | Versión inicial ([ADR-011](decisiones/011-diseno-contrato-graph.md)).                                                     |
-| 0.2.0   | 2026-12-10 | Tipo de arista `depends` para dependencias sin protocolo conocido ([ADR-016](decisiones/016-detector-docker-compose.md)). |
+| Versión | Fecha      | Cambio                                                                                                                                                |
+| ------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1.0   | 2026-12-04 | Versión inicial ([ADR-011](decisiones/011-diseno-contrato-graph.md)).                                                                                 |
+| 0.2.0   | 2026-12-10 | Tipo de arista `depends` para dependencias sin protocolo conocido ([ADR-016](decisiones/016-detector-docker-compose.md)).                             |
+| 0.3.0   | 2026-12-11 | El id `root` queda reservado para la vista raíz. Límite más estricto, en `0.x` como minor ([ADR-011](decisiones/011-diseno-contrato-graph.md), nota). |
 
 ## Herramientas
 
