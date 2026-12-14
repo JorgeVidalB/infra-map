@@ -16,6 +16,18 @@ updates:
       prefix: chore
       include: scope
 
+  # Herramientas de deploy (wrangler), con su propio lockfile fuera del monorepo (ADR-026).
+  - package-ecosystem: npm
+    directory: /.github/deploy
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: chore
+      include: scope
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

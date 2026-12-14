@@ -1,9 +1,12 @@
 # CI principal (ADR-008, ADR-009). En PRs solo corre lo afectado (turbo --affected).
+# Deploy del visor (tarea 4.6, ADR-020, ADR-026): tras la CI en verde, `main` → dev, tag `v*` →
+# producción con aprobación, y cada PR de una rama de este repo → preview.
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -22,6 +25,8 @@ jobs:
     name: Formato, lint, tipos, tests y build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      web: ${{ steps.web.outputs.built }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,6 +47,18 @@ jobs:
           else
             pnpm turbo run typecheck test build
           fi
+      # El build del visor se despliega tal cual (el job de deploy no construye ni ejecuta código).
+      - name: ¿Hay build del visor?
+        id: web
+        run: |
+          if [ -f apps/web/dist/index.html ]; then echo "built=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.web.outputs.built == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: apps/web/dist/
+          if-no-files-found: error
+          retention-days: 7
 
   audit:
     name: Auditoría de dependencias
@@ -68,3 +85,76 @@ jobs:
           persist-credentials: false
       - run: bash scripts/install-gitleaks.sh
       - run: ./.tools/bin/gitleaks git --redact --verbose
+
+  deploy:
+    name: Deploy del visor (${{ github.event_name == 'pull_request' && 'preview' || startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }})
+    needs: [check, audit, secrets]
+    # Solo con build del visor. Los PR de forks y de Dependabot no tienen secretos: sin preview.
+    # Nunca `pull_request_target`: no se despliega código ajeno con secretos (ADR-009).
+    if: >-
+      needs.check.outputs.web == 'true' && (
+        (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) ||
+        (github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # Cada entorno tiene su token; `production` exige aprobación y solo acepta tags `v*` (ADR-020).
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'preview' || startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }}
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: deploy-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+      WRANGLER_HIDE_BANNER: "true"
+      TARGET: ${{ github.event_name == 'pull_request' && 'preview' || startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    defaults:
+      run:
+        working-directory: .github/deploy
+    steps:
+      # Solo la carpeta de deploy: el job no necesita el resto del repo.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/deploy
+            .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: .github/deploy/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # Lockfile propio, sin scripts de instalación (ADR-026, E5).
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: apps/web/dist/
+      # Fuera de producción, que no lo indexen los buscadores (ADR-026, E6).
+      - name: noindex fuera de producción
+        if: env.TARGET != 'production'
+        working-directory: apps/web/dist
+        run: |
+          printf '\n/*\n  X-Robots-Tag: noindex\n' >> _headers
+      - name: Deploy
+        id: deploy
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            preview) out=$(pnpm exec wrangler versions upload --env="" --preview-alias "pr-$PR_NUMBER" --message "PR #$PR_NUMBER") ;;
+            dev) out=$(pnpm exec wrangler deploy --env="") ;;
+            production) out=$(pnpm exec wrangler deploy --env=production) ;;
+          esac
+          echo "$out"
+          url=$(echo "$out" | grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n 1 || true)
+          if [ -n "$url" ]; then echo "url=$url" >> "$GITHUB_OUTPUT"; fi
