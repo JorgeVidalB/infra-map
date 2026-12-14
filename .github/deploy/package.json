@@ -1,0 +1,10 @@
+{
+  "name": "@infra-map/deploy",
+  "private": true,
+  "description": "Herramientas de deploy (tarea 4.6, ADR-026): solo se instalan en el job de deploy de la CI.",
+  "license": "FSL-1.1-MIT",
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  },
+  "packageManager": "pnpm@12.26.0"
+}
