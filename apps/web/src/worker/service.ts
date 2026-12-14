@@ -12,6 +12,7 @@ import { EXAMPLES } from "../graph/examples.ts";
 import { layoutView, type LaidOutView } from "../graph/layout.ts";
 import { readGraphFile } from "../graph/read-graph-file.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
+import { buildSidebar } from "../graph/sidebar.ts";
 import { summarize } from "../graph/summary.ts";
 import { buildView, indexGraph, type GraphIndex } from "../graph/views.ts";
 import {
@@ -77,6 +78,7 @@ function infoOf(graph: Graph): GraphInfo {
     generator: { name: analysis.generator.name, version: analysis.generator.version },
     generatedAt: analysis.generatedAt,
     summary: summarize(graph),
+    sidebar: buildSidebar(graph),
   };
 }
 

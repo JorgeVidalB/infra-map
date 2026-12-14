@@ -43,6 +43,7 @@ Se eligen las opciones en negrita.
   - Los enlaces pasan por `safeUrl` (solo `http:` y `https:`) aunque el contrato ya lo exija, y se abren con `rel="noopener noreferrer"`.
   - Si el archivo no es JSON, `parseGraphJson` solo da la línea y la columna: el mensaje de V8 citaba un trozo del texto. Se corrigió en el contrato.
 - **Dependencias:** la 4.1 no añade ninguna. React Flow y ELK entran en la 4.2; TanStack Router en la 4.3; shadcn/ui y Motion en la 4.4–4.5.
+  - _Nota 2026-12-14:_ la 4.4 y la 4.5 no los necesitaron; siguen previstos para cuando haya pestañas, diálogos o animaciones que los justifiquen ([ADR-025](025-visor-barra-lateral.md), B7).
 - **Validación:** en el hilo principal. Con las medidas de arriba, en la 4.2 la validación pasa a un Web Worker junto con ELK.
 - **Roadmap:** la 4.1 deja de incluir "o URL". La carga remota llega en la fase 6, desde la API y en el mismo origen.
 

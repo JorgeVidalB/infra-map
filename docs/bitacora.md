@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-12-14 · Fase 4 · Tarea 4.5: barra lateral
+
+- **PR #18 (contrato 0.3.0)** y **PR #21 (4.4)** fusionados con squash (`627d784`, `8d0fa17`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`.
+- Diseño de la 4.5 (B1–B7) aprobado el 2026-12-14 → [ADR-025](decisiones/025-visor-barra-lateral.md). Sin dependencias nuevas.
+- **Web:**
+  - columna izquierda con el proyecto abierto y sus nodos por tipo; la lista de proyectos queda para la fase 6 (B1);
+  - repos de `analysis.sources` con `ref @ commit`, nodos ubicados y enlace por `safeUrl` (B2);
+  - stack global agrupado por nombre y ordenado por uso, 24 visibles y "+N" (B3);
+  - calculado en el worker al cargar, con tope de 500 tecnologías (B4).
+- **Cambio respecto a lo aprobado (B5):** en pantallas estrechas se usa un botón con `aria-expanded` en lugar de un `<details>`, que no se puede abrir solo con CSS desde `lg`.
+- **Chrome** (headless, CSP de producción): sin violaciones ni errores, en claro, en oscuro y a 800 px. El único 404 es el `favicon.ico` que pide Chrome por su cuenta.
+- Bundle principal: de 500 a 503 KB (165 KB con gzip).
+- `pnpm check` en verde: 296 tests en el analizador, 34 en el contrato y 114 en la web.
+- **Pendiente:**
+  - PR de la 4.5;
+  - 4.6: deploy con los entornos del [ADR-020](decisiones/020-entornos-despliegue.md);
+  - revisar los PR de Dependabot #19 y #20.
+
+---
+
 ## 2026-12-11 · Fase 4 · Contrato 0.3.0 y tarea 4.4: panel de detalle
 
 - **PR #17 (4.3)** fusionado con squash (`bdb88df`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`.
@@ -23,8 +43,8 @@
 - Bundle principal: de 492 a 500 KB (165 KB con gzip).
 - `pnpm check` en verde: 296 tests en el analizador, 34 en el contrato y 103 en la web.
 - **Pendiente:**
-  - fusionar el PR #18 y abrir el PR de la 4.4;
-  - 4.5: barra lateral (proyecto, repos, stack detectado);
+  - fusionar el PR #18 y abrir el PR de la 4.4 (hecho el 2026-12-14);
+  - 4.5: barra lateral (proyecto, repos, stack detectado) (hecho el 2026-12-14);
   - 4.6: deploy con los entornos del [ADR-020](decisiones/020-entornos-despliegue.md).
 
 ---

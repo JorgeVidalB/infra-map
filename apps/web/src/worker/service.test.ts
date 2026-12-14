@@ -14,6 +14,13 @@ describe("createLocalService", () => {
     if (!result.ok) return;
     expect(result.info.project.name).toBe("Nova Store");
     expect(result.info.summary.nodeCount).toBe(37);
+    // Datos de la barra lateral (tarea 4.5): calculados una vez al cargar.
+    expect(result.info.sidebar.repos.map((repo) => repo.name)).toEqual([
+      "nova-web",
+      "nova-api",
+      "nova-infra",
+    ]);
+    expect(result.info.sidebar.stack.length).toBeGreaterThan(0);
     expect(Object.keys(result.info)).not.toContain("nodes");
   });
 
