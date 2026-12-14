@@ -8,6 +8,7 @@
 import type { ValidationIssue } from "@infra-map/graph-schema";
 import type { NodeDetail } from "../graph/detail.ts";
 import type { LaidOutView } from "../graph/layout.ts";
+import type { SidebarData } from "../graph/sidebar.ts";
 import type { GraphSummaryData } from "../graph/summary.ts";
 
 export type LoadSource = { type: "file"; file: File } | { type: "example"; id: string };
@@ -19,6 +20,8 @@ export interface GraphInfo {
   generator: { name: string; version: string };
   generatedAt: string;
   summary: GraphSummaryData;
+  /** Repos y stack para la barra lateral (tarea 4.5, ADR-025), calculados al cargar. */
+  sidebar: SidebarData;
 }
 
 export type LoadResult =

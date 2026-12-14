@@ -27,6 +27,9 @@ function chooseFile(file: File) {
   fireEvent.change(input, { target: { files: [file] } });
 }
 
+/** Barra lateral (tarea 4.5). */
+const sidebar = () => within(screen.getByRole("complementary", { name: "Proyecto" }));
+
 beforeEach(() => {
   // jsdom comparte la URL entre tests.
   history.replaceState(null, "", "/");
@@ -98,7 +101,9 @@ describe("App (tareas 4.1 y 4.2)", () => {
     const { container } = renderApp();
     chooseFile(asFile(hostileGraph()));
     expect(await screen.findByText('<img src=x onerror="alert(1)">')).toBeInTheDocument();
-    expect(screen.getByText("<script>alert(1)</script>")).toBeInTheDocument();
+    // En el lienzo y en el stack de la barra lateral (tarea 4.5).
+    expect(screen.getAllByText("<script>alert(1)</script>").length).toBeGreaterThan(0);
+    expect(sidebar().getByText("<script>alert(1)</script>")).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
   });
@@ -449,5 +454,69 @@ describe("panel de detalle (tarea 4.4)", () => {
     expect(panel().getByText("<script>alert(1)</script>")).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
+  });
+});
+
+/** Nova Store con URL en el primer repo. */
+function withRepoUrl(): string {
+  const graph = JSON.parse(example) as { analysis: { sources: { url?: string }[] } };
+  const [first] = graph.analysis.sources;
+  if (!first) throw new Error("el ejemplo no tiene repos");
+  first.url = "https://example.com/nova-web";
+  return JSON.stringify(graph);
+}
+
+describe("App: barra lateral (tarea 4.5)", () => {
+  it("muestra el proyecto, sus repos con ref @ commit y los nodos por tipo (B1, B2)", async () => {
+    renderApp();
+    chooseFile(asFile(example));
+    await screen.findByText("Clientes");
+    const side = sidebar();
+    expect(side.getByRole("heading", { name: "Proyecto" })).toBeInTheDocument();
+    expect(side.getByRole("heading", { name: "Repositorios · 3" })).toBeInTheDocument();
+    expect(side.getByText("nova-web")).toBeInTheDocument();
+    expect(side.getByText(/^main @ a1c9f3e · \d+ nodos?$/)).toBeInTheDocument();
+    expect(side.getByText("Sistema")).toBeInTheDocument();
+    // Sin URL en el contrato, el repo no es un enlace.
+    expect(side.queryByRole("link")).toBeNull();
+  });
+
+  it("enlaza el repo con su URL en otra pestaña y sin referrer (B2, ADR-009)", async () => {
+    renderApp();
+    chooseFile(asFile(withRepoUrl()));
+    await screen.findByText("Clientes");
+    const link = sidebar().getByRole("link", { name: "nova-web" });
+    expect(link).toHaveAttribute("href", "https://example.com/nova-web");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("muestra 24 tecnologías y +N despliega el resto (B3)", async () => {
+    renderApp();
+    chooseFile(asFile(example));
+    await screen.findByText("Clientes");
+    const side = sidebar();
+    const heading = side.getByRole("heading", { name: /^Stack detectado · \d+$/ });
+    const total = Number(heading.textContent?.split("· ")[1]);
+    const chips = () => side.getAllByTitle(/^Usada en \d+ nodos?$/);
+    expect(chips()).toHaveLength(24);
+    const more = side.getByRole("button", { name: `Ver ${total - 24} tecnologías más` });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(chips()).toHaveLength(total);
+    expect(side.queryByRole("button", { name: /^Ver \d+ tecnologías más$/ })).toBeNull();
+  });
+
+  it("en pantallas estrechas se pliega y despliega con un botón (B5)", async () => {
+    renderApp();
+    chooseFile(asFile(example));
+    await screen.findByText("Clientes");
+    const toggle = sidebar().getByRole("button", { name: "Ver proyecto, repos y stack" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(sidebar().getByRole("button", { name: "Ocultar proyecto" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
   });
 });

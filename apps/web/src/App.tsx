@@ -7,6 +7,7 @@
  *   aquí, en `useState` (N8).
  * - Tarea 4.4 (ADR-024): panel de detalle del nodo seleccionado o, si no hay, del de la vista
  *   (D1); un clic en un nodo sin hijos lo selecciona (D2); el nodo va en la URL (D5).
+ * - Tarea 4.5 (ADR-025): barra lateral con el proyecto, sus repos y el stack detectado (B1–B7).
  */
 import type { ValidationIssue } from "@infra-map/graph-schema";
 import { SCHEMA_VERSION } from "@infra-map/graph-schema/constants";
@@ -14,6 +15,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { GraphLoader } from "./components/GraphLoader.tsx";
 import { ValidationErrors } from "./components/ValidationErrors.tsx";
 import { DetailPanel } from "./components/DetailPanel.tsx";
+import { Sidebar } from "./components/Sidebar.tsx";
 import { ViewHeader } from "./components/ViewHeader.tsx";
 import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
@@ -364,39 +366,43 @@ export function App({ createService = createWorkerService }: AppProps) {
         <p className="font-mono text-xs text-muted">contrato {SCHEMA_VERSION}</p>
       </header>
       {state.status === "ready" ? (
-        <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-4 lg:overflow-hidden">
-          <ViewHeader
-            info={state.info}
-            warnings={state.warnings}
-            view={state.view}
-            pending={state.pending}
-            failed={state.failed}
-            onNavigate={navigate}
-            onClose={reset}
-          />
-          {/* En pantallas estrechas, el panel va debajo del lienzo y la página se desplaza (D7). */}
-          <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row">
-            <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border border-line">
+        <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4 lg:flex-row lg:overflow-hidden">
+          {/* Desde `lg`, columna fija a la izquierda; en pantallas estrechas, plegada arriba (B5). */}
+          <Sidebar key={state.graph} info={state.info} />
+          <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
+            <ViewHeader
+              info={state.info}
+              warnings={state.warnings}
+              view={state.view}
+              pending={state.pending}
+              failed={state.failed}
+              onNavigate={navigate}
+              onClose={reset}
+            />
+            {/* En pantallas estrechas, el panel va debajo del lienzo y la página se desplaza (D7). */}
+            <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row">
+              <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border border-line">
+                {state.view && (
+                  <GraphCanvas
+                    view={state.view}
+                    canEnter={canEnter}
+                    onEnter={navigate}
+                    selectedId={state.selected}
+                    onSelect={select}
+                  />
+                )}
+              </div>
               {state.view && (
-                <GraphCanvas
-                  view={state.view}
-                  canEnter={canEnter}
+                <DetailPanel
+                  key={state.graph}
+                  {...panelTarget(state.view, state.selected)}
+                  loadDetail={loadDetail}
                   onEnter={navigate}
-                  selectedId={state.selected}
-                  onSelect={select}
                 />
               )}
             </div>
-            {state.view && (
-              <DetailPanel
-                key={state.graph}
-                {...panelTarget(state.view, state.selected)}
-                loadDetail={loadDetail}
-                onEnter={navigate}
-              />
-            )}
+            <Legend />
           </div>
-          <Legend />
         </main>
       ) : (
         <main className="flex flex-1 flex-col items-center justify-center gap-6 overflow-auto p-6">
