@@ -178,7 +178,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 - [x] 4.2 Lienzo con React Flow + layout ELK para el nivel 1–2. La validación pasa a un Web Worker junto con ELK ([ADR-021](decisiones/021-visor-carga-ejemplos.md), W5). Grafo, vistas y layout en el worker; aristas rectas como el mock; CSP sin cambios ([ADR-022](decisiones/022-visor-lienzo-worker.md)). _(2026-12-11)_
 - [x] 4.3 Zoom por niveles: clic para entrar, breadcrumb, "subir un nivel", Esc. Vista en la URL con la History API (TanStack Router en la fase 6), transición con Web Animations y caché de vistas en el worker ([ADR-023](decisiones/023-visor-zoom-niveles.md)). _(2026-12-11)_
 - [x] 4.4 Panel de detalle del nodo (ubicación, tecnologías, hallazgos). Ficha calculada en el worker, selección como el mock y nodo en la URL ([ADR-024](decisiones/024-visor-panel-detalle.md)). _(2026-12-11)_
-- [ ] 4.5 Barra lateral: proyecto, repos, stack detectado.
+- [x] 4.5 Barra lateral: proyecto, repos, stack detectado. Calculada en el worker al cargar; sin lista de proyectos hasta la fase 6 ([ADR-025](decisiones/025-visor-barra-lateral.md)). _(2026-12-14)_
 - [ ] 4.6 Primer deploy del visor (sitio estático) con su CI/CD, con previews por PR, `dev` desde `main` y producción por tag ([ADR-020](decisiones/020-entornos-despliegue.md)).
 
 ---

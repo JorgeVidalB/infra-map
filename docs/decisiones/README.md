@@ -34,3 +34,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [022](022-visor-lienzo-worker.md)        | Visor: lienzo con React Flow y ELK, grafo en un Web Worker, vistas niveles 1–2, CSP sin cambios           | Aceptada |
 | [023](023-visor-zoom-niveles.md)         | Visor: zoom por niveles, breadcrumb, Esc, URL con History API (router en la fase 6), Web Animations       | Aceptada |
 | [024](024-visor-panel-detalle.md)        | Visor: panel de detalle con la ficha del worker, selección como el mock, nodo en la URL                   | Aceptada |
+| [025](025-visor-barra-lateral.md)        | Visor: barra lateral con proyecto, repos y stack calculados en el worker                                  | Aceptada |
