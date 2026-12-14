@@ -33,6 +33,7 @@ Se necesita un entorno `dev` estable donde ver lo último que se ha fusionado, s
 
 - **GitHub Environments:** `dev` y `production`. `production` exige aprobación manual y solo acepta tags `v*`. Cada entorno tiene sus propios secretos y variables. Ningún secreto se comparte entre entornos.
 - **Workflow:** el deploy va en un workflow propio, separado de `ci.yml`, con `permissions` mínimos y acciones fijadas por SHA. Un deploy solo corre si la CI del mismo commit está en verde.
+  - _Nota 2026-12-14:_ el deploy es un job de `ci.yml` con sus propios permisos, porque con un workflow aparte (`workflow_run`) la ref sería `main` y no el tag. Los previews usan un Environment `preview` propio, porque `dev` solo acepta `main` ([ADR-026](026-deploy-visor.md)).
 - **Versiones:** los tags siguen semver. El changelog sale de los commits de Conventional Commits.
 - **Configuración por entorno:** solo con variables de entorno (12-factor, [ADR-006](006-nube-hosting.md)), nunca con ramas ni con código condicional.
 - **Fase 6:** cada entorno tiene su API y su base de datos propias (rama de Neon por entorno). Los previews de PR no tocan datos de `dev` ni de producción.
