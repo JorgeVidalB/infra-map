@@ -7,10 +7,11 @@
  * está acotado por los nodos con hijos, y un id inventado no ocupa memoria.
  */
 import { parseGraphJson, type Graph, type ValidationResult } from "@infra-map/graph-schema";
+import { buildDetail } from "../graph/detail.ts";
 import { EXAMPLES } from "../graph/examples.ts";
 import { layoutView, type LaidOutView } from "../graph/layout.ts";
 import { readGraphFile } from "../graph/read-graph-file.ts";
-import { isViewId } from "../graph/view-id.ts";
+import { isNodeId, isViewId } from "../graph/view-id.ts";
 import { summarize } from "../graph/summary.ts";
 import { buildView, indexGraph, type GraphIndex } from "../graph/views.ts";
 import {
@@ -41,6 +42,9 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
   const id = data.id as number;
   if (data.type === "view") {
     return isViewId(data.viewId) ? { id, type: "view", viewId: data.viewId } : undefined;
+  }
+  if (data.type === "node") {
+    return isNodeId(data.nodeId) ? { id, type: "node", nodeId: data.nodeId } : undefined;
   }
   if (data.type !== "load" || !isObject(data.source)) return undefined;
   const { source } = data;
@@ -118,6 +122,7 @@ export function createLocalService(): GraphService {
       }, forget);
       return pending;
     },
+    node: async (nodeId) => (index ? buildDetail(index, nodeId) : undefined),
     dispose: () => {
       index = undefined;
       views = new Map();
@@ -133,6 +138,10 @@ export async function handleRequest(
   try {
     if (request.type === "load") {
       return { id: request.id, type: "load", result: await service.load(request.source) };
+    }
+    if (request.type === "node") {
+      const node = await service.node(request.nodeId);
+      return node ? { id: request.id, type: "node", node } : { id: request.id, type: "node" };
     }
     const view = await service.view(request.viewId);
     return view ? { id: request.id, type: "view", view } : { id: request.id, type: "view" };

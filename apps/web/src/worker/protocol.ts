@@ -6,6 +6,7 @@
  * entero (con 50 000 nodos, clonarlo bloquearía la pantalla igual que validarlo).
  */
 import type { ValidationIssue } from "@infra-map/graph-schema";
+import type { NodeDetail } from "../graph/detail.ts";
 import type { LaidOutView } from "../graph/layout.ts";
 import type { GraphSummaryData } from "../graph/summary.ts";
 
@@ -30,13 +31,16 @@ export interface GraphService {
   load: (source: LoadSource) => Promise<LoadResult>;
   /** Vista con posiciones, o `undefined` si no existe o no hay grafo cargado. */
   view: (viewId: string) => Promise<LaidOutView | undefined>;
+  /** Ficha de un nodo para el panel de detalle (tarea 4.4), o `undefined` si no existe. */
+  node: (nodeId: string) => Promise<NodeDetail | undefined>;
   /** Libera el grafo. En el worker, lo termina: así se cancela una validación o un layout largos. */
   dispose: () => void;
 }
 
 export type WorkerRequestBody =
   | { type: "load"; source: LoadSource }
-  | { type: "view"; viewId: string };
+  | { type: "view"; viewId: string }
+  | { type: "node"; nodeId: string };
 
 export type WorkerRequest = WorkerRequestBody & { id: number };
 
@@ -44,6 +48,7 @@ export type WorkerRequest = WorkerRequestBody & { id: number };
 export type WorkerResponse = (
   | { type: "load"; result: LoadResult }
   | { type: "view"; view?: LaidOutView }
+  | { type: "node"; node?: NodeDetail }
   | { type: "error" }
 ) & { id: number };
 

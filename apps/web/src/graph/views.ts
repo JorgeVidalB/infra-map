@@ -12,7 +12,7 @@
  *
  * Es lógica pura, sin React ni React Flow: corre en el Web Worker y se prueba en Node.
  */
-import type { EdgeKind, Graph, Node, NodeKind, Severity } from "@infra-map/graph-schema";
+import type { EdgeKind, Finding, Graph, Node, NodeKind, Severity } from "@infra-map/graph-schema";
 import { ROOT_VIEW_ID } from "@infra-map/graph-schema/constants";
 
 /** Id de la vista de nivel 1 (la misma clave que usa `layout`; reservado en el contrato). */
@@ -70,6 +70,8 @@ export interface GraphIndex {
   byId: ReadonlyMap<string, Node>;
   children: ReadonlyMap<string | undefined, readonly Node[]>;
   status: ReadonlyMap<string, Severity>;
+  /** Hallazgos de cada nodo (solo los suyos), en el orden del grafo (tarea 4.4). */
+  findings: ReadonlyMap<string, readonly Finding[]>;
 }
 
 const SEVERITY_RANK: Readonly<Record<Severity, number>> = { ok: 0, warn: 1, error: 2 };
@@ -91,14 +93,18 @@ export function indexGraph(graph: Graph): GraphIndex {
   // Estado: cada hallazgo empeora su nodo y todos sus ancestros. La validación garantiza que no hay
   // ciclos y que la profundidad es como mucho 4, así que el bucle termina.
   const status = new Map<string, Severity>();
+  const findings = new Map<string, Finding[]>();
   for (const finding of graph.findings) {
+    const own = findings.get(finding.nodeId);
+    if (own) own.push(finding);
+    else findings.set(finding.nodeId, [finding]);
     let current = byId.get(finding.nodeId);
     while (current) {
       status.set(current.id, worse(status.get(current.id), finding.severity));
       current = current.parentId === undefined ? undefined : byId.get(current.parentId);
     }
   }
-  return { graph, byId, children, status };
+  return { graph, byId, children, status, findings };
 }
 
 /** Ancestros de un nodo, incluido él mismo, del más profundo al de nivel 1. */

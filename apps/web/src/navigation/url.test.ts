@@ -44,6 +44,15 @@ describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
     expect(readUrl(`?ejemplo=nova-store&vista=${"a".repeat(200)}`).view).toBe("a".repeat(200));
   });
 
+  it("lee el nodo seleccionado si tiene forma de id de nodo (tarea 4.4, D5)", () => {
+    expect(readUrl("?ejemplo=nova-store&vista=nova&nodo=redis").node).toBe("redis");
+    for (const node of ["root", "", "%3Cb%3E", "../x", "a".repeat(201)]) {
+      expect(readUrl(`?ejemplo=nova-store&nodo=${node}`).node).toBeUndefined();
+    }
+    // Sin ejemplo no hay grafo.
+    expect(readUrl("?nodo=redis").node).toBeUndefined();
+  });
+
   it("si un parámetro se repite, cuenta el primero", () => {
     expect(readUrl("?ejemplo=nova-store&ejemplo=infra-map").example).toBe("nova-store");
   });
@@ -58,6 +67,12 @@ describe("searchFor", () => {
     expect(readUrl(searchFor("infra-map", "app:apps/web")).view).toBe("app:apps/web");
   });
 
+  it("añade el nodo seleccionado", () => {
+    expect(searchFor("nova-store", "nova", "redis")).toBe(
+      "?ejemplo=nova-store&vista=nova&nodo=redis",
+    );
+  });
+
   it("un archivo no va en la URL", () => {
     expect(searchFor(undefined, "web")).toBe("");
   });
@@ -67,6 +82,13 @@ describe("history.state", () => {
   it("guarda y lee el grafo y la vista", () => {
     const state = historyState({ graph: "p:1", view: "web" });
     expect(readHistoryState(state)).toEqual({ graph: "p:1", view: "web" });
+    const withNode = historyState({ graph: "p:1", view: "nova", node: "redis" });
+    expect(readHistoryState(withNode)).toEqual({ graph: "p:1", view: "nova", node: "redis" });
+    // Un nodo con otra forma se descarta; la entrada sigue valiendo.
+    expect(readHistoryState({ infraMap: { graph: "p:1", view: "nova", node: "root" } })).toEqual({
+      graph: "p:1",
+      view: "nova",
+    });
   });
 
   it("rechaza estados con otra forma", () => {

@@ -10,7 +10,8 @@ import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import type { LaidOutView, PlacedNode } from "../graph/layout.ts";
 import type { ViewEdge } from "../graph/views.ts";
 
-export type InfraNodeData = { node: PlacedNode; enterable: boolean };
+/** `selected`: es el nodo del panel de detalle (tarea 4.4). */
+export type InfraNodeData = { node: PlacedNode; enterable: boolean; selected: boolean };
 export type InfraFlowNode = Node<InfraNodeData, "infra">;
 
 /** Segmento de la arista y dónde va su etiqueta, en píxeles del lienzo. */
@@ -31,14 +32,14 @@ const DASHED_KINDS: ReadonlySet<string> = new Set(["import", "fk"]);
 const GAP = 4;
 const PAIR_OFFSET = 9;
 
-function toFlowNode(node: PlacedNode, enterable: boolean): InfraFlowNode {
+function toFlowNode(node: PlacedNode, enterable: boolean, selected: boolean): InfraFlowNode {
   return {
     id: node.id,
     type: "infra",
     position: { x: node.x, y: node.y },
     width: node.width,
     height: node.height,
-    data: { node, enterable },
+    data: { node, enterable, selected },
     draggable: false,
     connectable: false,
     selectable: false,
@@ -118,8 +119,11 @@ function toFlowEdge(edge: ViewEdge, data: InfraEdgeData): InfraFlowEdge {
 export function toFlow(
   view: LaidOutView,
   canEnter: (node: PlacedNode) => boolean,
+  selectedId?: string,
 ): { nodes: InfraFlowNode[]; edges: InfraFlowEdge[] } {
-  const nodes = view.nodes.map((node) => toFlowNode(node, !node.ref && canEnter(node)));
+  const nodes = view.nodes.map((node) =>
+    toFlowNode(node, !node.ref && canEnter(node), node.id === selectedId),
+  );
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
   const keys = new Set(view.edges.map((edge) => `${edge.from}>${edge.to}`));
   const edges: InfraFlowEdge[] = [];

@@ -5,6 +5,30 @@
 
 ---
 
+## 2026-12-11 · Fase 4 · Contrato 0.3.0 y tarea 4.4: panel de detalle
+
+- **PR #17 (4.3)** fusionado con squash (`bdb88df`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`.
+- **Contrato 0.3.0** (PR #18), aprobado el 2026-12-11:
+  - el id `root` queda reservado para la vista raíz. `validateGraph` lo rechaza y el ensamblador lo descarta, también desde el `.infra-map.yaml`;
+  - es un límite más estricto, y en `0.x` eso sube la versión menor (nota en el [ADR-011](decisiones/011-diseno-contrato-graph.md));
+  - regenerados los ejemplos y las instantáneas de los repos reales: solo cambia `schemaVersion`.
+- Diseño de la 4.4 (D1–D7) aprobado el 2026-12-11 → [ADR-024](decisiones/024-visor-panel-detalle.md). Sin dependencias nuevas.
+- **Web:**
+  - panel a la derecha con el nodo seleccionado o el de la vista (D1);
+  - un clic en un nodo sin hijos o ref lo selecciona; todos los nodos son botones; al subir queda seleccionado el nodo del que se venía (D2);
+  - ficha calculada en el worker (`node(id)`): hallazgos propios por lente, como mucho 200, y recuento de los internos (D3);
+  - enlaces solo por `safeUrl`; la ubicación del código, como texto (D4);
+  - `&nodo=<id>` en la URL con `replaceState`, validado y descartado si no está en la vista (D5).
+- **Chrome** (headless, CSP de producción): sin violaciones ni errores, en claro, en oscuro y a 800 px. A 800 px la leyenda se montaba sobre el panel; corregido limitando la altura de la fila solo desde `lg`.
+- Bundle principal: de 492 a 500 KB (165 KB con gzip).
+- `pnpm check` en verde: 296 tests en el analizador, 34 en el contrato y 103 en la web.
+- **Pendiente:**
+  - fusionar el PR #18 y abrir el PR de la 4.4;
+  - 4.5: barra lateral (proyecto, repos, stack detectado);
+  - 4.6: deploy con los entornos del [ADR-020](decisiones/020-entornos-despliegue.md).
+
+---
+
 ## 2026-12-11 · Fase 4 · Tarea 4.3: zoom por niveles
 
 - **PR #16 (lienzo, 4.2)** fusionado con squash (`56892ad`), con CI en verde. CodeQL marcó `js/missing-origin-check` solo en `refs/pull/16/merge`, no en `/head`; se corrigió antes de fusionar. Desde entonces se consultan las dos refs.

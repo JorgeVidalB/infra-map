@@ -164,28 +164,34 @@ describe("zoom por niveles (tarea 4.3)", () => {
     expect(crumbs.getAllByRole("button")).toHaveLength(3);
   });
 
-  it("no entra en un nodo sin hijos ni en un ref", async () => {
+  it("no entra en un nodo sin hijos ni en un ref (los selecciona, tarea 4.4)", async () => {
     await openNovaStore();
     await enter("nova");
     await enter("web");
     await level("Nivel 3 · Componentes");
-    expect(within(screen.getByTestId("node-router")).queryByRole("button")).toBeNull();
+    const entering = { name: /Entrar/ };
+    expect(within(screen.getByTestId("node-router")).queryByRole("button", entering)).toBeNull();
     const refs = document.querySelectorAll(".im-node-ref");
     expect(refs.length).toBeGreaterThan(0);
-    for (const ref of refs) expect(within(ref as HTMLElement).queryByRole("button")).toBeNull();
+    for (const ref of refs) {
+      const button = within(ref as HTMLElement).getByRole("button");
+      expect(button).toHaveAttribute("aria-pressed", "false");
+      expect(button.textContent).not.toContain("Entrar");
+    }
   });
 
   it("vuelve por las migas y el foco vuelve al nodo del que se venía (N2)", async () => {
     await goToLevel4();
     fireEvent.click(trail().getByRole("button", { name: "Nova Store" }));
     await level("Nivel 2 · Contenedores");
-    expect(location.search).toBe("?ejemplo=nova-store&vista=nova");
+    // Al subir queda seleccionado el nodo del que se venía (tarea 4.4).
+    expect(location.search).toBe("?ejemplo=nova-store&vista=nova&nodo=web");
     await waitFor(() => {
       expect(within(screen.getByTestId("node-web")).getByRole("button")).toHaveFocus();
     });
     fireEvent.click(trail().getByRole("button", { name: "Nova Store · contexto" }));
     await level("Nivel 1 · Sistema");
-    expect(location.search).toBe("?ejemplo=nova-store");
+    expect(location.search).toBe("?ejemplo=nova-store&nodo=nova");
     await waitFor(() => {
       expect(within(screen.getByTestId("node-nova")).getByRole("button")).toHaveFocus();
     });
@@ -337,5 +343,111 @@ describe("transición entre vistas (tarea 4.3, N5)", () => {
     pressEscape();
     await level("Nivel 3 · Componentes");
     expect(animate).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tarea 4.4: panel de detalle (ADR-024)
+// ---------------------------------------------------------------------------
+
+const panel = () => within(screen.getByRole("complementary", { name: "Detalle del nodo" }));
+async function panelTitle(name: string) {
+  const aside = await screen.findByRole("complementary", { name: "Detalle del nodo" });
+  return within(aside).findByRole("heading", { level: 3, name });
+}
+
+/** Selecciona un nodo sin hijos (o ref) con el botón de su tarjeta. */
+async function select(nodeId: string) {
+  const node = await screen.findByTestId(`node-${nodeId}`);
+  fireEvent.click(within(node).getByRole("button"));
+}
+
+describe("panel de detalle (tarea 4.4)", () => {
+  it("sin selección muestra el nodo de la vista; en la raíz, el sistema (D1)", async () => {
+    await openNovaStore();
+    expect(await panelTitle("Nova Store")).toBeInTheDocument();
+    expect(panel().getByText(/Sistema · vista actual/)).toBeInTheDocument();
+    await enter("nova");
+    await enter("web");
+    expect(await panelTitle("Tienda web")).toBeInTheDocument();
+    expect(panel().getByText("React 18")).toBeInTheDocument();
+    expect(panel().getByText(/cambios en 7 días/)).toBeInTheDocument();
+  });
+
+  it("selecciona un nodo sin hijos, lo lleva a la URL y lo deselecciona (D2, D5)", async () => {
+    await openNovaStore();
+    await enter("nova");
+    await level("Nivel 2 · Contenedores");
+    await select("redis");
+    expect(await panelTitle("Redis")).toBeInTheDocument();
+    expect(panel().getByText("ElastiCache Redis 7")).toBeInTheDocument();
+    expect(panel().getByText("Hallazgos por lente")).toBeInTheDocument();
+    expect(within(screen.getByTestId("node-redis")).getByRole("button")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(location.search).toBe("?ejemplo=nova-store&vista=nova&nodo=redis");
+    // Otro clic deselecciona: vuelve el nodo de la vista.
+    await select("redis");
+    expect(await panelTitle("Nova Store")).toBeInTheDocument();
+    expect(location.search).toBe("?ejemplo=nova-store&vista=nova");
+    // Un clic en el fondo también.
+    await select("redis");
+    await panelTitle("Redis");
+    fireEvent.click(document.querySelector(".react-flow__pane") as Element);
+    expect(await panelTitle("Nova Store")).toBeInTheDocument();
+  });
+
+  it("un ref se selecciona pero no se puede entrar desde el panel", async () => {
+    await openNovaStore();
+    await enter("nova");
+    await level("Nivel 2 · Contenedores");
+    await select("stripe");
+    expect(await panelTitle("Stripe")).toBeInTheDocument();
+    expect(panel().queryByRole("button", { name: /Entrar/ })).toBeNull();
+  });
+
+  it("al subir, el panel muestra el nodo del que se venía y deja entrar de nuevo", async () => {
+    await openNovaStore();
+    await enter("nova");
+    await enter("web");
+    await level("Nivel 3 · Componentes");
+    pressEscape();
+    expect(await panelTitle("Tienda web")).toBeInTheDocument();
+    fireEvent.click(panel().getByRole("button", { name: "Entrar en Tienda web" }));
+    expect(await level("Nivel 3 · Componentes")).toBeInTheDocument();
+    expect(location.search).toBe("?ejemplo=nova-store&vista=web");
+  });
+
+  it("abre el nodo de un enlace", async () => {
+    history.replaceState(null, "", "/?ejemplo=nova-store&vista=nova&nodo=redis");
+    renderApp();
+    expect(await panelTitle("Redis")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["root", "?ejemplo=nova-store&vista=nova"],
+    ["%3Cscript%3E", "?ejemplo=nova-store&vista=nova"],
+    ["auth", "?ejemplo=nova-store&vista=nova"],
+    ["no-existe", "?ejemplo=nova-store&vista=nova"],
+    ["a".repeat(201), "?ejemplo=nova-store&vista=nova"],
+  ])("descarta nodo=%s si no tiene forma de id o no está en la vista", async (node, expected) => {
+    history.replaceState(null, "", `/?ejemplo=nova-store&vista=nova&nodo=${node}`);
+    renderApp();
+    expect(await panelTitle("Nova Store")).toBeInTheDocument();
+    await waitFor(() => expect(location.search).toBe(expected));
+  });
+
+  it("pinta el texto del grafo como texto en el panel (ADR-009)", async () => {
+    const { container } = renderApp();
+    chooseFile(asFile(hostileGraph()));
+    await level("Nivel 1 · Sistema");
+    await select("stripe");
+    expect(
+      await panel().findByRole("heading", { level: 3, name: '<img src=x onerror="alert(1)">' }),
+    ).toBeInTheDocument();
+    expect(panel().getByText("<script>alert(1)</script>")).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("script")).toBeNull();
   });
 });

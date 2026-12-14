@@ -1,6 +1,7 @@
 /**
  * Tarjeta de un nodo en el lienzo (diseño del mock, ADR-022, L11): tipo, nombre, estado y una
- * línea secundaria. Si se puede entrar, la tarjeta entera es un botón (accesible con teclado).
+ * línea secundaria. La tarjeta entera es un botón (accesible con teclado): si tiene hijos, entra;
+ * si no (o es un ref), lo selecciona para el panel de detalle (tarea 4.4, ADR-024, D2).
  *
  * Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React.
  */
@@ -8,7 +9,7 @@ import type { Severity } from "@infra-map/graph-schema";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { KIND_LABELS } from "../graph/summary.ts";
-import { EnterContext } from "./enter-context.ts";
+import { NodeActionsContext } from "./node-actions.ts";
 import type { InfraFlowNode } from "./to-flow.ts";
 
 const STATUS_LABELS: Readonly<Record<Severity | "none", string>> = {
@@ -27,8 +28,8 @@ function ExpandIcon() {
 }
 
 function InfraNodeView({ data }: NodeProps<InfraFlowNode>) {
-  const { node, enterable } = data;
-  const onEnter = useContext(EnterContext);
+  const { node, enterable, selected } = data;
+  const actions = useContext(NodeActionsContext);
   const status = node.status ?? "none";
   const classes = [
     "im-node",
@@ -36,6 +37,7 @@ function InfraNodeView({ data }: NodeProps<InfraFlowNode>) {
     node.ref ? "im-node-ref" : "",
     node.kind === "system" ? "im-node-big" : "",
     enterable ? "im-node-enterable" : "",
+    selected ? "im-node-selected" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -66,7 +68,7 @@ function InfraNodeView({ data }: NodeProps<InfraFlowNode>) {
         <button
           type="button"
           className="im-node-body nodrag nopan"
-          onClick={() => onEnter(node.id)}
+          onClick={() => actions.enter(node.id)}
         >
           {body}
           <span className="sr-only">Entrar</span>
@@ -75,7 +77,14 @@ function InfraNodeView({ data }: NodeProps<InfraFlowNode>) {
           </span>
         </button>
       ) : (
-        <div className="im-node-body">{body}</div>
+        <button
+          type="button"
+          aria-pressed={selected}
+          className="im-node-body nodrag nopan"
+          onClick={() => actions.select(node.id)}
+        >
+          {body}
+        </button>
       )}
       <Handle type="source" position={Position.Right} isConnectable={false} className="im-handle" />
     </div>

@@ -41,9 +41,15 @@ describe("toFlow", () => {
     });
   });
 
+  it("marca el nodo seleccionado (tarea 4.4)", () => {
+    const { nodes } = toFlow(view, () => true, "c");
+    expect(nodes.map((n) => n.data.selected)).toEqual([false, false, true]);
+  });
+
   it("nunca deja entrar en un nodo ref, y respeta canEnter en el resto", () => {
     const { nodes } = toFlow(view, (candidate) => candidate.hasChildren);
     expect(nodes.map((n) => n.data.enterable)).toEqual([true, false, false]);
+    expect(nodes.map((n) => n.data.selected)).toEqual([false, false, false]);
   });
 
   it("marca las aristas de código como discontinuas y las implícitas", () => {
