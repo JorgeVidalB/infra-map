@@ -38,3 +38,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [026](026-deploy-visor.md)               | Deploy del visor en Cloudflare Workers desde la CI: preview por PR, `dev` desde `main`, producción por tag          | Aceptada |
 | [027](027-analisis-de-codigo.md)         | Análisis de código: AST con tree-sitter en WASM, reglas como consultas, JS/TS/Python, sin LLM                       | Aceptada |
 | [028](028-lente-comunicacion.md)         | Lente de comunicación: etapa de lentes, endpoints y URLs base como hallazgos, externos en el nivel 1, arista `http` | Aceptada |
+| [029](029-lente-seguridad.md)            | Lente de seguridad: secretos por forma (nunca el valor), tokens con AST, librerías de auth; vulnerables a la fase 7 | Aceptada |

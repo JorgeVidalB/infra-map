@@ -187,7 +187,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 
 - [x] 5.1 ADR: cómo se analiza el código (AST vs heurísticas + LLM). AST con tree-sitter en WASM, reglas como consultas, JS/TS/TSX y Python; el LLM queda fuera hasta su ADR en la 7.1 ([ADR-027](decisiones/027-analisis-de-codigo.md)). _(2026-12-15)_
 - [x] 5.2 Lente de comunicación: clientes HTTP, URLs base, endpoints consumidos. Etapa de lentes tras los detectores; `fetch`, axios, WebSocket, requests, httpx y aiohttp; nodos `external:<host>` en el nivel 1 y arista `http` (contrato 0.4.0) ([ADR-028](decisiones/028-lente-comunicacion.md)). _(2026-12-15)_
-- [ ] 5.3 Lente de seguridad: librerías de auth, manejo de tokens, secretos en código, dependencias vulnerables.
+- [x] 5.3 Lente de seguridad: librerías de auth (catálogo y lista propia), manejo de tokens (reglas con AST), secretos en código y configuración (formas de `SECRET_SHAPES`, nunca el valor). Las dependencias vulnerables pasan a la 7.8 ([ADR-029](decisiones/029-lente-seguridad.md)). _(2026-12-15)_
 - [ ] 5.4 Selector de lentes en la web (atenuar nodos sin datos, resaltar aristas).
 - [ ] 5.5 Lentes de datos y despliegue (migraciones, Dockerfiles, workflows de CI).
 
@@ -218,6 +218,8 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
   - sin seguir `gitdir:`.
 
   Diseño aprobado el 2026-12-11 (P4 de la 3.8).
+
+- [ ] 7.8 Dependencias vulnerables ([ADR-029](decisiones/029-lente-seguridad.md), S1): leer los lockfiles (versiones exactas) y decidir la fuente de avisos (API de OSV desde el servidor, base de OSV o GitHub) con su privacidad, coste y determinismo. La fecha de la consulta va en `analysis`.
 
 ---
 
