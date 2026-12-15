@@ -34,5 +34,9 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+    groups:
+      # init y analyze deben ir en la misma versión: CodeQL falla si no coinciden.
+      codeql-action:
+        patterns: ["github/codeql-action*"]
     commit-message:
       prefix: ci
