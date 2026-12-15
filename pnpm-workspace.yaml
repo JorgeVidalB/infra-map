@@ -15,6 +15,10 @@ strictDepBuilds: true
 allowBuilds:
   # Su postinstall instala los hooks; se hace con el script `prepare` en su lugar.
   lefthook: false
+  # Gramáticas de tree-sitter (ADR-027): solo se usa su .wasm; el módulo nativo (node-gyp) no se compila.
+  tree-sitter-javascript: false
+  tree-sitter-python: false
+  tree-sitter-typescript: false
 # Permisos extra que piden los paquetes (pnpm 12). tsdown trae "skills" para agentes de IA: no se usan.
 permissions:
   tsdown:
