@@ -32,8 +32,8 @@
 - **`dev` publicado** en https://infra-map-dev.jorge-vidalbermudez.workers.dev, comprobado con `curl` y Chrome headless:
   - CSP y resto de cabeceras de `_headers`, `X-Robots-Tag: noindex` y 404 en rutas desconocidas;
   - carga del ejemplo, barra lateral, panel, entrada al nivel 2 y enlace directo `?ejemplo=infra-map`, sin errores ni violaciones de CSP (solo el 404 de `favicon.ico`).
+- **Release `v0.1.0`:** tag sobre `7855044`, deploy de producción aprobado a mano y publicado en https://infra-map.jorge-vidalbermudez.workers.dev. Comprobado igual que `dev`, sin `noindex`. Release en GitHub con `--generate-notes`.
 - **Pendiente:**
-  - release `v0.1.0` (tag, aprobación del deploy de producción y `gh release create --generate-notes`);
   - primer preview real en el próximo PR que toque la web;
   - revisar los PR de Dependabot #19 y #20.
 
