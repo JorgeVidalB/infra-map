@@ -168,5 +168,5 @@ toca.
 
 ## Decisiones diferidas (no las tomes tú)
 
-Autenticación, cola o worker de servidor, GitHub App, LLM, AST frente a heurísticas. Prepara las
-opciones con pros, contras, coste, privacidad del código y seguridad, y deja decidir al usuario.
+Autenticación, cola o worker de servidor, GitHub App, LLM (fuera del analizador hasta su ADR en la
+7.1; el análisis de código es AST con tree-sitter, ADR-027). Prepara las opciones con pros, contras, coste, privacidad del código y seguridad, y deja decidir al usuario.
