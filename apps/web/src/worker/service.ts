@@ -7,9 +7,11 @@
  * está acotado por los nodos con hijos, y un id inventado no ocupa memoria.
  */
 import { parseGraphJson, type Graph, type ValidationResult } from "@infra-map/graph-schema";
+import { LENSES } from "@infra-map/graph-schema/constants";
 import { buildDetail } from "../graph/detail.ts";
 import { EXAMPLES } from "../graph/examples.ts";
 import { layoutView, type LaidOutView } from "../graph/layout.ts";
+import { isLens, LENS_EDGE_KINDS } from "../graph/lenses.ts";
 import { readGraphFile } from "../graph/read-graph-file.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
 import { buildSidebar } from "../graph/sidebar.ts";
@@ -45,7 +47,12 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
     return isViewId(data.viewId) ? { id, type: "view", viewId: data.viewId } : undefined;
   }
   if (data.type === "node") {
-    return isNodeId(data.nodeId) ? { id, type: "node", nodeId: data.nodeId } : undefined;
+    if (!isNodeId(data.nodeId)) return undefined;
+    // La lente es opcional; si viene, tiene que ser una del contrato (tarea 5.4).
+    if (data.lens === undefined) return { id, type: "node", nodeId: data.nodeId };
+    return isLens(data.lens)
+      ? { id, type: "node", nodeId: data.nodeId, lens: data.lens }
+      : undefined;
   }
   if (data.type !== "load" || !isObject(data.source)) return undefined;
   const { source } = data;
@@ -66,6 +73,14 @@ async function read(source: LoadSource): Promise<ValidationResult | LoadResult> 
   return parseGraphJson(await example.load());
 }
 
+/** Lentes con algún hallazgo o alguna arista que resaltan, en el orden del contrato. */
+function lensesWithData(graph: Graph): GraphInfo["lenses"] {
+  const found = new Set(graph.findings.map((finding) => finding.lens));
+  return LENSES.filter(
+    (lens) => found.has(lens) || graph.edges.some((edge) => LENS_EDGE_KINDS[lens].has(edge.kind)),
+  );
+}
+
 function infoOf(graph: Graph): GraphInfo {
   const { project, analysis } = graph;
   return {
@@ -79,6 +94,7 @@ function infoOf(graph: Graph): GraphInfo {
     generatedAt: analysis.generatedAt,
     summary: summarize(graph),
     sidebar: buildSidebar(graph),
+    lenses: lensesWithData(graph),
   };
 }
 
@@ -124,7 +140,7 @@ export function createLocalService(): GraphService {
       }, forget);
       return pending;
     },
-    node: async (nodeId) => (index ? buildDetail(index, nodeId) : undefined),
+    node: async (nodeId, lens) => (index ? buildDetail(index, nodeId, lens) : undefined),
     dispose: () => {
       index = undefined;
       views = new Map();
@@ -142,7 +158,7 @@ export async function handleRequest(
       return { id: request.id, type: "load", result: await service.load(request.source) };
     }
     if (request.type === "node") {
-      const node = await service.node(request.nodeId);
+      const node = await service.node(request.nodeId, request.lens);
       return node ? { id: request.id, type: "node", node } : { id: request.id, type: "node" };
     }
     const view = await service.view(request.viewId);

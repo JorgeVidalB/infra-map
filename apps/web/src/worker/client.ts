@@ -50,8 +50,12 @@ export function createWorkerService(): GraphService {
       const response = await request({ type: "view", viewId });
       return response.type === "view" ? response.view : undefined;
     },
-    node: async (nodeId) => {
-      const response = await request({ type: "node", nodeId });
+    node: async (nodeId, lens) => {
+      const response = await request({
+        type: "node",
+        nodeId,
+        ...(lens === undefined ? {} : { lens }),
+      });
       return response.type === "node" ? response.node : undefined;
     },
     dispose: () => {

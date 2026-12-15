@@ -9,11 +9,14 @@
  *   que cuelga del mismo ancestro que la vista (punteado, sin poder entrar).
  * - **Estado** = peor severidad de los hallazgos del nodo y de sus descendientes.
  * - **Ruta** (`trail`, tarea 4.3, ADR-023): las vistas desde la raíz hasta esta, para el breadcrumb.
+ * - **Resumen por lente** (`lenses`, tarea 5.4, ADR-030, W1): lo mismo que el estado, por lente y
+ *   con el número de alertas. El hilo principal elige la lente sin pedir la vista otra vez.
  *
  * Es lógica pura, sin React ni React Flow: corre en el Web Worker y se prueba en Node.
  */
 import type { EdgeKind, Finding, Graph, Node, NodeKind, Severity } from "@infra-map/graph-schema";
-import { ROOT_VIEW_ID } from "@infra-map/graph-schema/constants";
+import { ROOT_VIEW_ID, type Lens } from "@infra-map/graph-schema/constants";
+import { worseSeverity, type LensStat, type LensStats } from "./lenses.ts";
 
 /** Id de la vista de nivel 1 (la misma clave que usa `layout`; reservado en el contrato). */
 export const ROOT_VIEW = ROOT_VIEW_ID;
@@ -25,6 +28,8 @@ export interface ViewNode {
   level: number;
   /** Peor severidad del nodo y sus descendientes; ausente si no tiene hallazgos. */
   status?: Severity;
+  /** Resumen de cada lente con hallazgos en el nodo o sus descendientes; ausente si no hay. */
+  lenses?: LensStats;
   /** Línea secundaria: actividad reciente o la primera tecnología. */
   meta?: string;
   /** Nodo de otra rama, dibujado como referencia. */
@@ -70,14 +75,24 @@ export interface GraphIndex {
   byId: ReadonlyMap<string, Node>;
   children: ReadonlyMap<string | undefined, readonly Node[]>;
   status: ReadonlyMap<string, Severity>;
+  /** Resumen por lente de cada nodo con hallazgos, contando sus descendientes (tarea 5.4). */
+  lenses: ReadonlyMap<string, LensStats>;
   /** Hallazgos de cada nodo (solo los suyos), en el orden del grafo (tarea 4.4). */
   findings: ReadonlyMap<string, readonly Finding[]>;
 }
 
-const SEVERITY_RANK: Readonly<Record<Severity, number>> = { ok: 0, warn: 1, error: 2 };
-
-function worse(a: Severity | undefined, b: Severity): Severity {
-  return a === undefined || SEVERITY_RANK[b] > SEVERITY_RANK[a] ? b : a;
+/** Suma un hallazgo al resumen de su lente en un nodo. */
+function addToLens(stats: Map<string, LensStats>, nodeId: string, lens: Lens, severity: Severity) {
+  let own = stats.get(nodeId);
+  if (!own) {
+    own = {};
+    stats.set(nodeId, own);
+  }
+  const previous: LensStat | undefined = own[lens];
+  own[lens] = {
+    worst: worseSeverity(previous?.worst, severity),
+    alerts: (previous?.alerts ?? 0) + (severity === "ok" ? 0 : 1),
+  };
 }
 
 export function indexGraph(graph: Graph): GraphIndex {
@@ -93,6 +108,7 @@ export function indexGraph(graph: Graph): GraphIndex {
   // Estado: cada hallazgo empeora su nodo y todos sus ancestros. La validación garantiza que no hay
   // ciclos y que la profundidad es como mucho 4, así que el bucle termina.
   const status = new Map<string, Severity>();
+  const lenses = new Map<string, LensStats>();
   const findings = new Map<string, Finding[]>();
   for (const finding of graph.findings) {
     const own = findings.get(finding.nodeId);
@@ -100,11 +116,12 @@ export function indexGraph(graph: Graph): GraphIndex {
     else findings.set(finding.nodeId, [finding]);
     let current = byId.get(finding.nodeId);
     while (current) {
-      status.set(current.id, worse(status.get(current.id), finding.severity));
+      status.set(current.id, worseSeverity(status.get(current.id), finding.severity));
+      addToLens(lenses, current.id, finding.lens, finding.severity);
       current = current.parentId === undefined ? undefined : byId.get(current.parentId);
     }
   }
-  return { graph, byId, children, status, findings };
+  return { graph, byId, children, status, lenses, findings };
 }
 
 /** Ancestros de un nodo, incluido él mismo, del más profundo al de nivel 1. */
@@ -127,6 +144,7 @@ function metaOf(node: Node): string | undefined {
 
 function toViewNode(index: GraphIndex, node: Node, ref: boolean): ViewNode {
   const status = index.status.get(node.id);
+  const lenses = index.lenses.get(node.id);
   const meta = metaOf(node);
   return {
     id: node.id,
@@ -136,6 +154,7 @@ function toViewNode(index: GraphIndex, node: Node, ref: boolean): ViewNode {
     ref,
     hasChildren: index.children.has(node.id),
     ...(status === undefined ? {} : { status }),
+    ...(lenses === undefined ? {} : { lenses: { ...lenses } }),
     ...(meta === undefined ? {} : { meta }),
   };
 }

@@ -11,6 +11,8 @@
  *
  * Tarea 4.4 (ADR-024, D2): un clic en un nodo sin hijos (o ref) lo selecciona; en el fondo, quita
  * la selección.
+ *
+ * Tarea 5.4 (ADR-030): la lente elegida atenúa los nodos sin datos y resalta sus aristas (`toFlow`).
  */
 import "@xyflow/react/dist/style.css";
 import {
@@ -22,6 +24,7 @@ import {
 } from "@xyflow/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LaidOutView, PlacedNode } from "../graph/layout.ts";
+import type { LensFilter } from "../graph/lenses.ts";
 import { NodeActionsContext, type NodeActions } from "./node-actions.ts";
 import { InfraEdge } from "./InfraEdge.tsx";
 import { InfraNode } from "./InfraNode.tsx";
@@ -45,6 +48,8 @@ interface GraphCanvasProps {
   selectedId?: string | undefined;
   /** Seleccionar un nodo (`undefined`: clic en el fondo). */
   onSelect: (nodeId: string | undefined) => void;
+  /** Lente elegida (tarea 5.4): atenúa nodos y resalta aristas. */
+  lens: LensFilter;
 }
 
 /** Fuera del componente: React Flow pide que no cambie entre renders. */
@@ -117,15 +122,22 @@ interface Arrival {
   animate: boolean;
 }
 
-export function GraphCanvas({ view, canEnter, onEnter, selectedId, onSelect }: GraphCanvasProps) {
+export function GraphCanvas({
+  view,
+  canEnter,
+  onEnter,
+  selectedId,
+  onSelect,
+  lens,
+}: GraphCanvasProps) {
   // La vista pintada va un paso por detrás de `view` mientras se anima la salida de la anterior.
   const [shown, setShown] = useState(view);
   const [arrival, setArrival] = useState<Arrival | undefined>(undefined);
   const [lastView, setLastView] = useState(view);
   const frame = useRef<HTMLDivElement>(null);
   const { nodes, edges } = useMemo(
-    () => toFlow(shown, canEnter, selectedId),
-    [shown, canEnter, selectedId],
+    () => toFlow(shown, canEnter, selectedId, lens),
+    [shown, canEnter, selectedId, lens],
   );
   const actions = useMemo<NodeActions>(
     () => ({ enter: onEnter, select: onSelect }),

@@ -6,12 +6,15 @@
  * - Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React. Los
  *   enlaces pasan por `safeUrl` y se abren con `rel="noopener noreferrer"`. No se construyen
  *   enlaces a archivos del repo (D4).
+ * - Con una lente elegida (tarea 5.4, ADR-030, W5), solo los hallazgos de esa lente: los filtra el
+ *   worker, y la ficha se vuelve a pedir al cambiar de lente.
  * - Sin `aria-live`: un lector de pantalla leería el panel entero a cada selección (D7).
  */
-import type { Severity } from "@infra-map/graph-schema";
+import type { Lens, Severity } from "@infra-map/graph-schema";
 import { LENSES } from "@infra-map/graph-schema/constants";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import type { DetailFinding, DetailLocation, NodeDetail } from "../graph/detail.ts";
+import { ALL_LENSES, type LensFilter } from "../graph/lenses.ts";
 import { safeUrl } from "../graph/safe-url.ts";
 import { KIND_LABELS, LENS_LABELS } from "../graph/summary.ts";
 
@@ -22,7 +25,9 @@ interface DetailPanelProps {
   isContext: boolean;
   /** Se puede entrar en él desde el panel. */
   canEnter: boolean;
-  loadDetail: (nodeId: string) => Promise<NodeDetail | undefined>;
+  /** Lente elegida: el panel solo muestra sus hallazgos. */
+  lens: LensFilter;
+  loadDetail: (nodeId: string, lens: Lens | undefined) => Promise<NodeDetail | undefined>;
   onEnter: (nodeId: string) => void;
 }
 
@@ -95,18 +100,33 @@ function FindingItem({ finding }: { finding: DetailFinding }) {
   );
 }
 
-function Findings({ detail, canEnter }: { detail: NodeDetail; canEnter: boolean }) {
-  const groups = LENSES.map((lens) => ({
-    lens,
-    items: detail.findings.filter((finding) => finding.lens === lens),
+function Findings({
+  detail,
+  canEnter,
+  lens,
+}: {
+  detail: NodeDetail;
+  canEnter: boolean;
+  lens: LensFilter;
+}) {
+  const lensName = lens === ALL_LENSES ? undefined : LENS_LABELS[lens].toLowerCase();
+  const groups = LENSES.map((id) => ({
+    lens: id,
+    items: detail.findings.filter((finding) => finding.lens === id),
   })).filter((group) => group.items.length > 0);
   const hidden = detail.findingCount - detail.findings.length;
   return (
-    <Section title="Hallazgos por lente">
-      {groups.length === 0 && <p className="text-sm text-muted">Sin hallazgos en este nodo.</p>}
-      {groups.map(({ lens, items }) => (
-        <div key={lens} className="flex flex-col gap-1.5">
-          <p className="text-xs font-medium">{LENS_LABELS[lens]}</p>
+    <Section title={lens === ALL_LENSES ? "Hallazgos por lente" : `Hallazgos de ${lensName}`}>
+      {groups.length === 0 && (
+        <p className="text-sm text-muted">
+          {lensName === undefined
+            ? "Sin hallazgos en este nodo."
+            : `Sin hallazgos de ${lensName} en este nodo.`}
+        </p>
+      )}
+      {groups.map(({ lens: group, items }) => (
+        <div key={group} className="flex flex-col gap-1.5">
+          {lensName === undefined && <p className="text-xs font-medium">{LENS_LABELS[group]}</p>}
           <ul className="flex flex-col gap-2">
             {items.map((finding) => (
               <FindingItem key={finding.order} finding={finding} />
@@ -165,11 +185,13 @@ function Detail({
   isContext,
   canEnter,
   onEnter,
+  lens,
 }: {
   detail: NodeDetail;
   isContext: boolean;
   canEnter: boolean;
   onEnter: (nodeId: string) => void;
+  lens: LensFilter;
 }) {
   const status = detail.status ?? "none";
   const url = safeUrl(detail.url);
@@ -229,7 +251,7 @@ function Detail({
           </ul>
         </Section>
       )}
-      {!actor && <Findings detail={detail} canEnter={canEnter} />}
+      {!actor && <Findings detail={detail} canEnter={canEnter} lens={lens} />}
       {!actor && <Commits detail={detail} />}
       {canEnter && (
         <button
@@ -248,25 +270,32 @@ export function DetailPanel({
   nodeId,
   isContext,
   canEnter,
+  lens,
   loadDetail,
   onEnter,
 }: DetailPanelProps) {
-  const [loaded, setLoaded] = useState<{ id: string; node: NodeDetail | undefined }>();
-  const fetchDetail = useEffectEvent((id: string) => loadDetail(id));
+  const [loaded, setLoaded] = useState<{
+    id: string;
+    lens: LensFilter;
+    node: NodeDetail | undefined;
+  }>();
+  const fetchDetail = useEffectEvent((id: string, filter: LensFilter) =>
+    loadDetail(id, filter === ALL_LENSES ? undefined : filter),
+  );
 
   useEffect(() => {
     if (nodeId === undefined) return undefined;
     let active = true;
-    void fetchDetail(nodeId).then((node) => {
-      if (active) setLoaded({ id: nodeId, node });
+    void fetchDetail(nodeId, lens).then((node) => {
+      if (active) setLoaded({ id: nodeId, lens, node });
     });
     return () => {
       active = false;
     };
-  }, [nodeId]);
+  }, [nodeId, lens]);
 
   // Mientras llega la ficha nueva, se mantiene la anterior (sin parpadeo).
-  const pending = nodeId !== undefined && loaded?.id !== nodeId;
+  const pending = nodeId !== undefined && (loaded?.id !== nodeId || loaded.lens !== lens);
   const detail = nodeId === undefined ? undefined : loaded?.node;
 
   return (
@@ -289,6 +318,7 @@ export function DetailPanel({
           isContext={isContext && !pending}
           canEnter={canEnter && !pending}
           onEnter={onEnter}
+          lens={loaded?.lens ?? ALL_LENSES}
         />
       )}
     </aside>

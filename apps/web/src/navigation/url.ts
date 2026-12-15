@@ -11,15 +11,21 @@
  *   vista en el índice del grafo.
  * - `nodo` (tarea 4.4, ADR-024, D5): el nodo seleccionado, con la forma de un id de nodo
  *   (`isNodeId`). Que esté en la vista lo comprueba `App`; si no, se descarta.
+ * - `lente` (tarea 5.4, ADR-030, W3): uno de los nombres de `LENS_SLUGS`; cualquier otro valor es
+ *   "Todo". Al cambiarla se reescribe la entrada actual: no añade entradas al historial ni va en
+ *   `history.state`.
  * - Cualquier otro parámetro se descarta: la URL se reescribe en su forma canónica.
  */
+import type { Lens } from "@infra-map/graph-schema/constants";
 import { EXAMPLES } from "../graph/examples.ts";
+import { LENS_SLUGS, lensFromSlug } from "../graph/lenses.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
 import { ROOT_VIEW } from "../graph/views.ts";
 
 export const EXAMPLE_PARAM = "ejemplo";
 export const VIEW_PARAM = "vista";
 export const NODE_PARAM = "nodo";
+export const LENS_PARAM = "lente";
 
 export interface UrlTarget {
   /** Id de un ejemplo de la lista, o `undefined` si la URL no abre ninguno. */
@@ -28,6 +34,8 @@ export interface UrlTarget {
   view: string;
   /** Nodo seleccionado, si tiene forma de id de nodo. */
   node: string | undefined;
+  /** Lente elegida; `undefined` es "Todo". */
+  lens: Lens | undefined;
 }
 
 /** Lee la parte `?…` de la URL. Nunca lanza. */
@@ -40,19 +48,26 @@ export function readUrl(search: string): UrlTarget {
   const view = example !== undefined && isViewId(viewParam) ? viewParam : ROOT_VIEW;
   const nodeParam = params.get(NODE_PARAM);
   const node = example !== undefined && isNodeId(nodeParam) ? nodeParam : undefined;
-  return { example, view, node };
+  const lens = example === undefined ? undefined : lensFromSlug(params.get(LENS_PARAM));
+  return { example, view, node, lens };
 }
 
 /**
- * Parte `?…` canónica para un estado: el ejemplo, la vista (omitida si es `root`) y el nodo
- * seleccionado. Con un archivo
- * (sin ejemplo) la URL queda limpia: al recargar no hay grafo que abrir.
+ * Parte `?…` canónica para un estado: el ejemplo, la vista (omitida si es `root`), el nodo
+ * seleccionado y la lente (omitida si es "Todo"). Con un archivo (sin ejemplo) la URL queda limpia:
+ * al recargar no hay grafo que abrir.
  */
-export function searchFor(example: string | undefined, view: string, node?: string): string {
+export function searchFor(
+  example: string | undefined,
+  view: string,
+  node?: string,
+  lens?: Lens,
+): string {
   if (example === undefined) return "";
   const params = new URLSearchParams({ [EXAMPLE_PARAM]: example });
   if (view !== ROOT_VIEW) params.set(VIEW_PARAM, view);
   if (node !== undefined) params.set(NODE_PARAM, node);
+  if (lens !== undefined) params.set(LENS_PARAM, LENS_SLUGS[lens]);
   return `?${params.toString()}`;
 }
 
