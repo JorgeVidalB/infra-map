@@ -1,0 +1,343 @@
+/**
+ * Reglas de la lente de seguridad (ADR-027 C3, ADR-029), como datos.
+ *
+ * - `CALL_RULES`: llamadas (con el nombre resuelto por los imports del archivo) y qué se mira en
+ *   sus argumentos.
+ * - `ASSIGNMENT_RULES` y `FALSE_OPTION_RULES`: asignaciones y opciones `clave: false` de JS.
+ * - `DJANGO_INSECURE_SETTINGS`: ajustes de Django que, a `False`, quitan una protección.
+ * - `AUTH_LIBRARIES`: librerías de autenticación que no están en el catálogo de stack-analyser.
+ *
+ * Severidad (S5): `error` si la regla por sí sola demuestra el problema; `warn` si es una
+ * práctica arriesgada que puede estar justificada. Ante la duda, `warn`.
+ *
+ * Los mensajes son fijos: nunca citan el código ni un valor del repo.
+ */
+import type { CodeLanguage } from "../../code/files.ts";
+
+export type SecuritySeverity = "warn" | "error";
+
+const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
+const PY: readonly CodeLanguage[] = ["python"];
+
+/** Qué se mira en los argumentos de una llamada. Los índices cuentan desde 0. */
+export type CallCheck =
+  /** El argumento es una cadena con nombre de token (`setItem("token", …)`). */
+  | { kind: "token-key"; arg: number }
+  /** El argumento es una cadena literal: una clave escrita en el código. */
+  | { kind: "plain-string"; arg: number }
+  /**
+   * Cookie con nombre de token (argumento 0) cuyas opciones (argumento 2, un objeto literal)
+   * ponen `flag: false`, o no lo ponen si `whenMissing`.
+   */
+  | { kind: "cookie-flag"; flag: string; whenMissing: boolean }
+  /** Python: argumento con nombre a `False` (`verify=False`). */
+  | { kind: "keyword-false"; keyword: string }
+  /** Python: argumento con nombre que es un diccionario con `key: False`. */
+  | { kind: "keyword-dict-false"; keyword: string; key: string }
+  /** `algorithm`/`algorithms` con el valor `"none"` (JWT sin firma). */
+  | { kind: "none-algorithm" };
+
+export interface CallRule {
+  /** Va en `ruleId` del hallazgo. */
+  id: string;
+  severity: SecuritySeverity;
+  message: string;
+  /** Nombres resueltos que cuentan. */
+  callees: readonly string[];
+  check: CallCheck;
+  languages: readonly CodeLanguage[];
+}
+
+const STORAGE_SET_ITEM = ["localStorage", "sessionStorage"].flatMap((storage) => [
+  `${storage}.setItem`,
+  `window.${storage}.setItem`,
+]);
+const COOKIE_CALLS = ["res.cookie", "response.cookie", "reply.setCookie"];
+const HTTP_METHODS = ["get", "post", "put", "patch", "delete", "head", "options", "request"];
+const PY_HTTP_CALLS = [
+  ...HTTP_METHODS.flatMap((method) => [`requests.${method}`, `httpx.${method}`]),
+  "httpx.Client",
+  "httpx.AsyncClient",
+];
+const PY_JWT_DECODE = ["jwt.decode", "jose.jwt.decode"];
+
+const MESSAGES = {
+  webStorage: "Token en localStorage o sessionStorage: lo puede leer cualquier script de la página",
+  jwtSecret: "Clave de firma de JWT escrita en el código",
+  jwtUnverified: "JWT decodificado sin verificar la firma",
+  jwtNone: "JWT que acepta el algoritmo none (sin firma)",
+  tls: "Verificación de certificados TLS desactivada",
+  httpOnly: "Cookie de sesión sin httpOnly: la puede leer JavaScript",
+  secure: "Cookie de sesión con secure: false: puede viajar sin TLS",
+  cookieFromJs: "Cookie de sesión creada desde JavaScript: no puede ser httpOnly",
+} as const;
+
+export const CALL_RULES: readonly CallRule[] = [
+  {
+    id: "security/token-in-web-storage",
+    severity: "warn",
+    message: MESSAGES.webStorage,
+    callees: STORAGE_SET_ITEM,
+    check: { kind: "token-key", arg: 0 },
+    languages: JS,
+  },
+  {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+    callees: ["jsonwebtoken.sign", "jsonwebtoken.verify"],
+    check: { kind: "plain-string", arg: 1 },
+    languages: JS,
+  },
+  {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+    callees: ["jwt.encode", "jose.jwt.encode", ...PY_JWT_DECODE],
+    check: { kind: "plain-string", arg: 1 },
+    languages: PY,
+  },
+  {
+    id: "security/jwt-verification-disabled",
+    severity: "error",
+    message: MESSAGES.jwtUnverified,
+    callees: PY_JWT_DECODE,
+    check: { kind: "keyword-dict-false", keyword: "options", key: "verify_signature" },
+    languages: PY,
+  },
+  {
+    // PyJWT 1.x: `jwt.decode(token, verify=False)`.
+    id: "security/jwt-verification-disabled",
+    severity: "error",
+    message: MESSAGES.jwtUnverified,
+    callees: PY_JWT_DECODE,
+    check: { kind: "keyword-false", keyword: "verify" },
+    languages: PY,
+  },
+  {
+    id: "security/jwt-none-algorithm",
+    severity: "error",
+    message: MESSAGES.jwtNone,
+    callees: ["jsonwebtoken.sign", "jsonwebtoken.verify"],
+    check: { kind: "none-algorithm" },
+    languages: JS,
+  },
+  {
+    id: "security/jwt-none-algorithm",
+    severity: "error",
+    message: MESSAGES.jwtNone,
+    callees: ["jwt.encode", "jose.jwt.encode", ...PY_JWT_DECODE],
+    check: { kind: "none-algorithm" },
+    languages: PY,
+  },
+  {
+    id: "security/tls-verification-disabled",
+    severity: "warn",
+    message: MESSAGES.tls,
+    callees: PY_HTTP_CALLS,
+    check: { kind: "keyword-false", keyword: "verify" },
+    languages: PY,
+  },
+  {
+    id: "security/cookie-without-httponly",
+    severity: "warn",
+    message: MESSAGES.httpOnly,
+    callees: COOKIE_CALLS,
+    check: { kind: "cookie-flag", flag: "httpOnly", whenMissing: true },
+    languages: JS,
+  },
+  {
+    id: "security/cookie-without-secure",
+    severity: "warn",
+    message: MESSAGES.secure,
+    callees: COOKIE_CALLS,
+    check: { kind: "cookie-flag", flag: "secure", whenMissing: false },
+    languages: JS,
+  },
+];
+
+/** Asignación en JS: `objetivo = literal`. */
+export interface AssignmentRule {
+  id: string;
+  severity: SecuritySeverity;
+  message: string;
+  /** Lo que se asigna, con puntos (`document.cookie`). */
+  target: string;
+  /** `token-cookie`: el literal empieza por un nombre de token (`token=…`). */
+  check: { kind: "token-cookie" } | { kind: "value"; values: readonly string[] };
+}
+
+export const ASSIGNMENT_RULES: readonly AssignmentRule[] = [
+  {
+    id: "security/token-cookie-from-js",
+    severity: "warn",
+    message: MESSAGES.cookieFromJs,
+    target: "document.cookie",
+    check: { kind: "token-cookie" },
+  },
+  {
+    id: "security/tls-verification-disabled",
+    severity: "warn",
+    message: MESSAGES.tls,
+    target: "process.env.NODE_TLS_REJECT_UNAUTHORIZED",
+    check: { kind: "value", values: ["0"] },
+  },
+];
+
+/** Opción `clave: false` en un objeto literal de JS, en cualquier sitio. */
+export interface FalseOptionRule {
+  id: string;
+  severity: SecuritySeverity;
+  message: string;
+  key: string;
+}
+
+export const FALSE_OPTION_RULES: readonly FalseOptionRule[] = [
+  {
+    id: "security/tls-verification-disabled",
+    severity: "warn",
+    message: MESSAGES.tls,
+    key: "rejectUnauthorized",
+  },
+];
+
+/** Ajustes de Django que quitan una protección de las cookies si valen `False` (en un módulo). */
+export const DJANGO_INSECURE_SETTINGS: ReadonlySet<string> = new Set([
+  "CSRF_COOKIE_SECURE",
+  "SESSION_COOKIE_HTTPONLY",
+  "SESSION_COOKIE_SECURE",
+]);
+
+export const DJANGO_RULE = {
+  id: "security/django-insecure-cookie",
+  severity: "warn",
+} as const satisfies Pick<CallRule, "id" | "severity">;
+
+/**
+ * Palabras que hacen que un nombre (clave de almacenamiento o de cookie) sea de un token. Se
+ * comparan palabras enteras: `authToken` y `access_token` cuentan; `author` no.
+ */
+const TOKEN_WORDS: ReadonlySet<string> = new Set([
+  "auth",
+  "authorization",
+  "bearer",
+  "credential",
+  "credentials",
+  "jwt",
+  "password",
+  "secret",
+  "session",
+  "sessionid",
+  "sid",
+  "token",
+  "tokens",
+]);
+
+/** `true` si el nombre tiene una palabra de token (en camelCase, snake_case o kebab-case). */
+export function isTokenName(name: string): boolean {
+  if (name.length === 0 || name.length > MAX_TOKEN_NAME) return false;
+  const words = name
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/);
+  return words.some((word) => TOKEN_WORDS.has(word));
+}
+
+const MAX_TOKEN_NAME = 100;
+
+/** Módulos cuyos imports se siguen (para `jsonwebtoken.sign`, `jwt.decode`, `requests.get`). */
+export const TRACKED_MODULES: ReadonlySet<string> = new Set([
+  "httpx",
+  "jose",
+  "jsonwebtoken",
+  "jwt",
+  "requests",
+]);
+
+/**
+ * Librerías de autenticación que no trae el catálogo (ADR-029, S4): nombre de la dependencia →
+ * nombre visible. En Python, nombres normalizados (PEP 503). Las del catálogo (Auth0, Clerk,
+ * Better Auth, Cognito…) salen de él.
+ */
+export const AUTH_LIBRARIES: Readonly<Record<"npm" | "python", ReadonlyMap<string, string>>> = {
+  npm: new Map([
+    ["@auth/core", "Auth.js"],
+    ["@fastify/jwt", "JWT de Fastify"],
+    ["@nestjs/jwt", "JWT de NestJS"],
+    ["@nestjs/passport", "Passport"],
+    ["argon2", "Argon2"],
+    ["bcrypt", "bcrypt"],
+    ["bcryptjs", "bcrypt"],
+    ["express-session", "express-session"],
+    ["jose", "jose (JWT)"],
+    ["jsonwebtoken", "jsonwebtoken (JWT)"],
+    ["lucia", "Lucia"],
+    ["next-auth", "Auth.js"],
+    ["passport", "Passport"],
+  ]),
+  python: new Map([
+    ["argon2-cffi", "Argon2"],
+    ["authlib", "Authlib"],
+    ["bcrypt", "bcrypt"],
+    ["django-allauth", "django-allauth"],
+    ["django-oauth-toolkit", "Django OAuth Toolkit"],
+    ["djangorestframework-simplejwt", "Simple JWT (DRF)"],
+    ["fastapi-users", "FastAPI Users"],
+    ["flask-jwt-extended", "Flask-JWT-Extended"],
+    ["flask-login", "Flask-Login"],
+    ["passlib", "Passlib"],
+    ["pyjwt", "PyJWT"],
+    ["python-jose", "python-jose (JWT)"],
+    ["social-auth-app-django", "Python Social Auth"],
+  ]),
+};
+
+type Family = "js" | "python";
+
+export function family(language: CodeLanguage): Family {
+  return language === "python" ? "python" : "js";
+}
+
+export type QueryName = "calls" | "assignments" | "false-options" | "imports";
+
+/**
+ * Consultas de tree-sitter por familia. Capturas: `@function` y `@args` (llamadas), `@left` y
+ * `@value` (asignaciones), `@key` y `@value` (opciones a `false`), y las de imports de
+ * `syntax.ts` (`@module`, `@local`, `@name`).
+ */
+export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>>>> = {
+  js: {
+    calls: `(call_expression
+      function: [(identifier) (member_expression)] @function
+      arguments: (arguments) @args)`,
+    assignments: `(assignment_expression
+      left: (member_expression) @left
+      right: [(string) (template_string) (number)] @value)`,
+    "false-options": `(pair key: [(property_identifier) (string)] @key value: (false) @value)`,
+    imports: `
+      (import_statement (import_clause (identifier) @local) source: (string (string_fragment) @module))
+      (import_statement (import_clause (namespace_import (identifier) @local))
+                        source: (string (string_fragment) @module))
+      (import_statement
+        (import_clause (named_imports (import_specifier name: (identifier) @name alias: (identifier)? @local)))
+        source: (string (string_fragment) @module))
+      (variable_declarator
+        name: (identifier) @local
+        value: (call_expression function: (identifier) @require
+                                arguments: (arguments . (string (string_fragment) @module)))
+        (#eq? @require "require"))`,
+  },
+  python: {
+    calls: `(call
+      function: [(identifier) (attribute)] @function
+      arguments: (argument_list) @args)`,
+    assignments: `(module (expression_statement (assignment left: (identifier) @left right: (false) @value)))`,
+    "false-options": "",
+    imports: `
+      (import_statement name: (dotted_name) @module)
+      (import_statement name: (aliased_import name: (dotted_name) @module alias: (identifier) @local))
+      (import_from_statement module_name: (dotted_name) @module name: (dotted_name) @name)
+      (import_from_statement module_name: (dotted_name) @module
+                             name: (aliased_import name: (dotted_name) @name alias: (identifier) @local))`,
+  },
+};

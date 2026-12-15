@@ -21,7 +21,7 @@ const EXTENSIONS: ReadonlyMap<string, CodeLanguage> = new Map([
 ]);
 
 /** Carpetas de tests: lo que hay dentro no describe la comunicación real. */
-const TEST_DIRS: ReadonlySet<string> = new Set(["__tests__", "test", "tests"]);
+export const TEST_DIRS: ReadonlySet<string> = new Set(["__tests__", "test", "tests"]);
 
 /** Archivos de tests y generados, por su nombre. */
 const SKIPPED_NAME = [

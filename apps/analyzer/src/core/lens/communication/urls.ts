@@ -12,6 +12,7 @@
  * Recorrido lineal; las expresiones no tienen cuantificadores anidados.
  */
 import { hasRandomRun, looksLikeSecret } from "../../secrets.ts";
+import { DYNAMIC } from "../syntax.ts";
 
 export type Scheme = "http" | "https" | "ws" | "wss";
 
@@ -21,8 +22,7 @@ export type Target =
   /** URL con host: `host` sin puerto (para resolver el nodo) y `text` completa (para mostrar). */
   | { kind: "url"; scheme: Scheme; host: string; text: string };
 
-/** Marcador de lo que el código calcula en tiempo de ejecución. */
-export const DYNAMIC = "{}";
+export { DYNAMIC };
 
 const MAX_INPUT = 2000;
 const MAX_TEXT = 200;

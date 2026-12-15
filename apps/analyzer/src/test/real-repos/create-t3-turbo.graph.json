@@ -341,5 +341,46 @@
       "kind": "import"
     }
   ],
-  "findings": []
+  "findings": [
+    {
+      "nodeId": "app:apps/expo",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autenticación: Better Auth",
+      "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:apps/nextjs",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autenticación: Better Auth",
+      "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:apps/tanstack-start",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autenticación: Better Auth",
+      "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:packages/auth",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autenticación: Better Auth",
+      "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "system",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": ".env.example",
+        "line": 8
+      }
+    }
+  ]
 }

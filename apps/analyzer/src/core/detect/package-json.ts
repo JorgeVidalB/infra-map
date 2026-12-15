@@ -28,7 +28,7 @@ import { isNpmName, type TechCatalog, type TechMatch } from "../tech/catalog.ts"
 import { inferContainerKind, versionDescribesTech } from "../tech/kind.ts";
 import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";
 import { isLikelyApp, resolveWorkspace } from "../workspace/workspace.ts";
-import type { Detector, NodeDraft } from "./types.ts";
+import type { Detector, NodeDependencies, NodeDraft } from "./types.ts";
 
 export const PACKAGE_JSON_DETECTOR_ID = "package-json";
 
@@ -93,6 +93,7 @@ export function createPackageJsonDetector(
       const nodes: NodeDraft[] = [];
       const containers: (Manifest & { id: string })[] = [];
       const workspaceTools: Tech[] = [];
+      const dependencies: NodeDependencies[] = [];
       for (const entry of manifests) {
         if (entry.dir === "" && workspace !== undefined) {
           nodes.push(systemNode(entry.manifest, catalog, source));
@@ -101,13 +102,18 @@ export function createPackageJsonDetector(
           nodes.push(node);
           workspaceTools.push(...tools);
           containers.push({ ...entry, id: node.id });
+          dependencies.push({
+            nodeId: node.id,
+            ecosystem: "npm",
+            names: [...entry.manifest.runtime.keys()].toSorted(compare),
+          });
         }
       }
       if (workspaceTools.length > 0) {
         // El ensamblador fusiona este nodo con el sistema: solo aporta tecnologías.
         nodes.push({ id: ROOT_ID, kind: "system", name: source, tech: workspaceTools });
       }
-      return { nodes, edges: internalEdges(containers) };
+      return { nodes, edges: internalEdges(containers), dependencies };
     },
   };
 }

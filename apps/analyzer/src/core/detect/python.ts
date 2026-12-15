@@ -34,7 +34,7 @@ import {
 import { inferContainerKind, versionDescribesTech } from "../tech/kind.ts";
 import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";
 import { isLikelyApp } from "../workspace/workspace.ts";
-import type { Detector, NodeDraft } from "./types.ts";
+import type { Detector, NodeDependencies, NodeDraft } from "./types.ts";
 
 export const PYTHON_DETECTOR_ID = "python";
 
@@ -117,15 +117,21 @@ export function createPythonDetector(
 
       const catalog = await loadCatalog();
       const has = (name: string) => repo.has(name);
-      const nodes: NodeDraft[] = [...apps.values()]
+      const built = [...apps.values()]
         .toSorted((a, b) => compare(a.dir, b.dir))
-        .map((app) => appNode(app, catalog, source, has));
+        .map((app) => ({ app, node: appNode(app, catalog, source, has) }));
+      const nodes: NodeDraft[] = built.map(({ node }) => node);
+      const dependencies: NodeDependencies[] = built.map(({ app, node }) => ({
+        nodeId: node.id,
+        ecosystem: "python",
+        names: [...app.runtime.keys()].toSorted(compare),
+      }));
       if (workspaceRoot) {
         // El ensamblador lo fusiona con el sistema: solo cuentan sus tecnologías.
         const { tech } = appNode(workspaceRoot, catalog, source, has);
         nodes.unshift({ id: ROOT_ID, kind: "system", name: source, ...(tech ? { tech } : {}) });
       }
-      return { nodes };
+      return { nodes, dependencies };
     },
   };
 }

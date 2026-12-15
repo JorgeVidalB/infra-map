@@ -323,7 +323,8 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
       "package.json": JSON.stringify({ name: "demo" }),
       ".infra-map.yaml": text,
     });
-    const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS });
+    // Sin lentes: la de seguridad también intentaría leer el override (y avisaría del tamaño).
+    const result = await analyze(repo.root, { now, detectors: DEFAULT_DETECTORS, lenses: [] });
     expect(validateGraph(result.graph).ok).toBe(true);
     expect(result.graph.nodes.map((n) => n.id)).toEqual([ROOT_ID, "app:."]);
     expect(result.warnings.map((w) => w.code)).toEqual(["detector-warning"]);

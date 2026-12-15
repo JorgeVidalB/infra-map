@@ -94,7 +94,7 @@ Una arista puede unir nodos de **niveles distintos** (ej. un módulo con una bas
 | `lens`     | `security`, `communication`, `data`, `deployment`.                                             |
 | `severity` | `ok` (positivo o informativo), `warn`, `error`.                                                |
 | `message`  | Texto (máx. 2000). **Nunca incluye el valor de un secreto**, solo dónde está y de qué tipo es. |
-| `ruleId`   | Regla del analizador que lo generó (ej. `security/token-in-localstorage`).                     |
+| `ruleId`   | Regla del analizador que lo generó (ej. `security/token-in-web-storage`).                      |
 | `location` | `{ repo, path, line? }`.                                                                       |
 
 ## Layout

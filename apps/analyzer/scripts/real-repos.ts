@@ -10,7 +10,9 @@
  *    `.tools/real/<nombre>/src`. Nunca se ejecuta nada del repo (ADR-009).
  * 3. Lee los archivos con `RepoReader` (límites, sin symlinks) y guarda los que leen los
  *    detectores en `<nombre>.files.json`, reducidos (`fixtureKind`). Del código (lentes,
- *    ADR-028) solo guarda los archivos donde hay algún hallazgo. Añade `.keep` en las carpetas
+ *    ADR-028) solo guarda los archivos donde hay algún hallazgo; de la configuración (lente de
+ *    seguridad, ADR-029), solo las líneas de sus hallazgos. Las líneas con un secreto de severidad
+ *    `error` se vacían siempre, y esos hallazgos no cuentan en la comparación del paso 4. Añade `.keep` en las carpetas
  *    de hasta 2 niveles, para que existan los contextos de `build` de compose.
  * 4. Analiza el repo completo y el reducido y falla si los grafos no son idénticos.
  *
@@ -21,6 +23,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { Finding } from "@infra-map/graph-schema";
 import { analyze } from "../src/core/analyze.ts";
 import { Diagnostics } from "../src/core/diagnostics.ts";
 import { resolveLimits } from "../src/core/limits.ts";
@@ -28,9 +31,12 @@ import { compare, RepoReader } from "../src/core/repo/reader.ts";
 import { writeFiles } from "../src/test/fixtures.ts";
 import {
   fixtureKind,
+  dropLines,
+  keepLines,
   REAL_REPOS_DIR,
   reduceSettings,
   SOURCES,
+  type FixtureKind,
   type RealRepoBundle,
   type RealRepoSource,
 } from "../src/test/real-repos.ts";
@@ -63,20 +69,23 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
     diagnostics: new Diagnostics(),
   });
   const full = await analyze(src, { name: source.name, now });
-  const withFindings = new Set(full.graph.findings.map((f) => f.location?.path));
+  // Un secreto con forma inequívoca no se copia nunca a este repo (ADR-029, S2): su línea se
+  // vacía y el hallazgo no cuenta al comparar el grafo reducido con el completo.
+  const leaks = full.graph.findings.filter(isLeak);
+  const kept = full.graph.findings.filter((f) => !isLeak(f));
+  const leakLines = linesByPath(leaks);
+  const findingLines = linesByPath(kept);
   const files: Record<string, string> = {};
   for (const file of reader.files()) {
     const kind = fixtureKind(file.path);
-    if (kind === undefined || (kind === "code" && !withFindings.has(file.path))) continue;
+    const lines = findingLines.get(file.path);
+    if (kind === undefined) continue;
+    if ((kind === "code" || kind === "config") && lines === undefined) continue;
     // oxlint-disable-next-line no-await-in-loop -- lectura en serie con el presupuesto del lector
     const read = await reader.readText(file.path);
     if (!read.ok) continue;
-    files[file.path] =
-      kind === "copy" || kind === "code"
-        ? read.text
-        : kind === "settings"
-          ? reduceSettings(read.text)
-          : "";
+    const text = dropLines(read.text, leakLines.get(file.path) ?? new Set());
+    files[file.path] = reduce(kind, text, lines ?? new Set());
   }
   const withFiles = new Set(Object.keys(files).map((p) => path.posix.dirname(p)));
   for (const dir of reader.directories()) {
@@ -101,7 +110,7 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
   await mkdir(reduced);
   await writeFiles(reduced, bundle.files);
   const small = await analyze(reduced, { name: source.name, now });
-  if (JSON.stringify(full.graph) !== JSON.stringify(small.graph)) {
+  if (JSON.stringify({ ...full.graph, findings: kept }) !== JSON.stringify(small.graph)) {
     throw new Error(`${source.name}: el grafo reducido no coincide con el del repo completo`);
   }
 
@@ -112,8 +121,40 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
   const size = Math.round(Buffer.byteLength(JSON.stringify(bundle)) / 1024);
   console.log(
     `${source.name}: ${count} archivos (${code} de código, ${size} KiB), ` +
-      `${full.graph.nodes.length} nodos, ${full.graph.findings.length} hallazgos, idéntico`,
+      `${full.graph.nodes.length} nodos, ${kept.length} hallazgos, idéntico` +
+      (leaks.length > 0 ? ` (${leaks.length} secretos excluidos)` : ""),
   );
+}
+
+/** Secreto con forma inequívoca: no se copia nunca a este repo (ADR-029, S2). */
+function isLeak(finding: Finding): boolean {
+  return finding.ruleId?.startsWith("security/secret-") === true && finding.severity === "error";
+}
+
+/** Ruta → líneas de sus hallazgos (vacío si los hallazgos no dan línea). */
+function linesByPath(findings: readonly Finding[]): Map<string, Set<number>> {
+  const byPath = new Map<string, Set<number>>();
+  for (const { location } of findings) {
+    if (location === undefined) continue;
+    const lines = byPath.get(location.path) ?? new Set<number>();
+    if (location.line !== undefined) lines.add(location.line);
+    byPath.set(location.path, lines);
+  }
+  return byPath;
+}
+
+function reduce(kind: FixtureKind, text: string, lines: ReadonlySet<number>): string {
+  switch (kind) {
+    case "copy":
+    case "code":
+      return text;
+    case "settings":
+      return reduceSettings(text, lines);
+    case "config":
+      return keepLines(text, lines);
+    case "empty":
+      return "";
+  }
 }
 
 /** Tarball del commit fijado, en memoria y solo si su SHA-256 coincide con el de `sources.json`. */

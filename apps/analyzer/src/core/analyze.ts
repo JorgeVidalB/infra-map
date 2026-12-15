@@ -9,7 +9,7 @@ import pkg from "../../package.json" with { type: "json" };
 import { assemble, clamp, type DetectorOutput } from "./assemble/assemble.ts";
 import { CodeParser } from "./code/parser.ts";
 import { DEFAULT_DETECTORS } from "./detect/index.ts";
-import type { Detector } from "./detect/types.ts";
+import type { Detector, NodeDependencies } from "./detect/types.ts";
 import { Diagnostics, type AnalysisWarning } from "./diagnostics.ts";
 import { makeId } from "./ids.ts";
 import { DEFAULT_LENSES } from "./lens/index.ts";
@@ -89,15 +89,29 @@ export async function analyze(
     // descartan aquí; el ensamblado final los vuelve a dar.
     const { nodes } = assemble({ ...base, outputs, diagnostics: new Diagnostics() });
     const hostAliases = new Map<string, string>();
+    const nodeIds = new Set(nodes.map((n) => n.id));
+    const dependencies: NodeDependencies[] = [];
     for (const { result } of outputs) {
       for (const alias of result.hostAliases ?? []) hostAliases.set(alias.host, alias.nodeId);
+      for (const deps of result.dependencies ?? []) {
+        if (nodeIds.has(deps.nodeId)) dependencies.push(deps);
+      }
     }
     const code = await CodeParser.create();
     try {
       for (const lens of lenses) {
         if (signal.aborted) break;
         try {
-          const context = { repo, source: name, signal, nodes, hostAliases, code, diagnostics };
+          const context = {
+            repo,
+            source: name,
+            signal,
+            nodes,
+            hostAliases,
+            dependencies,
+            code,
+            diagnostics,
+          };
           // Sin `untilAborted`: la lente mira la señal en cada archivo, y el parser no se puede
           // liberar mientras ella lo usa.
           // oxlint-disable-next-line no-await-in-loop -- en serie a propósito (determinismo)
