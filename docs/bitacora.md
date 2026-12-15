@@ -5,6 +5,27 @@
 
 ---
 
+## 2026-12-15 · Release `v0.2.0` en producción
+
+- Pasos R1–R7 aprobados el 2026-12-15: `v0.2.0` (versión menor por las funciones nuevas de la fase 5; los `package.json` siguen en `0.0.0`).
+- **Antes del tag**, `dev` comprobado con `curl` y Chrome headless por CDP:
+  - CSP de producción y `X-Robots-Tag: noindex`;
+  - Nova Store con cada lente, en claro, en oscuro y a 800 px; el ejemplo de infra-map con las lentes sin datos; `?lente=` desconocido cae a "Todo"; el clic en una lente actualiza la URL;
+  - sin errores ni violaciones de CSP (solo el 404 del favicon).
+- **Tag `v0.2.0`** sobre `fe81580`. CI del tag en verde (check, auditoría y gitleaks); deploy de producción aprobado a mano en el Environment `production`, en verde a la primera.
+- **Producción** (https://infra-map.jorge-vidalbermudez.workers.dev) comprobada igual que `dev`: sirve el mismo bundle (`index-kfLKP8ev.js`), con la CSP y sin `noindex`. La primera pasada dio 0 nodos en la lente de datos porque se midió antes de acabar el layout; con más espera, igual que en `dev`.
+- **Release** `v0.2.0` en GitHub con `--generate-notes`.
+- La guía de deploy usa ahora `vX.Y.Z` en el ejemplo de publicar una versión.
+- **Estado al cerrar:** fases 0–4 completas y 5.1–5.4 cerradas; contrato 0.4.0; producción en `v0.2.0`; el siguiente ADR es el 031.
+- **Pendiente:**
+  - 5.5: lentes de datos y despliegue (migraciones, Dockerfiles, workflows de CI);
+  - opcional: filtrar valores de ejemplo en URLs con credenciales (falso positivo del ejemplo de infra-map);
+  - opcional: seguir constantes y variables de entorno en la lente de comunicación;
+  - mejoras pequeñas del visor: favicon, quitar los source maps del deploy, partir el bundle (507 KB);
+  - vigilar el test "corta por tiempo…" de `analyze.test.ts` (plazo de 100 ms).
+
+---
+
 ## 2026-12-15 · Fase 5 · Tarea 5.4: selector de lentes en la web
 
 - Diseño de la 5.4 (W1–W8) aprobado el 2026-12-15 → [ADR-030](decisiones/030-selector-lentes.md).
