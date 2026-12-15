@@ -1,0 +1,172 @@
+# Infra Map — instrucciones para Claude
+
+SaaS que mapea la infraestructura de un repo: una CLI analiza el código y genera un `graph.json`, y
+un visor web lo muestra por niveles (estilo C4). Repo público JorgeVidalB/infra-map, licencia
+FSL-1.1-MIT. Trabaja solo en este repo; no apliques convenciones de otros proyectos.
+
+## Cómo responder
+
+- Siempre en español y de forma concisa.
+- Para cada decisión, presenta opciones con pros y contras y una recomendación clara (✅).
+- Prioridades: máxima seguridad, escalabilidad y código fácil de entender.
+- Antes de implementar una tarea, propón su diseño (decisiones numeradas, por ejemplo B1–B7) y
+  espera la aprobación.
+
+## Empieza así (cada sesión)
+
+1. Lee:
+   - `docs/bitacora.md` (las tres primeras entradas: estado, pendientes y siguiente trabajo);
+   - `docs/roadmap.md` (la fase en curso y la siguiente);
+   - `docs/decisiones/README.md` (índice de ADRs; el siguiente número es el último + 1);
+   - `docs/analisis-inicial.md` (contexto del producto).
+2. Comprueba el estado con `git status`, `gh pr list` y `gh run list --branch main --limit 3`.
+3. Resume en un párrafo dónde estamos y pregunta qué hacemos, con una recomendación.
+
+El estado (commit de `main`, número de tests, tamaño del bundle, URLs publicadas) vive en la
+bitácora y en `docs/guias/deploy.md`, no aquí.
+
+## Estructura (monorepo pnpm + Turborepo)
+
+- `apps/analyzer`: CLI `infra-map analyze`.
+  - Detectores: package.json (catálogo de stack-analyser), monorepo, docker-compose, Python y
+    Django. Un detector nuevo va en `DEFAULT_DETECTORS`.
+  - Override del usuario con `.infra-map.yaml`.
+  - Fixtures con repos reales; se regeneran con `pnpm --filter @infra-map/analyzer real-repos`.
+  - Ejemplo web: `… web-example` (descarta el cambio si solo cambia `generatedAt`).
+- `apps/web`: React 19 + Vite + Tailwind + React Flow + ELK en un Web Worker.
+  - `src/worker/`: el servicio del grafo (protocolo con ids de petición, `parseRequest`,
+    `isTrustedOrigin`).
+  - `src/graph/`: lógica pura que corre en el worker (vistas, layout, detalle, barra lateral,
+    resumen).
+  - `src/graph-view/`: el único sitio donde se usa React Flow.
+  - `src/components/`: `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`.
+  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=` con la History API, todo validado.
+  - Estado en `useState` dentro de `App.tsx`.
+- `packages/graph-schema`: contrato `graph.json` (TypeBox), validador y constantes
+  (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado.
+- `.github/deploy/`: wrangler con su propio `package.json`, lockfile, `pnpm-workspace.yaml` y
+  `.npmrc`, fuera del monorepo; `wrangler.jsonc` (Worker solo de assets).
+- `.github/workflows/ci.yml`: `check` (formato, lint, tipos, tests y build; sube el artefacto
+  `web-dist`), `audit`, `secrets` (gitleaks) y `deploy`, que publica ese artefacto sin construir ni
+  ejecutar código. `codeql.yml` aparte.
+- Documentación: `docs/roadmap.md`, `docs/bitacora.md`, `docs/decisiones/` (ADRs),
+  `docs/guias/`, `docs/contrato-graph.md`.
+
+## Pide permiso antes de
+
+- fusionar PRs;
+- crear o publicar cualquier cosa en GitHub (PRs, tags, releases, Environments, secretos) o en
+  Cloudflare;
+- cualquier push forzado (incluido `--force-with-lease`; para poner una rama al día usa
+  `gh pr update-branch <n>`);
+- aprobar scripts de instalación o añadir dependencias;
+- lanzar o relanzar workflows;
+- cualquier acción difícil de deshacer.
+
+Subir ramas nuevas `feat|fix|docs|chore/*` y commits sin forzar no necesita permiso. Pregunta
+siempre en un párrafo final propio, nombrando cada acción y su objetivo.
+
+## Flujo de PR
+
+1. Pide permiso.
+2. Crea el PR con la plantilla `.github/pull_request_template.md`.
+3. `gh pr checks <n> --watch`.
+4. Comprueba que `gh pr view <n> --json mergeStateStatus` sea `CLEAN`.
+5. Revisa las alertas de CodeQL en las dos refs:
+   `gh api "repos/JorgeVidalB/infra-map/code-scanning/alerts?ref=refs/pull/<n>/head&state=open"`
+   y lo mismo con `/merge`. Si sale `BLOCKED` con la CI en verde, busca un hilo de revisión de
+   CodeQL sin resolver (GraphQL `reviewThreads`).
+6. Pide permiso para fusionar con squash.
+
+## Seguridad (ADR-009)
+
+Todo dato externo es no confiable.
+
+- **Analizador:** no ejecuta código del repo ni `git`; todo acceso a disco pasa por `RepoReader`;
+  ningún valor libre llega al grafo sin un formato estricto; los errores del parser no se propagan.
+- **Web:** el texto del grafo se pinta siempre como texto (nunca `dangerouslySetInnerHTML`); los
+  enlaces pasan por `safeUrl` (solo http y https); los errores no citan el contenido; la CSP
+  (`apps/web/public/_headers`) es estricta y no cambia; el worker valida el origen y la forma de
+  cada mensaje; la URL y `history.state` son entrada no confiable.
+
+## Arquitectura web (ADR-022)
+
+- El worker es el dueño del grafo; al hilo principal solo llegan `GraphInfo` y `LaidOutView` (más
+  `NodeDetail` cuando se pide).
+- El hilo principal solo importa valores de `@infra-map/graph-schema/constants`.
+- Aristas rectas y nodos de tamaño fijo.
+
+## Deploy (ADR-020 y ADR-026)
+
+- Nunca uses `pull_request_target`; sin previews para forks ni Dependabot.
+- Cada Environment (`preview`, `dev`, `production`) tiene su `CLOUDFLARE_API_TOKEN` y
+  `CLOUDFLARE_ACCOUNT_ID`; los tokens solo tienen _Workers Scripts: Edit_ y caducan el 14-jun-2027.
+- Nunca pidas, leas ni muestres valores de tokens; comprueba solo nombres
+  (`gh secret list --env <e>`).
+- Los pasos en consolas web (Cloudflare, ajustes de GitHub) los hace otro Claude con navegador a
+  partir de un prompt que escribes tú, con reglas de seguridad y un formato de respuesta sin
+  secretos. Si un token nuevo falla con `9109`, puede ser que su `not_before` aún no haya llegado.
+- Producción se publica con un tag `v*` y la aprobación manual del Environment `production`.
+- Para actualizar wrangler: versión exacta en `.github/deploy/package.json` y
+  `corepack pnpm install --lockfile-only --ignore-scripts` en esa carpeta.
+- Para actualizar elkjs: `cp node_modules/elkjs/LICENSE.md apps/web/public/licenses/elkjs.txt`.
+
+## Git
+
+- `main` protegida; fusiones con squash.
+- Conventional Commits con el **asunto en minúscula** (commitlint rechaza "ADR-…"); líneas del
+  cuerpo de 100 caracteres como máximo; revisa `git log -1` después de cada commit.
+- `pnpm check` completo antes de cada commit.
+- Commits separados para dependencias, contrato, código, CI y documentación.
+- Los commits terminan con `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; los PR, con
+  `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- No añadas excepciones a gitleaks.
+- `codeql-action`: `init` y `analyze` siempre en la misma versión (Dependabot los agrupa).
+
+## Contrato
+
+Sigue semver; en `0.x`, un límite más estricto sube la versión menor. Al cambiarlo, regenera los
+ejemplos y las instantáneas de los repos reales.
+
+## Entorno
+
+- Siempre `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm …`.
+- Push por SSH (el token de `gh` no tiene el scope `workflow`); no cambies el email de git.
+- En macOS no hay `timeout`: usa `(npx --no-install vitest run … & pid=$!; sleep N; kill $pid)`.
+- El grep del sistema es ugrep; `sed -i ''` es BSD, así que para reemplazos usa Python.
+- El `~/.npmrc` global apunta a un registro privado: cada workspace de pnpm necesita su `.npmrc`
+  con `registry=https://registry.npmjs.org/`.
+
+## Convenciones de código
+
+- **oxlint:** `toSorted`; funciones auxiliares que no capturan nada, fuera del ámbito (también en
+  los tests); sin spread dentro de `map`; sin `await` en bucles; `expect` con un solo argumento;
+  sin `expect` condicionales; `no-shadow`, `react/no-danger`, `set-state-in-effect`,
+  `no-array-index-key`; `vi.fn<Tipo>`.
+- **TypeScript:** con `exactOptionalPropertyTypes`, usa `x?: T | undefined` o un spread
+  condicional.
+
+## Comprobación en navegador
+
+Chrome headless por CDP contra `vite preview` (sirve la CSP de producción), o contra las URLs de
+dev y producción. Mira la consola, las violaciones de CSP, los temas claro y oscuro y 800 px de
+ancho.
+
+## Archivos temporales
+
+Van en `.tools/` y se borran por nombre explícito (nada de `rm -rf .tools/*`); `.tools/bin` no se
+toca.
+
+## Documentación
+
+- **ADRs:** nunca se borran; se sustituyen o se les añade una nota con fecha; cada uno va al
+  índice. Si una opción aprobada resulta insegura o no funciona, cámbiala, documéntalo en el ADR y
+  en la bitácora, y avisa al usuario.
+- **Roadmap y bitácora:** marca `[x]` con la fecha al cerrar una tarea; al final de cada sesión,
+  entrada nueva arriba en la bitácora (estado al cerrar y pendientes) más un prompt de traspaso.
+  Si cambia una regla de este archivo, actualízalo en el mismo PR.
+
+## Decisiones diferidas (no las tomes tú)
+
+Autenticación, cola o worker de servidor, GitHub App, LLM, AST frente a heurísticas. Prepara las
+opciones con pros, contras, coste, privacidad del código y seguridad, y deja decidir al usuario.
