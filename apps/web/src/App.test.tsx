@@ -1,5 +1,5 @@
 import example from "@infra-map/graph-schema/examples/nova-store.graph.json?raw";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
 import { createLocalService } from "./worker/service.ts";
@@ -518,5 +518,110 @@ describe("App: barra lateral (tarea 4.5)", () => {
       "aria-expanded",
       "true",
     );
+  });
+});
+
+const lenses = () => within(screen.getByRole("group", { name: "Lente" }));
+const lensButton = (name: RegExp) => lenses().getByRole("button", { name });
+const isDimmed = (nodeId: string) =>
+  screen.getByTestId(`node-${nodeId}`).classList.contains("im-node-dim");
+
+describe("selector de lentes (tarea 5.4, ADR-030)", () => {
+  it("con Todo no atenúa nada; una lente atenúa los nodos sin datos (W2)", async () => {
+    await openNovaStore();
+    await enter("nova");
+    await level("Nivel 2 · Contenedores");
+    expect(lensButton(/^Todo/)).toHaveAttribute("aria-pressed", "true");
+    expect(isDimmed("gateway")).toBe(false);
+    fireEvent.click(lensButton(/^Datos/));
+    expect(lensButton(/^Datos/)).toHaveAttribute("aria-pressed", "true");
+    expect(lensButton(/^Todo/)).toHaveAttribute("aria-pressed", "false");
+    // gateway no tiene hallazgos de datos ni aristas `sql`, `fk` o `queue`; db y redis, sí.
+    expect(isDimmed("gateway")).toBe(true);
+    expect(
+      within(screen.getByTestId("node-gateway")).getByText(/Sin datos en la lente Datos/),
+    ).toBeInTheDocument();
+    expect(isDimmed("db")).toBe(false);
+    expect(isDimmed("redis")).toBe(false);
+    // Un nodo atenuado se sigue pudiendo seleccionar.
+    await select("gateway");
+    expect(await panelTitle("API Gateway")).toBeInTheDocument();
+  });
+
+  it("muestra el estado y las alertas de la lente en el nodo y en el selector (W4)", async () => {
+    await openNovaStore();
+    await enter("nova");
+    await level("Nivel 2 · Contenedores");
+    fireEvent.click(lensButton(/^Despliegue/));
+    const worker = within(screen.getByTestId("node-worker"));
+    expect(worker.getByText(/Estado en despliegue: Falla/)).toBeInTheDocument();
+    expect(screen.getByTestId("node-worker")).toHaveTextContent("1 alerta.");
+    expect(lensButton(/^Despliegue/)).toHaveTextContent(/1\s*alerta/);
+    // Con Todo vuelve el estado global.
+    fireEvent.click(lensButton(/^Todo/));
+    expect(within(screen.getByTestId("node-worker")).getByText(/^Estado:/)).toBeInTheDocument();
+  });
+
+  it("lleva la lente a la URL sin añadir entradas al historial (W3)", async () => {
+    await openNovaStore();
+    await enter("nova");
+    await level("Nivel 2 · Contenedores");
+    const entries = history.length;
+    fireEvent.click(lensButton(/^Comunicación/));
+    expect(location.search).toBe("?ejemplo=nova-store&vista=nova&lente=comunicacion");
+    expect(history.length).toBe(entries);
+    fireEvent.click(lensButton(/^Todo/));
+    expect(location.search).toBe("?ejemplo=nova-store&vista=nova");
+  });
+
+  it('"atrás" mantiene la lente elegida y corrige la URL', async () => {
+    await openNovaStore();
+    await enter("nova");
+    await level("Nivel 2 · Contenedores");
+    await enter("web");
+    await level("Nivel 3 · Componentes");
+    fireEvent.click(lensButton(/^Seguridad/));
+    await goBack();
+    await level("Nivel 2 · Contenedores");
+    expect(lensButton(/^Seguridad/)).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() =>
+      expect(location.search).toBe("?ejemplo=nova-store&vista=nova&lente=seguridad"),
+    );
+  });
+
+  it("abre la lente de un enlace; una lente desconocida es Todo", async () => {
+    history.replaceState(null, "", "/?ejemplo=nova-store&vista=nova&lente=comunicacion");
+    renderApp();
+    await level("Nivel 2 · Contenedores");
+    expect(lensButton(/^Comunicación/)).toHaveAttribute("aria-pressed", "true");
+    cleanup();
+    history.replaceState(null, "", "/?ejemplo=nova-store&lente=%3Cscript%3E");
+    renderApp();
+    await level("Nivel 1 · Sistema");
+    expect(lensButton(/^Todo/)).toHaveAttribute("aria-pressed", "true");
+    expect(location.search).toBe("?ejemplo=nova-store");
+  });
+
+  it("el panel solo muestra los hallazgos de la lente (W5)", async () => {
+    await openNovaStore();
+    await enter("nova");
+    await level("Nivel 2 · Contenedores");
+    await select("redis");
+    await panelTitle("Redis");
+    fireEvent.click(lensButton(/^Datos/));
+    expect(await panel().findByText("Hallazgos de datos")).toBeInTheDocument();
+    expect(panel().queryByText("Seguridad")).toBeNull();
+    fireEvent.click(lensButton(/^Despliegue/));
+    expect(
+      await panel().findByText("Sin hallazgos de despliegue en este nodo."),
+    ).toBeInTheDocument();
+  });
+
+  it("marca las lentes sin datos en el grafo", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /Infra Map/ }));
+    await level("Nivel 1 · Sistema");
+    expect(lensButton(/^Seguridad/)).not.toHaveTextContent("sin datos");
+    expect(lensButton(/^Comunicación/)).toHaveTextContent("(sin datos)");
   });
 });

@@ -69,6 +69,43 @@ describe("toFlow", () => {
   });
 });
 
+describe("toFlow con una lente (tarea 5.4, W2)", () => {
+  const lensView: LaidOutView = {
+    ...view,
+    nodes: [
+      node("a", { lenses: { security: { worst: "warn", alerts: 1 } } }),
+      node("b", { ref: true, x: 400 }),
+      node("c", { hasChildren: false, y: 300 }),
+      node("d", { x: 700 }),
+    ],
+  };
+
+  it("con Todo no atenúa ni resalta nada", () => {
+    const { nodes, edges } = toFlow(lensView, () => true);
+    expect(nodes.map((n) => n.data.dimmed)).toEqual([false, false, false, false]);
+    expect(nodes.every((n) => n.data.lens === "all")).toBe(true);
+    expect(edges.map((e) => e.className)).not.toContain("im-edge-hot");
+    expect(edges.map((e) => e.className)).not.toContain("im-edge-faint");
+  });
+
+  it("atenúa los nodos sin hallazgos de la lente que no tocan una arista resaltada", () => {
+    const security = toFlow(lensView, () => true, undefined, "security");
+    // a tiene hallazgos; b, c y d no, y ninguna de sus aristas es de seguridad.
+    expect(security.nodes.map((n) => n.data.dimmed)).toEqual([false, true, true, true]);
+    const communication = toFlow(lensView, () => true, undefined, "communication");
+    // a → c es `https`: los dos extremos tienen datos de comunicación.
+    expect(communication.nodes.map((n) => n.data.dimmed)).toEqual([false, true, false, true]);
+  });
+
+  it("resalta las aristas de la lente y deja tenues las demás", () => {
+    const { edges } = toFlow(lensView, () => true, undefined, "communication");
+    expect(edges[0]?.className).toContain("im-edge-faint");
+    expect(edges[1]?.className).toContain("im-edge-hot");
+    expect(edges[1]?.markerEnd).toMatchObject({ color: "var(--accent)" });
+    expect(edges[0]?.markerEnd).toMatchObject({ color: "var(--line-strong)" });
+  });
+});
+
 describe("edgeGeometry", () => {
   const left = node("l", { x: 0, y: 0, width: 100, height: 50 });
   const right = node("r", { x: 300, y: 0, width: 100, height: 50 });

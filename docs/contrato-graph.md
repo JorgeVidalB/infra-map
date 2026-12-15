@@ -125,6 +125,7 @@ Reglas de presentación ([ADR-011](decisiones/011-diseno-contrato-graph.md)); no
 - **Nodos "ref"**: si una arista sale de la vista hacia un nodo de otra rama, ese nodo se dibuja punteado como referencia.
 - **Estado** (ok / atención / falla) de un nodo = peor severidad de sus hallazgos **y los de sus descendientes**. No hay campo `status`.
 - **Resúmenes** (número de repos, contenedores, tecnologías, cambios) se calculan agregando descendientes.
+- **Lentes** ([ADR-030](decisiones/030-selector-lentes.md)): con una lente elegida, el estado de un nodo es la peor severidad de los hallazgos de esa lente, suyos y de sus descendientes. Un nodo sin esos hallazgos se atenúa, salvo que toque una arista que la lente resalta: seguridad, `oauth` y `http`; comunicación, `http`, `https`, `websocket`, `grpc`, `queue` y `webhook`; datos, `sql`, `fk` y `queue`; despliegue, `deploy`.
 - Todo texto del grafo se muestra como texto, nunca como HTML ([ADR-009](decisiones/009-linea-base-seguridad.md)).
 
 ## Versionado

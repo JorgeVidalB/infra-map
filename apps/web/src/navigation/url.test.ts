@@ -53,6 +53,16 @@ describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
     expect(readUrl("?nodo=redis").node).toBeUndefined();
   });
 
+  it("lee la lente solo con un nombre de la lista y con un ejemplo (tarea 5.4, W3)", () => {
+    expect(readUrl("?ejemplo=nova-store&lente=seguridad").lens).toBe("security");
+    expect(readUrl("?ejemplo=nova-store&vista=nova&lente=comunicacion").lens).toBe("communication");
+    for (const lens of ["", "security", "Seguridad", "comunicación", "__proto__", "%3Cb%3E"]) {
+      expect(readUrl(`?ejemplo=nova-store&lente=${lens}`).lens).toBeUndefined();
+    }
+    // Sin ejemplo no hay grafo.
+    expect(readUrl("?lente=seguridad").lens).toBeUndefined();
+  });
+
   it("si un parámetro se repite, cuenta el primero", () => {
     expect(readUrl("?ejemplo=nova-store&ejemplo=infra-map").example).toBe("nova-store");
   });
@@ -73,8 +83,21 @@ describe("searchFor", () => {
     );
   });
 
+  it("añade la lente con su nombre en español (tarea 5.4)", () => {
+    expect(searchFor("nova-store", ROOT_VIEW, undefined, "communication")).toBe(
+      "?ejemplo=nova-store&lente=comunicacion",
+    );
+    expect(readUrl(searchFor("nova-store", "nova", "redis", "data"))).toEqual({
+      example: "nova-store",
+      view: "nova",
+      node: "redis",
+      lens: "data",
+    });
+  });
+
   it("un archivo no va en la URL", () => {
     expect(searchFor(undefined, "web")).toBe("");
+    expect(searchFor(undefined, "web", undefined, "security")).toBe("");
   });
 });
 

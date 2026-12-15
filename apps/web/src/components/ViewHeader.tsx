@@ -5,10 +5,17 @@
  * Tarea 4.3 (ADR-023, N2): breadcrumb con la ruta que calcula el worker (`view.trail`). Cada miga es
  * un botón salvo la actual, que lleva `aria-current`. La raíz se llama "‹proyecto› · contexto".
  *
+ * Tarea 5.4 (ADR-030, W5–W6): selector de lentes. Botones con `aria-pressed` en un grupo (no hay
+ * paneles de pestaña); cada lente muestra las alertas de los nodos de la vista, y una lente sin
+ * datos en el grafo lo dice en texto.
+ *
  * Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React.
  */
 import type { ValidationIssue } from "@infra-map/graph-schema";
+import { LENSES } from "@infra-map/graph-schema/constants";
 import type { LaidOutView } from "../graph/layout.ts";
+import { ALL_LENSES, viewLensTotals, type LensFilter } from "../graph/lenses.ts";
+import { LENS_LABELS } from "../graph/summary.ts";
 import type { ViewCrumb } from "../graph/views.ts";
 import type { GraphInfo } from "../worker/protocol.ts";
 
@@ -21,6 +28,8 @@ interface ViewHeaderProps {
   /** Ir a una vista de la ruta (migas y "Subir un nivel"). */
   onNavigate: (viewId: string) => void;
   onClose: () => void;
+  lens: LensFilter;
+  onLensChange: (lens: LensFilter) => void;
 }
 
 const LEVEL_NAMES = ["Sistema", "Contenedores", "Componentes", "Detalle"] as const;
@@ -35,6 +44,8 @@ export function ViewHeader({
   failed,
   onNavigate,
   onClose,
+  lens,
+  onLensChange,
 }: ViewHeaderProps) {
   const level = view?.trail.length ?? 1;
   const { summary } = info;
@@ -84,6 +95,7 @@ export function ViewHeader({
           {dateFormat.format(new Date(info.generatedAt))} · contrato {info.schemaVersion}
         </p>
         {pending && <p role="status">Calculando la vista…</p>}
+        <LensPicker lens={lens} available={info.lenses} view={view} onChange={onLensChange} />
         {failed && (
           <p role="alert" className="text-err">
             No se pudo calcular la vista.
@@ -137,5 +149,69 @@ function Breadcrumb({
         ))}
       </ol>
     </nav>
+  );
+}
+
+const LENS_BUTTON =
+  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+const LENS_BUTTON_ON = "bg-panel font-medium text-ink shadow-sm";
+
+function LensPicker({
+  lens,
+  available,
+  view,
+  onChange,
+}: {
+  lens: LensFilter;
+  available: readonly string[];
+  view: LaidOutView | undefined;
+  onChange: (lens: LensFilter) => void;
+}) {
+  const totals = viewLensTotals(view?.nodes ?? []);
+  return (
+    <div
+      role="group"
+      aria-label="Lente"
+      className="flex flex-wrap gap-0.5 rounded-lg bg-sunken p-0.5 text-muted sm:ml-auto"
+    >
+      <button
+        type="button"
+        aria-pressed={lens === ALL_LENSES}
+        onClick={() => onChange(ALL_LENSES)}
+        className={`${LENS_BUTTON} ${lens === ALL_LENSES ? LENS_BUTTON_ON : ""}`}
+      >
+        Todo
+      </button>
+      {LENSES.map((id) => {
+        const { alerts, worst } = totals[id];
+        const empty = !available.includes(id);
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={lens === id}
+            onClick={() => onChange(id)}
+            title={empty ? "Sin datos de esta lente en el grafo" : undefined}
+            className={`${LENS_BUTTON} ${lens === id ? LENS_BUTTON_ON : ""}`}
+          >
+            {LENS_LABELS[id]}
+            {empty && (
+              <>
+                <span aria-hidden="true" className="font-mono">
+                  –
+                </span>
+                <span className="sr-only"> (sin datos)</span>
+              </>
+            )}
+            {alerts > 0 && (
+              <span className={`im-badge im-badge-${worst ?? "warn"}`}>
+                {alerts}
+                <span className="sr-only"> {alerts === 1 ? "alerta" : "alertas"}</span>
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }

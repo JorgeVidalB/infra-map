@@ -5,13 +5,27 @@
  * Las aristas son rectas entre los bordes de los nodos, como en el mock: con posiciones que no van
  * de izquierda a derecha (las del contrato), las curvas entre asas laterales daban vueltas. Como
  * los nodos no se mueven, la geometría se calcula aquí, sin medir el DOM.
+ *
+ * Lentes (tarea 5.4, ADR-030, W2): con una lente elegida, las aristas de sus tipos se resaltan y
+ * las demás quedan tenues; un nodo sin hallazgos de la lente que no toca ninguna arista resaltada
+ * se atenúa.
  */
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import type { LaidOutView, PlacedNode } from "../graph/layout.ts";
+import { ALL_LENSES, isHotEdge, type LensFilter } from "../graph/lenses.ts";
 import type { ViewEdge } from "../graph/views.ts";
 
-/** `selected`: es el nodo del panel de detalle (tarea 4.4). */
-export type InfraNodeData = { node: PlacedNode; enterable: boolean; selected: boolean };
+/**
+ * `selected`: es el nodo del panel de detalle (tarea 4.4). `lens`: la lente elegida; `dimmed`: no
+ * tiene datos de ella (tarea 5.4).
+ */
+export type InfraNodeData = {
+  node: PlacedNode;
+  enterable: boolean;
+  selected: boolean;
+  lens: LensFilter;
+  dimmed: boolean;
+};
 export type InfraFlowNode = Node<InfraNodeData, "infra">;
 
 /** Segmento de la arista y dónde va su etiqueta, en píxeles del lienzo. */
@@ -32,14 +46,14 @@ const DASHED_KINDS: ReadonlySet<string> = new Set(["import", "fk"]);
 const GAP = 4;
 const PAIR_OFFSET = 9;
 
-function toFlowNode(node: PlacedNode, enterable: boolean, selected: boolean): InfraFlowNode {
+function toFlowNode(node: PlacedNode, data: InfraNodeData): InfraFlowNode {
   return {
     id: node.id,
     type: "infra",
     position: { x: node.x, y: node.y },
     width: node.width,
     height: node.height,
-    data: { node, enterable, selected },
+    data,
     draggable: false,
     connectable: false,
     selectable: false,
@@ -90,18 +104,27 @@ export function edgeGeometry(
   return { x1, y1, x2, y2, labelX: x1 + (x2 - x1) * at, labelY: y1 + (y2 - y1) * at };
 }
 
-function edgeClass(edge: ViewEdge): string {
+/** Cómo se ve una arista con la lente elegida: resaltada, tenue o normal (con "Todo"). */
+type EdgeEmphasis = "hot" | "faint" | "normal";
+
+function emphasisOf(edge: ViewEdge, lens: LensFilter): EdgeEmphasis {
+  if (lens === ALL_LENSES) return "normal";
+  return isHotEdge(lens, edge.kind) ? "hot" : "faint";
+}
+
+function edgeClass(edge: ViewEdge, emphasis: EdgeEmphasis): string {
   return [
     "im-edge",
     `im-edge-${edge.kind}`,
     DASHED_KINDS.has(edge.kind) ? "im-edge-dashed" : "",
     edge.implicit ? "im-edge-implicit" : "",
+    emphasis === "normal" ? "" : `im-edge-${emphasis}`,
   ]
     .filter(Boolean)
     .join(" ");
 }
 
-function toFlowEdge(edge: ViewEdge, data: InfraEdgeData): InfraFlowEdge {
+function toFlowEdge(edge: ViewEdge, data: InfraEdgeData, emphasis: EdgeEmphasis): InfraFlowEdge {
   return {
     id: edge.id,
     type: "infra",
@@ -109,20 +132,45 @@ function toFlowEdge(edge: ViewEdge, data: InfraEdgeData): InfraFlowEdge {
     target: edge.to,
     label: edge.label,
     data,
-    className: edgeClass(edge),
-    markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: "var(--line-strong)" },
+    className: edgeClass(edge, emphasis),
+    markerEnd: {
+      type: MarkerType.ArrowClosed,
+      width: 16,
+      height: 16,
+      color: emphasis === "hot" ? "var(--accent)" : "var(--line-strong)",
+    },
     focusable: false,
     selectable: false,
   };
+}
+
+/** Si un nodo se atenúa con la lente: sin hallazgos de ella y sin aristas resaltadas. */
+function isDimmed(node: PlacedNode, lens: LensFilter, touched: ReadonlySet<string>): boolean {
+  return lens !== ALL_LENSES && node.lenses?.[lens] === undefined && !touched.has(node.id);
 }
 
 export function toFlow(
   view: LaidOutView,
   canEnter: (node: PlacedNode) => boolean,
   selectedId?: string,
+  lens: LensFilter = ALL_LENSES,
 ): { nodes: InfraFlowNode[]; edges: InfraFlowEdge[] } {
+  // Nodos en un extremo de una arista resaltada: tienen datos de la lente aunque no tengan hallazgos
+  // (un `external` al que se llama por HTTPS).
+  const touched = new Set<string>();
+  for (const edge of view.edges) {
+    if (!isHotEdge(lens, edge.kind)) continue;
+    touched.add(edge.from);
+    touched.add(edge.to);
+  }
   const nodes = view.nodes.map((node) =>
-    toFlowNode(node, !node.ref && canEnter(node), node.id === selectedId),
+    toFlowNode(node, {
+      node,
+      enterable: !node.ref && canEnter(node),
+      selected: node.id === selectedId,
+      lens,
+      dimmed: isDimmed(node, lens, touched),
+    }),
   );
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
   const keys = new Set(view.edges.map((edge) => `${edge.from}>${edge.to}`));
@@ -132,7 +180,7 @@ export function toFlow(
     const target = byId.get(edge.to);
     if (!source || !target) continue;
     const data = edgeGeometry(source, target, keys.has(`${edge.to}>${edge.from}`));
-    if (data) edges.push(toFlowEdge(edge, data));
+    if (data) edges.push(toFlowEdge(edge, data, emphasisOf(edge, lens)));
   }
   return { nodes, edges };
 }

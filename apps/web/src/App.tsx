@@ -8,8 +8,10 @@
  * - Tarea 4.4 (ADR-024): panel de detalle del nodo seleccionado o, si no hay, del de la vista
  *   (D1); un clic en un nodo sin hijos lo selecciona (D2); el nodo va en la URL (D5).
  * - Tarea 4.5 (ADR-025): barra lateral con el proyecto, sus repos y el stack detectado (B1–B7).
+ * - Tarea 5.4 (ADR-030): selector de lentes. La lente va en la URL (`?lente=`) con `replaceState`:
+ *   cambiarla no añade entradas al historial, y "atrás" la mantiene (W3).
  */
-import type { ValidationIssue } from "@infra-map/graph-schema";
+import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
 import { SCHEMA_VERSION } from "@infra-map/graph-schema/constants";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { GraphLoader } from "./components/GraphLoader.tsx";
@@ -19,6 +21,8 @@ import { Sidebar } from "./components/Sidebar.tsx";
 import { ViewHeader } from "./components/ViewHeader.tsx";
 import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
+import { ALL_LENSES, type LensFilter } from "./graph/lenses.ts";
+import { LENS_LABELS } from "./graph/summary.ts";
 import { ROOT_VIEW } from "./graph/views.ts";
 import { GraphCanvas } from "./graph-view/index.ts";
 import { historyState, readHistoryState, readUrl, searchFor } from "./navigation/url.ts";
@@ -122,6 +126,16 @@ function initialState(): ViewState {
   return example ? { status: "loading", source: exampleSource(example) } : { status: "idle" };
 }
 
+/** Lente que pide la URL al abrir la página (validada por `readUrl`). */
+function urlLens(): LensFilter {
+  return readUrl(location.search).lens ?? ALL_LENSES;
+}
+
+/** La lente como parámetro: "Todo" no va en la URL. */
+function lensParam(lens: LensFilter): Lens | undefined {
+  return lens === ALL_LENSES ? undefined : lens;
+}
+
 function cleanUrl(mode: "push" | "replace") {
   if (mode === "push") history.pushState(null, "", location.pathname);
   else history.replaceState(null, "", location.pathname);
@@ -134,6 +148,9 @@ interface AppProps {
 
 export function App({ createService = createWorkerService }: AppProps) {
   const [state, setState] = useState<ViewState>(initialState);
+  const [lens, setLens] = useState<LensFilter>(urlLens);
+  // Copia para las funciones asíncronas, que escriben la URL tras un `await`.
+  const lensRef = useRef<LensFilter>(lens);
   const service = useRef<GraphService | undefined>(undefined);
   // Solo cuenta la última petición: las respuestas de cargas o vistas anteriores se descartan.
   const loadRequest = useRef(0);
@@ -150,7 +167,8 @@ export function App({ createService = createWorkerService }: AppProps) {
   const writeHistory = (mode: HistoryMode, viewId: string, node: string | undefined) => {
     const graph = graphKey.current;
     if (mode === "none" || graph === undefined) return;
-    const url = `${location.pathname}${searchFor(exampleId.current, viewId, node)}`;
+    const search = searchFor(exampleId.current, viewId, node, lensParam(lensRef.current));
+    const url = `${location.pathname}${search}`;
     const entry = historyState({ graph, view: viewId, node });
     if (mode === "push") history.pushState(entry, "", url);
     else history.replaceState(entry, "", url);
@@ -186,13 +204,27 @@ export function App({ createService = createWorkerService }: AppProps) {
     setState((s) =>
       s.status === "ready" ? { ...s, pending: false, failed: false, view, selected } : s,
     );
-    // Si el nodo pedido no estaba en la vista, la URL se corrige también desde "atrás".
-    const corrected = mode === "none" && restore !== undefined && restore.node !== selected;
+    // Si el nodo pedido no estaba en la vista, la URL se corrige también desde "atrás". Lo mismo si
+    // la entrada tenía otra lente: "atrás" no cambia la lente elegida (W3).
+    const otherLens = exampleId.current !== undefined && urlLens() !== lensRef.current;
+    const corrected =
+      mode === "none" && ((restore !== undefined && restore.node !== selected) || otherLens);
     writeHistory(corrected ? "replace" : mode, view.id, selected);
   };
 
-  /** Ficha de un nodo para el panel: la calcula el worker (D3). */
-  const loadDetail = async (nodeId: string) => service.current?.node(nodeId);
+  /** Ficha de un nodo para el panel: la calcula el worker (D3), filtrada por la lente (W5). */
+  const loadDetail = async (nodeId: string, filter: Lens | undefined) =>
+    service.current?.node(nodeId, filter);
+
+  /** Cambia la lente sin añadir entradas al historial (W3). */
+  const changeLens = (next: LensFilter) => {
+    if (next === lensRef.current) return;
+    lensRef.current = next;
+    setLens(next);
+    if (state.status === "ready" && state.view) {
+      writeHistory("replace", state.view.id, state.selected);
+    }
+  };
 
   /** Selecciona un nodo (o quita la selección) sin añadir entradas al historial (D2, D5). */
   const select = (nodeId: string | undefined) => {
@@ -378,6 +410,8 @@ export function App({ createService = createWorkerService }: AppProps) {
               failed={state.failed}
               onNavigate={navigate}
               onClose={reset}
+              lens={lens}
+              onLensChange={changeLens}
             />
             {/* En pantallas estrechas, el panel va debajo del lienzo y la página se desplaza (D7). */}
             <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row">
@@ -389,6 +423,7 @@ export function App({ createService = createWorkerService }: AppProps) {
                     onEnter={navigate}
                     selectedId={state.selected}
                     onSelect={select}
+                    lens={lens}
                   />
                 )}
               </div>
@@ -396,12 +431,13 @@ export function App({ createService = createWorkerService }: AppProps) {
                 <DetailPanel
                   key={state.graph}
                   {...panelTarget(state.view, state.selected)}
+                  lens={lens}
                   loadDetail={loadDetail}
                   onEnter={navigate}
                 />
               )}
             </div>
-            <Legend />
+            <Legend lens={lens} />
           </div>
         </main>
       ) : (
@@ -436,7 +472,7 @@ const LEGEND_KINDS = [
   ["k-external", "Externo"],
 ] as const;
 
-function Legend() {
+function Legend({ lens }: { lens: LensFilter }) {
   return (
     <ul
       aria-label="Leyenda"
@@ -468,6 +504,12 @@ function Legend() {
         <i aria-hidden="true" className="im-line-http" />
         HTTP sin TLS
       </li>
+      {lens !== ALL_LENSES && (
+        <li className="inline-flex items-center gap-1.5">
+          <i aria-hidden="true" className="im-line-hot" />
+          Relación de {LENS_LABELS[lens].toLowerCase()}
+        </li>
+      )}
       <li className="sm:ml-auto">Clic en un nodo con ⤢ para entrar · Esc para subir</li>
     </ul>
   );

@@ -21,7 +21,26 @@ describe("createLocalService", () => {
       "nova-infra",
     ]);
     expect(result.info.sidebar.stack.length).toBeGreaterThan(0);
+    // Lentes con datos (tarea 5.4): Nova Store tiene hallazgos de las cuatro.
+    expect(result.info.lenses).toEqual(["security", "communication", "data", "deployment"]);
     expect(Object.keys(result.info)).not.toContain("nodes");
+  });
+
+  it("solo marca con datos las lentes con hallazgos o aristas que resaltan (tarea 5.4)", async () => {
+    const service = createLocalService();
+    const result = await service.load({ type: "example", id: "infra-map" });
+    // El ejemplo de infra-map solo tiene hallazgos de seguridad y aristas `import`.
+    expect(result.ok && result.info.lenses).toEqual(["security"]);
+    const graph = JSON.parse(example) as { findings: unknown[] };
+    graph.findings = [];
+    const bare = await service.load({ type: "file", file: asFile(JSON.stringify(graph)) });
+    // Sin hallazgos, las aristas bastan: `https`, `sql`, `deploy`…
+    expect(bare.ok && bare.info.lenses).toEqual([
+      "security",
+      "communication",
+      "data",
+      "deployment",
+    ]);
   });
 
   it("calcula vistas solo después de cargar un grafo válido", async () => {
@@ -56,6 +75,8 @@ describe("createLocalService", () => {
     expect(await service.node("redis")).toBeUndefined();
     await service.load({ type: "example", id: "nova-store" });
     expect((await service.node("redis"))?.name).toBe("Redis");
+    const data = await service.node("redis", "data");
+    expect(data?.findings.map((finding) => finding.lens)).toEqual(["data"]);
     expect(await service.node("no-existe")).toBeUndefined();
   });
 
@@ -117,6 +138,12 @@ describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
       type: "node",
       nodeId: "redis",
     });
+    expect(parseRequest({ id: 5, type: "node", nodeId: "redis", lens: "data" })).toEqual({
+      id: 5,
+      type: "node",
+      nodeId: "redis",
+      lens: "data",
+    });
     expect(parseRequest({ id: 1, type: "view", viewId: "root", extra: "x" })).toEqual({
       id: 1,
       type: "view",
@@ -150,6 +177,10 @@ describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
       { id: 1, type: "node", nodeId: "root" },
       { id: 1, type: "node", nodeId: "<b>" },
       { id: 1, type: "node" },
+      { id: 1, type: "node", nodeId: "redis", lens: "datos" },
+      { id: 1, type: "node", nodeId: "redis", lens: "__proto__" },
+      { id: 1, type: "node", nodeId: "redis", lens: 1 },
+      { id: 1, type: "node", nodeId: "redis", lens: null },
       { id: 1, type: "borrar" },
       { id: 1, type: "load" },
       { id: 1, type: "load", source: { type: "file", file: "ruta/a/archivo" } },

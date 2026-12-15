@@ -140,6 +140,37 @@ describe("buildView", () => {
     expect(status("api")).toEqual({ orders: "warn", db: "error" });
   });
 
+  it("resume cada lente con sus descendientes: peor severidad y alertas (tarea 5.4, W1)", () => {
+    const graph = makeGraph(
+      tree,
+      [],
+      [
+        { nodeId: "orders", lens: "security", severity: "warn", message: "m" },
+        { nodeId: "orders", lens: "security", severity: "ok", message: "m" },
+        { nodeId: "db", lens: "security", severity: "error", message: "m" },
+        { nodeId: "http", lens: "communication", severity: "ok", message: "m" },
+      ],
+    );
+    const index = indexGraph(graph);
+    const lenses = (viewId: string) =>
+      Object.fromEntries(buildView(index, viewId)?.nodes.map((n) => [n.id, n.lenses]) ?? []);
+    expect(lenses(ROOT_VIEW)).toEqual({
+      sys: {
+        security: { worst: "error", alerts: 2 },
+        communication: { worst: "ok", alerts: 0 },
+      },
+      ext: undefined,
+    });
+    expect(lenses("sys")).toEqual({
+      web: { communication: { worst: "ok", alerts: 0 } },
+      api: { security: { worst: "error", alerts: 2 } },
+    });
+    expect(lenses("api")).toEqual({
+      orders: { security: { worst: "warn", alerts: 1 } },
+      db: { security: { worst: "error", alerts: 1 } },
+    });
+  });
+
   it("marca si un nodo tiene hijos y calcula la línea secundaria", () => {
     const graph = makeGraph([
       { id: "sys", kind: "system", activity: { windowDays: 7, changes: 29 } },

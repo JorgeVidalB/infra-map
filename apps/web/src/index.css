@@ -144,6 +144,26 @@ body {
   stroke-dasharray: 5 4;
 }
 
+/*
+ * Lentes (tarea 5.4, ADR-030, W6): una arista de la lente es más gruesa y de color; las demás,
+ * tenues. No depende solo del color: cambia el grosor. Va antes de `http` para que esta conserve
+ * su color de atención.
+ */
+.im-edge-hot .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 2.6;
+}
+.im-edge-faint {
+  opacity: 0.3;
+}
+
+.im-line-hot {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
 /* HTTP sin TLS (contrato 0.4.0, ADR-028): el color de atención avisa de que va en texto plano. */
 .im-edge-http .react-flow__edge-path {
   stroke: var(--warn);
@@ -173,7 +193,19 @@ body {
   background: var(--panel);
   box-shadow: var(--shadow);
   color: var(--ink);
-  transition: border-color 0.15s;
+  transition:
+    border-color 0.15s,
+    opacity 0.15s;
+}
+
+/* Sin datos de la lente elegida (tarea 5.4): atenuado, pero se puede pulsar y enfocar. */
+.im-node-dim {
+  opacity: 0.4;
+}
+.im-node-dim:hover,
+.im-node-dim:focus-within,
+.im-node-dim.im-node-selected {
+  opacity: 0.85;
 }
 
 .im-node-body {
@@ -287,6 +319,23 @@ button.im-node-body {
 .im-dot-error {
   background: var(--err);
   box-shadow: 0 0 0 3px var(--err-soft);
+}
+
+/* Alertas (warn y error) de la lente elegida en el nodo. */
+.im-badge {
+  min-width: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  line-height: 16px;
+  text-align: center;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.im-badge-error {
+  background: var(--err-soft);
+  color: var(--err);
 }
 
 .im-node-drill {

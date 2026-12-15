@@ -5,6 +5,8 @@
  * - Hallazgos del propio nodo, del más grave al más leve y por lente, como mucho
  *   `MAX_DETAIL_FINDINGS`; el resto, como recuento. Los de sus descendientes, solo como recuento
  *   (ya cuentan en el estado).
+ * - Con una lente elegida (tarea 5.4, ADR-030, W5), solo los hallazgos de esa lente, también en
+ *   los recuentos y en el estado (W4). Se filtra antes de recortar: así no se pierde ninguno por los de otras lentes.
  * - La URL del repo de la ubicación sale de `analysis.sources`. Los enlaces se vuelven a comprobar
  *   con `safeUrl` al pintarlos (ADR-009).
  *
@@ -40,7 +42,10 @@ export interface NodeDetail {
   location?: DetailLocation;
   url?: string;
   activity?: Activity;
-  /** Peor severidad del nodo y sus descendientes; ausente si no tiene hallazgos. */
+  /**
+   * Peor severidad del nodo y sus descendientes (con una lente, solo de sus hallazgos); ausente si
+   * no tiene hallazgos.
+   */
   status?: Severity;
   hasChildren: boolean;
   /** Hallazgos propios, ordenados y como mucho `MAX_DETAIL_FINDINGS`. */
@@ -75,26 +80,37 @@ function toDetailFinding(
   };
 }
 
+function inLens(lens: Lens | undefined) {
+  return (finding: Pick<Finding, "lens">) => lens === undefined || finding.lens === lens;
+}
+
 /** Hallazgos de todos los descendientes (la profundidad es como mucho 4: el recorrido termina). */
-function countInner(index: GraphIndex, id: string): number {
+function countInner(index: GraphIndex, id: string, lens: Lens | undefined): number {
+  const matches = inLens(lens);
   let count = 0;
   const pending = [id];
   for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
     // Un bucle y no `push(...hijos)`: con miles de hijos, el spread desborda la pila.
     for (const child of index.children.get(current) ?? []) {
-      count += index.findings.get(child.id)?.length ?? 0;
+      count += index.findings.get(child.id)?.filter(matches).length ?? 0;
       pending.push(child.id);
     }
   }
   return count;
 }
 
-/** Ficha de un nodo, o `undefined` si no existe. */
-export function buildDetail(index: GraphIndex, nodeId: string): NodeDetail | undefined {
+/** Ficha de un nodo, o `undefined` si no existe. Con `lens`, solo los hallazgos de esa lente. */
+export function buildDetail(
+  index: GraphIndex,
+  nodeId: string,
+  lens?: Lens,
+): NodeDetail | undefined {
   const node = index.byId.get(nodeId);
   if (!node) return undefined;
-  const own = index.findings.get(node.id) ?? [];
-  const status = index.status.get(node.id);
+  // `order` se numera antes de filtrar: sigue siendo la posición en el grafo.
+  const own = (index.findings.get(node.id) ?? []).map(toDetailFinding).filter(inLens(lens));
+  const status =
+    lens === undefined ? index.status.get(node.id) : index.lenses.get(node.id)?.[lens]?.worst;
   const repoUrl = node.location
     ? index.graph.analysis.sources.find((source) => source.name === node.location?.repo)?.url
     : undefined;
@@ -105,9 +121,9 @@ export function buildDetail(index: GraphIndex, nodeId: string): NodeDetail | und
     level: node.level,
     tech: node.tech ?? [],
     hasChildren: index.children.has(node.id),
-    findings: own.map(toDetailFinding).toSorted(compareFindings).slice(0, MAX_DETAIL_FINDINGS),
+    findings: own.toSorted(compareFindings).slice(0, MAX_DETAIL_FINDINGS),
     findingCount: own.length,
-    innerFindingCount: countInner(index, node.id),
+    innerFindingCount: countInner(index, node.id, lens),
     ...(node.description === undefined ? {} : { description: node.description }),
     ...(node.location === undefined
       ? {}

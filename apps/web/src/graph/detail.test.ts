@@ -58,6 +58,41 @@ describe("buildDetail (tarea 4.4, D3)", () => {
     expect(redis?.findings[0]?.message).toBe("hallazgo 249");
   });
 
+  it("con una lente, solo sus hallazgos, también en los recuentos (tarea 5.4, W5)", () => {
+    const all = buildDetail(index, "api");
+    const data = buildDetail(index, "api", "data");
+    expect(data?.findings.map((finding) => finding.lens)).toEqual(["data", "data"]);
+    expect(data?.findingCount).toBe(2);
+    expect(data?.findingCount).toBeLessThan(all?.findingCount ?? 0);
+    // `order` sigue siendo la posición en el grafo: identifica el mismo hallazgo con y sin lente.
+    const orders = new Set(all?.findings.map((finding) => finding.order));
+    expect(data?.findings.every((finding) => orders.has(finding.order))).toBe(true);
+    const nova = buildDetail(index, "nova", "deployment");
+    const inside = index.graph.findings.filter(
+      (finding) => finding.lens === "deployment" && isInside(index.graph, finding, "nova"),
+    );
+    expect(nova?.innerFindingCount).toBe(inside.length);
+    expect(buildDetail(index, "redis", "deployment")?.findings).toEqual([]);
+    // El estado también es el de la lente (W4): nova falla por despliegue, no por comunicación.
+    expect(buildDetail(index, "nova")?.status).toBe("error");
+    expect(buildDetail(index, "nova", "deployment")?.status).toBe("error");
+    expect(buildDetail(index, "nova", "communication")?.status).toBe("ok");
+    expect(buildDetail(index, "redis", "deployment")?.status).toBeUndefined();
+  });
+
+  it("filtra por lente antes de recortar: no se pierde ninguno por los de otras lentes", () => {
+    const graph = novaStore();
+    const many: Finding[] = Array.from({ length: 250 }, (_, i) => ({
+      nodeId: "redis",
+      lens: "security",
+      severity: "error",
+      message: `hallazgo ${i}`,
+    }));
+    graph.findings.push(...many);
+    const data = buildDetail(indexGraph(graph), "redis", "data");
+    expect(data?.findings.map((finding) => finding.lens)).toEqual(["data"]);
+  });
+
   it("toma la URL del repo de analysis.sources", () => {
     const graph = novaStore();
     graph.analysis.sources = graph.analysis.sources.map((source) =>

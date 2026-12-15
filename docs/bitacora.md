@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-12-15 · Fase 5 · Tarea 5.4: selector de lentes en la web
+
+- Diseño de la 5.4 (W1–W8) aprobado el 2026-12-15 → [ADR-030](decisiones/030-selector-lentes.md).
+- **Worker:**
+  - `indexGraph` resume cada lente por nodo (peor severidad y alertas, con descendientes); cada `ViewNode` lleva `lenses` (W1);
+  - `GraphInfo.lenses`: lentes con hallazgos o con aristas que resaltan;
+  - `node(nodeId, lens)` filtra la ficha antes de recortarla, también los recuentos y el estado; `parseRequest` rechaza una lente que no es del contrato (W5).
+- **Hilo principal:** `graph/lenses.ts` (aristas por lente, `?lente=`, totales de la vista), sin hallazgos.
+  - `toFlow` atenúa los nodos sin datos de la lente que no tocan una arista resaltada y deja tenues las demás aristas (W2);
+  - el nodo muestra el estado y las alertas de la lente (W4);
+  - selector en la cabecera con `aria-pressed`, alertas por lente y "–" en las lentes sin datos (W5–W6);
+  - `?lente=` con `replaceState`; "atrás" mantiene la lente y corrige la URL (W3);
+  - leyenda con "Relación de …" cuando hay una lente elegida.
+- **Cambio respecto a lo aprobado:** con una lente, la pastilla del panel también da el estado de la lente; en Chrome seguía diciendo "Con falla" en comunicación. Recogido en W4 del ADR-030.
+- **Chrome** (headless, CSP de producción): Nova Store con cada lente, en claro, en oscuro y a 800 px; el ejemplo de infra-map con las lentes sin datos; Tab llega al selector con contorno visible y Enter cambia la lente. Sin errores ni violaciones de CSP (el 404 del favicon sigue pendiente).
+- `pnpm check` en verde: 331 tests en el analizador, 34 en el contrato y 134 en la web. Bundle principal: 507 KB.
+- **Estado al cerrar:** fases 0–4 completas y 5.1–5.4 cerradas; contrato 0.4.0 (sin cambios); producción sigue en `v0.1.0`; el siguiente ADR es el 031.
+- **Pendiente:**
+  - publicar `v0.2.0` en producción con el visor nuevo, las dos lentes y el selector;
+  - 5.5: lentes de datos y despliegue;
+  - opcional: filtrar valores de ejemplo en URLs con credenciales (falso positivo del ejemplo de infra-map);
+  - opcional: seguir constantes y variables de entorno para que la lente de comunicación encuentre URLs en repos reales;
+  - mejoras pequeñas del visor: favicon, quitar los source maps del deploy, partir el bundle;
+  - vigilar el test "corta por tiempo…" de `analyze.test.ts` (plazo de 100 ms).
+
+---
+
 ## 2026-12-15 · Fase 5 · Tarea 5.3: lente de seguridad
 
 - Diseño de la 5.3 (S1–S6) aprobado el 2026-12-15 → [ADR-029](decisiones/029-lente-seguridad.md). **S1:** las dependencias vulnerables pasan a la fase 7 (tarea 7.8, que antes necesita leer los lockfiles).
