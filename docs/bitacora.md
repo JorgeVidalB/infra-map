@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-12-15 · Fase 5 · Tarea 5.3: lente de seguridad
+
+- Diseño de la 5.3 (S1–S6) aprobado el 2026-12-15 → [ADR-029](decisiones/029-lente-seguridad.md). **S1:** las dependencias vulnerables pasan a la fase 7 (tarea 7.8, que antes necesita leer los lockfiles).
+- **Analizador:**
+  - `SECRET_SHAPES` con id, etiqueta y severidad; búsqueda línea a línea en el código y la configuración (`.env`, YAML, JSON, TOML, Dockerfile, workflows); el hallazgo nunca da el valor (S2);
+  - 9 reglas de tokens con AST: almacenamiento web, cookies, JWT, TLS y cookies de Django (S3);
+  - librerías de auth desde las dependencias que publican los detectores, con el catálogo y una lista propia (S4);
+  - `scanCode` lee también texto; imports y literales en `lens/syntax.ts`, compartido con la lente de comunicación.
+- **Cambios respecto a lo aprobado:**
+  - las fixtures de repos reales vacían la línea de los secretos de severidad `error` en lugar de hacer fallar el script, porque bakerydemo tiene una clave de Google de demostración (nota en el [ADR-018](decisiones/018-fixtures-repos-reales.md));
+  - un secreto dentro de un `.env` local es `warn`.
+- **Repos reales:** `access_token` en `localStorage` y `.env` versionado en la plantilla de FastAPI, `jwt.decode` sin verificar en saleor, la clave de Google en bakerydemo y Better Auth en create-t3-turbo.
+- **Falso positivo conocido:** el ejemplo de infra-map marca 3 `warn` por URLs de ejemplo en comentarios (`postgres://usuario:clave@db`).
+- **Chrome** (headless, CSP de producción): hallazgos de seguridad en el panel y estado propagado, en claro, en oscuro y a 800 px; solo el 404 del favicon.
+- `pnpm check` en verde: 331 tests en el analizador, 34 en el contrato y 114 en la web.
+- **PR #35 (5.3)** fusionado con squash (`4e30ef2`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`. `dev` se redesplegó en verde.
+- **Estado al cerrar:** fases 0–4 completas y 5.1–5.3 cerradas; contrato 0.4.0 (sin cambios); producción sigue en `v0.1.0`; el siguiente ADR es el 030.
+- **Pendiente:**
+  - 5.4: selector de lentes en la web;
+  - opcional: filtrar valores de ejemplo en URLs con credenciales (el falso positivo de arriba);
+  - opcional: seguir constantes y variables de entorno para que la lente de comunicación encuentre URLs en repos reales;
+  - mejoras pequeñas del visor: favicon, quitar los source maps del deploy, partir el bundle;
+  - publicar `v0.2.0` en producción con el visor nuevo y las dos lentes;
+  - vigilar el test "corta por tiempo…" de `analyze.test.ts` (plazo de 100 ms).
+
+---
+
 ## 2026-12-15 · Fase 5 · Tarea 5.2: lente de comunicación
 
 - **PR #32 (5.1)** fusionado con squash (`308217b`), con CI en verde y sin alertas de CodeQL.
