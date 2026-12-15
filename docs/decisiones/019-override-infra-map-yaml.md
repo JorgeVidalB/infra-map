@@ -107,3 +107,5 @@ hide:
 - No se puede quitar una tecnología, una arista ni un hallazgo detectados, solo ocultar nodos enteros. Si los repos reales lo piden, se amplía `version: 1` con campos nuevos o se pasa a `version: 2`.
 - El ruido del servicio `playwright` de full-stack-fastapi-template ([ADR-016](016-detector-docker-compose.md)) no se puede quitar con el override, porque está fusionado con `app:frontend`.
 - Queda para más adelante un JSON Schema del archivo para el autocompletado del editor.
+
+> **Nota (2026-12-15, tarea 5.2):** un nodo `external` o `actor` del override sin `parentId` queda en el nivel 1, junto al sistema, en lugar de dentro de él (C4). Para ponerlo dentro de un nodo, basta con darle `parentId`. Motivo en [ADR-028](028-lente-comunicacion.md).

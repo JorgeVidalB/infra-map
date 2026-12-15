@@ -41,20 +41,20 @@ hide:
 
 ## Campos
 
-| Sección | Campo         | Qué es                                                                                                      |
-| ------- | ------------- | ----------------------------------------------------------------------------------------------------------- |
-| —       | `version`     | Obligatorio. Siempre `1`.                                                                                   |
-| `nodes` | `id`          | Id del nodo. Los detectados se ven en `graph.json` (`app:<carpeta>`, `svc:<carpeta>/<servicio>`, `system`). |
-| `nodes` | `name`        | Nombre visible, una línea, hasta 200 caracteres.                                                            |
-| `nodes` | `kind`        | `frontend`, `backend`, `database`, `external`, `cloud`, `module`… (los tipos de nodo del contrato).         |
-| `nodes` | `description` | Hasta 2 000 caracteres; admite varias líneas.                                                               |
-| `nodes` | `parentId`    | Id del nodo que lo contiene.                                                                                |
-| `nodes` | `url`         | Solo `http://` o `https://`, sin usuario ni contraseña.                                                     |
-| `nodes` | `tech`        | Lista de `{ name, version? }`. Se **suma** a las tecnologías detectadas; con `version` corrige la versión.  |
-| `edges` | `from`, `to`  | Ids de los nodos que une.                                                                                   |
-| `edges` | `kind`        | `https`, `grpc`, `websocket`, `oauth`, `sql`, `queue`, `webhook`, `import`, `fk`, `deploy` o `depends`.     |
-| `edges` | `label`       | Texto corto opcional.                                                                                       |
-| `hide`  | —             | Ids de nodos que no deben salir en el mapa. También se ocultan sus nodos hijos y sus relaciones.            |
+| Sección | Campo         | Qué es                                                                                                                                |
+| ------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| —       | `version`     | Obligatorio. Siempre `1`.                                                                                                             |
+| `nodes` | `id`          | Id del nodo. Los detectados se ven en `graph.json` (`app:<carpeta>`, `svc:<carpeta>/<servicio>`, `system`).                           |
+| `nodes` | `name`        | Nombre visible, una línea, hasta 200 caracteres.                                                                                      |
+| `nodes` | `kind`        | `frontend`, `backend`, `database`, `external`, `cloud`, `module`… (los tipos de nodo del contrato).                                   |
+| `nodes` | `description` | Hasta 2 000 caracteres; admite varias líneas.                                                                                         |
+| `nodes` | `parentId`    | Id del nodo que lo contiene. Sin él, el nodo va dentro del sistema, salvo `external` y `actor`, que van al nivel 1, junto al sistema. |
+| `nodes` | `url`         | Solo `http://` o `https://`, sin usuario ni contraseña.                                                                               |
+| `nodes` | `tech`        | Lista de `{ name, version? }`. Se **suma** a las tecnologías detectadas; con `version` corrige la versión.                            |
+| `edges` | `from`, `to`  | Ids de los nodos que une.                                                                                                             |
+| `edges` | `kind`        | `https`, `grpc`, `websocket`, `oauth`, `sql`, `queue`, `webhook`, `import`, `fk`, `deploy` o `depends`.                               |
+| `edges` | `label`       | Texto corto opcional.                                                                                                                 |
+| `hide`  | —             | Ids de nodos que no deben salir en el mapa. También se ocultan sus nodos hijos y sus relaciones.                                      |
 
 ## Reglas
 

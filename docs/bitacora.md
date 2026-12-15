@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-12-15 · Fase 5 · Tarea 5.2: lente de comunicación
+
+- **PR #32 (5.1)** fusionado con squash (`308217b`), con CI en verde y sin alertas de CodeQL.
+- Diseño de la 5.2 (L1–L9) y dependencias aprobados el 2026-12-15 → [ADR-028](decisiones/028-lente-comunicacion.md).
+- **Dependencias:** `web-tree-sitter` 0.27.3 y las gramáticas `tree-sitter-javascript` 0.25.0, `tree-sitter-typescript` 0.23.2 y `tree-sitter-python` 0.25.0, con sus scripts de instalación denegados en `allowBuilds`. Antes de escribir código se comprobó que 0.27.3 carga las cuatro gramáticas.
+- **Contrato 0.4.0:** tipo de arista `http` para HTTP sin TLS.
+- **Analizador:**
+  - etapa de lentes tras los detectores, con los nodos ya ensamblados (L1); docker-compose publica sus servicios como alias de host;
+  - adaptador de tree-sitter (`core/code/parser.ts`), con plazo por archivo y árboles liberados al terminar;
+  - selección de archivos y límites propios (L3, L4); `readText` acepta un tope por lectura;
+  - reglas como datos para `fetch`, axios (incluidas sus instancias), WebSocket, requests, httpx y aiohttp, resueltas por los imports del archivo (L5);
+  - endpoints, URLs base y WebSockets como hallazgos `communication`; aristas a servicios de compose y a nodos `external:<host>` (L6).
+- **Cambios respecto a lo aprobado:**
+  - un `external` o un `actor` sin `parentId` va al nivel 1, junto al sistema (C4, como en el ejemplo del contrato). Antes, Stripe salía _dentro_ del sistema. También afecta al override (notas en los ADR-012 y ADR-019);
+  - también se saltan las carpetas ocultas: en saleor, los 6 hallazgos venían de los casos de prueba de `.semgrep/`.
+- **Repos reales:** la lente no encuentra nada en los 5, porque allí las URLs llegan por variables o configuración (`fetch(this.url)`, `import.meta.env.VITE_API_URL`) y las reglas solo leen literales. Los snapshots solo cambian en `schemaVersion`. Documentado como límite conocido en el ADR-028.
+- **Web:** la arista `http` se pinta con el color de atención y la leyenda dice "HTTP sin TLS".
+- **Chrome** (headless, CSP de producción), con un grafo de prueba generado por la CLI compilada: nivel 1 con el sistema y tres externos, nivel 2 con las aristas `http`, `https` y `websocket` y el panel con los hallazgos de comunicación. Sin errores ni violaciones de CSP, en claro, en oscuro y a 800 px.
+- `pnpm check` en verde: 322 tests en el analizador, 34 en el contrato y 114 en la web.
+- **Pendiente:**
+  - PR de la 5.2;
+  - 5.3: lente de seguridad (incluye decidir la base de avisos de dependencias vulnerables);
+  - opcional: seguir constantes y variables de entorno para que la lente encuentre URLs en repos reales;
+  - mejoras pequeñas del visor: favicon, quitar los source maps del deploy, partir el bundle.
+
+---
+
 ## 2026-12-15 · Fase 5 · `CLAUDE.md` y tarea 5.1 (cómo se analiza el código)
 
 - **PR #31:** `CLAUDE.md` en la raíz con las reglas y el contexto del proyecto, que Claude Code carga en cada sesión. El estado sigue en esta bitácora. Fusionado con squash (`976ee04`).

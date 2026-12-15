@@ -72,3 +72,5 @@ Se eligen las opciones en negrita.
 - **Coste:** la CLI crece unos 4,7 MB más las gramáticas (unos 3,7 MB las cuatro). El análisis lee muchos más archivos que hoy, por eso el presupuesto propio.
 - **Mantenimiento:** `tree-sitter-typescript` lleva un año sin publicar. Si se queda atrás con la sintaxis nueva de TS, el adaptador permite cambiar esa gramática o el motor.
 - La 5.2 empieza con su diseño: dependencias exactas, límites, primeras reglas y cambios en las fixtures.
+
+> **Nota (2026-12-15, tarea 5.2):** dependencias fijadas: `web-tree-sitter` 0.27.3 y las gramáticas `tree-sitter-javascript` 0.25.0, `tree-sitter-typescript` 0.23.2 y `tree-sitter-python` 0.25.0, con sus scripts de instalación denegados. Límites, reglas y salida en [ADR-028](028-lente-comunicacion.md).

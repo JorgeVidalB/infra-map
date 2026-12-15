@@ -11,7 +11,7 @@ Formato único que produce el analizador y consumen la web y la API. Versión ac
 
 ```json
 {
-  "schemaVersion": "0.3.0",
+  "schemaVersion": "0.4.0",
   "analysis": {
     "generatedAt": "2026-12-04T12:00:00Z",
     "generator": { "name": "infra-map", "version": "0.1.0" },
@@ -77,12 +77,12 @@ No se aceptan campos desconocidos en ningún objeto (`additionalProperties: fals
 
 ## Arista
 
-| Campo   | Descripción                                                                                                                                                                                  |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `from`  | Id del nodo origen.                                                                                                                                                                          |
-| `to`    | Id del nodo destino (distinto de `from`).                                                                                                                                                    |
-| `kind`  | `https`, `grpc`, `websocket`, `oauth`, `sql`, `queue`, `webhook`, `import`, `fk`, `deploy`, `depends` (dependencia sin protocolo conocido, ej. `depends_on` de docker-compose; desde 0.2.0). |
-| `label` | Texto corto opcional (ej. `OAuth 2.0`, `customer_id`).                                                                                                                                       |
+| Campo   | Descripción                                                                                                                                                                                                                      |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from`  | Id del nodo origen.                                                                                                                                                                                                              |
+| `to`    | Id del nodo destino (distinto de `from`).                                                                                                                                                                                        |
+| `kind`  | `https`, `grpc`, `websocket`, `oauth`, `sql`, `queue`, `webhook`, `import`, `fk`, `deploy`, `depends` (dependencia sin protocolo conocido, ej. `depends_on` de docker-compose; desde 0.2.0), `http` (HTTP sin TLS; desde 0.4.0). |
+| `label` | Texto corto opcional (ej. `OAuth 2.0`, `customer_id`).                                                                                                                                                                           |
 
 Una arista puede unir nodos de **niveles distintos** (ej. un módulo con una base de datos). Ver [cómo se dibuja](#cómo-lo-interpreta-la-web).
 
@@ -148,6 +148,7 @@ Historial:
 | 0.1.0   | 2026-12-04 | Versión inicial ([ADR-011](decisiones/011-diseno-contrato-graph.md)).                                                                                 |
 | 0.2.0   | 2026-12-10 | Tipo de arista `depends` para dependencias sin protocolo conocido ([ADR-016](decisiones/016-detector-docker-compose.md)).                             |
 | 0.3.0   | 2026-12-11 | El id `root` queda reservado para la vista raíz. Límite más estricto, en `0.x` como minor ([ADR-011](decisiones/011-diseno-contrato-graph.md), nota). |
+| 0.4.0   | 2026-12-15 | Tipo de arista `http` para HTTP sin TLS ([ADR-028](decisiones/028-lente-comunicacion.md)).                                                            |
 
 ## Herramientas
 
