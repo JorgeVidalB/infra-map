@@ -308,7 +308,8 @@
               "import",
               "fk",
               "deploy",
-              "depends"
+              "depends",
+              "http"
             ]
           },
           "label": {
