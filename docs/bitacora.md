@@ -21,6 +21,8 @@
 - **Cambio respecto a lo aprobado:** con una lente, la pastilla del panel también da el estado de la lente; en Chrome seguía diciendo "Con falla" en comunicación. Recogido en W4 del ADR-030.
 - **Chrome** (headless, CSP de producción): Nova Store con cada lente, en claro, en oscuro y a 800 px; el ejemplo de infra-map con las lentes sin datos; Tab llega al selector con contorno visible y Enter cambia la lente. Sin errores ni violaciones de CSP (el 404 del favicon sigue pendiente).
 - `pnpm check` en verde: 331 tests en el analizador, 34 en el contrato y 134 en la web. Bundle principal: 507 KB.
+- **PR #37 (5.4)** fusionado con squash (`1737c26`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`. El preview respondió con la CSP de producción y `noindex`.
+- **Deploy de `dev`:** el primer intento falló en `wrangler deploy` con el código `10013` de Cloudflare ("unknown error", en `/workers/scripts/…/deployments`). Relanzar solo el job fallido lo publicó sin cambios; `dev` sirve el bundle nuevo. Si vuelve a pasar, relanzar el job (con permiso) antes de investigar.
 - **Estado al cerrar:** fases 0–4 completas y 5.1–5.4 cerradas; contrato 0.4.0 (sin cambios); producción sigue en `v0.1.0`; el siguiente ADR es el 031.
 - **Pendiente:**
   - publicar `v0.2.0` en producción con el visor nuevo, las dos lentes y el selector;
