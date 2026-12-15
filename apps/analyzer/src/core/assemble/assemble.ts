@@ -56,8 +56,11 @@ const LONG = 2000;
 const PATH = 1000;
 const VERSION = 50;
 const MAX_TECH = 100;
-/** Tipos que, sin `parentId`, están fuera del sistema: nivel 1 (C4, ADR-028). */
-const OUTSIDE_KINDS: ReadonlySet<string> = new Set(["external", "actor"]);
+/**
+ * Tipos que, sin `parentId`, están fuera del sistema: nivel 1 (C4, ADR-028). `cloud` desde la 5.5
+ * (ADR-031, E4): el destino de un despliegue (Cloudflare, AWS…) no es parte del sistema.
+ */
+const OUTSIDE_KINDS: ReadonlySet<string> = new Set(["actor", "cloud", "external"]);
 /** Marca en `parents` de un nodo de nivel 1 que no es el sistema. */
 const NO_PARENT = "";
 /** Prioridades de los detectores automáticos: 0–99 (ADR-012). Desde 100, decide el usuario. */
@@ -115,7 +118,7 @@ export function assemble(input: AssembleInput): Graph {
     if (!drafts.has(id)) diagnostics.warn("invalid-node", `${id}: no existe; no se oculta`);
   }
 
-  // Padres: si no existe, se cuelga del sistema. Externos y actores sin padre: nivel 1.
+  // Padres: si no existe, se cuelga del sistema. Externos, actores y nubes sin padre: nivel 1.
   const parents = new Map<string, string>();
   for (const [id, draft] of drafts) {
     if (id === ROOT_ID) continue;

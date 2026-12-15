@@ -238,10 +238,66 @@
   "findings": [
     {
       "nodeId": "app:backend",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "El contenedor corre como root (sin USER)",
+      "ruleId": "deployment/docker-root",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "backend/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:backend",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base Python 3.14 · 2 etapas",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "backend/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:backend",
       "lens": "security",
       "severity": "ok",
       "message": "Autenticación: PyJWT",
       "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:frontend",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "Descarga y ejecuta un script sin verificarlo (curl | sh)",
+      "ruleId": "deployment/docker-pipe-shell",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "frontend/Dockerfile.playwright",
+        "line": 8
+      }
+    },
+    {
+      "nodeId": "app:frontend",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "El contenedor corre como root (sin USER)",
+      "ruleId": "deployment/docker-root",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "frontend/Dockerfile.playwright"
+      }
+    },
+    {
+      "nodeId": "app:frontend",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base Playwright v1.65.1-noble",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "frontend/Dockerfile.playwright"
+      }
     },
     {
       "nodeId": "app:frontend",
@@ -264,6 +320,340 @@
         "repo": "full-stack-fastapi-template",
         "path": "frontend/src/hooks/useAuth.ts",
         "line": 45
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "Workflow con pull_request_target: corre con secretos ante PRs de forks",
+      "ruleId": "deployment/pull-request-target",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/add-to-project.yml",
+        "line": 4
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "Workflow con pull_request_target: corre con secretos ante PRs de forks",
+      "ruleId": "deployment/pull-request-target",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/detect-conflicts.yml",
+        "line": 4
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "Workflow con pull_request_target: corre con secretos ante PRs de forks",
+      "ruleId": "deployment/pull-request-target",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/guard-dependencies.yml",
+        "line": 4
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "Workflow con pull_request_target: corre con secretos ante PRs de forks",
+      "ruleId": "deployment/pull-request-target",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/issue-manager.yml",
+        "line": 12
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "2 acciones de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/bump-pre-commit-hooks.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "1 acción de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/coverage-status.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "1 acción de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/create-draft-release.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "2 acciones de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/deploy.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "1 acción de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/detect-conflicts.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "1 acción de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/issue-manager.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "5 acciones de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/playwright.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "5 acciones de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/pre-commit.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "2 acciones de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/prepare-release.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "1 acción de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/test-backend.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "1 acción de terceros sin fijar por SHA",
+      "ruleId": "deployment/unpinned-action",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/zizmor.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (issues, pull_request_target)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/add-to-project.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (schedule, workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/bump-pre-commit-hooks.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (workflow_run)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/coverage-status.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/create-draft-release.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/deploy-docker-compose.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (push, workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/deploy.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request_target, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/detect-conflicts.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request_target)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/guard-dependencies.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (issue_comment, issues, pull_request_target, schedule, workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/issue-manager.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 4 jobs (pull_request, push, workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/playwright.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 2 jobs (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/pre-commit.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/prepare-release.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/test-backend.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/test-docker-compose.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push, workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".github/workflows/zizmor.yml"
       }
     },
     {

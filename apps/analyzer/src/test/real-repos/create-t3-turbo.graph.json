@@ -372,6 +372,28 @@
     },
     {
       "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 3 jobs (merge_group, pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "Workflow sin permissions: el token tiene los permisos por defecto",
+      "ruleId": "deployment/workflow-permissions",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "nodeId": "system",
       "lens": "security",
       "severity": "warn",
       "message": "Posible secreto: URL con usuario y contraseña",

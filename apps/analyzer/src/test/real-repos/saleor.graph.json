@@ -75,6 +75,28 @@
   "findings": [
     {
       "nodeId": "app:.",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "El contenedor corre como root (sin USER)",
+      "ruleId": "deployment/docker-root",
+      "location": {
+        "repo": "saleor",
+        "path": "Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base Python 3.12-slim · 2 etapas",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "saleor",
+        "path": "Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:.",
       "lens": "security",
       "severity": "ok",
       "message": "Autenticación: Authlib",
@@ -193,6 +215,248 @@
         "repo": "saleor",
         "path": "saleor/settings.py",
         "line": 147
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (schedule, workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/bump-dependencies.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/changelog-check.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/check-licenses.yaml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/check-migration-tasks.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 3 jobs (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/create-tag-with-release-pr.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 2 jobs (workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/dispatch-release-pr-manually.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, schedule, workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/e2e.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (release)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/github-releases-to-discord.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/graphql-inspector.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (issues)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/help-wanted-issues-to-discord.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/linters.yaml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/migrations-perf-test-check.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 2 jobs (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/migrations-perf-test.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 3 jobs (workflow_call)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/publish-containers.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 3 jobs (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/publish-load-test.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/publish-main.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (schedule, workflow_dispatch)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/test-env-cleanup-cron.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 2 jobs (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/test-env-cleanup.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 3 jobs (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/test-env-deploy.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/test-migrations-compatibility.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/test-semgrep-rules.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 2 jobs (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/tests.yaml"
       }
     }
   ]

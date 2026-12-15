@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.4.0",
   "analysis": {
-    "generatedAt": "2026-12-15T17:42:40.743Z",
+    "generatedAt": "2026-12-15T19:50:57.184Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -17,6 +17,12 @@
     "name": "infra-map"
   },
   "nodes": [
+    {
+      "id": "cloud:cloudflare",
+      "level": 1,
+      "kind": "cloud",
+      "name": "Cloudflare"
+    },
     {
       "id": "system",
       "level": 1,
@@ -142,6 +148,12 @@
       "from": "app:apps/web",
       "to": "app:packages/graph-schema",
       "kind": "import"
+    },
+    {
+      "from": "system",
+      "to": "cloud:cloudflare",
+      "kind": "deploy",
+      "label": "Deploy"
     }
   ],
   "findings": [
@@ -179,6 +191,39 @@
         "repo": "infra-map",
         "path": "apps/analyzer/src/core/secrets.ts",
         "line": 97
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Despliega en Cloudflare",
+      "ruleId": "deployment/deploy",
+      "location": {
+        "repo": "infra-map",
+        "path": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 4 jobs (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "infra-map",
+        "path": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push, schedule)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "infra-map",
+        "path": ".github/workflows/codeql.yml"
       }
     }
   ]

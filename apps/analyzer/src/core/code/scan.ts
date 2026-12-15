@@ -119,14 +119,14 @@ export async function scanCode(
   return false;
 }
 
-interface Container {
+export interface Container {
   /** Carpeta con `/` final; `""` para la raíz. */
   prefix: string;
   id: string;
 }
 
 /** Contenedores con carpeta, del más profundo al menos profundo. */
-function containers(nodes: readonly Node[], source: string): Container[] {
+export function containers(nodes: readonly Node[], source: string): Container[] {
   const list: Container[] = [];
   for (const node of nodes) {
     const location = node.location;
@@ -137,7 +137,8 @@ function containers(nodes: readonly Node[], source: string): Container[] {
   return list.toSorted((a, b) => b.prefix.length - a.prefix.length || compare(a.id, b.id));
 }
 
-function ownerOf(filePath: string, owners: readonly Container[]): string | undefined {
+/** Id del contenedor más profundo cuya carpeta contiene la ruta. */
+export function ownerOf(filePath: string, owners: readonly Container[]): string | undefined {
   return owners.find((c) => filePath.startsWith(c.prefix))?.id;
 }
 

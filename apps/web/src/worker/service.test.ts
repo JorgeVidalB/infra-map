@@ -29,8 +29,8 @@ describe("createLocalService", () => {
   it("solo marca con datos las lentes con hallazgos o aristas que resaltan (tarea 5.4)", async () => {
     const service = createLocalService();
     const result = await service.load({ type: "example", id: "infra-map" });
-    // El ejemplo de infra-map solo tiene hallazgos de seguridad y aristas `import`.
-    expect(result.ok && result.info.lenses).toEqual(["security"]);
+    // El ejemplo de infra-map tiene hallazgos de seguridad y de despliegue (sus workflows, 5.5).
+    expect(result.ok && result.info.lenses).toEqual(["security", "deployment"]);
     const graph = JSON.parse(example) as { findings: unknown[] };
     graph.findings = [];
     const bare = await service.load({ type: "file", file: asFile(JSON.stringify(graph)) });
