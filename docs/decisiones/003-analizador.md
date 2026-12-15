@@ -29,3 +29,5 @@ Detección de tecnologías con `stack-analyser` **detrás de un adaptador propio
 - **Escalabilidad:** el worker de la fase 7 importa el mismo core; se escala lanzando más workers, cada análisis es independiente.
 - Si `stack-analyser` se queda sin mantenimiento, se cambia el adaptador o se hace fork (licencia MIT) sin tocar los detectores.
 - El análisis de código (AST vs heurísticas + LLM) sigue diferido a la fase 5.
+
+> **Nota (2026-12-15, tarea 5.1):** el análisis de código se hace con AST (tree-sitter en WASM), sin LLM. Detalle en [ADR-027](027-analisis-de-codigo.md).

@@ -36,3 +36,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [024](024-visor-panel-detalle.md)        | Visor: panel de detalle con la ficha del worker, selección como el mock, nodo en la URL                    | Aceptada |
 | [025](025-visor-barra-lateral.md)        | Visor: barra lateral con proyecto, repos y stack calculados en el worker                                   | Aceptada |
 | [026](026-deploy-visor.md)               | Deploy del visor en Cloudflare Workers desde la CI: preview por PR, `dev` desde `main`, producción por tag | Aceptada |
+| [027](027-analisis-de-codigo.md)         | Análisis de código: AST con tree-sitter en WASM, reglas como consultas, JS/TS/Python, sin LLM              | Aceptada |

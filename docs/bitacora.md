@@ -5,6 +5,22 @@
 
 ---
 
+## 2026-12-15 · Fase 5 · `CLAUDE.md` y tarea 5.1 (cómo se analiza el código)
+
+- **PR #31:** `CLAUDE.md` en la raíz con las reglas y el contexto del proyecto, que Claude Code carga en cada sesión. El estado sigue en esta bitácora. Fusionado con squash (`976ee04`).
+- El PR #29 (CodeQL 4.39.6), pendiente en la entrada anterior, ya estaba fusionado (`0228cbd`).
+- **Tarea 5.1** (opciones C1–C5 aprobadas el 2026-12-15 → [ADR-027](decisiones/027-analisis-de-codigo.md)):
+  - AST con `web-tree-sitter` y gramáticas en WASM: sin scripts de instalación ni binarios nativos, detrás de un adaptador propio (C1);
+  - el LLM queda fuera del analizador hasta su ADR en la 7.1 (C2);
+  - reglas como consultas de tree-sitter, una por `ruleId` (C3); JS, TS, TSX y Python (C4); la configuración (Dockerfiles, workflows, migraciones) se lee con su propio formato (C5);
+  - presupuesto propio para el código, corte por archivo y URLs sin credenciales ni query string. Las dependencias vulnerables se deciden en la 5.3.
+- Sin dependencias nuevas: entran con la 5.2.
+- **Pendiente:**
+  - 5.2: lente de comunicación, empezando por su diseño (dependencias exactas, límites, primeras reglas, fixtures);
+  - mejoras pequeñas del visor: favicon, quitar los source maps del deploy, partir el bundle de 503 KB.
+
+---
+
 ## 2026-12-14 · Mantenimiento · Dependabot y cierre de la sesión
 
 - **Dependabot:**
