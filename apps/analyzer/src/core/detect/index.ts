@@ -30,6 +30,7 @@ export type {
   Detector,
   DetectorResult,
   DetectorWarning,
+  HostAlias,
   NodeDraft,
   NodePatch,
 } from "./types.ts";

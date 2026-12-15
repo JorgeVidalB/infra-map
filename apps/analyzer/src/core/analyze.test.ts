@@ -126,8 +126,8 @@ describe("analyze", () => {
 });
 
 /**
- * Regresión de seguridad (ADR-009) sobre los detectores reales: crece sola a medida que se
- * agregan detectores a DEFAULT_DETECTORS. Un repo con secretos falsos, symlinks hacia fuera y
+ * Regresión de seguridad (ADR-009) sobre los detectores reales y las lentes por defecto
+ * (ADR-028): crece sola a medida que se agregan a DEFAULT_DETECTORS y DEFAULT_LENSES. Un repo con secretos falsos, symlinks hacia fuera y
  * un archivo enorme nunca debe filtrar el secreto ni contenido de fuera de la raíz.
  */
 describe("analyze con los detectores por defecto (ADR-009)", () => {
@@ -171,6 +171,17 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
       // Variante de pruebas: se ignora entera (nota 2026-12-11 en ADR-016).
       "docker-compose.test.yml": "services:\n  contenido-de-pruebas: {image: redis}\n",
       "grande.json": Buffer.alloc(3 * 1024 * 1024, 0x20),
+      // Código que leen las lentes: secretos en URLs, rutas, credenciales y comentarios.
+      "src/http.ts": [
+        'import axios from "axios";',
+        `const api = axios.create({ baseURL: "https://u:${FAKE_SECRET}@api.acme.io/v1" });`,
+        `api.get("/hooks/${FAKE_SECRET}");`,
+        `fetch(\`https://api.acme.io/x?token=${FAKE_SECRET}\`);`,
+        `// fetch("https://${FAKE_SECRET}.acme.io")`,
+        `new WebSocket("wss://${FAKE_SECRET}.acme.io/ws");`,
+        "",
+      ].join("\n"),
+      "worker/tasks.py": `import requests\nrequests.post(f"https://hooks.acme.io/{x}/${FAKE_SECRET}")\n`,
     });
     await writeFiles(repo.outside, {
       id_rsa: "CONTENIDO-DE-FUERA",
@@ -211,6 +222,14 @@ describe("analyze con los detectores por defecto (ADR-009)", () => {
     expect(result.graph.nodes.find((n) => n.id === "app:worker")?.name).toBe("worker");
     expect(names("app:worker")).toEqual(["Celery", "Poetry", "Python"]);
     expect(result.graph.nodes.some((n) => n.id === "app:apps/api")).toBe(false);
+    // La lente de comunicación corrió: lo seguro pasa, sin credenciales ni query string.
+    const communication = result.graph.findings
+      .filter((f) => f.lens === "communication")
+      .map((f) => f.message);
+    expect(communication.toSorted()).toEqual([
+      "Llama a https://api.acme.io/x (fetch)",
+      "URL base: https://api.acme.io/v1 (axios)",
+    ]);
   });
 
   it("monorepo hostil: YAML con secreto, patrones que cuelgan globs y miembro enlazado fuera", async () => {

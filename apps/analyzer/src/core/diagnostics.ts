@@ -17,6 +17,9 @@ export type WarningCode =
   | "invalid-node"
   | "invalid-edge"
   | "invalid-finding"
+  | "lens-failed"
+  | "code-skipped"
+  | "code-limit"
   | "warnings-omitted";
 
 export interface AnalysisWarning {

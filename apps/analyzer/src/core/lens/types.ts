@@ -1,0 +1,38 @@
+/**
+ * Interfaz de las lentes (ADR-028, L1). Una lente corre después de los detectores: recibe los
+ * nodos ya ensamblados (solo lectura) y devuelve hallazgos, aristas y, si hace falta, nodos nuevos
+ * (ej. `external:<host>`). Lo que devuelve pasa por el mismo ensamblador que los detectores.
+ */
+import type { Node } from "@infra-map/graph-schema";
+import type { CodeParser } from "../code/parser.ts";
+import type { DetectorResult } from "../detect/types.ts";
+import type { Diagnostics } from "../diagnostics.ts";
+import type { RepoReader } from "../repo/reader.ts";
+
+export interface LensContext {
+  repo: RepoReader;
+  /** Nombre del repo en `analysis.sources`; va en `location.repo`. */
+  source: string;
+  signal: AbortSignal;
+  /** Nodos que produjeron los detectores, ya ensamblados. */
+  nodes: readonly Node[];
+  /** Host (en minúsculas) → id del nodo, publicados por los detectores (ej. docker-compose). */
+  hostAliases: ReadonlyMap<string, string>;
+  /** Parser compartido por las lentes de un análisis. */
+  code: CodeParser;
+  /** Avisos con código propio (`code-skipped`, `code-limit`). Nunca citan el contenido. */
+  diagnostics: Diagnostics;
+}
+
+export interface LensResult extends Pick<DetectorResult, "nodes" | "edges" | "findings"> {
+  /** `true` si la lente paró en un límite: el grafo es parcial. */
+  truncated?: boolean;
+}
+
+export interface Lens {
+  /** Identificador estable (ej. `communication`). Decide el orden de ejecución. */
+  id: string;
+  /** Prioridad al fusionar nodos. Por debajo de los detectores: sus nodos mandan. */
+  priority: number;
+  analyze(ctx: LensContext): Promise<LensResult>;
+}

@@ -8,7 +8,8 @@
  * - Los detectores no automáticos (override del usuario, ADR-019) pueden además corregir nodos
  *   con `patches` y ocultar nodos con `hide`, junto con sus descendientes y sus aristas.
  * - Calcula `level` desde `parentId`. Nodos con padre inexistente pasan al sistema; nodos a más de
- *   4 niveles o en un ciclo se descartan con advertencia.
+ *   4 niveles o en un ciclo se descartan con advertencia. Un `external` o un `actor` sin
+ *   `parentId` queda en el nivel 1, junto al sistema y no dentro de él (C4, ADR-028).
  * - Recorta textos a los límites del contrato: el contenido viene de un repo no confiable y no
  *   debe poder romper la salida.
  * - Quita aristas y hallazgos repetidos o que apuntan a nodos que no existen.
@@ -55,6 +56,10 @@ const LONG = 2000;
 const PATH = 1000;
 const VERSION = 50;
 const MAX_TECH = 100;
+/** Tipos que, sin `parentId`, están fuera del sistema: nivel 1 (C4, ADR-028). */
+const OUTSIDE_KINDS: ReadonlySet<string> = new Set(["external", "actor"]);
+/** Marca en `parents` de un nodo de nivel 1 que no es el sistema. */
+const NO_PARENT = "";
 /** Prioridades de los detectores automáticos: 0–99 (ADR-012). Desde 100, decide el usuario. */
 const MAX_AUTOMATIC_PRIORITY = 99;
 
@@ -110,10 +115,14 @@ export function assemble(input: AssembleInput): Graph {
     if (!drafts.has(id)) diagnostics.warn("invalid-node", `${id}: no existe; no se oculta`);
   }
 
-  // Padres: si no existe, se cuelga del sistema.
+  // Padres: si no existe, se cuelga del sistema. Externos y actores sin padre: nivel 1.
   const parents = new Map<string, string>();
   for (const [id, draft] of drafts) {
     if (id === ROOT_ID) continue;
+    if (draft.parentId === undefined && OUTSIDE_KINDS.has(draft.kind)) {
+      parents.set(id, NO_PARENT);
+      continue;
+    }
     let parent = draft.parentId ?? ROOT_ID;
     if (!drafts.has(parent)) {
       diagnostics.warn("invalid-node", `${id}: el padre ${parent} no existe; se usa el sistema`);
@@ -134,7 +143,8 @@ export function assemble(input: AssembleInput): Graph {
       diagnostics.warn("invalid-node", `${id}: más de ${MAX_LEVEL} niveles o ciclo; se descarta`);
       continue;
     }
-    nodes.push(toNode(draft, level, parents.get(id)));
+    const parent = parents.get(id);
+    nodes.push(toNode(draft, level, parent === NO_PARENT ? undefined : parent));
   }
   const sortedNodes = nodes.toSorted((a, b) => a.level - b.level || compare(a.id, b.id));
   const ids = new Set(sortedNodes.map((n) => n.id));
@@ -193,7 +203,7 @@ function isHidden(
 ): boolean {
   if (hidden.size === 0) return false;
   let current = id;
-  for (let step = 0; step <= MAX_LEVEL && current !== ROOT_ID; step++) {
+  for (let step = 0; step <= MAX_LEVEL && current !== ROOT_ID && current !== NO_PARENT; step++) {
     if (hidden.has(current)) return true;
     current = parents.get(current) ?? ROOT_ID;
   }
@@ -205,9 +215,11 @@ function levelOf(id: string, parents: ReadonlyMap<string, string>): number | und
   let current = id;
   let level = 1;
   while (current !== ROOT_ID) {
+    const parent = parents.get(current) ?? ROOT_ID;
+    if (parent === NO_PARENT) return level;
     level++;
     if (level > MAX_LEVEL) return undefined;
-    current = parents.get(current) ?? ROOT_ID;
+    current = parent;
   }
   return level;
 }

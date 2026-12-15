@@ -34,6 +34,17 @@ export interface DetectorResult {
   /** Ids de nodos que se ocultan con sus descendientes. Solo de detectores no automáticos. */
   hide?: string[];
   warnings?: DetectorWarning[];
+  /**
+   * Nombres de host que resuelven a un nodo (ej. el servicio `backend` de docker-compose →
+   * `app:backend`). No van al grafo: las lentes los usan para unir una URL con su nodo (ADR-028).
+   */
+  hostAliases?: HostAlias[];
+}
+
+export interface HostAlias {
+  /** Nombre de host en minúsculas, tal como se escribiría en una URL (`backend`). */
+  host: string;
+  nodeId: string;
 }
 
 export interface DetectContext {

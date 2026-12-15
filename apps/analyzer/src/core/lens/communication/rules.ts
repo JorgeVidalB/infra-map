@@ -1,0 +1,194 @@
+/**
+ * Reglas de la lente de comunicación (ADR-027 C3, ADR-028 L5), como datos.
+ *
+ * Cada regla dice qué llamadas cuentan (`callees`, con el nombre ya resuelto por los imports del
+ * archivo) y qué representa el literal: un endpoint, una URL base o un WebSocket. Las consultas
+ * de tree-sitter son pocas y compartidas (`QUERIES`): solo buscan la forma de la llamada. Añadir
+ * un cliente nuevo es añadir una entrada aquí.
+ *
+ * Un nombre se resuelve así (`resolveCallee` en `communication.ts`):
+ * - `axios.get` → `axios.get` si `axios` viene de `import axios from "axios"`, de `require` o de
+ *   `axios.create()` (instancia). Si el objeto no se importó, la llamada no cuenta.
+ * - `AsyncClient` → `httpx.AsyncClient` si viene de `from httpx import AsyncClient`.
+ * - Un nombre suelto que no se importó se queda como está: así cuentan los globales `fetch` y
+ *   `WebSocket`.
+ */
+import type { CodeLanguage } from "../../code/files.ts";
+
+export type RuleRole = "endpoint" | "base-url" | "websocket";
+
+/** Forma de la llamada: literal como primer argumento, o como opción con nombre. */
+export type RuleShape = "first-arg" | "new-first-arg" | "option";
+
+export interface CommunicationRule {
+  /** Va en `ruleId` del hallazgo. */
+  id: string;
+  role: RuleRole;
+  shape: RuleShape;
+  /** Nombre visible del cliente (va en el mensaje). */
+  client: string;
+  /** Nombres resueltos que cuentan. */
+  callees: readonly string[];
+  /** Para `option`: nombre de la opción (`baseURL`, `base_url`). */
+  option?: string;
+  languages: readonly CodeLanguage[];
+}
+
+const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
+const PY: readonly CodeLanguage[] = ["python"];
+
+/** Métodos HTTP que se ven en el nombre de la llamada (`axios.get`, `requests.post`). */
+export const HTTP_METHODS: ReadonlySet<string> = new Set([
+  "get",
+  "post",
+  "put",
+  "patch",
+  "delete",
+  "head",
+  "options",
+]);
+
+function withMethods(base: string): string[] {
+  return [...HTTP_METHODS].map((method) => `${base}.${method}`);
+}
+
+export const RULES: readonly CommunicationRule[] = [
+  {
+    id: "communication/fetch",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "fetch",
+    callees: ["fetch", "node-fetch", "cross-fetch"],
+    languages: JS,
+  },
+  {
+    id: "communication/axios",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "axios",
+    callees: ["axios", ...withMethods("axios")],
+    languages: JS,
+  },
+  {
+    id: "communication/axios-base-url",
+    role: "base-url",
+    shape: "option",
+    client: "axios",
+    callees: ["axios.create"],
+    option: "baseURL",
+    languages: JS,
+  },
+  {
+    id: "communication/websocket",
+    role: "websocket",
+    shape: "new-first-arg",
+    client: "WebSocket",
+    callees: ["WebSocket"],
+    languages: JS,
+  },
+  {
+    id: "communication/requests",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "requests",
+    callees: withMethods("requests"),
+    languages: PY,
+  },
+  {
+    id: "communication/httpx",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "httpx",
+    callees: withMethods("httpx"),
+    languages: PY,
+  },
+  {
+    id: "communication/httpx-base-url",
+    role: "base-url",
+    shape: "option",
+    client: "httpx",
+    callees: ["httpx.Client", "httpx.AsyncClient"],
+    option: "base_url",
+    languages: PY,
+  },
+  {
+    id: "communication/aiohttp-base-url",
+    role: "base-url",
+    shape: "option",
+    client: "aiohttp",
+    callees: ["aiohttp.ClientSession"],
+    option: "base_url",
+    languages: PY,
+  },
+];
+
+/** Módulos cuyos imports se siguen; el resto no cambia el nombre de nada. */
+export const TRACKED_MODULES: ReadonlySet<string> = new Set([
+  "aiohttp",
+  "axios",
+  "cross-fetch",
+  "httpx",
+  "node-fetch",
+  "requests",
+]);
+
+/** Llamada que devuelve una instancia que se usa como el propio módulo (`axios.create()`). */
+export const INSTANCE_FACTORIES: ReadonlySet<string> = new Set(["axios.create"]);
+
+type Family = "js" | "python";
+
+export function family(language: CodeLanguage): Family {
+  return language === "python" ? "python" : "js";
+}
+
+/**
+ * Consultas de tree-sitter por familia de gramáticas. Capturas: `@callee` (nombre suelto) u
+ * `@object` + `@property` (miembro), `@url` (el literal), `@key` (nombre de la opción),
+ * `@local` y `@module` (imports) y `@name` (lo importado con `from`).
+ */
+export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "imports", string>>>> = {
+  js: {
+    "first-arg": `(call_expression
+      function: [(identifier) @callee
+                 (member_expression object: (identifier) @object property: (property_identifier) @property)]
+      arguments: (arguments . [(string) (template_string)] @url))`,
+    "new-first-arg": `(new_expression
+      constructor: (identifier) @callee
+      arguments: (arguments . [(string) (template_string)] @url))`,
+    option: `(call_expression
+      function: [(identifier) @callee
+                 (member_expression object: (identifier) @object property: (property_identifier) @property)]
+      arguments: (arguments (object (pair key: [(property_identifier) (string)] @key
+                                          value: [(string) (template_string)] @url))))`,
+    imports: `
+      (import_statement (import_clause (identifier) @local) source: (string (string_fragment) @module))
+      (import_statement (import_clause (namespace_import (identifier) @local))
+                        source: (string (string_fragment) @module))
+      (variable_declarator
+        name: (identifier) @local
+        value: (call_expression function: (identifier) @require
+                                arguments: (arguments . (string (string_fragment) @module)))
+        (#eq? @require "require"))
+      (variable_declarator
+        name: (identifier) @local
+        value: (call_expression
+          function: (member_expression object: (identifier) @object property: (property_identifier) @property)))`,
+  },
+  python: {
+    "first-arg": `(call
+      function: [(identifier) @callee
+                 (attribute object: (identifier) @object attribute: (identifier) @property)]
+      arguments: (argument_list . (string) @url))`,
+    "new-first-arg": "",
+    option: `(call
+      function: [(identifier) @callee
+                 (attribute object: (identifier) @object attribute: (identifier) @property)]
+      arguments: (argument_list (keyword_argument name: (identifier) @key value: (string) @url)))`,
+    imports: `
+      (import_statement name: (dotted_name) @module)
+      (import_statement name: (aliased_import name: (dotted_name) @module alias: (identifier) @local))
+      (import_from_statement module_name: (dotted_name) @module name: (dotted_name) @name)
+      (import_from_statement module_name: (dotted_name) @module
+                             name: (aliased_import name: (dotted_name) @name alias: (identifier) @local))`,
+  },
+};

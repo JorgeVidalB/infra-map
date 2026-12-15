@@ -61,6 +61,11 @@ export type ReadFailure = "not-indexed" | "not-file" | "too-large" | "budget" | 
 
 export type ReadResult = { ok: true; text: string } | { ok: false; reason: ReadFailure };
 
+export interface ReadOptions {
+  /** Tope de bytes para esta lectura; nunca sube el de los límites (`maxFileBytes`). */
+  maxBytes?: number | undefined;
+}
+
 /** La raíz indicada no existe, no es una carpeta o no se puede leer. */
 export class RepoAccessError extends Error {
   override name = "RepoAccessError";
@@ -156,8 +161,9 @@ export class RepoReader {
   /**
    * Lee un archivo indexado como texto UTF-8 (sin BOM). Nunca lanza por problemas del archivo:
    * devuelve `ok: false` y deja una advertencia. Sí lanza si el análisis se canceló (tiempo).
+   * `maxBytes` baja el tope por archivo para esta lectura (ej. el código de las lentes, ADR-028).
    */
-  async readText(relPath: string): Promise<ReadResult> {
+  async readText(relPath: string, options: ReadOptions = {}): Promise<ReadResult> {
     this.#signal.throwIfAborted();
     if (!this.#byPath.has(relPath)) return { ok: false, reason: "not-indexed" };
 
@@ -176,7 +182,7 @@ export class RepoReader {
           this.#diagnostics.warn("special-file-skipped", "no es un archivo regular", relPath);
           return { ok: false, reason: "not-file" };
         }
-        const max = this.#limits.maxFileBytes;
+        const max = Math.min(this.#limits.maxFileBytes, options.maxBytes ?? Infinity);
         if (info.size > max) {
           this.#diagnostics.warn("file-too-large", `${info.size} bytes (máximo ${max})`, relPath);
           return { ok: false, reason: "too-large" };

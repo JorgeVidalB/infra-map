@@ -33,3 +33,34 @@ export function resolveLimits(partial: Partial<Limits> = {}): Limits {
   }
   return limits;
 }
+
+/**
+ * Límites de la etapa de lentes (ADR-028, L4), dentro de los generales: el código se lee después
+ * de los manifiestos y nunca se queda con todo el presupuesto de lectura.
+ */
+export interface CodeLimits {
+  /** Archivos de código leídos como máximo. */
+  maxFiles: number;
+  /** Bytes máximos de un archivo de código; los más grandes se saltan. */
+  maxFileBytes: number;
+  /** Bytes de código leídos en total. */
+  maxTotalBytes: number;
+  /** Tiempo máximo de parseo y consultas por archivo, en milisegundos. */
+  fileTimeoutMs: number;
+  /** Coincidencias que se usan de un mismo archivo. */
+  maxMatchesPerFile: number;
+  /** Hallazgos de una lente sobre un mismo nodo. */
+  maxFindingsPerNode: number;
+  /** Nodos externos (`external:<host>`) que crea una lente en todo el grafo. */
+  maxExternalNodes: number;
+}
+
+export const DEFAULT_CODE_LIMITS: Readonly<CodeLimits> = Object.freeze({
+  maxFiles: 5000,
+  maxFileBytes: 256 * 1024,
+  maxTotalBytes: 32 * 1024 * 1024,
+  fileTimeoutMs: 2000,
+  maxMatchesPerFile: 50,
+  maxFindingsPerNode: 200,
+  maxExternalNodes: 50,
+});

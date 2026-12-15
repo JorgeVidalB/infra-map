@@ -30,6 +30,9 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
 - `apps/analyzer`: CLI `infra-map analyze`.
   - Detectores: package.json (catálogo de stack-analyser), monorepo, docker-compose, Python y
     Django. Un detector nuevo va en `DEFAULT_DETECTORS`.
+  - Lentes (`src/core/lens/`, ADR-028): corren tras los detectores con los nodos ensamblados; una
+    nueva va en `DEFAULT_LENSES`. Código con tree-sitter en WASM: `src/core/code/parser.ts` es el
+    único sitio que importa `web-tree-sitter` (ADR-027); reglas como datos en `rules.ts`.
   - Override del usuario con `.infra-map.yaml`.
   - Fixtures con repos reales; se regeneran con `pnpm --filter @infra-map/analyzer real-repos`.
   - Ejemplo web: `… web-example` (descarta el cambio si solo cambia `generatedAt`).

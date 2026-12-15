@@ -5,7 +5,7 @@
  */
 
 /** Versión semver del esquema. Cambios incompatibles suben la versión mayor. */
-export const SCHEMA_VERSION = "0.3.0";
+export const SCHEMA_VERSION = "0.4.0";
 
 /**
  * Caracteres válidos de un id (lo usan también los productores para validar antes de emitir, y la
@@ -53,6 +53,8 @@ export const EDGE_KINDS = [
   "deploy",
   // 0.2.0: dependencia sin protocolo conocido (ej. `depends_on` de docker-compose, ADR-016).
   "depends",
+  // 0.4.0: HTTP sin TLS. No se llama `https` a una conexión en texto plano (ADR-028).
+  "http",
 ] as const;
 
 /** Lentes (vistas transversales). Los nombres visibles los traduce la web. */

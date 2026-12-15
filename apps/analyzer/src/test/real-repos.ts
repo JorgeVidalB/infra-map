@@ -11,6 +11,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { codeLanguage } from "../core/code/files.ts";
 import { isComposeFile } from "../core/detect/docker-compose.ts";
 import { OVERRIDE_FILE } from "../core/detect/infra-map-yaml.ts";
 import { detectDjangoSettings } from "../core/manifest/django.ts";
@@ -101,7 +102,7 @@ export async function readBundle(name: string): Promise<RealRepoBundle> {
 }
 
 /** Qué se hace con un archivo del repo original al crear la fixture. */
-export type FixtureKind = "copy" | "settings" | "empty";
+export type FixtureKind = "copy" | "settings" | "empty" | "code";
 
 const COPY_NAMES: ReadonlySet<string> = new Set([
   "package.json",
@@ -113,7 +114,8 @@ const LOCK_FILES: ReadonlySet<string> = new Set(["poetry.lock", "uv.lock"]);
 /**
  * `copy`: manifiesto que se copia tal cual. `settings`: `settings.py` que se reduce a las líneas
  * que mira la heurística (`reduceSettings`). `empty`: solo importa que exista (lockfiles).
- * `undefined`: no lo lee ningún detector.
+ * `code`: código que leen las lentes (ADR-028); se guarda completo, porque el AST necesita el
+ * archivo entero, y solo si una lente encontró algo en él. `undefined`: no lo lee nadie.
  */
 export function fixtureKind(relPath: string): FixtureKind | undefined {
   const name = path.posix.basename(relPath);
@@ -127,6 +129,7 @@ export function fixtureKind(relPath: string): FixtureKind | undefined {
   if (dir === "requirements" && name.endsWith(".txt")) return "copy";
   if (name === "settings.py" || (dir === "settings" && name.endsWith(".py"))) return "settings";
   if (LOCK_FILES.has(name)) return "empty";
+  if (codeLanguage(relPath) !== undefined) return "code";
   return undefined;
 }
 

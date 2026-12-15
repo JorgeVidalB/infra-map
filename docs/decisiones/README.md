@@ -8,32 +8,33 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 
 ## Índice
 
-| ADR                                      | Decisión                                                                                                   | Estado   |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------- |
-| [001](001-estructura-repositorios.md)    | Estructura de repositorios: monorepo pnpm                                                                  | Aceptada |
-| [002](002-frontend.md)                   | Frontend: React + Vite + React Flow + ELK (worker)                                                         | Aceptada |
-| [003](003-analizador.md)                 | Analizador: Node + TS, core + CLI, stack-analyser tras adaptador                                           | Aceptada |
-| [004](004-backend-api.md)                | Backend / API: Fastify + TS                                                                                | Aceptada |
-| [005](005-base-de-datos.md)              | Base de datos: PostgreSQL + Drizzle                                                                        | Aceptada |
-| [006](006-nube-hosting.md)               | Nube: Cloudflare Pages, API en Docker, Neon                                                                | Aceptada |
-| [007](007-contrato-graph-json.md)        | Contrato `graph.json`: TypeBox (JSON Schema)                                                               | Aceptada |
-| [008](008-herramientas-comunes.md)       | Herramientas: pnpm + Turborepo, oxlint/oxfmt, Vitest, Playwright                                           | Aceptada |
-| [009](009-linea-base-seguridad.md)       | Línea base de seguridad                                                                                    | Aceptada |
-| [010](010-visibilidad-licencia.md)       | Repo público con licencia FSL-1.1-MIT                                                                      | Aceptada |
-| [011](011-diseno-contrato-graph.md)      | Diseño del contrato `graph.json`: lista plana, aristas implícitas, estado derivado                         | Aceptada |
-| [012](012-pipeline-analizador.md)        | Pipeline del analizador: `RepoReader` con límites, detectores, ensamblador                                 | Aceptada |
-| [013](013-integracion-stack-analyser.md) | `stack-analyser`: solo su catálogo, tras un adaptador, con overrides                                       | Aceptada |
-| [014](014-detector-package-json.md)      | Detector `package.json`: raíz de workspace al sistema, tipo por heurística propia, solo versiones simples  | Aceptada |
-| [015](015-detector-monorepo.md)          | Detector de monorepo: YAML seguro, comparador de globs propio, aristas internas                            | Aceptada |
-| [016](016-detector-docker-compose.md)    | Detector `docker-compose`; contrato 0.2.0 con aristas `depends`                                            | Aceptada |
-| [017](017-detector-python.md)            | Detector Python: `smol-toml`, requirements estricto, `settings.py` por literales, `module` débil           | Aceptada |
-| [018](018-fixtures-repos-reales.md)      | Fixtures de repos reales: archivos reducidos en un JSON, snapshot del grafo y comprobación de fidelidad    | Aceptada |
-| [019](019-override-infra-map-yaml.md)    | Override del usuario con `.infra-map.yaml`: formato estricto por entrada, filtro de secretos, `hide`       | Aceptada |
-| [020](020-entornos-despliegue.md)        | Entornos: preview por PR, `dev` desde `main` y producción por tag con aprobación                           | Aceptada |
-| [021](021-visor-carga-ejemplos.md)       | Visor: carga por archivo y ejemplos (sin URL), resumen provisional, dependencias por tarea                 | Aceptada |
-| [022](022-visor-lienzo-worker.md)        | Visor: lienzo con React Flow y ELK, grafo en un Web Worker, vistas niveles 1–2, CSP sin cambios            | Aceptada |
-| [023](023-visor-zoom-niveles.md)         | Visor: zoom por niveles, breadcrumb, Esc, URL con History API (router en la fase 6), Web Animations        | Aceptada |
-| [024](024-visor-panel-detalle.md)        | Visor: panel de detalle con la ficha del worker, selección como el mock, nodo en la URL                    | Aceptada |
-| [025](025-visor-barra-lateral.md)        | Visor: barra lateral con proyecto, repos y stack calculados en el worker                                   | Aceptada |
-| [026](026-deploy-visor.md)               | Deploy del visor en Cloudflare Workers desde la CI: preview por PR, `dev` desde `main`, producción por tag | Aceptada |
-| [027](027-analisis-de-codigo.md)         | Análisis de código: AST con tree-sitter en WASM, reglas como consultas, JS/TS/Python, sin LLM              | Aceptada |
+| ADR                                      | Decisión                                                                                                            | Estado   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------- |
+| [001](001-estructura-repositorios.md)    | Estructura de repositorios: monorepo pnpm                                                                           | Aceptada |
+| [002](002-frontend.md)                   | Frontend: React + Vite + React Flow + ELK (worker)                                                                  | Aceptada |
+| [003](003-analizador.md)                 | Analizador: Node + TS, core + CLI, stack-analyser tras adaptador                                                    | Aceptada |
+| [004](004-backend-api.md)                | Backend / API: Fastify + TS                                                                                         | Aceptada |
+| [005](005-base-de-datos.md)              | Base de datos: PostgreSQL + Drizzle                                                                                 | Aceptada |
+| [006](006-nube-hosting.md)               | Nube: Cloudflare Pages, API en Docker, Neon                                                                         | Aceptada |
+| [007](007-contrato-graph-json.md)        | Contrato `graph.json`: TypeBox (JSON Schema)                                                                        | Aceptada |
+| [008](008-herramientas-comunes.md)       | Herramientas: pnpm + Turborepo, oxlint/oxfmt, Vitest, Playwright                                                    | Aceptada |
+| [009](009-linea-base-seguridad.md)       | Línea base de seguridad                                                                                             | Aceptada |
+| [010](010-visibilidad-licencia.md)       | Repo público con licencia FSL-1.1-MIT                                                                               | Aceptada |
+| [011](011-diseno-contrato-graph.md)      | Diseño del contrato `graph.json`: lista plana, aristas implícitas, estado derivado                                  | Aceptada |
+| [012](012-pipeline-analizador.md)        | Pipeline del analizador: `RepoReader` con límites, detectores, ensamblador                                          | Aceptada |
+| [013](013-integracion-stack-analyser.md) | `stack-analyser`: solo su catálogo, tras un adaptador, con overrides                                                | Aceptada |
+| [014](014-detector-package-json.md)      | Detector `package.json`: raíz de workspace al sistema, tipo por heurística propia, solo versiones simples           | Aceptada |
+| [015](015-detector-monorepo.md)          | Detector de monorepo: YAML seguro, comparador de globs propio, aristas internas                                     | Aceptada |
+| [016](016-detector-docker-compose.md)    | Detector `docker-compose`; contrato 0.2.0 con aristas `depends`                                                     | Aceptada |
+| [017](017-detector-python.md)            | Detector Python: `smol-toml`, requirements estricto, `settings.py` por literales, `module` débil                    | Aceptada |
+| [018](018-fixtures-repos-reales.md)      | Fixtures de repos reales: archivos reducidos en un JSON, snapshot del grafo y comprobación de fidelidad             | Aceptada |
+| [019](019-override-infra-map-yaml.md)    | Override del usuario con `.infra-map.yaml`: formato estricto por entrada, filtro de secretos, `hide`                | Aceptada |
+| [020](020-entornos-despliegue.md)        | Entornos: preview por PR, `dev` desde `main` y producción por tag con aprobación                                    | Aceptada |
+| [021](021-visor-carga-ejemplos.md)       | Visor: carga por archivo y ejemplos (sin URL), resumen provisional, dependencias por tarea                          | Aceptada |
+| [022](022-visor-lienzo-worker.md)        | Visor: lienzo con React Flow y ELK, grafo en un Web Worker, vistas niveles 1–2, CSP sin cambios                     | Aceptada |
+| [023](023-visor-zoom-niveles.md)         | Visor: zoom por niveles, breadcrumb, Esc, URL con History API (router en la fase 6), Web Animations                 | Aceptada |
+| [024](024-visor-panel-detalle.md)        | Visor: panel de detalle con la ficha del worker, selección como el mock, nodo en la URL                             | Aceptada |
+| [025](025-visor-barra-lateral.md)        | Visor: barra lateral con proyecto, repos y stack calculados en el worker                                            | Aceptada |
+| [026](026-deploy-visor.md)               | Deploy del visor en Cloudflare Workers desde la CI: preview por PR, `dev` desde `main`, producción por tag          | Aceptada |
+| [027](027-analisis-de-codigo.md)         | Análisis de código: AST con tree-sitter en WASM, reglas como consultas, JS/TS/Python, sin LLM                       | Aceptada |
+| [028](028-lente-comunicacion.md)         | Lente de comunicación: etapa de lentes, endpoints y URLs base como hallazgos, externos en el nivel 1, arista `http` | Aceptada |
