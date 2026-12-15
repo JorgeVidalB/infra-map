@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-14 · Mantenimiento · Dependabot y cierre de la sesión
+
+- **Dependabot:**
+  - #26 (`typebox` 1.4.9) y #27 (8 herramientas de desarrollo: `tsdown`, `jsdom`, `vite`, `@types/node`, `lefthook`, `oxfmt`, `oxlint`, `turbo`) rebasados y fusionados con squash, con CI en verde y sin alertas de CodeQL. `dev` se redesplegó en verde tras cada uno;
+  - #24 y #25 cerrados: subían `init` y `analyze` de CodeQL por separado y CodeQL exige la misma versión en los dos. Los sustituye el PR #29, que los sube juntos a v4.39.6 y crea el grupo `codeql-action` en Dependabot;
+  - #19 y #20 los había sustituido antes el propio Dependabot.
+- **CI:** el job de deploy tiene nombre fijo (#29); al omitirse, GitHub mostraba la expresión sin evaluar.
+- **Estado al cerrar:** fase 4 completa; visor en `dev` y en producción (`v0.1.0`); 296 tests en el analizador, 34 en el contrato y 114 en la web.
+- **Pendiente:**
+  - fusionar el PR #29 (CodeQL 4.39.6);
+  - 5.1: ADR de cómo se analiza el código (AST, heurísticas, LLM). Es una decisión diferida: preparar opciones y que decida el usuario;
+  - mejoras pequeñas del visor: favicon (único 404), quitar los source maps del deploy, partir el bundle de 503 KB.
+
+---
+
 ## 2026-12-14 · Fase 4 · Tareas 4.5 (barra lateral) y 4.6 (deploy)
 
 - **PR #18 (contrato 0.3.0)** y **PR #21 (4.4)** fusionados con squash (`627d784`, `8d0fa17`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`.
