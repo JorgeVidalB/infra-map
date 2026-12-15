@@ -162,5 +162,18 @@
       "label": "depends_on"
     }
   ],
-  "findings": []
+  "findings": [
+    {
+      "nodeId": "app:result",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "result/server.js",
+        "line": 21
+      }
+    }
+  ]
 }

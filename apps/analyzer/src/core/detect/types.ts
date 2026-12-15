@@ -39,6 +39,18 @@ export interface DetectorResult {
    * `app:backend`). No van al grafo: las lentes los usan para unir una URL con su nodo (ADR-028).
    */
   hostAliases?: HostAlias[];
+  /**
+   * Dependencias de ejecución de cada nodo, por nombre. No van al grafo: las lentes las usan para
+   * saber qué librerías usa un contenedor (ADR-029, S4).
+   */
+  dependencies?: NodeDependencies[];
+}
+
+export interface NodeDependencies {
+  nodeId: string;
+  ecosystem: "npm" | "python";
+  /** Nombres tal como los dejó el parser del manifiesto (en Python, ya normalizados). */
+  names: string[];
 }
 
 export interface HostAlias {

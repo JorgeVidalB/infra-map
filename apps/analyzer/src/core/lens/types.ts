@@ -5,7 +5,7 @@
  */
 import type { Node } from "@infra-map/graph-schema";
 import type { CodeParser } from "../code/parser.ts";
-import type { DetectorResult } from "../detect/types.ts";
+import type { DetectorResult, NodeDependencies } from "../detect/types.ts";
 import type { Diagnostics } from "../diagnostics.ts";
 import type { RepoReader } from "../repo/reader.ts";
 
@@ -18,6 +18,8 @@ export interface LensContext {
   nodes: readonly Node[];
   /** Host (en minúsculas) → id del nodo, publicados por los detectores (ej. docker-compose). */
   hostAliases: ReadonlyMap<string, string>;
+  /** Dependencias de ejecución por nodo, publicadas por los detectores (solo de nodos que existen). */
+  dependencies: readonly NodeDependencies[];
   /** Parser compartido por las lentes de un análisis. */
   code: CodeParser;
   /** Avisos con código propio (`code-skipped`, `code-limit`). Nunca citan el contenido. */

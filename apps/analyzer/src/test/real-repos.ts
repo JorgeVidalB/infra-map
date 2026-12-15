@@ -15,6 +15,7 @@ import { codeLanguage } from "../core/code/files.ts";
 import { isComposeFile } from "../core/detect/docker-compose.ts";
 import { OVERRIDE_FILE } from "../core/detect/infra-map-yaml.ts";
 import { detectDjangoSettings } from "../core/manifest/django.ts";
+import { isConfigFile } from "../core/lens/security/files.ts";
 import { isRequirementsFile } from "../core/manifest/python.ts";
 import sourcesJson from "./real-repos/sources.json" with { type: "json" };
 
@@ -102,7 +103,7 @@ export async function readBundle(name: string): Promise<RealRepoBundle> {
 }
 
 /** Qué se hace con un archivo del repo original al crear la fixture. */
-export type FixtureKind = "copy" | "settings" | "empty" | "code";
+export type FixtureKind = "copy" | "settings" | "empty" | "code" | "config";
 
 const COPY_NAMES: ReadonlySet<string> = new Set([
   "package.json",
@@ -115,7 +116,9 @@ const LOCK_FILES: ReadonlySet<string> = new Set(["poetry.lock", "uv.lock"]);
  * `copy`: manifiesto que se copia tal cual. `settings`: `settings.py` que se reduce a las líneas
  * que mira la heurística (`reduceSettings`). `empty`: solo importa que exista (lockfiles).
  * `code`: código que leen las lentes (ADR-028); se guarda completo, porque el AST necesita el
- * archivo entero, y solo si una lente encontró algo en él. `undefined`: no lo lee nadie.
+ * archivo entero, y solo si una lente encontró algo en él. `config`: configuración en la que la
+ * lente de seguridad busca secretos (ADR-029); solo si encontró algo, y reducida a las líneas de
+ * sus hallazgos (`keepLines`). `undefined`: no lo lee nadie.
  */
 export function fixtureKind(relPath: string): FixtureKind | undefined {
   const name = path.posix.basename(relPath);
@@ -130,14 +133,48 @@ export function fixtureKind(relPath: string): FixtureKind | undefined {
   if (name === "settings.py" || (dir === "settings" && name.endsWith(".py"))) return "settings";
   if (LOCK_FILES.has(name)) return "empty";
   if (codeLanguage(relPath) !== undefined) return "code";
+  const folder = path.posix.dirname(relPath);
+  if (isConfigFile({ path: relPath, name, dir: folder === "." ? "" : folder })) return "config";
   return undefined;
 }
 
 /**
- * Deja solo las líneas en las que `detectDjangoSettings` encuentra algo (motor de BD o caché).
- * Así no se copian `SECRET_KEY` ni otros valores.
+ * Deja las líneas indicadas (contadas desde 1) y vacía las demás: los números de línea no cambian
+ * y la búsqueda de secretos, que va línea a línea, da los mismos hallazgos.
  */
-export function reduceSettings(text: string): string {
+export function keepLines(text: string, lines: ReadonlySet<number>): string {
+  return text
+    .split("\n")
+    .map((line, i) => (lines.has(i + 1) ? line : ""))
+    .join("\n");
+}
+
+/** Vacía las líneas indicadas (contadas desde 1): así un secreto nunca llega a la fixture. */
+export function dropLines(text: string, lines: ReadonlySet<number>): string {
+  if (lines.size === 0) return text;
+  return text
+    .split("\n")
+    .map((line, i) => (lines.has(i + 1) ? "" : line))
+    .join("\n");
+}
+
+/**
+ * Deja solo las líneas en las que `detectDjangoSettings` encuentra algo (motor de BD o caché).
+ * Así no se copian `SECRET_KEY` ni otros valores. Si las lentes encontraron algo en el archivo,
+ * también deja esas líneas y vacía el resto, para no mover los números de línea.
+ */
+export function reduceSettings(
+  text: string,
+  findingLines: ReadonlySet<number> = new Set(),
+): string {
+  if (findingLines.size > 0) {
+    // Con hallazgos de las lentes, las líneas no pueden moverse: se vacían en lugar de quitarse.
+    const keep = new Set(findingLines);
+    text.split("\n").forEach((line, i) => {
+      if (detectDjangoSettings(line).length > 0) keep.add(i + 1);
+    });
+    return keepLines(text, keep);
+  }
   const lines = text.split("\n").filter((line) => detectDjangoSettings(line).length > 0);
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
 }

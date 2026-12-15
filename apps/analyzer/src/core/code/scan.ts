@@ -8,6 +8,8 @@
  *   se para con un aviso y el resultado queda marcado como parcial.
  * - Un archivo que no se puede leer, minificado o que tarda demasiado se salta con un aviso que
  *   solo dice el motivo: nunca su contenido.
+ * - Con `text` (lente de seguridad, ADR-029), también se leen como texto la configuración y el
+ *   código fuera de los contenedores, sin parsearlos.
  */
 import type { Node } from "@infra-map/graph-schema";
 import type { Diagnostics } from "../diagnostics.ts";
@@ -25,6 +27,26 @@ export interface CodeFile {
   deadline: number;
 }
 
+/** Archivo leído como texto (código o configuración), con su dueño. */
+export interface TextFile {
+  file: RepoFile;
+  /** Id del contenedor al que pertenece, o el de `fallbackOwner` si no está en ninguno. */
+  owner: string;
+  text: string;
+}
+
+/**
+ * Lectura como texto (ADR-029, S2): además del código de los contenedores, los archivos que
+ * acepta `include` y el código que queda fuera de todo contenedor. `visit` recibe cada uno, antes
+ * de parsear el código. Comparten los límites del recorrido.
+ */
+export interface TextScan {
+  include: (file: RepoFile) => boolean;
+  /** Dueño de los archivos que no están en ningún contenedor (el nodo sistema). */
+  fallbackOwner: string | undefined;
+  visit: (file: TextFile) => void;
+}
+
 export interface ScanInput {
   repo: RepoReader;
   source: string;
@@ -33,25 +55,31 @@ export interface ScanInput {
   code: CodeParser;
   diagnostics: Diagnostics;
   limits: CodeLimits;
+  text?: TextScan | undefined;
 }
 
 /**
- * Pasa cada archivo de código, ya parseado, a `visit`. Devuelve `true` si paró en un límite.
+ * Pasa cada archivo de código de un contenedor, ya parseado, a `visit` (y antes, si se pide, su
+ * texto a `text.visit`). Devuelve `true` si paró en un límite.
  * `visit` es síncrono: el árbol se libera en cuanto termina.
  */
 export async function scanCode(
   input: ScanInput,
   visit: (file: CodeFile, root: SyntaxNode) => void,
 ): Promise<boolean> {
-  const { repo, signal, code, diagnostics, limits } = input;
+  const { repo, signal, code, diagnostics, limits, text } = input;
   const owners = containers(input.nodes, input.source);
   let files = 0;
   let bytes = 0;
   for (const file of repo.files()) {
     signal.throwIfAborted();
     const language = codeLanguage(file.path);
-    if (language === undefined) continue;
-    const owner = ownerOf(file.path, owners);
+    const container = ownerOf(file.path, owners);
+    // Se parsea el código de los contenedores; el resto solo se lee si lo pide `text`.
+    const parse = language !== undefined && container !== undefined;
+    const textOnly = !parse && text !== undefined && (language !== undefined || text.include(file));
+    if (!parse && !textOnly) continue;
+    const owner = container ?? text?.fallbackOwner;
     if (owner === undefined) continue;
     if (files >= limits.maxFiles) {
       diagnostics.warn("code-limit", `máximo ${limits.maxFiles} archivos de código`);
@@ -73,6 +101,8 @@ export async function scanCode(
       diagnostics.warn("code-skipped", "minificado o generado (líneas muy largas)", file.path);
       continue;
     }
+    text?.visit({ file, owner, text: read.text });
+    if (!parse || language === undefined) continue;
     const deadline = performance.now() + limits.fileTimeoutMs;
     try {
       // oxlint-disable-next-line no-await-in-loop -- en serie a propósito (un parser compartido)

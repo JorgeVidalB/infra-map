@@ -121,5 +121,18 @@
       "label": "depends_on"
     }
   ],
-  "findings": []
+  "findings": [
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "docker-compose.yml",
+        "line": 23
+      }
+    }
+  ]
 }

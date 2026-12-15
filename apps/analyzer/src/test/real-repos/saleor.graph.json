@@ -72,5 +72,128 @@
     }
   ],
   "edges": [],
-  "findings": []
+  "findings": [
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autenticación: Authlib",
+      "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autenticación: PyJWT",
+      "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "error",
+      "message": "JWT decodificado sin verificar la firma",
+      "ruleId": "security/jwt-verification-disabled",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/core/jwt.py",
+        "line": 143
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/e2e.yml",
+        "line": 13
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/test-migrations-compatibility.yml",
+        "line": 13
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/tests.yaml",
+        "line": 21
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/tests.yaml",
+        "line": 22
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "saleor",
+        "path": ".github/workflows/tests.yaml",
+        "line": 235
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/settings.py",
+        "line": 139
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/settings.py",
+        "line": 144
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/settings.py",
+        "line": 147
+      }
+    }
+  ]
 }

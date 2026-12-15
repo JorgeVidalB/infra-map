@@ -56,8 +56,9 @@ describe("repos reales (tarea 3.7)", () => {
 
   it("la fixture guarda el .infra-map.yaml de la raíz y no los de subcarpetas", () => {
     expect(fixtureKind(".infra-map.yaml")).toBe("copy");
-    expect(fixtureKind("apps/web/.infra-map.yaml")).toBeUndefined();
-    expect(fixtureKind(".infra-map.yml")).toBeUndefined();
+    // Los demás no son el override: como mucho, configuración donde buscar secretos (ADR-029).
+    expect(fixtureKind("apps/web/.infra-map.yaml")).toBe("config");
+    expect(fixtureKind(".infra-map.yml")).toBe("config");
   });
 
   for (const source of sources) {
@@ -74,10 +75,11 @@ describe("repos reales (tarea 3.7)", () => {
       repo = await makeRepo(bundle.files);
       const { graph } = await analyze(repo.root, { name: source.name, now });
       expect(validateGraph(graph).ok).toBe(true);
-      // El código solo se guarda si una lente encontró algo en él (ADR-028, L8).
+      // El código y la configuración solo se guardan si una lente encontró algo en ellos
+      // (ADR-028 L8, ADR-029).
       const withFindings = new Set(graph.findings.map((f) => f.location?.path));
       const unused = Object.keys(bundle.files).filter(
-        (p) => fixtureKind(p) === "code" && !withFindings.has(p),
+        (p) => (fixtureKind(p) === "code" || fixtureKind(p) === "config") && !withFindings.has(p),
       );
       expect(unused).toEqual([]);
       await expect(`${JSON.stringify(graph, null, 2)}\n`).toMatchFileSnapshot(

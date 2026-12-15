@@ -1,0 +1,469 @@
+/**
+ * Lente de seguridad (tarea 5.3, ADR-029): librerías de autenticación, manejo de tokens y
+ * secretos en el código. Las dependencias vulnerables quedan para la fase 7 (S1).
+ *
+ * 1. **Librerías de auth** (S4): de las dependencias de ejecución que publican los detectores,
+ *    con el catálogo (`type: auth`) y `AUTH_LIBRARIES`. Hallazgo `ok` sobre el contenedor.
+ * 2. **Secretos** (S2): búsqueda por texto, línea a línea, con las formas de `SECRET_SHAPES`, en
+ *    el código y en la configuración (`isConfigFile`). El hallazgo da el tipo, el archivo y la
+ *    línea; nunca el valor, ni un fragmento, ni la columna.
+ * 3. **Manejo de tokens** (S3): reglas con AST (`rules.ts`) sobre el código de los contenedores.
+ *
+ * Severidades según S5 (ver `rules.ts`). Los mensajes son fijos o llevan solo nombres de las
+ * listas propias (catálogo, ajustes de Django, formas de secreto).
+ */
+import type { Finding, Severity } from "@infra-map/graph-schema";
+import type { CodeLanguage } from "../../code/files.ts";
+import type { Capture, CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
+import { scanCode, type CodeFile, type TextFile } from "../../code/scan.ts";
+import type { NodeDependencies } from "../../detect/types.ts";
+import type { Diagnostics } from "../../diagnostics.ts";
+import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
+import { compare } from "../../repo/reader.ts";
+import { secretShapesIn } from "../../secrets.ts";
+import type { TechCatalog } from "../../tech/catalog.ts";
+import { loadStackAnalyserCatalog } from "../../tech/stack-analyser.ts";
+import {
+  captureNode,
+  captureText,
+  dottedName,
+  isPlainString,
+  literalText,
+  resolveImports,
+  unquote,
+} from "../syntax.ts";
+import type { Lens, LensResult } from "../types.ts";
+import { isConfigFile, isLocalEnvFile } from "./files.ts";
+import {
+  ASSIGNMENT_RULES,
+  AUTH_LIBRARIES,
+  CALL_RULES,
+  DJANGO_INSECURE_SETTINGS,
+  DJANGO_RULE,
+  FALSE_OPTION_RULES,
+  family,
+  isTokenName,
+  QUERIES,
+  TRACKED_MODULES,
+  type CallCheck,
+  type CallRule,
+  type QueryName,
+} from "./rules.ts";
+
+export const SECURITY_LENS_ID = "security";
+
+/** Secretos que se cuentan como mucho en un archivo (uno por forma y línea). */
+export const MAX_SECRETS_PER_FILE = 20;
+
+export interface SecurityLensOptions {
+  limits?: Partial<CodeLimits>;
+  /** Catálogo de tecnologías; inyectable para tests. */
+  loadCatalog?: () => Promise<TechCatalog>;
+}
+
+/** Algo encontrado, antes de convertirlo en hallazgo. */
+interface Hit {
+  owner: string;
+  ruleId: string;
+  severity: Severity;
+  message: string;
+  path?: string | undefined;
+  line?: number | undefined;
+}
+
+export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
+  const limits: CodeLimits = { ...DEFAULT_CODE_LIMITS, ...options.limits };
+  const loadCatalog = options.loadCatalog ?? loadStackAnalyserCatalog;
+  return {
+    id: SECURITY_LENS_ID,
+    priority: 1,
+    async analyze(ctx) {
+      const hits = authLibraries(ctx.dependencies, await loadCatalog());
+      const queries = await compileQueries(ctx.code);
+      const system = ctx.nodes.find((n) => n.kind === "system" && n.parentId === undefined);
+      let truncated = false;
+      const stopped = await scanCode(
+        {
+          ...ctx,
+          limits,
+          text: {
+            include: isConfigFile,
+            fallbackOwner: system?.id,
+            visit(file) {
+              const found = textHits(file);
+              if (found.length > MAX_SECRETS_PER_FILE) {
+                const message = `máximo ${MAX_SECRETS_PER_FILE} secretos por archivo`;
+                ctx.diagnostics.warn("code-limit", message, file.file.path);
+                truncated = true;
+              }
+              hits.push(...found.slice(0, MAX_SECRETS_PER_FILE));
+            },
+          },
+        },
+        (file, root) => {
+          const found = codeHits(file, root, queries, ctx.code);
+          if (found.length > limits.maxMatchesPerFile) {
+            const message = `máximo ${limits.maxMatchesPerFile} coincidencias por archivo`;
+            ctx.diagnostics.warn("code-limit", message, file.file.path);
+            truncated = true;
+          }
+          hits.push(...found.slice(0, limits.maxMatchesPerFile));
+        },
+      );
+      const result = toResult(hits, ctx.source, limits, ctx.diagnostics);
+      return { ...result, truncated: stopped || truncated || result.truncated === true };
+    },
+  };
+}
+
+export const securityLens: Lens = createSecurityLens();
+
+// ---------------------------------------------------------------------------
+// Librerías de autenticación (S4)
+// ---------------------------------------------------------------------------
+
+function authLibraries(dependencies: readonly NodeDependencies[], catalog: TechCatalog): Hit[] {
+  const byNode = new Map<string, Set<string>>();
+  for (const { nodeId, ecosystem, names } of dependencies) {
+    const found = byNode.get(nodeId) ?? new Set<string>();
+    for (const match of catalog.fromDependencies(ecosystem, names)) {
+      if (match.type === "auth") found.add(match.name);
+    }
+    const own = AUTH_LIBRARIES[ecosystem];
+    for (const name of names) {
+      const label = own.get(name);
+      if (label !== undefined) found.add(label);
+    }
+    byNode.set(nodeId, found);
+  }
+  const hits: Hit[] = [];
+  for (const [owner, names] of byNode) {
+    for (const name of [...names].toSorted(compare)) {
+      hits.push({
+        owner,
+        ruleId: "security/auth-library",
+        severity: "ok",
+        message: `Autenticación: ${name}`,
+      });
+    }
+  }
+  return hits;
+}
+
+// ---------------------------------------------------------------------------
+// Secretos (S2)
+// ---------------------------------------------------------------------------
+
+const ENV_FILE_MESSAGE = "Archivo .env en el repo: compruebe que no esté versionado";
+
+function textHits({ file, owner, text }: TextFile): Hit[] {
+  const localEnv = isLocalEnvFile(file.name);
+  const hits: Hit[] = [];
+  if (localEnv) {
+    hits.push({
+      owner,
+      ruleId: "security/env-file",
+      severity: "warn",
+      message: ENV_FILE_MESSAGE,
+      path: file.path,
+    });
+  }
+  let line = 0;
+  for (const content of text.split("\n")) {
+    line++;
+    for (const shape of secretShapesIn(content)) {
+      // En un `.env` local, un secreto es lo esperable: el riesgo es que esté versionado (S5).
+      hits.push({
+        owner,
+        ruleId: `security/secret-${shape.id}`,
+        severity: localEnv ? "warn" : shape.severity,
+        message: localEnv
+          ? `Posible secreto en un archivo .env: ${shape.label}`
+          : `Posible secreto: ${shape.label}`,
+        path: file.path,
+        line,
+      });
+    }
+    if (hits.length > MAX_SECRETS_PER_FILE) break;
+  }
+  return hits;
+}
+
+// ---------------------------------------------------------------------------
+// Manejo de tokens (S3)
+// ---------------------------------------------------------------------------
+
+type Compiled = Map<CodeLanguage, Map<QueryName, CodeQuery>>;
+
+const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python"];
+
+async function compileQueries(code: CodeParser): Promise<Compiled> {
+  const compiled: Compiled = new Map();
+  for (const language of LANGUAGES) {
+    const byName = new Map<QueryName, CodeQuery>();
+    for (const [name, source] of Object.entries(QUERIES[family(language)])) {
+      if (source === "") continue;
+      // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
+      byName.set(name as QueryName, await code.query(language, source));
+    }
+    compiled.set(language, byName);
+  }
+  return compiled;
+}
+
+/** Reglas de llamadas por lenguaje y nombre resuelto. */
+const CALLS_BY_LANGUAGE: ReadonlyMap<CodeLanguage, ReadonlyMap<string, CallRule[]>> = new Map(
+  LANGUAGES.map((language) => {
+    const byCallee = new Map<string, CallRule[]>();
+    for (const rule of CALL_RULES.filter((r) => r.languages.includes(language))) {
+      for (const callee of rule.callees)
+        byCallee.set(callee, [...(byCallee.get(callee) ?? []), rule]);
+    }
+    return [language, byCallee];
+  }),
+);
+
+function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: CodeParser): Hit[] {
+  const byName = queries.get(file.language);
+  if (!byName) return [];
+  const run = (name: QueryName): Capture[][] => {
+    const query = byName.get(name);
+    return query ? code.matches(query, root, file.deadline) : [];
+  };
+  const bindings = resolveImports(run("imports"), { modules: TRACKED_MODULES });
+  const python = family(file.language) === "python";
+  const hits: Hit[] = [];
+  const hit = (rule: Pick<CallRule, "id" | "severity" | "message">, node: SyntaxNode) =>
+    hits.push({
+      owner: file.owner,
+      ruleId: rule.id,
+      severity: rule.severity,
+      message: rule.message,
+      path: file.file.path,
+      line: node.startPosition.row + 1,
+    });
+
+  const callRules = CALLS_BY_LANGUAGE.get(file.language);
+  for (const match of run("calls")) {
+    const fn = captureNode(match, "function");
+    const args = captureNode(match, "args");
+    if (!fn || !args || !callRules) continue;
+    const callee = resolveName(dottedName(fn), bindings);
+    if (callee === undefined) continue;
+    for (const rule of callRules.get(callee) ?? []) {
+      if (checkCall(rule.check, args, python)) hit(rule, fn);
+    }
+  }
+
+  for (const match of run("assignments")) {
+    const left = captureNode(match, "left");
+    const value = captureNode(match, "value");
+    if (!left || !value) continue;
+    if (python) {
+      if (DJANGO_INSECURE_SETTINGS.has(left.text)) {
+        // El nombre viene de la lista propia: no es texto libre del repo.
+        hit(
+          { ...DJANGO_RULE, message: `Cookie de Django sin protección: ${left.text} = False` },
+          left,
+        );
+      }
+      continue;
+    }
+    const target = dottedName(left);
+    for (const rule of ASSIGNMENT_RULES.filter((r) => r.target === target)) {
+      if (checkAssignment(rule.check, value)) hit(rule, left);
+    }
+  }
+
+  for (const match of run("false-options")) {
+    const key = captureText(match, "key");
+    const node = captureNode(match, "key");
+    if (key === undefined || !node) continue;
+    for (const rule of FALSE_OPTION_RULES.filter((r) => r.key === unquote(key))) hit(rule, node);
+  }
+
+  return hits.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));
+}
+
+/**
+ * Nombre resuelto de `a.b.c`: la primera parte se cambia por lo que dicen los imports. Un nombre
+ * importado de otro módulo no cuenta, y un módulo que se sigue (`jsonwebtoken`, `requests`) tiene
+ * que venir de un import. El resto (`localStorage`, `res`, `document`) se queda como está.
+ */
+function resolveName(
+  dotted: string | undefined,
+  bindings: ReadonlyMap<string, string>,
+): string | undefined {
+  if (dotted === undefined) return undefined;
+  const dot = dotted.indexOf(".");
+  const head = dot === -1 ? dotted : dotted.slice(0, dot);
+  const rest = dot === -1 ? "" : dotted.slice(dot);
+  const bound = bindings.get(head);
+  if (bound === "") return undefined;
+  if (bound !== undefined) return `${bound}${rest}`;
+  return TRACKED_MODULES.has(head) ? undefined : dotted;
+}
+
+function checkCall(check: CallCheck, args: SyntaxNode, python: boolean): boolean {
+  const positional = positionalArgs(args);
+  switch (check.kind) {
+    case "token-key": {
+      const node = positional[check.arg];
+      const text = node ? literalText(node) : undefined;
+      return text !== undefined && isTokenName(text);
+    }
+    case "plain-string": {
+      const node = positional[check.arg];
+      return node !== undefined && isPlainString(node);
+    }
+    case "cookie-flag":
+      return cookieFlagMissing(positional, check.flag, check.whenMissing);
+    case "keyword-false":
+      return keywordArg(args, check.keyword)?.type === "false";
+    case "keyword-dict-false": {
+      const value = keywordArg(args, check.keyword);
+      return (
+        value?.type === "dictionary" &&
+        pairs(value).some(([key, v]) => literalText(key) === check.key && v.type === "false")
+      );
+    }
+    case "none-algorithm":
+      return python
+        ? ["algorithm", "algorithms"].some((k) => allowsNone(keywordArg(args, k)))
+        : positional.some(
+            (arg) =>
+              arg.type === "object" &&
+              pairs(arg).some(([key, v]) => isAlgorithmKey(key) && allowsNone(v)),
+          );
+  }
+}
+
+function checkAssignment(
+  check: (typeof ASSIGNMENT_RULES)[number]["check"],
+  value: SyntaxNode,
+): boolean {
+  if (check.kind === "token-cookie") {
+    const text = literalText(value);
+    return text !== undefined && isTokenName(text.split("=")[0] ?? "");
+  }
+  const text = value.type === "number" ? value.text : literalText(value);
+  return text !== undefined && check.values.includes(text);
+}
+
+/**
+ * Cookie con nombre de token cuyo argumento de opciones (el tercero) pone `flag: false`, o no lo
+ * pone (si `whenMissing`). Unas opciones que no son un objeto literal, o con `...`, no se juzgan.
+ */
+function cookieFlagMissing(
+  positional: readonly SyntaxNode[],
+  flag: string,
+  whenMissing: boolean,
+): boolean {
+  const name = positional[0] ? literalText(positional[0]) : undefined;
+  if (name === undefined || !isTokenName(name)) return false;
+  const options = positional[2];
+  if (options === undefined) return whenMissing;
+  if (options.type !== "object") return false;
+  const value = pairs(options).find(([key]) => objectKey(key) === flag)?.[1];
+  if (value !== undefined) return value.type === "false";
+  const spread = options.namedChildren.some((c) => c?.type === "spread_element");
+  return whenMissing && !spread;
+}
+
+/** Argumentos por posición (sin comentarios ni argumentos con nombre de Python). */
+function positionalArgs(args: SyntaxNode): SyntaxNode[] {
+  return args.namedChildren.filter(
+    (c): c is SyntaxNode => c !== null && c.type !== "comment" && c.type !== "keyword_argument",
+  );
+}
+
+/** Valor del argumento con nombre de Python (`verify=False`). */
+function keywordArg(args: SyntaxNode, keyword: string): SyntaxNode | undefined {
+  for (const child of args.namedChildren) {
+    if (child?.type !== "keyword_argument") continue;
+    if (child.childForFieldName("name")?.text === keyword) {
+      return child.childForFieldName("value") ?? undefined;
+    }
+  }
+  return undefined;
+}
+
+/** Pares clave-valor de un objeto de JS o un diccionario de Python. */
+function pairs(node: SyntaxNode): [SyntaxNode, SyntaxNode][] {
+  const out: [SyntaxNode, SyntaxNode][] = [];
+  for (const child of node.namedChildren) {
+    if (child?.type !== "pair") continue;
+    const key = child.childForFieldName("key");
+    const value = child.childForFieldName("value");
+    if (key && value) out.push([key, value]);
+  }
+  return out;
+}
+
+function objectKey(key: SyntaxNode): string | undefined {
+  if (key.type === "property_identifier") return key.text;
+  return literalText(key);
+}
+
+function isAlgorithmKey(key: SyntaxNode): boolean {
+  const name = objectKey(key);
+  return name === "algorithm" || name === "algorithms";
+}
+
+/** `"none"`, o una lista que lo contiene. */
+function allowsNone(node: SyntaxNode | undefined): boolean {
+  if (!node) return false;
+  if (node.type === "array" || node.type === "list") {
+    return node.namedChildren.some((c) => c !== null && isNone(c));
+  }
+  return isNone(node);
+}
+
+function isNone(node: SyntaxNode): boolean {
+  return isPlainString(node) && literalText(node)?.toLowerCase() === "none";
+}
+
+// ---------------------------------------------------------------------------
+// Resultado
+// ---------------------------------------------------------------------------
+
+function toResult(
+  hits: readonly Hit[],
+  source: string,
+  limits: CodeLimits,
+  diagnostics: Pick<Diagnostics, "warn">,
+): LensResult {
+  let truncated = false;
+  const findings: Finding[] = [];
+  const seen = new Set<string>();
+  const perNode = new Map<string, number>();
+  for (const hit of hits) {
+    const key = [hit.owner, hit.ruleId, hit.path ?? "", hit.line ?? 0, hit.message].join("\0");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const count = perNode.get(hit.owner) ?? 0;
+    perNode.set(hit.owner, count + 1);
+    if (count === limits.maxFindingsPerNode) {
+      diagnostics.warn("code-limit", `${hit.owner}: máximo ${limits.maxFindingsPerNode} hallazgos`);
+      truncated = true;
+    }
+    if (count >= limits.maxFindingsPerNode) continue;
+    findings.push({
+      nodeId: hit.owner,
+      lens: "security",
+      severity: hit.severity,
+      message: hit.message,
+      ruleId: hit.ruleId,
+      ...(hit.path === undefined
+        ? {}
+        : {
+            location: {
+              repo: source,
+              path: hit.path,
+              ...(hit.line === undefined ? {} : { line: hit.line }),
+            },
+          }),
+    });
+  }
+  return { findings, truncated };
+}

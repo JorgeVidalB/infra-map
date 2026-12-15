@@ -33,9 +33,19 @@ import {
   type CommunicationRule,
   type RuleShape,
 } from "./rules.ts";
-import { DYNAMIC, isExternalHost, normalizeTarget, type Scheme, type Target } from "./urls.ts";
+import {
+  captureText,
+  literalText,
+  resolveCallee,
+  resolveImports,
+  unquote,
+  type ImportTracking,
+} from "../syntax.ts";
+import { isExternalHost, normalizeTarget, type Scheme, type Target } from "./urls.ts";
 
 export const COMMUNICATION_LENS_ID = "communication";
+
+const TRACKING: ImportTracking = { modules: TRACKED_MODULES, factories: INSTANCE_FACTORIES };
 
 export interface CommunicationLensOptions {
   limits?: Partial<CodeLimits>;
@@ -113,7 +123,7 @@ function fileHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const query = byShape.get(shape);
     return query ? code.matches(query, root, file.deadline) : [];
   };
-  const bindings = resolveImports(run("imports"));
+  const bindings = resolveImports(run("imports"), TRACKING);
   const rules = RULES.filter((rule) => rule.languages.includes(file.language));
 
   const hits: Hit[] = [];
@@ -128,37 +138,6 @@ function fileHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
   return hits.toSorted((a, b) => a.line - b.line || compare(a.rule.id, b.rule.id));
 }
 
-/**
- * Nombre local → nombre resuelto (`axios`, `httpx.AsyncClient`). `""` marca un nombre importado
- * de un módulo que no se sigue: tapa un global con el mismo nombre (`import fetch from "./x"`).
- */
-function resolveImports(matches: readonly Capture[][]): Map<string, string> {
-  const bindings = new Map<string, string>();
-  const instances: Capture[][] = [];
-  for (const match of matches) {
-    const module = text(match, "module");
-    if (module === undefined) {
-      instances.push(match);
-      continue;
-    }
-    const root = module.split(".")[0] ?? module;
-    const tracked = TRACKED_MODULES.has(root);
-    const name = text(match, "name");
-    const local = text(match, "local") ?? name ?? root;
-    if (name !== undefined) bindings.set(local, tracked ? `${module}.${name}` : "");
-    else bindings.set(local, tracked ? (text(match, "local") === undefined ? root : module) : "");
-  }
-  // `const api = axios.create()`: la instancia se usa como el módulo.
-  for (const match of instances) {
-    const local = text(match, "local");
-    const callee = resolveMember(text(match, "object"), text(match, "property"), bindings);
-    if (local !== undefined && callee !== undefined && INSTANCE_FACTORIES.has(callee)) {
-      bindings.set(local, callee.slice(0, callee.lastIndexOf(".")));
-    }
-  }
-  return bindings;
-}
-
 function toHit(
   match: readonly Capture[],
   rules: readonly CommunicationRule[],
@@ -167,7 +146,7 @@ function toHit(
 ): Hit | undefined {
   const callee = resolveCallee(match, bindings);
   if (callee === undefined) return undefined;
-  const key = text(match, "key");
+  const key = captureText(match, "key");
   const rule = rules.find(
     (r) =>
       r.callees.includes(callee) &&
@@ -187,66 +166,6 @@ function toHit(
     path: file.file.path,
     line: url.startPosition.row + 1,
   };
-}
-
-function resolveCallee(
-  match: readonly Capture[],
-  bindings: ReadonlyMap<string, string>,
-): string | undefined {
-  const callee = text(match, "callee");
-  if (callee !== undefined) {
-    const bound = bindings.get(callee);
-    if (bound === "") return undefined;
-    return bound ?? callee;
-  }
-  return resolveMember(text(match, "object"), text(match, "property"), bindings);
-}
-
-/** `objeto.propiedad`, solo si el objeto viene de un import que se sigue. */
-function resolveMember(
-  object: string | undefined,
-  property: string | undefined,
-  bindings: ReadonlyMap<string, string>,
-): string | undefined {
-  if (object === undefined || property === undefined) return undefined;
-  const bound = bindings.get(object);
-  return bound ? `${bound}.${property}` : undefined;
-}
-
-function text(match: readonly Capture[], name: string): string | undefined {
-  return match.find((c) => c.name === name)?.node.text;
-}
-
-/** Quita las comillas de una clave de objeto escrita como cadena (`"baseURL"`). */
-function unquote(key: string): string {
-  return /^["'].*["']$/.test(key) ? key.slice(1, -1) : key;
-}
-
-/**
- * Texto de un literal de cadena: fragmentos tal cual y `{}` en lugar de cada expresión calculada
- * (`${id}` de JS, `{id}` de las f-strings). `undefined` si no es una cadena simple.
- */
-function literalText(node: SyntaxNode): string | undefined {
-  if (node.type === "string" && node.namedChildren.some((c) => c?.type === "string_start")) {
-    return pythonString(node);
-  }
-  let out = "";
-  for (const child of node.namedChildren) {
-    if (!child) continue;
-    if (child.type === "template_substitution") out += DYNAMIC;
-    else out += child.text;
-  }
-  return out;
-}
-
-function pythonString(node: SyntaxNode): string | undefined {
-  let out = "";
-  for (const child of node.namedChildren) {
-    if (!child) continue;
-    if (child.type === "string_content") out += child.text;
-    else if (child.type === "interpolation") out += DYNAMIC;
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------

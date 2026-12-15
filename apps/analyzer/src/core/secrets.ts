@@ -6,35 +6,115 @@
  * no una garantía. Las expresiones no tienen cuantificadores anidados ni alternativas que se
  * solapen, así que su coste es lineal en el tamaño del texto.
  */
-const SECRET_SHAPES: readonly RegExp[] = [
+/**
+ * Forma de secreto con nombre, para la lente de seguridad (ADR-029, S2). `severity`: `error` si
+ * la forma basta para saber que es un secreto real; `warn` si suele ser un valor de desarrollo
+ * (claves de prueba de Stripe, `postgres://usuario:clave@db`).
+ */
+export interface SecretShape {
+  /** Va en `ruleId` (`security/secret-<id>`). */
+  id: string;
+  /** Nombre visible, en el mensaje del hallazgo. */
+  label: string;
+  severity: "warn" | "error";
+  pattern: RegExp;
+}
+
+export const SECRET_SHAPES: readonly SecretShape[] = [
   // GitHub: tokens clásicos (ghp_, gho_, ghu_, ghs_, ghr_) y de grano fino.
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}/,
-  // GitLab.
-  /\bglpat-[A-Za-z0-9_-]{20,}/,
+  {
+    id: "github-token",
+    label: "token de GitHub",
+    severity: "error",
+    pattern: /\bgh[pousr]_[A-Za-z0-9]{20,}/,
+  },
+  {
+    id: "github-token",
+    label: "token de GitHub",
+    severity: "error",
+    pattern: /\bgithub_pat_[A-Za-z0-9_]{20,}/,
+  },
+  {
+    id: "gitlab-token",
+    label: "token de GitLab",
+    severity: "error",
+    pattern: /\bglpat-[A-Za-z0-9_-]{20,}/,
+  },
   // AWS: id de clave de acceso.
-  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
-  // Google API key.
-  /\bAIza[0-9A-Za-z_-]{35}/,
-  // Stripe (secretas y restringidas).
-  /\b[rs]k_(?:live|test)_[A-Za-z0-9]{10,}/,
-  // Slack.
-  /\bxox[abposr]-[A-Za-z0-9-]{10,}/,
-  // npm.
-  /\bnpm_[A-Za-z0-9]{36}/,
+  {
+    id: "aws-access-key",
+    label: "clave de acceso de AWS",
+    severity: "error",
+    pattern: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
+  },
+  {
+    id: "google-api-key",
+    label: "clave de API de Google",
+    severity: "error",
+    pattern: /\bAIza[0-9A-Za-z_-]{35}/,
+  },
+  // Stripe (secretas y restringidas). Las de prueba no mueven dinero.
+  {
+    id: "stripe-key",
+    label: "clave de Stripe",
+    severity: "error",
+    pattern: /\b[rs]k_live_[A-Za-z0-9]{10,}/,
+  },
+  {
+    id: "stripe-test-key",
+    label: "clave de prueba de Stripe",
+    severity: "warn",
+    pattern: /\b[rs]k_test_[A-Za-z0-9]{10,}/,
+  },
+  {
+    id: "slack-token",
+    label: "token de Slack",
+    severity: "error",
+    pattern: /\bxox[abposr]-[A-Za-z0-9-]{10,}/,
+  },
+  { id: "npm-token", label: "token de npm", severity: "error", pattern: /\bnpm_[A-Za-z0-9]{36}/ },
   // Claves de API con prefijo `sk-` (OpenAI, Anthropic…).
-  /\bsk-[A-Za-z0-9_-]{20,}/,
+  {
+    id: "sk-api-key",
+    label: "clave de API (sk-)",
+    severity: "error",
+    pattern: /\bsk-[A-Za-z0-9_-]{20,}/,
+  },
   // JWT: cabecera y carga en base64url que empiezan por `{"`.
-  /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\./,
+  {
+    id: "jwt",
+    label: "JWT",
+    severity: "error",
+    pattern: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\./,
+  },
   // Claves privadas PEM.
-  /-----BEGIN [A-Z ]{0,40}PRIVATE KEY/,
+  {
+    id: "private-key",
+    label: "clave privada",
+    severity: "error",
+    pattern: /-----BEGIN [A-Z ]{0,40}PRIVATE KEY/,
+  },
   // URL con usuario y contraseña (`esquema://usuario:clave@host`).
-  /:\/\/[^\s/@:]{0,256}:[^\s/@]{1,256}@/,
+  {
+    id: "url-credentials",
+    label: "URL con usuario y contraseña",
+    severity: "warn",
+    pattern: /:\/\/[^\s/@:]{0,256}:[^\s/@]{1,256}@/,
+  },
 ];
+
+/** Formas de secreto que aparecen en el texto, sin repetir ids y en el orden de la lista. */
+export function secretShapesIn(text: string): SecretShape[] {
+  const found: SecretShape[] = [];
+  for (const shape of SECRET_SHAPES) {
+    if (shape.pattern.test(text) && !found.some((s) => s.id === shape.id)) found.push(shape);
+  }
+  return found;
+}
 
 /** `true` si el texto contiene algo con forma de secreto conocido. */
 export function looksLikeSecret(text: string): boolean {
-  return SECRET_SHAPES.some((shape) => shape.test(text));
+  return SECRET_SHAPES.some((shape) => shape.pattern.test(text));
 }
 
 /** Longitud mínima de una serie alfanumérica que se considera un token aleatorio (P1 de la 3.8). */

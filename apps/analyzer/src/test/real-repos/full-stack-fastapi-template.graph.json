@@ -235,5 +235,59 @@
       "label": "depends_on"
     }
   ],
-  "findings": []
+  "findings": [
+    {
+      "nodeId": "app:backend",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autenticación: PyJWT",
+      "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:frontend",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Archivo .env en el repo: compruebe que no esté versionado",
+      "ruleId": "security/env-file",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "frontend/.env"
+      }
+    },
+    {
+      "nodeId": "app:frontend",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Token en localStorage o sessionStorage: lo puede leer cualquier script de la página",
+      "ruleId": "security/token-in-web-storage",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "frontend/src/hooks/useAuth.ts",
+        "line": 45
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Archivo .env en el repo: compruebe que no esté versionado",
+      "ruleId": "security/env-file",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".env"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "security",
+      "severity": "warn",
+      "message": "Posible secreto en un archivo .env: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": ".env",
+        "line": 18
+      }
+    }
+  ]
 }
