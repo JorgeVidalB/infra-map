@@ -28,9 +28,9 @@ El visor se publica en Cloudflare Workers desde la CI ([ADR-026](../decisiones/0
 ## Publicar una versión
 
 1. Comprueba que `dev` funciona.
-2. Crea el tag y súbelo: `git tag v0.1.0 && git push origin v0.1.0`.
+2. Crea el tag y súbelo: `git tag vX.Y.Z && git push origin vX.Y.Z` (sube la versión menor con funciones nuevas).
 3. Aprueba el deploy en _Actions_ (el Environment `production` lo pide).
-4. Crea la release: `gh release create v0.1.0 --generate-notes`.
+4. Crea la release: `gh release create vX.Y.Z --generate-notes`.
 
 ## Probar en local
 

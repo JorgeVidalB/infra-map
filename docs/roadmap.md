@@ -179,7 +179,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 - [x] 4.3 Zoom por niveles: clic para entrar, breadcrumb, "subir un nivel", Esc. Vista en la URL con la History API (TanStack Router en la fase 6), transición con Web Animations y caché de vistas en el worker ([ADR-023](decisiones/023-visor-zoom-niveles.md)). _(2026-12-11)_
 - [x] 4.4 Panel de detalle del nodo (ubicación, tecnologías, hallazgos). Ficha calculada en el worker, selección como el mock y nodo en la URL ([ADR-024](decisiones/024-visor-panel-detalle.md)). _(2026-12-11)_
 - [x] 4.5 Barra lateral: proyecto, repos, stack detectado. Calculada en el worker al cargar; sin lista de proyectos hasta la fase 6 ([ADR-025](decisiones/025-visor-barra-lateral.md)). _(2026-12-14)_
-- [x] 4.6 Primer deploy del visor (sitio estático) con su CI/CD, con previews por PR, `dev` desde `main` y producción por tag ([ADR-020](decisiones/020-entornos-despliegue.md)). Workers con assets estáticos, deploy en `ci.yml` y wrangler con lockfile propio ([ADR-026](decisiones/026-deploy-visor.md), [guía](guias/deploy.md)). `dev` en https://infra-map-dev.jorge-vidalbermudez.workers.dev; producción (`v0.1.0`) en https://infra-map.jorge-vidalbermudez.workers.dev. _(2026-12-14)_
+- [x] 4.6 Primer deploy del visor (sitio estático) con su CI/CD, con previews por PR, `dev` desde `main` y producción por tag ([ADR-020](decisiones/020-entornos-despliegue.md)). Workers con assets estáticos, deploy en `ci.yml` y wrangler con lockfile propio ([ADR-026](decisiones/026-deploy-visor.md), [guía](guias/deploy.md)). `dev` en https://infra-map-dev.jorge-vidalbermudez.workers.dev; producción (`v0.1.0`; `v0.2.0` el 2026-12-15) en https://infra-map.jorge-vidalbermudez.workers.dev. _(2026-12-14)_
 
 ---
 
