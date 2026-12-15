@@ -4,6 +4,9 @@ import { validateGraph } from "@infra-map/graph-schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { FAKE_SECRET, makeRepo, writeFiles, type TempRepo } from "../../test/fixtures.ts";
 import { analyze } from "../analyze.ts";
+import { Diagnostics } from "../diagnostics.ts";
+import { resolveLimits } from "../limits.ts";
+import { RepoReader } from "../repo/reader.ts";
 import { ROOT_ID } from "../ids.ts";
 import {
   createDockerComposeDetector,
@@ -192,6 +195,26 @@ describe("detector docker-compose (tarea 3.4, ADR-016)", () => {
       // Un dockerfile fuera del contexto no cambia la app.
       ["app:web", undefined],
     ]);
+  });
+
+  it("publica el nombre de cada servicio como alias de host; los ambiguos no (ADR-028)", async () => {
+    repo = await makeRepo({
+      "docker-compose.yml": "services:\n  api:\n    build: ./api\n  db:\n    image: postgres:16\n",
+      "api/package.json": '{"name":"api"}',
+      "otro/compose.yaml": "services:\n  db:\n    image: mysql:8\n  Cache_1:\n    image: redis:7\n",
+    });
+    const reader = await RepoReader.open(repo.root, {
+      limits: resolveLimits(),
+      signal: new AbortController().signal,
+      diagnostics: new Diagnostics(),
+    });
+    const result = await dockerComposeDetector.detect({
+      repo: reader,
+      source: "demo",
+      signal: new AbortController().signal,
+    });
+    // `db` está en las dos carpetas con nodos distintos; `Cache_1` no es un host válido.
+    expect(result.hostAliases).toEqual([{ host: "api", nodeId: "app:api" }]);
   });
 
   it("dependencias a servicios inexistentes o a sí mismo no generan aristas", async () => {

@@ -159,6 +159,24 @@ describe("RepoReader: lectura", () => {
     ]);
   });
 
+  it("maxBytes baja el tope de una lectura, pero nunca lo sube (ADR-028)", async () => {
+    repo = await makeRepo({ "a.ts": "x".repeat(100), "b.ts": "x".repeat(10) });
+    const { reader, codes } = await openRepo({ maxFileBytes: 50 });
+    expect(await reader.readText("b.ts", { maxBytes: 20 })).toEqual({
+      ok: true,
+      text: "x".repeat(10),
+    });
+    expect(await reader.readText("a.ts", { maxBytes: 80 })).toEqual({
+      ok: false,
+      reason: "too-large",
+    });
+    expect(await reader.readText("a.ts", { maxBytes: 1000 })).toEqual({
+      ok: false,
+      reason: "too-large",
+    });
+    expect(codes()).toEqual(["file-too-large", "file-too-large"]);
+  });
+
   it("respeta el presupuesto total de bytes leídos", async () => {
     repo = await makeRepo({ "a.txt": "1234", "b.txt": "5678" });
     const { reader, codes } = await openRepo({ maxTotalBytes: 6 });

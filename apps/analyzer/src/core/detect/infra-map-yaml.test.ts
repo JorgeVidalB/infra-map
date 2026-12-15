@@ -76,7 +76,8 @@ describe("detector infra-map-yaml (tarea 3.6, ADR-019)", () => {
     expect(node("ext:stripe")).toMatchObject({
       kind: "external",
       url: "https://stripe.com",
-      level: 2,
+      // Fuera del sistema, en el nivel 1 (C4, nota del 2026-12-15 en ADR-019).
+      level: 1,
     });
     expect(node("app:packages/legacy")).toBeUndefined();
     expect(graph.edges).toEqual(

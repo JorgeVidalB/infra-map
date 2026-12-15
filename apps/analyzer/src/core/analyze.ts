@@ -1,15 +1,19 @@
 /**
- * `analyze(ruta) → Graph` (ADR-003, ADR-012): índice seguro del repo → detectores → ensamblador.
- * Librería pura: no escribe en consola; las advertencias se devuelven.
+ * `analyze(ruta) → Graph` (ADR-003, ADR-012, ADR-028): índice seguro del repo → detectores →
+ * ensamblado previo → lentes → ensamblador. Librería pura: no escribe en consola; las
+ * advertencias se devuelven.
  */
 import path from "node:path";
 import type { Graph } from "@infra-map/graph-schema";
 import pkg from "../../package.json" with { type: "json" };
 import { assemble, clamp, type DetectorOutput } from "./assemble/assemble.ts";
+import { CodeParser } from "./code/parser.ts";
 import { DEFAULT_DETECTORS } from "./detect/index.ts";
 import type { Detector } from "./detect/types.ts";
 import { Diagnostics, type AnalysisWarning } from "./diagnostics.ts";
 import { makeId } from "./ids.ts";
+import { DEFAULT_LENSES } from "./lens/index.ts";
+import type { Lens } from "./lens/types.ts";
 import { resolveLimits, type Limits } from "./limits.ts";
 import { compare, RepoReader } from "./repo/reader.ts";
 
@@ -19,6 +23,8 @@ export interface AnalyzeOptions {
   limits?: Partial<Limits>;
   /** Detectores a usar. Por defecto, `DEFAULT_DETECTORS`. */
   detectors?: readonly Detector[];
+  /** Lentes a usar después de los detectores. Por defecto, `DEFAULT_LENSES`. */
+  lenses?: readonly Lens[];
   /** Cancelación externa (ej. el worker de la fase 7). */
   signal?: AbortSignal;
   /** Reloj inyectable para `generatedAt` (tests deterministas). */
@@ -70,20 +76,55 @@ export async function analyze(
     }
   }
 
+  const base = {
+    project: { id: makeId(name), name },
+    source: { name },
+    generatedAt,
+    generator: { ...GENERATOR },
+  };
+  const lenses = (options.lenses ?? DEFAULT_LENSES).toSorted((a, b) => compare(a.id, b.id));
+  let lensTruncated = false;
+  if (lenses.length > 0 && !signal.aborted) {
+    // Ensamblado previo: las lentes ven los nodos finales de los detectores. Sus avisos se
+    // descartan aquí; el ensamblado final los vuelve a dar.
+    const { nodes } = assemble({ ...base, outputs, diagnostics: new Diagnostics() });
+    const hostAliases = new Map<string, string>();
+    for (const { result } of outputs) {
+      for (const alias of result.hostAliases ?? []) hostAliases.set(alias.host, alias.nodeId);
+    }
+    const code = await CodeParser.create();
+    try {
+      for (const lens of lenses) {
+        if (signal.aborted) break;
+        try {
+          const context = { repo, source: name, signal, nodes, hostAliases, code, diagnostics };
+          // Sin `untilAborted`: la lente mira la señal en cada archivo, y el parser no se puede
+          // liberar mientras ella lo usa.
+          // oxlint-disable-next-line no-await-in-loop -- en serie a propósito (determinismo)
+          const result = await lens.analyze(context);
+          lensTruncated ||= result.truncated === true;
+          outputs.push({ detector: `lens:${lens.id}`, priority: lens.priority, result });
+        } catch (error) {
+          if (signal.aborted) break;
+          diagnostics.warn("lens-failed", `${lens.id} falló (${errorName(error)})`);
+        }
+      }
+    } finally {
+      code.delete();
+    }
+  }
+
   if (signal.aborted && !timeout.aborted) throw options.signal?.reason;
   if (timeout.aborted) {
     diagnostics.warn("timeout", `se superó el tiempo máximo (${limits.timeoutMs} ms)`);
   }
 
-  const graph = assemble({
-    project: { id: makeId(name), name },
-    source: { name },
-    generatedAt,
-    generator: { ...GENERATOR },
-    outputs,
-    diagnostics,
-  });
-  return { graph, warnings: diagnostics.list(), truncated: repo.truncated || timeout.aborted };
+  const graph = assemble({ ...base, outputs, diagnostics });
+  return {
+    graph,
+    warnings: diagnostics.list(),
+    truncated: repo.truncated || timeout.aborted || lensTruncated,
+  };
 }
 
 /** Espera la promesa, pero deja de esperar si se aborta (un detector colgado no bloquea). */

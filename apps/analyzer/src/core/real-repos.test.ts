@@ -65,7 +65,7 @@ describe("repos reales (tarea 3.7)", () => {
       const bundle = await readBundle(source.name);
       expect(bundle.source.commit).toBe(source.commit);
       expect(bundle.licenseText).not.toBe("");
-      // Solo archivos que leen los detectores (o marcadores de carpeta).
+      // Solo archivos que leen los detectores y las lentes (o marcadores de carpeta).
       const unexpected = Object.keys(bundle.files).filter(
         (p) => !p.endsWith("/.keep") && fixtureKind(p) === undefined,
       );
@@ -74,6 +74,12 @@ describe("repos reales (tarea 3.7)", () => {
       repo = await makeRepo(bundle.files);
       const { graph } = await analyze(repo.root, { name: source.name, now });
       expect(validateGraph(graph).ok).toBe(true);
+      // El código solo se guarda si una lente encontró algo en él (ADR-028, L8).
+      const withFindings = new Set(graph.findings.map((f) => f.location?.path));
+      const unused = Object.keys(bundle.files).filter(
+        (p) => fixtureKind(p) === "code" && !withFindings.has(p),
+      );
+      expect(unused).toEqual([]);
       await expect(`${JSON.stringify(graph, null, 2)}\n`).toMatchFileSnapshot(
         `../test/real-repos/${source.name}.graph.json`,
       );

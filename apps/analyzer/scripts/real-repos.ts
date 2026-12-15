@@ -9,8 +9,9 @@
  * 2. Lo extrae con `tar` (por la entrada estándar: el tarball no se guarda) en
  *    `.tools/real/<nombre>/src`. Nunca se ejecuta nada del repo (ADR-009).
  * 3. Lee los archivos con `RepoReader` (límites, sin symlinks) y guarda los que leen los
- *    detectores en `<nombre>.files.json`, reducidos (`fixtureKind`). Añade `.keep` en las
- *    carpetas de hasta 2 niveles, para que existan los contextos de `build` de compose.
+ *    detectores en `<nombre>.files.json`, reducidos (`fixtureKind`). Del código (lentes,
+ *    ADR-028) solo guarda los archivos donde hay algún hallazgo. Añade `.keep` en las carpetas
+ *    de hasta 2 niveles, para que existan los contextos de `build` de compose.
  * 4. Analiza el repo completo y el reducido y falla si los grafos no son idénticos.
  *
  * Los snapshots (`<nombre>.graph.json`) los escribe el test: `vitest run -u`.
@@ -61,15 +62,21 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
     signal: AbortSignal.timeout(60_000),
     diagnostics: new Diagnostics(),
   });
+  const full = await analyze(src, { name: source.name, now });
+  const withFindings = new Set(full.graph.findings.map((f) => f.location?.path));
   const files: Record<string, string> = {};
   for (const file of reader.files()) {
     const kind = fixtureKind(file.path);
-    if (kind === undefined) continue;
+    if (kind === undefined || (kind === "code" && !withFindings.has(file.path))) continue;
     // oxlint-disable-next-line no-await-in-loop -- lectura en serie con el presupuesto del lector
     const read = await reader.readText(file.path);
     if (!read.ok) continue;
     files[file.path] =
-      kind === "copy" ? read.text : kind === "settings" ? reduceSettings(read.text) : "";
+      kind === "copy" || kind === "code"
+        ? read.text
+        : kind === "settings"
+          ? reduceSettings(read.text)
+          : "";
   }
   const withFiles = new Set(Object.keys(files).map((p) => path.posix.dirname(p)));
   for (const dir of reader.directories()) {
@@ -93,7 +100,6 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
   await rm(reduced, { recursive: true, force: true });
   await mkdir(reduced);
   await writeFiles(reduced, bundle.files);
-  const full = await analyze(src, { name: source.name, now });
   const small = await analyze(reduced, { name: source.name, now });
   if (JSON.stringify(full.graph) !== JSON.stringify(small.graph)) {
     throw new Error(`${source.name}: el grafo reducido no coincide con el del repo completo`);
@@ -102,7 +108,12 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
   const out = path.join(REAL_REPOS_DIR, `${source.name}.files.json`);
   await writeFile(out, `${JSON.stringify(bundle, null, 2)}\n`);
   const count = Object.keys(bundle.files).length;
-  console.log(`${source.name}: ${count} archivos, ${full.graph.nodes.length} nodos, idéntico`);
+  const code = Object.keys(bundle.files).filter((p) => fixtureKind(p) === "code").length;
+  const size = Math.round(Buffer.byteLength(JSON.stringify(bundle)) / 1024);
+  console.log(
+    `${source.name}: ${count} archivos (${code} de código, ${size} KiB), ` +
+      `${full.graph.nodes.length} nodos, ${full.graph.findings.length} hallazgos, idéntico`,
+  );
 }
 
 /** Tarball del commit fijado, en memoria y solo si su SHA-256 coincide con el de `sources.json`. */

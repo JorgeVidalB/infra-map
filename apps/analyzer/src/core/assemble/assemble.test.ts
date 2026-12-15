@@ -277,15 +277,36 @@ describe("assemble: override del usuario (ADR-019)", () => {
         1000,
       ),
     ]);
+    // Un externo sin padre queda fuera del sistema, en el nivel 1 (C4, ADR-028).
     expect(graph.nodes.find((n) => n.id === "ext:stripe")).toMatchObject({
-      level: 2,
+      level: 1,
       kind: "external",
     });
+    expect(graph.nodes.find((n) => n.id === "ext:stripe")?.parentId).toBeUndefined();
     expect(graph.nodes.some((n) => n.id === "ext:incompleto")).toBe(false);
     expect(graph.edges).toContainEqual({ from: "app", to: "ext:stripe", kind: "https" });
     expect(warnings.map((w) => w.message)).toEqual([
       "user: ext:incompleto no existe y le falta kind o name",
     ]);
+  });
+
+  it("externos y actores sin padre van al nivel 1; con padre, o de otro tipo, dentro (ADR-028)", () => {
+    const { graph } = run([
+      out("lens", {
+        nodes: [
+          { id: "ext:a", kind: "external", name: "A" },
+          { id: "users", kind: "actor", name: "Usuarios" },
+          { id: "ext:dentro", kind: "external", name: "B", parentId: "app" },
+          { id: "app", kind: "backend", name: "App" },
+          { id: "ext:a/api", kind: "endpoint", name: "API de A", parentId: "ext:a" },
+          { id: "suelto", kind: "module", name: "Suelto" },
+        ],
+      }),
+    ]);
+    const level = (id: string) => graph.nodes.find((n) => n.id === id)?.level;
+    expect([level("ext:a"), level("users"), level("system")]).toEqual([1, 1, 1]);
+    expect([level("app"), level("suelto"), level("ext:a/api")]).toEqual([2, 2, 2]);
+    expect(level("ext:dentro")).toBe(3);
   });
 
   it("oculta nodos con sus descendientes, aristas y hallazgos, sin avisos por ellos", () => {

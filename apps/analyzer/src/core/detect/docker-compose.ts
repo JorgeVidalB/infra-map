@@ -12,6 +12,8 @@
  * - Puertos publicados en la descripción (F2). `depends_on` y `links` → aristas: `sql` hacia
  *   bases relacionales, `queue` hacia brokers y `depends` si no se conoce el protocolo (F1).
  * - Prioridad 5: en un nodo compartido, nombre y tipo de `package-json` (10) mandan.
+ * - Publica el nombre de cada servicio como alias de host de su nodo (ADR-028). Un nombre que en
+ *   dos carpetas apunta a nodos distintos es ambiguo y no se publica.
  */
 import path from "node:path";
 import type { Edge, EdgeKind, NodeKind, Tech } from "@infra-map/graph-schema";
@@ -23,7 +25,7 @@ import { compare, type RepoFile, type RepoReader } from "../repo/reader.ts";
 import type { TechCatalog, TechMatch } from "../tech/catalog.ts";
 import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";
 import { isLikelyApp } from "../workspace/workspace.ts";
-import type { Detector, NodeDraft } from "./types.ts";
+import type { Detector, HostAlias, NodeDraft } from "./types.ts";
 
 export const DOCKER_COMPOSE_DETECTOR_ID = "docker-compose";
 
@@ -101,6 +103,7 @@ export function createDockerComposeDetector(
 
       const nodes = new Map<string, ServiceNode>();
       const edges: Edge[] = [];
+      const aliases = new Map<string, string | null>();
       for (const [dir, composeFiles] of byDir) {
         const merged = mergeServices(composeFiles.map((c) => c.services));
         const firstFile = composeFiles[0]?.file.path ?? dir;
@@ -111,6 +114,7 @@ export function createDockerComposeDetector(
             repo,
           });
           ids.set(name, node.draft.id);
+          addAlias(aliases, name, node.draft.id);
           const current = nodes.get(node.draft.id);
           nodes.set(node.draft.id, current ? mergeNode(current, node) : node);
         }
@@ -131,12 +135,30 @@ export function createDockerComposeDetector(
           return draft;
         }),
         edges: dedupe(edges),
+        hostAliases: hostAliases(aliases),
       };
     },
   };
 }
 
 export const dockerComposeDetector: Detector = createDockerComposeDetector();
+
+/** Nombre de servicio válido como host (RFC 1123, una etiqueta). Docker los resuelve así. */
+const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/** Registra el alias; `null` si ese nombre ya apuntaba a otro nodo (ambiguo). */
+function addAlias(aliases: Map<string, string | null>, name: string, nodeId: string): void {
+  const host = name.toLowerCase();
+  if (!HOST_LABEL.test(host)) return;
+  const current = aliases.get(host);
+  aliases.set(host, current === undefined || current === nodeId ? nodeId : null);
+}
+
+function hostAliases(aliases: ReadonlyMap<string, string | null>): HostAlias[] {
+  const list: HostAlias[] = [];
+  for (const [host, nodeId] of aliases) if (nodeId !== null) list.push({ host, nodeId });
+  return list.toSorted((a, b) => compare(a.host, b.host));
+}
 
 /** Archivos base (`compose.yaml`, `docker-compose.yml`) antes que las variantes. */
 function baseFirst(a: RepoFile, b: RepoFile): number {
