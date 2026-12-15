@@ -87,7 +87,9 @@ jobs:
       - run: ./.tools/bin/gitleaks git --redact --verbose
 
   deploy:
-    name: Deploy del visor (${{ github.event_name == 'pull_request' && 'preview' || startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }})
+    # Nombre fijo: si el job se omite, GitHub muestra la expresión sin evaluar. El entorno sale en
+    # `environment`.
+    name: Deploy del visor
     needs: [check, audit, secrets]
     # Solo con build del visor. Los PR de forks y de Dependabot no tienen secretos: sin preview.
     # Nunca `pull_request_target`: no se despliega código ajeno con secretos (ADR-009).
