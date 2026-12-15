@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-14 · Fase 4 · Tarea 4.5: barra lateral
+## 2026-12-14 · Fase 4 · Tareas 4.5 (barra lateral) y 4.6 (deploy)
 
 - **PR #18 (contrato 0.3.0)** y **PR #21 (4.4)** fusionados con squash (`627d784`, `8d0fa17`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`.
 - Diseño de la 4.5 (B1–B7) aprobado el 2026-12-14 → [ADR-025](decisiones/025-visor-barra-lateral.md). Sin dependencias nuevas.
@@ -18,9 +18,18 @@
 - **Chrome** (headless, CSP de producción): sin violaciones ni errores, en claro, en oscuro y a 800 px. El único 404 es el `favicon.ico` que pide Chrome por su cuenta.
 - Bundle principal: de 500 a 503 KB (165 KB con gzip).
 - `pnpm check` en verde: 296 tests en el analizador, 34 en el contrato y 114 en la web.
+- **PR #22 (4.5)** fusionado con squash (`249a0c2`), con CI en verde y sin alertas de CodeQL.
+- **Tarea 4.6** (diseño E1–E7 aprobado el 2026-12-14 → [ADR-026](decisiones/026-deploy-visor.md), [guía](guias/deploy.md)):
+  - Cloudflare Workers con assets estáticos en lugar de Pages, que Cloudflare ya no recomienda para proyectos nuevos (nota en el [ADR-006](decisiones/006-nube-hosting.md));
+  - job `deploy` en `ci.yml` tras la CI en verde: despliega el artefacto de `check` sin construir ni ejecutar código; previews solo para ramas de este repo, nunca forks ni Dependabot;
+  - GitHub Environments creados: `dev` (solo `main`) y `production` (solo tags `v*`, con aprobación);
+  - wrangler 4.173.1 con lockfile propio en `.github/deploy/`, sin scripts de instalación; Dependabot vigila la carpeta;
+  - `noindex` fuera de producción, añadido al `_headers` en el deploy;
+  - comprobado en local con `wrangler deploy --dry-run` y `wrangler dev`: CSP, cabeceras, `noindex` y 404.
+- **Cambios respecto a lo aprobado:** los previews necesitan un Environment `preview` propio, porque `dev` solo acepta `main` (nota en el [ADR-020](decisiones/020-entornos-despliegue.md)); el `noindex` se añade en el deploy y no en el build.
 - **Pendiente:**
-  - PR de la 4.5;
-  - 4.6: deploy con los entornos del [ADR-020](decisiones/020-entornos-despliegue.md);
+  - crear el Environment `preview`; cuenta de Cloudflare, tokens y secretos (los configura el dueño de la cuenta);
+  - PR de la 4.6, primer deploy de `dev` y release `v0.1.0`;
   - revisar los PR de Dependabot #19 y #20.
 
 ---

@@ -1,0 +1,24 @@
+// Worker del visor (tarea 4.6, ADR-026): solo assets estáticos, sin script.
+// - Nivel superior: `dev`, desde `main`; los previews de PR son versiones suyas con alias `pr-<n>`.
+// - `env.production`: el Worker de producción, por tag `v*` con aprobación (ADR-020).
+// Las cabeceras de seguridad salen de apps/web/public/_headers (ADR-009).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "infra-map-dev",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../../apps/web/dist",
+    // Una ruta desconocida devuelve 404: el visor solo usa `/` con parámetros.
+    "not_found_handling": "none",
+  },
+  "workers_dev": true,
+  "preview_urls": true,
+  "observability": { "enabled": false },
+  "env": {
+    "production": {
+      "name": "infra-map",
+      "workers_dev": true,
+      "preview_urls": false,
+    },
+  },
+}

@@ -1,0 +1,13 @@
+# Workspace aparte para las herramientas de deploy (tarea 4.6, ADR-026): no forma parte del
+# monorepo, así wrangler no se instala en local. Mismas reglas de cadena de suministro que la raíz
+# (ADR-009).
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true
+# Scripts de instalación: ninguno. `wrangler deploy` de assets estáticos no necesita workerd ni
+# esbuild (se instalan con --ignore-scripts en la CI).
+allowBuilds:
+  esbuild: false
+  workerd: false
+  sharp: false
