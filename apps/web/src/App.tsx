@@ -464,6 +464,10 @@ function Legend() {
         <i aria-hidden="true" className="im-dot" />
         Sin hallazgos
       </li>
+      <li className="inline-flex items-center gap-1.5">
+        <i aria-hidden="true" className="im-line-http" />
+        HTTP sin TLS
+      </li>
       <li className="sm:ml-auto">Clic en un nodo con ⤢ para entrar · Esc para subir</li>
     </ul>
   );

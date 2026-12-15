@@ -144,6 +144,17 @@ body {
   stroke-dasharray: 5 4;
 }
 
+/* HTTP sin TLS (contrato 0.4.0, ADR-028): el color de atención avisa de que va en texto plano. */
+.im-edge-http .react-flow__edge-path {
+  stroke: var(--warn);
+}
+
+.im-line-http {
+  width: 14px;
+  height: 2px;
+  background: var(--warn);
+}
+
 .im-edge .react-flow__edge-text {
   font-family: var(--f-mono);
   font-size: 10.5px;

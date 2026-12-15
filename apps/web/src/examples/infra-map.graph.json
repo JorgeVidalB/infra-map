@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "0.3.0",
+  "schemaVersion": "0.4.0",
   "analysis": {
-    "generatedAt": "2026-12-11T23:19:38.374Z",
+    "generatedAt": "2026-12-15T15:50:05.589Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -29,11 +29,11 @@
         },
         {
           "name": "OxLint",
-          "version": "^1.96.0"
+          "version": "^1.97.0"
         },
         {
           "name": "Turborepo",
-          "version": "^2.11.13"
+          "version": "^2.11.14"
         },
         {
           "name": "Typescript",
@@ -103,7 +103,7 @@
         },
         {
           "name": "Vite",
-          "version": "^8.4.1"
+          "version": "^8.4.2"
         }
       ],
       "location": {
