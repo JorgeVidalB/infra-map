@@ -91,3 +91,5 @@ Se eligen las opciones en negrita.
 - **Fuera por ahora:** GraphQL, tRPC, gRPC, ky, got, ofetch, `requests.Session` y las instancias de axios exportadas desde otro archivo. Cada una es una regla más o un paso más en la resolución de nombres.
 - El parseo es síncrono: el plazo global de 60 s solo corta entre archivos. El plazo por archivo (2 s) cancela dentro de tree-sitter.
 - La CLI crece con `web-tree-sitter` y las cuatro gramáticas.
+
+> **Nota (2026-12-15, tarea 5.5):** el ensamblador también deja en el nivel 1 los nodos `cloud` sin `parentId` (destinos de despliegue, [ADR-031](031-lentes-datos-despliegue.md)).
