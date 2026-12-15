@@ -27,9 +27,14 @@
   - `noindex` fuera de producción, añadido al `_headers` en el deploy;
   - comprobado en local con `wrangler deploy --dry-run` y `wrangler dev`: CSP, cabeceras, `noindex` y 404.
 - **Cambios respecto a lo aprobado:** los previews necesitan un Environment `preview` propio, porque `dev` solo acepta `main` (nota en el [ADR-020](decisiones/020-entornos-despliegue.md)); el `noindex` se añade en el deploy y no en el build.
+- **PR #23 (4.6)** fusionado con squash (`7855044`). Environment `preview` creado; tokens de Cloudflare (uno por entorno, solo _Workers Scripts: Edit_, caducan el 14-jun-2027) y secretos configurados por el dueño de la cuenta.
+- **Primer deploy de `dev`:** falló con `Invalid access token [code: 9109]` porque el token aún no era válido: su inicio (`not_before`) quedó un minuto después del deploy. Relanzado el job, en verde.
+- **`dev` publicado** en https://infra-map-dev.jorge-vidalbermudez.workers.dev, comprobado con `curl` y Chrome headless:
+  - CSP y resto de cabeceras de `_headers`, `X-Robots-Tag: noindex` y 404 en rutas desconocidas;
+  - carga del ejemplo, barra lateral, panel, entrada al nivel 2 y enlace directo `?ejemplo=infra-map`, sin errores ni violaciones de CSP (solo el 404 de `favicon.ico`).
+- **Release `v0.1.0`:** tag sobre `7855044`, deploy de producción aprobado a mano y publicado en https://infra-map.jorge-vidalbermudez.workers.dev. Comprobado igual que `dev`, sin `noindex`. Release en GitHub con `--generate-notes`.
 - **Pendiente:**
-  - crear el Environment `preview`; cuenta de Cloudflare, tokens y secretos (los configura el dueño de la cuenta);
-  - PR de la 4.6, primer deploy de `dev` y release `v0.1.0`;
+  - primer preview real en el próximo PR que toque la web;
   - revisar los PR de Dependabot #19 y #20.
 
 ---
