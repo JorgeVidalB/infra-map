@@ -24,11 +24,14 @@
 - **Web:** la arista `http` se pinta con el color de atención y la leyenda dice "HTTP sin TLS".
 - **Chrome** (headless, CSP de producción), con un grafo de prueba generado por la CLI compilada: nivel 1 con el sistema y tres externos, nivel 2 con las aristas `http`, `https` y `websocket` y el panel con los hallazgos de comunicación. Sin errores ni violaciones de CSP, en claro, en oscuro y a 800 px.
 - `pnpm check` en verde: 322 tests en el analizador, 34 en el contrato y 114 en la web.
+- **PR #33 (5.2)** fusionado con squash (`878cc9f`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`. El preview del PR respondió con la CSP de producción y `noindex`; `dev` se redesplegó en verde.
+- **Estado al cerrar:** fases 0–4 completas y 5.1–5.2 cerradas; contrato 0.4.0; producción sigue en `v0.1.0`; el siguiente ADR es el 029.
 - **Pendiente:**
-  - PR de la 5.2;
   - 5.3: lente de seguridad (incluye decidir la base de avisos de dependencias vulnerables);
   - opcional: seguir constantes y variables de entorno para que la lente encuentre URLs en repos reales;
-  - mejoras pequeñas del visor: favicon, quitar los source maps del deploy, partir el bundle.
+  - mejoras pequeñas del visor: favicon, quitar los source maps del deploy, partir el bundle;
+  - publicar `v0.2.0` en producción con el visor nuevo;
+  - vigilar el test "corta por tiempo…" de `analyze.test.ts` (plazo de 100 ms): falló una vez bajo carga y no se ha podido reproducir.
 
 ---
 
