@@ -5,6 +5,32 @@
 
 ---
 
+## 2026-12-15 · Fase 5 · Tarea 5.5 (1/2): lente de despliegue
+
+- Diseño de la 5.5 (E1–E9) aprobado el 2026-12-15 → [ADR-031](decisiones/031-lentes-datos-despliegue.md). Un ADR y dos PRs: este con la lente de despliegue y otro con la de datos (E1).
+- **Analizador** (`lens/deployment/`, sin AST ni dependencias nuevas):
+  - Dockerfiles: imagen base con el nombre del catálogo y etapas; avisos por `latest`, root, `ADD` con URL y `curl | sh` (E2);
+  - workflows de GitHub Actions: jobs y disparadores; avisos por `pull_request_target`, falta de `permissions` y acciones de terceros sin fijar por SHA (E3);
+  - destinos de un catálogo cerrado (acciones, comandos y archivos de plataforma): nodo `cloud:<slug>` en el nivel 1 y arista `deploy` desde la app de la carpeta de trabajo o el sistema (E4);
+  - IaC contada: Terraform con sus proveedores, Helm, Kustomize, Kubernetes, Pulumi y Serverless (E5).
+- El ensamblador deja en el nivel 1 los `cloud` sin padre (notas en los ADR-012, ADR-019 y ADR-028). `scan.ts` exporta `containers` y `ownerOf`.
+- **Cambios respecto a lo aprobado** (en el ADR-031):
+  - `pull_request_target` es `error` solo si hace checkout; sin checkout, `warn`. En full-stack-fastapi-template salían 4 `error` en workflows que solo etiquetan;
+  - los archivos de plataforma (`wrangler.toml`, `fly.toml`, `heroku.yml`…) también cuentan como destino;
+  - publicar una imagen es un hallazgo, sin nodo.
+- **Fixtures:** los Dockerfiles, workflows y `.tf` se guardan enteros y los archivos que cuentan por su ruta, siempre (nota en el ADR-018). Regeneradas e idénticas al repo completo.
+- **Repos reales:** Heroku en bakerydemo, Dockerfiles como root en example-voting-app, `curl | sh` y acciones sin fijar en full-stack-fastapi-template; saleor, con todo fijado, sin avisos. Este repo: dos workflows sin avisos y `cloud:cloudflare`.
+- **Chrome** (headless, `vite preview` con la CSP de producción): bakerydemo generado por la CLI y el ejemplo de infra-map con la lente de despliegue, en claro, en oscuro y a 800 px; arista `Deploy` al nodo de nube en el nivel 1. Sin errores ni violaciones de CSP (solo el 404 del favicon).
+- `pnpm check` en verde: 348 tests en el analizador, 34 en el contrato y 134 en la web. Bundle principal: 507 KB.
+- Roadmap: la 7.9 recoge lo que queda fuera (recursos de Terraform, GitLab CI, CircleCI, `schema.prisma` y el estado de las migraciones).
+- **Pendiente:**
+  - PR de la lente de despliegue (este) y, después, el de la lente de datos (E6–E7);
+  - opcional: filtrar valores de ejemplo en URLs con credenciales; seguir constantes y variables de entorno en la lente de comunicación;
+  - favicon, quitar los source maps del deploy y partir el bundle;
+  - vigilar el test "corta por tiempo…" de `analyze.test.ts` (plazo de 100 ms).
+
+---
+
 ## 2026-12-15 · Release `v0.2.0` en producción
 
 - Pasos R1–R7 aprobados el 2026-12-15: `v0.2.0` (versión menor por las funciones nuevas de la fase 5; los `package.json` siguen en `0.0.0`).

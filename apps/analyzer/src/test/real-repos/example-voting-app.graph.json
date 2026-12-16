@@ -165,6 +165,28 @@
   "findings": [
     {
       "nodeId": "app:result",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "El contenedor corre como root (sin USER)",
+      "ruleId": "deployment/docker-root",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "result/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:result",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base NodeJS 18-slim",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "result/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:result",
       "lens": "security",
       "severity": "warn",
       "message": "Posible secreto: URL con usuario y contraseña",
@@ -173,6 +195,105 @@
         "repo": "example-voting-app",
         "path": "result/server.js",
         "line": 21
+      }
+    },
+    {
+      "nodeId": "app:seed-data",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "El contenedor corre como root (sin USER)",
+      "ruleId": "deployment/docker-root",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "seed-data/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:seed-data",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base Python 3.9-slim",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "seed-data/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:vote",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "El contenedor corre como root (sin USER)",
+      "ruleId": "deployment/docker-root",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "vote/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:vote",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base Python 3.11-slim · 3 etapas",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "vote/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:worker",
+      "lens": "deployment",
+      "severity": "warn",
+      "message": "El contenedor corre como root (sin USER)",
+      "ruleId": "deployment/docker-root",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "worker/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:worker",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base sin catalogar · 2 etapas",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "example-voting-app",
+        "path": "worker/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "example-voting-app",
+        "path": ".github/workflows/call-docker-build-result.yaml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "example-voting-app",
+        "path": ".github/workflows/call-docker-build-vote.yaml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 1 job (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "example-voting-app",
+        "path": ".github/workflows/call-docker-build-worker.yaml"
       }
     }
   ]

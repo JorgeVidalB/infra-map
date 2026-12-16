@@ -189,7 +189,9 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 - [x] 5.2 Lente de comunicación: clientes HTTP, URLs base, endpoints consumidos. Etapa de lentes tras los detectores; `fetch`, axios, WebSocket, requests, httpx y aiohttp; nodos `external:<host>` en el nivel 1 y arista `http` (contrato 0.4.0) ([ADR-028](decisiones/028-lente-comunicacion.md)). _(2026-12-15)_
 - [x] 5.3 Lente de seguridad: librerías de auth (catálogo y lista propia), manejo de tokens (reglas con AST), secretos en código y configuración (formas de `SECRET_SHAPES`, nunca el valor). Las dependencias vulnerables pasan a la 7.8 ([ADR-029](decisiones/029-lente-seguridad.md)). _(2026-12-15)_
 - [x] 5.4 Selector de lentes en la web (atenuar nodos sin datos, resaltar aristas). Resumen por lente en el worker, estado y alertas por lente, `?lente=` con `replaceState` y panel filtrado ([ADR-030](decisiones/030-selector-lentes.md)). _(2026-12-15)_
-- [ ] 5.5 Lentes de datos y despliegue (migraciones, Dockerfiles, workflows de CI).
+- [ ] 5.5 Lentes de datos y despliegue (migraciones, Dockerfiles, workflows de CI). Diseño E1–E9 aprobado el 2026-12-15 ([ADR-031](decisiones/031-lentes-datos-despliegue.md)), en dos PRs:
+  - [x] despliegue: Dockerfiles, workflows de GitHub Actions, destinos `cloud:<slug>` con arista `deploy` (nivel 1) e IaC contada. _(2026-12-15)_
+  - [ ] datos: ORM, migraciones contadas, nodos `table` y aristas `fk` (Django, SQLAlchemy, Drizzle).
 
 ---
 
@@ -220,6 +222,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
   Diseño aprobado el 2026-12-11 (P4 de la 3.8).
 
 - [ ] 7.8 Dependencias vulnerables ([ADR-029](decisiones/029-lente-seguridad.md), S1): leer los lockfiles (versiones exactas) y decidir la fuente de avisos (API de OSV desde el servidor, base de OSV o GitHub) con su privacidad, coste y determinismo. La fecha de la consulta va en `analysis`.
+- [ ] 7.9 Lentes más profundas ([ADR-031](decisiones/031-lentes-datos-despliegue.md)): recursos de Terraform, GitLab CI y CircleCI, `schema.prisma` y el estado de las migraciones (aplicadas o pendientes) desde la base de datos.
 
 ---
 

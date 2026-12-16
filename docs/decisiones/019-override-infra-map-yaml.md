@@ -109,3 +109,5 @@ hide:
 - Queda para más adelante un JSON Schema del archivo para el autocompletado del editor.
 
 > **Nota (2026-12-15, tarea 5.2):** un nodo `external` o `actor` del override sin `parentId` queda en el nivel 1, junto al sistema, en lugar de dentro de él (C4). Para ponerlo dentro de un nodo, basta con darle `parentId`. Motivo en [ADR-028](028-lente-comunicacion.md).
+
+> **Nota (2026-12-15, tarea 5.5):** lo mismo vale para un nodo `cloud` del override sin `parentId`: queda en el nivel 1. Motivo en [ADR-031](031-lentes-datos-despliegue.md).

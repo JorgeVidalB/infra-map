@@ -15,6 +15,7 @@ import { codeLanguage } from "../core/code/files.ts";
 import { isComposeFile } from "../core/detect/docker-compose.ts";
 import { OVERRIDE_FILE } from "../core/detect/infra-map-yaml.ts";
 import { detectDjangoSettings } from "../core/manifest/django.ts";
+import { deploymentFile } from "../core/lens/deployment/files.ts";
 import { isConfigFile } from "../core/lens/security/files.ts";
 import { isRequirementsFile } from "../core/manifest/python.ts";
 import sourcesJson from "./real-repos/sources.json" with { type: "json" };
@@ -103,7 +104,7 @@ export async function readBundle(name: string): Promise<RealRepoBundle> {
 }
 
 /** Qué se hace con un archivo del repo original al crear la fixture. */
-export type FixtureKind = "copy" | "settings" | "empty" | "code" | "config";
+export type FixtureKind = "copy" | "settings" | "empty" | "code" | "config" | "presence";
 
 const COPY_NAMES: ReadonlySet<string> = new Set([
   "package.json",
@@ -118,7 +119,9 @@ const LOCK_FILES: ReadonlySet<string> = new Set(["poetry.lock", "uv.lock"]);
  * `code`: código que leen las lentes (ADR-028); se guarda completo, porque el AST necesita el
  * archivo entero, y solo si una lente encontró algo en él. `config`: configuración en la que la
  * lente de seguridad busca secretos (ADR-029); solo si encontró algo, y reducida a las líneas de
- * sus hallazgos (`keepLines`). `undefined`: no lo lee nadie.
+ * sus hallazgos (`keepLines`). `presence`: archivo de la lente de despliegue que solo cuenta por
+ * su ruta (ADR-031); se guarda siempre, reducido como `config`. Los Dockerfiles, workflows y `.tf`
+ * se leen enteros (YAML, etapas), así que son `copy`. `undefined`: no lo lee nadie.
  */
 export function fixtureKind(relPath: string): FixtureKind | undefined {
   const name = path.posix.basename(relPath);
@@ -134,7 +137,13 @@ export function fixtureKind(relPath: string): FixtureKind | undefined {
   if (LOCK_FILES.has(name)) return "empty";
   if (codeLanguage(relPath) !== undefined) return "code";
   const folder = path.posix.dirname(relPath);
-  if (isConfigFile({ path: relPath, name, dir: folder === "." ? "" : folder })) return "config";
+  const file = { path: relPath, name, dir: folder === "." ? "" : folder };
+  const deployment = deploymentFile(file)?.kind;
+  if (deployment === "dockerfile" || deployment === "workflow" || deployment === "terraform") {
+    return "copy";
+  }
+  if (deployment !== undefined) return "presence";
+  if (isConfigFile(file)) return "config";
   return undefined;
 }
 

@@ -11,7 +11,8 @@
  * 3. Lee los archivos con `RepoReader` (límites, sin symlinks) y guarda los que leen los
  *    detectores en `<nombre>.files.json`, reducidos (`fixtureKind`). Del código (lentes,
  *    ADR-028) solo guarda los archivos donde hay algún hallazgo; de la configuración (lente de
- *    seguridad, ADR-029), solo las líneas de sus hallazgos. Las líneas con un secreto de severidad
+ *    seguridad, ADR-029), solo las líneas de sus hallazgos. Los archivos de la lente de despliegue
+ *    (ADR-031) se guardan siempre: enteros los que se leen y vacíos los que cuentan por su ruta. Las líneas con un secreto de severidad
  *    `error` se vacían siempre, y esos hallazgos no cuentan en la comparación del paso 4. Añade `.keep` en las carpetas
  *    de hasta 2 niveles, para que existan los contextos de `build` de compose.
  * 4. Analiza el repo completo y el reducido y falla si los grafos no son idénticos.
@@ -151,6 +152,7 @@ function reduce(kind: FixtureKind, text: string, lines: ReadonlySet<number>): st
     case "settings":
       return reduceSettings(text, lines);
     case "config":
+    case "presence":
       return keepLines(text, lines);
     case "empty":
       return "";

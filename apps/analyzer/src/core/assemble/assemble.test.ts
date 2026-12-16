@@ -290,12 +290,13 @@ describe("assemble: override del usuario (ADR-019)", () => {
     ]);
   });
 
-  it("externos y actores sin padre van al nivel 1; con padre, o de otro tipo, dentro (ADR-028)", () => {
+  it("externos, actores y nubes sin padre van al nivel 1; con padre, o de otro tipo, dentro (ADR-028, ADR-031)", () => {
     const { graph } = run([
       out("lens", {
         nodes: [
           { id: "ext:a", kind: "external", name: "A" },
           { id: "users", kind: "actor", name: "Usuarios" },
+          { id: "cloud:aws", kind: "cloud", name: "AWS" },
           { id: "ext:dentro", kind: "external", name: "B", parentId: "app" },
           { id: "app", kind: "backend", name: "App" },
           { id: "ext:a/api", kind: "endpoint", name: "API de A", parentId: "ext:a" },
@@ -304,7 +305,9 @@ describe("assemble: override del usuario (ADR-019)", () => {
       }),
     ]);
     const level = (id: string) => graph.nodes.find((n) => n.id === id)?.level;
-    expect([level("ext:a"), level("users"), level("system")]).toEqual([1, 1, 1]);
+    expect([level("ext:a"), level("users"), level("cloud:aws"), level("system")]).toEqual([
+      1, 1, 1, 1,
+    ]);
     expect([level("app"), level("suelto"), level("ext:a/api")]).toEqual([2, 2, 2]);
     expect(level("ext:dentro")).toBe(3);
   });
