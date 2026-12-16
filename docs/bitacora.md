@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-16 · PR #41 (lente de datos) fusionado
+
+- **PR #41** fusionado con squash (`9c5b38b`): checks en verde, estado `CLEAN` y sin alertas de CodeQL en `/head` ni en `/merge`. CI de `main` y deploy de `dev` en verde.
+- **Estado al cerrar:** fases 0–5 completas en `main`; contrato 0.4.0; producción en `v0.2.0`; el siguiente ADR es el 032.
+- **Pendiente:** publicar `v0.3.0` (cuatro lentes y selector); después, la fase 6 empezando por su ADR (032).
+
+---
+
 ## 2026-12-16 · Fase 5 · Tarea 5.5 (2/2): lente de datos y cierre de la fase 5
 
 - **PR #40 (despliegue)** fusionado con squash (`851486a`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`. `dev` se redesplegó en verde.
