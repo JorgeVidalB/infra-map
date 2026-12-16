@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-12-16 · Release `v0.3.0` en producción
+
+- Pasos R1–R7 aprobados el 2026-12-16: `v0.3.0` (versión menor por las lentes de datos y despliegue; los `package.json` siguen en `0.0.0`).
+- **Antes del tag**, `dev` comprobado con `curl` y Chrome headless por CDP:
+  - CSP de producción y `X-Robots-Tag: noindex`;
+  - Nova Store y el ejemplo de infra-map con "Todo" y las cuatro lentes, en claro, en oscuro y a 800 px; `?lente=` se conserva; la lente de despliegue resalta la arista `Deploy` a Cloudflare;
+  - sin errores ni violaciones de CSP (solo el 404 del favicon).
+- **Tag `v0.3.0`** sobre `9c5b38b`. CI del tag en verde; deploy de producción aprobado a mano en el Environment `production`, en verde a la primera.
+- **Producción** comprobada igual que `dev`: mismo bundle (`index-CdbEtfHm.js`), con la CSP y sin `noindex`. Como en la `v0.2.0`, la primera pasada midió dos vistas antes de acabar el layout (0 nodos); con 10 s de espera, todas correctas.
+- **Release** `v0.3.0` en GitHub con `--generate-notes` (PRs #39–#41).
+- **Estado al cerrar:** fases 0–5 completas; contrato 0.4.0; producción en `v0.3.0`; el siguiente ADR es el 032.
+- **Pendiente:**
+  - fase 6 (API y base de datos): empezar por su ADR (032); autenticación, cola, GitHub App y LLM siguen diferidas;
+  - vigilar el layout de vistas grandes (saleor: 100 tablas y 195 aristas en una vista);
+  - opcional: filtrar valores de ejemplo en URLs con credenciales; seguir constantes y variables de entorno en la lente de comunicación; script de Chrome que entre por niveles y espere al layout en lugar de un plazo fijo;
+  - favicon, quitar los source maps del deploy y partir el bundle (507 KB);
+  - vigilar el test "corta por tiempo…" de `analyze.test.ts` (plazo de 100 ms).
+
+---
+
 ## 2026-12-16 · PR #41 (lente de datos) fusionado
 
 - **PR #41** fusionado con squash (`9c5b38b`): checks en verde, estado `CLEAN` y sin alertas de CodeQL en `/head` ni en `/merge`. CI de `main` y deploy de `dev` en verde.
