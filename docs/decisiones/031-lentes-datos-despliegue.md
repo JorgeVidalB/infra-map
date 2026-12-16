@@ -1,6 +1,6 @@
 # ADR-031: Lentes de datos y despliegue
 
-- **Estado:** Aceptada (despliegue implementada; datos, en el segundo PR de la tarea)
+- **Estado:** Aceptada (implementada en dos PRs: despliegue el 2026-12-15 y datos el 2026-12-16)
 - **Fecha:** 2026-12-15
 
 ## Contexto
@@ -55,7 +55,7 @@ Se eligen las opciones en negrita (aprobadas el 2026-12-15). No cambia el contra
   - Un `cloud` sin `parentId` queda en el nivel 1, como `external` y `actor`. También afecta al override (notas en los ADR-012 y ADR-019).
 - **E5 — IaC:** Terraform (`.tf`, con sus proveedores conocidos), Helm (`Chart.yaml`), Kustomize, manifiestos en carpetas `k8s`, `kube` o `kubernetes`, Pulumi y Serverless. Solo se cuentan, sobre el contenedor de su carpeta o el sistema.
 
-### Datos (segundo PR)
+### Datos (segundo PR, 2026-12-16)
 
 - **E6 — ORM y migraciones.**
   - **ORM:** desde las dependencias que publican los detectores (Django ORM, SQLAlchemy, Prisma, Drizzle, TypeORM, Sequelize, Mongoose).
@@ -76,6 +76,11 @@ Se eligen las opciones en negrita (aprobadas el 2026-12-15). No cambia el contra
 
 - **`pull_request_target`.** Lo aprobado decía `error` siempre. En full-stack-fastapi-template salían cuatro `error` en workflows que solo etiquetan issues y PRs: corren con secretos, pero no ejecutan código del PR. El riesgo grave ("pwn request") es hacer además checkout del código. Ahora es `error` con `actions/checkout` y `warn` sin él.
 - **Archivos de configuración de plataforma.** E4 hablaba de acciones y comandos. Los archivos como `wrangler.toml`, `fly.toml` o `heroku.yml` son una señal igual de clara y no hay que leerlos: también cuentan como destino. Así bakerydemo muestra Heroku.
+- **Datos — migraciones:** solo se cuentan. "El número de la última" no sirve en Django, donde cada app numera las suyas: el mensaje da el número de migraciones y de apps.
+- **Datos — dónde hay modelos de Django:** solo en `models.py` o en un paquete `models/`, que es desde donde Django los registra. Antes de ese filtro, la herencia por nombre convertía en modelos los tipos de GraphQL de saleor (`UserPermission(Permission)`), con tablas repetidas y 17 avisos falsos. También cuentan las bases conocidas de librerías (`DJANGO_MODEL_BASES`: `AbstractUser`, `Page` y `Orderable` de Wagtail, `ClusterableModel`, `MPTTModel`…): sin ellas, bakerydemo daba 6 modelos en lugar de 23.
+- **Datos — `RunSQL`:** un aviso por contenedor con el número de migraciones y la ubicación de la primera, no uno por línea. saleor tiene 179 y tapaban el resto del panel.
+- **Datos — ids y hallazgos de tablas:** Django usa `table:<carpeta de la app>.<Modelo>`; SQLAlchemy y Drizzle, `table:<contenedor>:<tabla>` (dos backends pueden tener su `user`). Cada tabla lleva un hallazgo `ok` ("Modelo de Django", "Tabla de Drizzle") para que la lente de datos no la atenúe. Una relación consigo mismo (`"self"`) no se dibuja: el contrato no admite esa arista.
+- **Datos — parseo:** `scanCode` acepta un filtro `shouldParse` que decide con el texto ya leído. La lente solo parsea lo que puede declarar modelos y nunca las migraciones (saleor tiene más de 1400).
 - **Publicar una imagen** (`docker push`, `docker/build-push-action` con `push: true`) es un hallazgo `ok` sobre el sistema, sin nodo: un registro de contenedores no es un destino de despliegue.
 
 ## Consecuencias
@@ -90,8 +95,21 @@ Se eligen las opciones en negrita (aprobadas el 2026-12-15). No cambia el contra
   | bakerydemo                  | Heroku por `heroku.yml` (nodo `cloud:heroku`); tres workflows sin `permissions`                                 |
   | saleor                      | 22 workflows, con acciones fijadas y `permissions`; ningún destino del catálogo                                 |
 
+- **Repos reales (datos):**
+
+  | Repo                        | Hallazgos de datos                                                               |
+  | --------------------------- | -------------------------------------------------------------------------------- |
+  | create-t3-turbo             | Drizzle: 5 tablas y 2 relaciones                                                 |
+  | full-stack-fastapi-template | SQLModel: 2 tablas y 1 relación; 5 migraciones de Alembic                        |
+  | bakerydemo                  | Django: 23 modelos (páginas de Wagtail incluidas) y 9 relaciones; 69 migraciones |
+  | saleor                      | Django: 100 modelos y 195 relaciones; 1443 migraciones, 179 con `RunSQL`         |
+  | example-voting-app          | Nada (sin ORM)                                                                   |
+
 - **Este repo:** dos workflows sin avisos y el despliegue en Cloudflare (`wrangler deploy`), con el nodo `cloud:cloudflare` en el nivel 1.
 - **Límites conocidos:**
+  - SQLAlchemy con `Table(…)` o mapeo clásico no se reconoce; Prisma solo se cuenta;
+  - un modelo de Django que hereda de una base de librería que no está en `DJANGO_MODEL_BASES` no se reconoce;
+  - la vista de una app grande (saleor: 100 tablas y 195 aristas) es pesada para el layout: vigilarla en el visor;
   - `push: ${{ … }}` en `build-push-action` no cuenta como publicar;
   - un despliegue con scripts propios (saleor) no se reconoce;
   - sin GitLab CI, CircleCI ni recursos de Terraform;
