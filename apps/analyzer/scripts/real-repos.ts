@@ -12,7 +12,8 @@
  *    detectores en `<nombre>.files.json`, reducidos (`fixtureKind`). Del código (lentes,
  *    ADR-028) solo guarda los archivos donde hay algún hallazgo; de la configuración (lente de
  *    seguridad, ADR-029), solo las líneas de sus hallazgos. Los archivos de la lente de despliegue
- *    (ADR-031) se guardan siempre: enteros los que se leen y vacíos los que cuentan por su ruta. Las líneas con un secreto de severidad
+ *    (ADR-031) se guardan siempre: enteros los que se leen y vacíos los que cuentan por su ruta.
+ *    El Python que solo mira la lente de datos se guarda como esqueleto (`modelSkeleton`). Las líneas con un secreto de severidad
  *    `error` se vacían siempre, y esos hallazgos no cuentan en la comparación del paso 4. Añade `.keep` en las carpetas
  *    de hasta 2 niveles, para que existan los contextos de `build` de compose.
  * 4. Analiza el repo completo y el reducido y falla si los grafos no son idénticos.
@@ -26,6 +27,9 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Finding } from "@infra-map/graph-schema";
 import { analyze } from "../src/core/analyze.ts";
+import { CodeParser } from "../src/core/code/parser.ts";
+import { mayDeclareModels, runSqlLine } from "../src/core/lens/data/data.ts";
+import { pythonClasses } from "../src/core/lens/data/models.ts";
 import { Diagnostics } from "../src/core/diagnostics.ts";
 import { resolveLimits } from "../src/core/limits.ts";
 import { compare, RepoReader } from "../src/core/repo/reader.ts";
@@ -33,6 +37,7 @@ import { writeFiles } from "../src/test/fixtures.ts";
 import {
   fixtureKind,
   dropLines,
+  modelSkeleton,
   keepLines,
   REAL_REPOS_DIR,
   reduceSettings,
@@ -77,17 +82,35 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
   const leakLines = linesByPath(leaks);
   const findingLines = linesByPath(kept);
   const files: Record<string, string> = {};
+  const dataOnly = pathsOnlyWithLens(kept, "data");
+  const parser = await CodeParser.create();
   for (const file of reader.files()) {
     const kind = fixtureKind(file.path);
     const lines = findingLines.get(file.path);
     if (kind === undefined) continue;
-    if ((kind === "code" || kind === "config") && lines === undefined) continue;
+    // Python que solo interesa a la lente de datos (o a nadie): puede declarar modelos (ADR-031).
+    const models =
+      kind === "code" &&
+      file.name.endsWith(".py") &&
+      (lines === undefined || dataOnly.has(file.path));
+    if ((kind === "code" || kind === "config") && lines === undefined && !models) continue;
     // oxlint-disable-next-line no-await-in-loop -- lectura en serie con el presupuesto del lector
     const read = await reader.readText(file.path);
     if (!read.ok) continue;
     const text = dropLines(read.text, leakLines.get(file.path) ?? new Set());
-    files[file.path] = reduce(kind, text, lines ?? new Set());
+    if (models && mayDeclareModels(file, text)) {
+      // oxlint-disable-next-line no-await-in-loop -- un parser compartido, en serie
+      files[file.path] = (await skeleton(parser, text, lines !== undefined)) ?? text;
+      continue;
+    }
+    if ((kind === "code" || kind === "config") && lines === undefined) continue;
+    // La lente de datos agrupa los `RunSQL` en un aviso: su línea se guarda en cada migración.
+    const keep = new Set(lines);
+    const runSql = kind === "presence" ? runSqlLine(text) : undefined;
+    if (runSql !== undefined) keep.add(runSql);
+    files[file.path] = reduce(kind, text, keep);
   }
+  parser.delete();
   const withFiles = new Set(Object.keys(files).map((p) => path.posix.dirname(p)));
   for (const dir of reader.directories()) {
     if (dir === "" || dir.split("/").length > 2 || withFiles.has(dir)) continue;
@@ -112,6 +135,12 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
   await writeFiles(reduced, bundle.files);
   const small = await analyze(reduced, { name: source.name, now });
   if (JSON.stringify({ ...full.graph, findings: kept }) !== JSON.stringify(small.graph)) {
+    // Para compararlos a mano: `.tools/real/<nombre>/{full,reduced}.graph.json`.
+    await writeFile(
+      path.join(work, "full.graph.json"),
+      JSON.stringify({ ...full.graph, findings: kept }, null, 2),
+    );
+    await writeFile(path.join(work, "reduced.graph.json"), JSON.stringify(small.graph, null, 2));
     throw new Error(`${source.name}: el grafo reducido no coincide con el del repo completo`);
   }
 
@@ -130,6 +159,31 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
 /** Secreto con forma inequívoca: no se copia nunca a este repo (ADR-029, S2). */
 function isLeak(finding: Finding): boolean {
   return finding.ruleId?.startsWith("security/secret-") === true && finding.severity === "error";
+}
+
+/** Rutas cuyos hallazgos son todos de la lente indicada. */
+function pathsOnlyWithLens(findings: readonly Finding[], lens: Finding["lens"]): Set<string> {
+  const only = new Set<string>();
+  const other = new Set<string>();
+  for (const { location, lens: found } of findings) {
+    if (location === undefined) continue;
+    (found === lens ? only : other).add(location.path);
+  }
+  for (const p of other) only.delete(p);
+  return only;
+}
+
+/** Esqueleto de modelos del archivo, o `undefined` si no hay sitio (se guarda entero). */
+async function skeleton(
+  parser: CodeParser,
+  text: string,
+  preserveLines: boolean,
+): Promise<string | undefined> {
+  const deadline = performance.now() + 10_000;
+  const classes = await parser.withTree("python", text, deadline, (root) =>
+    pythonClasses(root, deadline),
+  );
+  return modelSkeleton(text, classes, { preserveLines });
 }
 
 /** Ruta → líneas de sus hallazgos (vacío si los hallazgos no dan línea). */

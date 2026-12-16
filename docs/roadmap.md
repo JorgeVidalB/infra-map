@@ -13,18 +13,18 @@
 
 ## Vista general
 
-| Fase | Nombre                      | Resultado al terminar                                                            | Estado        |
-| ---- | --------------------------- | -------------------------------------------------------------------------------- | ------------- |
-| 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                             | ✅ 2026-12-04 |
-| 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde | ✅ 2026-12-04 |
-| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                 | ✅ 2026-12-04 |
-| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                       | ✅ 2026-12-11 |
-| 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                    | ⏳ en curso   |
-| 5    | Lentes                      | Seguridad y comunicación sobre el grafo                                          | —             |
-| 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                     | —             |
-| 7    | SaaS                        | Login, GitHub App, análisis automático en worker, deploy                         | —             |
-| 8    | Historial y diffs           | Comparar dos análisis del mismo repo                                             | —             |
-| 9    | Administración de proyectos | Tareas y responsables ligados a nodos                                            | —             |
+| Fase | Nombre                      | Resultado al terminar                                                                | Estado        |
+| ---- | --------------------------- | ------------------------------------------------------------------------------------ | ------------- |
+| 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                                 | ✅ 2026-12-04 |
+| 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde     | ✅ 2026-12-04 |
+| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                     | ✅ 2026-12-04 |
+| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                           | ✅ 2026-12-11 |
+| 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                        | ✅ 2026-12-14 |
+| 5    | Lentes                      | Seguridad, comunicación, datos y despliegue sobre el grafo, con selector en el visor | ✅ 2026-12-16 |
+| 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                         | —             |
+| 7    | SaaS                        | Login, GitHub App, análisis automático en worker, deploy                             | —             |
+| 8    | Historial y diffs           | Comparar dos análisis del mismo repo                                                 | —             |
+| 9    | Administración de proyectos | Tareas y responsables ligados a nodos                                                | —             |
 
 Hito clave: **al cerrar la fase 3 se valida la idea**. Si el grafo que sale de repos reales no es útil, se ajusta el enfoque antes de invertir en web y back.
 
@@ -189,9 +189,9 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 - [x] 5.2 Lente de comunicación: clientes HTTP, URLs base, endpoints consumidos. Etapa de lentes tras los detectores; `fetch`, axios, WebSocket, requests, httpx y aiohttp; nodos `external:<host>` en el nivel 1 y arista `http` (contrato 0.4.0) ([ADR-028](decisiones/028-lente-comunicacion.md)). _(2026-12-15)_
 - [x] 5.3 Lente de seguridad: librerías de auth (catálogo y lista propia), manejo de tokens (reglas con AST), secretos en código y configuración (formas de `SECRET_SHAPES`, nunca el valor). Las dependencias vulnerables pasan a la 7.8 ([ADR-029](decisiones/029-lente-seguridad.md)). _(2026-12-15)_
 - [x] 5.4 Selector de lentes en la web (atenuar nodos sin datos, resaltar aristas). Resumen por lente en el worker, estado y alertas por lente, `?lente=` con `replaceState` y panel filtrado ([ADR-030](decisiones/030-selector-lentes.md)). _(2026-12-15)_
-- [ ] 5.5 Lentes de datos y despliegue (migraciones, Dockerfiles, workflows de CI). Diseño E1–E9 aprobado el 2026-12-15 ([ADR-031](decisiones/031-lentes-datos-despliegue.md)), en dos PRs:
+- [x] 5.5 Lentes de datos y despliegue (migraciones, Dockerfiles, workflows de CI). Diseño E1–E9 aprobado el 2026-12-15 ([ADR-031](decisiones/031-lentes-datos-despliegue.md)), en dos PRs: _(2026-12-16)_
   - [x] despliegue: Dockerfiles, workflows de GitHub Actions, destinos `cloud:<slug>` con arista `deploy` (nivel 1) e IaC contada. _(2026-12-15)_
-  - [ ] datos: ORM, migraciones contadas, nodos `table` y aristas `fk` (Django, SQLAlchemy, Drizzle).
+  - [x] datos: ORM, migraciones contadas, nodos `table` y aristas `fk` (Django, SQLAlchemy y SQLModel, Drizzle). _(2026-12-16)_
 
 ---
 

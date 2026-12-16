@@ -272,6 +272,66 @@
         "repo": "create-t3-turbo",
         "path": "packages/validators/"
       }
+    },
+    {
+      "id": "table:app:packages/db:account",
+      "parentId": "app:packages/db",
+      "level": 3,
+      "kind": "table",
+      "name": "account",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/auth-schema.ts",
+        "line": 27
+      }
+    },
+    {
+      "id": "table:app:packages/db:post",
+      "parentId": "app:packages/db",
+      "level": 3,
+      "kind": "table",
+      "name": "post",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/schema.ts",
+        "line": 6
+      }
+    },
+    {
+      "id": "table:app:packages/db:session",
+      "parentId": "app:packages/db",
+      "level": 3,
+      "kind": "table",
+      "name": "session",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/auth-schema.ts",
+        "line": 13
+      }
+    },
+    {
+      "id": "table:app:packages/db:user",
+      "parentId": "app:packages/db",
+      "level": 3,
+      "kind": "table",
+      "name": "user",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/auth-schema.ts",
+        "line": 3
+      }
+    },
+    {
+      "id": "table:app:packages/db:verification",
+      "parentId": "app:packages/db",
+      "level": 3,
+      "kind": "table",
+      "name": "verification",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/auth-schema.ts",
+        "line": 46
+      }
     }
   ],
   "edges": [
@@ -339,6 +399,16 @@
       "from": "app:packages/auth",
       "to": "app:packages/db",
       "kind": "import"
+    },
+    {
+      "from": "table:app:packages/db:account",
+      "to": "table:app:packages/db:user",
+      "kind": "fk"
+    },
+    {
+      "from": "table:app:packages/db:session",
+      "to": "table:app:packages/db:user",
+      "kind": "fk"
     }
   ],
   "findings": [
@@ -369,6 +439,20 @@
       "severity": "ok",
       "message": "Autenticación: Better Auth",
       "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:packages/db",
+      "lens": "data",
+      "severity": "ok",
+      "message": "ORM: Drizzle",
+      "ruleId": "data/orm"
+    },
+    {
+      "nodeId": "app:packages/db",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Drizzle: 5 tablas",
+      "ruleId": "data/tables-drizzle"
     },
     {
       "nodeId": "system",
@@ -402,6 +486,66 @@
         "repo": "create-t3-turbo",
         "path": ".env.example",
         "line": 8
+      }
+    },
+    {
+      "nodeId": "table:app:packages/db:account",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/auth-schema.ts",
+        "line": 27
+      }
+    },
+    {
+      "nodeId": "table:app:packages/db:post",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/schema.ts",
+        "line": 6
+      }
+    },
+    {
+      "nodeId": "table:app:packages/db:session",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/auth-schema.ts",
+        "line": 13
+      }
+    },
+    {
+      "nodeId": "table:app:packages/db:user",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/auth-schema.ts",
+        "line": 3
+      }
+    },
+    {
+      "nodeId": "table:app:packages/db:verification",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "create-t3-turbo",
+        "path": "packages/db/src/auth-schema.ts",
+        "line": 46
       }
     }
   ]

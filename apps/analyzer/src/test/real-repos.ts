@@ -15,6 +15,12 @@ import { codeLanguage } from "../core/code/files.ts";
 import { isComposeFile } from "../core/detect/docker-compose.ts";
 import { OVERRIDE_FILE } from "../core/detect/infra-map-yaml.ts";
 import { detectDjangoSettings } from "../core/manifest/django.ts";
+import type { PythonClass, RawRelation } from "../core/lens/data/models.ts";
+import {
+  DJANGO_MIGRATION,
+  DJANGO_RELATION_FIELDS,
+  PRISMA_MIGRATION,
+} from "../core/lens/data/rules.ts";
 import { deploymentFile } from "../core/lens/deployment/files.ts";
 import { isConfigFile } from "../core/lens/security/files.ts";
 import { isRequirementsFile } from "../core/manifest/python.ts";
@@ -120,7 +126,7 @@ const LOCK_FILES: ReadonlySet<string> = new Set(["poetry.lock", "uv.lock"]);
  * archivo entero, y solo si una lente encontró algo en él. `config`: configuración en la que la
  * lente de seguridad busca secretos (ADR-029); solo si encontró algo, y reducida a las líneas de
  * sus hallazgos (`keepLines`). `presence`: archivo de la lente de despliegue que solo cuenta por
- * su ruta (ADR-031); se guarda siempre, reducido como `config`. Los Dockerfiles, workflows y `.tf`
+ * su ruta (ADR-031), como las migraciones; se guarda siempre, reducido como `config`. Los Dockerfiles, workflows y `.tf`
  * se leen enteros (YAML, etapas), así que son `copy`. `undefined`: no lo lee nadie.
  */
 export function fixtureKind(relPath: string): FixtureKind | undefined {
@@ -135,6 +141,9 @@ export function fixtureKind(relPath: string): FixtureKind | undefined {
   if (dir === "requirements" && name.endsWith(".txt")) return "copy";
   if (name === "settings.py" || (dir === "settings" && name.endsWith(".py"))) return "settings";
   if (LOCK_FILES.has(name)) return "empty";
+  // Lente de datos (ADR-031): `schema.prisma` se lee entero; las migraciones cuentan por su ruta.
+  if (name === "schema.prisma") return "copy";
+  if (isMigrationPath(relPath, name)) return "presence";
   if (codeLanguage(relPath) !== undefined) return "code";
   const folder = path.posix.dirname(relPath);
   const file = { path: relPath, name, dir: folder === "." ? "" : folder };
@@ -186,4 +195,84 @@ export function reduceSettings(
   }
   const lines = text.split("\n").filter((line) => detectDjangoSettings(line).length > 0);
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
+}
+
+/**
+ * Migraciones y lo que las identifica (ADR-031, E6): Django, Prisma, `versions/` y `env.py` de
+ * Alembic, y los `.sql` y `_journal.json` de Drizzle. Solo cuentan por su ruta.
+ */
+function isMigrationPath(relPath: string, name: string): boolean {
+  if (DJANGO_MIGRATION.test(relPath) || PRISMA_MIGRATION.test(relPath)) return true;
+  if (name === "env.py" || name === "_journal.json" || name.endsWith(".sql")) return true;
+  return name.endsWith(".py") && path.posix.basename(path.posix.dirname(relPath)) === "versions";
+}
+
+/**
+ * Esqueleto de un archivo de Python que solo interesa a la lente de datos (ADR-031): cada clase
+ * en su línea original, con sus bases, su `Meta` abstracta, su `__tablename__` y sus llamadas de
+ * relación; el resto, vacío (o, si el archivo no tiene hallazgos, sin huecos). Así la fixture no copia el código de los modelos (saleor tiene más de
+ * 700 KiB) y la lente ve lo mismo. `undefined` si una clase no tiene líneas libres para su cuerpo.
+ */
+/** Marca final de un esqueleto de modelos: hace que `mayDeclareModels` lo parsee. */
+export const SKELETON_MARK = "# Model\n";
+
+/** `true` si el texto es un esqueleto de `modelSkeleton`. */
+export function isModelSkeleton(text: string): boolean {
+  return text.endsWith(`\n${SKELETON_MARK}`) || text === SKELETON_MARK;
+}
+
+export function modelSkeleton(
+  text: string,
+  classes: readonly PythonClass[],
+  { preserveLines }: { preserveLines: boolean },
+): string | undefined {
+  const sorted = classes.toSorted((a, b) => a.line - b.line);
+  // Sin hallazgos en el archivo, las líneas no importan: esqueleto compacto.
+  if (!preserveLines) {
+    const compact = sorted.flatMap((cls) => [classHeader(cls), ...classBody(cls)]);
+    return `${compact.join("\n")}\n${SKELETON_MARK}`;
+  }
+  const out: string[] = text.split("\n").map(() => "");
+  for (const [i, cls] of sorted.entries()) {
+    const next = sorted[i + 1]?.line ?? out.length + 1;
+    const body = classBody(cls);
+    if (cls.line + body.length >= next) return undefined;
+    out[cls.line - 1] = classHeader(cls);
+    for (const [k, line] of body.entries()) out[cls.line + k] = line;
+  }
+  // `mayDeclareModels` decide por el texto: la marca hace que el esqueleto se parsee igual.
+  return `${out.join("\n")}\n${SKELETON_MARK}`;
+}
+
+/** Argumentos con nombre que mira la lente de datos. */
+const SKELETON_KEYWORDS = ["to", "foreign_key"] as const;
+
+/** Llamadas que la lente de datos convierte en relación (`data.ts`). */
+function isSkeletonRelation(relation: RawRelation): boolean {
+  if (DJANGO_RELATION_FIELDS.has(relation.fn)) return true;
+  if (relation.fn === "Field") return relation.keywords.has("foreign_key");
+  return relation.fn === "relationship" || relation.fn === "Relationship";
+}
+
+function classHeader(cls: PythonClass): string {
+  const bases = [...cls.bases, ...(cls.tableKeyword ? ["table=True"] : [])];
+  return `class ${cls.name}${bases.length > 0 ? `(${bases.join(", ")})` : ""}:`;
+}
+
+function classBody(cls: PythonClass): string[] {
+  const body: string[] = [];
+  if (cls.abstract) body.push("    class Meta:", "        abstract = True");
+  if (cls.tablename !== undefined)
+    body.push(`    __tablename__ = ${JSON.stringify(cls.tablename)}`);
+  for (const [j, relation] of cls.relations.filter(isSkeletonRelation).entries()) {
+    const args: string[] = [];
+    if (relation.arg?.kind === "string") args.push(JSON.stringify(relation.arg.value));
+    else if (relation.arg?.kind === "name") args.push(relation.arg.value);
+    for (const key of SKELETON_KEYWORDS) {
+      const value = relation.keywords.get(key);
+      if (value !== undefined) args.push(`${key}=${JSON.stringify(value)}`);
+    }
+    body.push(`    _r${j} = ${relation.fn}(${args.join(", ")})`);
+  }
+  return body.length > 0 ? body : ["    pass"];
 }

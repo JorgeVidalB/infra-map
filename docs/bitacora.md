@@ -5,6 +5,32 @@
 
 ---
 
+## 2026-12-16 · Fase 5 · Tarea 5.5 (2/2): lente de datos y cierre de la fase 5
+
+- **PR #40 (despliegue)** fusionado con squash (`851486a`), con CI en verde y sin alertas de CodeQL en `/head` ni en `/merge`. `dev` se redesplegó en verde.
+- **Analizador** (`lens/data/`, con el AST y sin dependencias nuevas), [ADR-031](decisiones/031-lentes-datos-despliegue.md) E6–E7:
+  - ORM desde las dependencias (Django ORM, SQLAlchemy, SQLModel, Drizzle, Prisma, TypeORM…);
+  - migraciones contadas por ruta (Django, Alembic, Prisma y Drizzle) y un aviso por contenedor con las que usan `RunSQL`;
+  - tablas: modelos de Django (en `models.py` o `models/`, con herencia y bases conocidas de librerías), SQLAlchemy y SQLModel (`__tablename__`, `table=True`) y `pgTable` de Drizzle, como nodos `table` dentro del contenedor (como mucho 150);
+  - aristas `fk` desde `ForeignKey`, `OneToOneField`, `ManyToManyField`, `ParentalKey`, `foreign_key=`, `relationship` y `.references()`, solo sin ambigüedad (como mucho 1000);
+  - aviso por una app de Django con modelos y sin `migrations/`; Prisma (`schema.prisma`) solo se cuenta.
+- `scanCode` acepta `shouldParse`: la lente solo parsea lo que puede declarar modelos (nunca las 1400 migraciones de saleor).
+- **Cambios respecto a lo aprobado** (en el ADR-031): migraciones solo contadas; modelos de Django solo en el módulo `models` (la herencia por nombre convertía en modelos los tipos de GraphQL de saleor) y con bases de librerías (bakerydemo pasa de 6 a 23 modelos); `RunSQL` agrupado; un hallazgo `ok` por tabla para que no se atenúe; sin aristas a sí mismo.
+- **Fixtures:** migraciones como `presence`, `schema.prisma` entero y el Python de modelos como esqueleto (`modelSkeleton`): saleor queda en 397 KiB en lugar de más de 900. Las cinco, idénticas al repo completo. Nota en el [ADR-018](decisiones/018-fixtures-repos-reales.md).
+- **Repos reales:** Drizzle en create-t3-turbo (5 tablas), SQLModel y Alembic en full-stack-fastapi-template, 23 modelos de Wagtail y Django en bakerydemo y 100 modelos con 195 relaciones en saleor.
+- **Comprobación:** bakerydemo generado por la CLI en Chrome headless (`vite preview` con la CSP de producción), lente de datos en claro, oscuro y 800 px, sin errores ni violaciones de CSP; la arista `depends_on` hacia la base de datos se resalta. El script no consiguió entrar al nivel 3 con clics simulados (React Flow no los recibe), así que la vista de las tablas se comprobó con el servicio del worker: 23 tablas, 9 aristas `fk` y la ficha de cada modelo.
+- `pnpm check` en verde: 353 tests en el analizador, 34 en el contrato y 134 en la web. Bundle principal: 507 KB.
+- **Estado al cerrar:** fases 0–5 completas (la tabla del roadmap estaba desfasada en la 4 y la 5); contrato 0.4.0 sin cambios; producción en `v0.2.0`; el siguiente ADR es el 032.
+- **Pendiente:**
+  - PR de la lente de datos (este) y, tras fusionarlo, publicar `v0.3.0` con las cuatro lentes;
+  - vigilar el layout de vistas grandes (saleor: 100 tablas en una vista);
+  - fase 6 (API y base de datos): empezar por su ADR;
+  - opcional: filtrar valores de ejemplo en URLs con credenciales; seguir constantes y variables de entorno en la lente de comunicación; script de Chrome que entre por niveles (los clics simulados no llegan a React Flow);
+  - favicon, quitar los source maps del deploy y partir el bundle;
+  - vigilar el test "corta por tiempo…" de `analyze.test.ts` (plazo de 100 ms).
+
+---
+
 ## 2026-12-15 · Fase 5 · Tarea 5.5 (1/2): lente de despliegue
 
 - Diseño de la 5.5 (E1–E9) aprobado el 2026-12-15 → [ADR-031](decisiones/031-lentes-datos-despliegue.md). Un ADR y dos PRs: este con la lente de despliegue y otro con la de datos (E1).

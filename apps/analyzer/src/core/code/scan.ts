@@ -56,6 +56,11 @@ export interface ScanInput {
   diagnostics: Diagnostics;
   limits: CodeLimits;
   text?: TextScan | undefined;
+  /**
+   * Filtro de parseo (lente de datos, ADR-031): con el texto ya leído, decide si el archivo de
+   * código se parsea. Por defecto, todos. Así una lente no parsea miles de archivos que no mira.
+   */
+  shouldParse?: ((file: RepoFile, text: string) => boolean) | undefined;
 }
 
 /**
@@ -103,6 +108,7 @@ export async function scanCode(
     }
     text?.visit({ file, owner, text: read.text });
     if (!parse || language === undefined) continue;
+    if (input.shouldParse && !input.shouldParse(file, read.text)) continue;
     const deadline = performance.now() + limits.fileTimeoutMs;
     try {
       // oxlint-disable-next-line no-await-in-loop -- en serie a propósito (un parser compartido)
