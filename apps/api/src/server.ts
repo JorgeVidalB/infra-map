@@ -1,0 +1,37 @@
+import process from "node:process";
+
+import { buildApp } from "./app.ts";
+import { ConfigError, loadConfig } from "./config.ts";
+
+// Punto de entrada del servidor (ADR-032). Toda la lógica está en `buildApp`, que se prueba sin
+// abrir puertos.
+
+// Un error de configuración ya viene sin valores; de cualquier otro solo se muestra su código
+// (por ejemplo, EADDRINUSE).
+function startupMessage(error: unknown): string {
+  if (error instanceof ConfigError) return error.message;
+  const code = error instanceof Error && "code" in error ? String(error.code) : "";
+  return /^[A-Z0-9_]{1,40}$/.test(code) ? `no se pudo arrancar (${code})` : "no se pudo arrancar";
+}
+
+async function main(): Promise<void> {
+  const config = loadConfig(process.env);
+  const app = buildApp(config);
+
+  const shutdown = (signal: NodeJS.Signals): void => {
+    app.log.info({ signal }, "cerrando");
+    app.close().then(
+      () => process.exit(0),
+      () => process.exit(1),
+    );
+  };
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
+
+  await app.listen({ host: config.host, port: config.port });
+}
+
+main().catch((error: unknown) => {
+  console.error(`infra-map api: ${startupMessage(error)}`);
+  process.exit(1);
+});

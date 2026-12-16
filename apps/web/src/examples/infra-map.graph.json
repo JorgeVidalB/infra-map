@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.4.0",
   "analysis": {
-    "generatedAt": "2026-12-15T19:50:57.184Z",
+    "generatedAt": "2026-12-16T19:57:29.134Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -85,6 +85,33 @@
       }
     },
     {
+      "id": "app:apps/api",
+      "parentId": "system",
+      "level": 2,
+      "kind": "backend",
+      "name": "@infra-map/api",
+      "tech": [
+        {
+          "name": "Drizzle ORM",
+          "version": "0.45.4"
+        },
+        {
+          "name": "Fastify",
+          "version": "5.12.10"
+        },
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "Postgres"
+        }
+      ],
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/"
+      }
+    },
+    {
       "id": "app:apps/web",
       "parentId": "system",
       "level": 2,
@@ -136,6 +163,66 @@
         "repo": "infra-map",
         "path": "packages/graph-schema/"
       }
+    },
+    {
+      "id": "table:app:apps/api:analysis_run",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "analysis_run",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 102
+      }
+    },
+    {
+      "id": "table:app:apps/api:app_user",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "app_user",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 33
+      }
+    },
+    {
+      "id": "table:app:apps/api:project",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "project",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 58
+      }
+    },
+    {
+      "id": "table:app:apps/api:repository",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "repository",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 79
+      }
+    },
+    {
+      "id": "table:app:apps/api:workspace",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "workspace",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 38
+      }
     }
   ],
   "edges": [
@@ -154,6 +241,16 @@
       "to": "cloud:cloudflare",
       "kind": "deploy",
       "label": "Deploy"
+    },
+    {
+      "from": "table:app:apps/api:project",
+      "to": "table:app:apps/api:workspace",
+      "kind": "fk"
+    },
+    {
+      "from": "table:app:apps/api:workspace",
+      "to": "table:app:apps/api:app_user",
+      "kind": "fk"
     }
   ],
   "findings": [
@@ -194,6 +291,27 @@
       }
     },
     {
+      "nodeId": "app:apps/api",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Migraciones de Drizzle: 1",
+      "ruleId": "data/migrations-drizzle"
+    },
+    {
+      "nodeId": "app:apps/api",
+      "lens": "data",
+      "severity": "ok",
+      "message": "ORM: Drizzle",
+      "ruleId": "data/orm"
+    },
+    {
+      "nodeId": "app:apps/api",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Drizzle: 5 tablas",
+      "ruleId": "data/tables-drizzle"
+    },
+    {
       "nodeId": "system",
       "lens": "deployment",
       "severity": "ok",
@@ -224,6 +342,66 @@
       "location": {
         "repo": "infra-map",
         "path": ".github/workflows/codeql.yml"
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:analysis_run",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 102
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:app_user",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 33
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:project",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 58
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:repository",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 79
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:workspace",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 38
       }
     }
   ]
