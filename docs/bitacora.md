@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-12-16 · Fase 6 · Tareas 6.0 y 6.1: API base y modelo de datos
+
+- Diseño A1–A14 aprobado el 2026-12-16 ([ADR-032](decisiones/032-api-base-modelo-datos.md)).
+- **`apps/api`** (Fastify 5, tsdown):
+  - `GET /health` responde `{"status":"ok"}` sin consultar la base;
+  - configuración (`HOST`, `PORT`, `LOG_LEVEL`) validada al arrancar, con errores que no citan valores;
+  - cuerpo de 1 MiB como máximo, timeouts, `trustProxy` desactivado, cabeceras sensibles ocultas en los logs;
+  - los errores solo devuelven un código por estado (`not_found`, `bad_request`, `payload_too_large`, `internal_server_error`).
+- **Modelo de datos** (Drizzle y `pg`, migración `0000_inicial`):
+  - `app_user`, `workspace` (con `owner_id`), `project`, `repository` y `analysis_run` (grafo en JSONB, versión, tamaño y SHA-256 con `CHECK`);
+  - `repository` y `analysis_run` apuntan al proyecto con `(workspace_id, project_id)`: no pueden colgar de otro workspace;
+  - `node`, `edge` y `finding` se derivarán cuando haga falta; RLS llegará con la autenticación;
+  - `db:migrate` es un comando aparte; la API nunca migra al arrancar.
+- **Tests:** 35 en la API (configuración, app con `inject` y esquema con PGlite sobre las migraciones reales).
+- **Cambios respecto a lo aprobado** (en el ADR-032): `esbuild`, que llega con drizzle-kit, queda bloqueado en `allowBuilds`, y un override `esbuild@<=0.24.2` → `^0.25.0` corrige un aviso moderado de su servidor de desarrollo (drizzle-kit no lo usa).
+- **Ejemplo de la web** regenerado: el análisis de este repo ya incluye `apps/api` (Fastify, Drizzle, Postgres) y sus cinco tablas. La lente de datos no detecta las claves compuestas de `foreignKey()` de Drizzle.
+- Comprobado a mano: `dist/server.mjs` responde `/health` y 404, y cierra limpio con `SIGTERM`; `PORT=abc` y una `DATABASE_URL` sin servidor fallan sin citar valores.
+- `pnpm check` en verde: 353 tests en el analizador, 34 en el contrato, 134 en la web y 35 en la API. Dos tests fallaron una vez con la carga de `pnpm check` y pasaron aislados y en las dos pasadas siguientes: el del timeout de `infra-map-yaml` y el del ejemplo de la web (`web-example.test.ts`); a vigilar.
+- **Estado al cerrar:** 6.0 y 6.1 hechas en la rama `feat/api-base`; contrato 0.4.0 sin cambios; producción en `v0.3.0`; el siguiente ADR es el 033.
+- **Pendiente:**
+  - PR de esta rama;
+  - 6.2: ADR-033 de endpoints (identidad de quien llama sin decidir la autenticación definitiva, límite de los grafos, OpenAPI, Postgres como servicio en la CI);
+  - analizador: claves compuestas de `foreignKey()` de Drizzle en la lente de datos;
+  - lo pendiente de la entrada anterior (layout de vistas grandes, opcionales, test de 100 ms).
+
+---
+
 ## 2026-12-16 · Release `v0.3.0` en producción
 
 - Pasos R1–R7 aprobados el 2026-12-16: `v0.3.0` (versión menor por las lentes de datos y despliegue; los `package.json` siguen en `0.0.0`).

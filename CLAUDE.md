@@ -45,6 +45,10 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/components/`: `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
+- `apps/api`: Fastify + Drizzle + Postgres (ADR-032). `buildApp` en `src/app.ts` (tests con
+  `app.inject`); esquema en `src/db/schema.ts` y migraciones SQL en `drizzle/` (`db:generate`, y
+  `db:migrate` aparte, nunca al arrancar); tests de BD con PGlite. Toda tabla de un workspace lleva
+  `workspace_id` y las hijas apuntan al proyecto con `(workspace_id, project_id)`.
 - `packages/graph-schema`: contrato `graph.json` (TypeBox), validador y constantes
   (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado.
 - `.github/deploy/`: wrangler con su propio `package.json`, lockfile, `pnpm-workspace.yaml` y
