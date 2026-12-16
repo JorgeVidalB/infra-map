@@ -69,10 +69,2219 @@
         "repo": "saleor",
         "path": "./"
       }
+    },
+    {
+      "id": "table:saleor/account.Address",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Address",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 63
+      }
+    },
+    {
+      "id": "table:saleor/account.CustomerEvent",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CustomerEvent",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 392
+      }
+    },
+    {
+      "id": "table:saleor/account.CustomerNote",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CustomerNote",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 377
+      }
+    },
+    {
+      "id": "table:saleor/account.CustomerType",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CustomerType",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 144
+      }
+    },
+    {
+      "id": "table:saleor/account.Group",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Group",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 443
+      }
+    },
+    {
+      "id": "table:saleor/account.StaffNotificationRecipient",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "StaffNotificationRecipient",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 416
+      }
+    },
+    {
+      "id": "table:saleor/account.User",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "User",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 169
+      }
+    },
+    {
+      "id": "table:saleor/app.App",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "App",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 54
+      }
+    },
+    {
+      "id": "table:saleor/app.AppExtension",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AppExtension",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 164
+      }
+    },
+    {
+      "id": "table:saleor/app.AppInstallation",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AppInstallation",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 238
+      }
+    },
+    {
+      "id": "table:saleor/app.AppProblem",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AppProblem",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 199
+      }
+    },
+    {
+      "id": "table:saleor/app.AppToken",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AppToken",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 151
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AssignedPageAttributeValue",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AssignedPageAttributeValue",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/page.py",
+        "line": 9
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AssignedProductAttributeValue",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AssignedProductAttributeValue",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product.py",
+        "line": 9
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AssignedUserAttributeValue",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AssignedUserAttributeValue",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/customer.py",
+        "line": 9
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AssignedVariantAttribute",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AssignedVariantAttribute",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product_variant.py",
+        "line": 35
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AssignedVariantAttributeValue",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AssignedVariantAttributeValue",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product_variant.py",
+        "line": 8
+      }
+    },
+    {
+      "id": "table:saleor/attribute.Attribute",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Attribute",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/base.py",
+        "line": 135
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AttributeCustomerType",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AttributeCustomerType",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/customer.py",
+        "line": 33
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AttributePage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AttributePage",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/page.py",
+        "line": 33
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AttributeProduct",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AttributeProduct",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product.py",
+        "line": 35
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AttributeValue",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AttributeValue",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/base.py",
+        "line": 386
+      }
+    },
+    {
+      "id": "table:saleor/attribute.AttributeVariant",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "AttributeVariant",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product_variant.py",
+        "line": 55
+      }
+    },
+    {
+      "id": "table:saleor/channel.Channel",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Channel",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/channel/models.py",
+        "line": 12
+      }
+    },
+    {
+      "id": "table:saleor/checkout.Checkout",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Checkout",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/checkout/models.py",
+        "line": 110
+      }
+    },
+    {
+      "id": "table:saleor/checkout.CheckoutDelivery",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CheckoutDelivery",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/checkout/models.py",
+        "line": 38
+      }
+    },
+    {
+      "id": "table:saleor/checkout.CheckoutLine",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CheckoutLine",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/checkout/models.py",
+        "line": 434
+      }
+    },
+    {
+      "id": "table:saleor/checkout.CheckoutMetadata",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CheckoutMetadata",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/checkout/models.py",
+        "line": 536
+      }
+    },
+    {
+      "id": "table:saleor/core.EventDelivery",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "EventDelivery",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/core/models.py",
+        "line": 212
+      }
+    },
+    {
+      "id": "table:saleor/core.EventDeliveryAttempt",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "EventDeliveryAttempt",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/core/models.py",
+        "line": 229
+      }
+    },
+    {
+      "id": "table:saleor/core.EventPayload",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "EventPayload",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/core/models.py",
+        "line": 177
+      }
+    },
+    {
+      "id": "table:saleor/csv.ExportEvent",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ExportEvent",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/csv/models.py",
+        "line": 22
+      }
+    },
+    {
+      "id": "table:saleor/csv.ExportFile",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ExportFile",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/csv/models.py",
+        "line": 12
+      }
+    },
+    {
+      "id": "table:saleor/discount.CheckoutDiscount",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CheckoutDiscount",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 617
+      }
+    },
+    {
+      "id": "table:saleor/discount.CheckoutLineDiscount",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CheckoutLineDiscount",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 637
+      }
+    },
+    {
+      "id": "table:saleor/discount.OrderDiscount",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "OrderDiscount",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 563
+      }
+    },
+    {
+      "id": "table:saleor/discount.OrderLineDiscount",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "OrderLineDiscount",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 585
+      }
+    },
+    {
+      "id": "table:saleor/discount.Promotion",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Promotion",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 363
+      }
+    },
+    {
+      "id": "table:saleor/discount.PromotionEvent",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "PromotionEvent",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 669
+      }
+    },
+    {
+      "id": "table:saleor/discount.PromotionRule",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "PromotionRule",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 423
+      }
+    },
+    {
+      "id": "table:saleor/discount.PromotionRule_Variants",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "PromotionRule_Variants",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 485
+      }
+    },
+    {
+      "id": "table:saleor/discount.Voucher",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Voucher",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 122
+      }
+    },
+    {
+      "id": "table:saleor/discount.VoucherChannelListing",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "VoucherChannelListing",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 276
+      }
+    },
+    {
+      "id": "table:saleor/discount.VoucherCode",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "VoucherCode",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 261
+      }
+    },
+    {
+      "id": "table:saleor/discount.VoucherCustomer",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "VoucherCustomer",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 312
+      }
+    },
+    {
+      "id": "table:saleor/giftcard.GiftCard",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "GiftCard",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/giftcard/models.py",
+        "line": 45
+      }
+    },
+    {
+      "id": "table:saleor/giftcard.GiftCardEvent",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "GiftCardEvent",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/giftcard/models.py",
+        "line": 171
+      }
+    },
+    {
+      "id": "table:saleor/giftcard.GiftCardTag",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "GiftCardTag",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/giftcard/models.py",
+        "line": 19
+      }
+    },
+    {
+      "id": "table:saleor/invoice.Invoice",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Invoice",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/invoice/models.py",
+        "line": 24
+      }
+    },
+    {
+      "id": "table:saleor/invoice.InvoiceEvent",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "InvoiceEvent",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/invoice/models.py",
+        "line": 62
+      }
+    },
+    {
+      "id": "table:saleor/menu.Menu",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Menu",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/menu/models.py",
+        "line": 12
+      }
+    },
+    {
+      "id": "table:saleor/menu.MenuItem",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "MenuItem",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/menu/models.py",
+        "line": 24
+      }
+    },
+    {
+      "id": "table:saleor/order.Fulfillment",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Fulfillment",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 776
+      }
+    },
+    {
+      "id": "table:saleor/order.FulfillmentLine",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "FulfillmentLine",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 856
+      }
+    },
+    {
+      "id": "table:saleor/order.Order",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Order",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 109
+      }
+    },
+    {
+      "id": "table:saleor/order.OrderEvent",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "OrderEvent",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 893
+      }
+    },
+    {
+      "id": "table:saleor/order.OrderGrantedRefund",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "OrderGrantedRefund",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 940
+      }
+    },
+    {
+      "id": "table:saleor/order.OrderGrantedRefundLine",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "OrderGrantedRefundLine",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 992
+      }
+    },
+    {
+      "id": "table:saleor/order.OrderLine",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "OrderLine",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 567
+      }
+    },
+    {
+      "id": "table:saleor/page.Page",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Page",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/page/models.py",
+        "line": 28
+      }
+    },
+    {
+      "id": "table:saleor/page.PageType",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "PageType",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/page/models.py",
+        "line": 95
+      }
+    },
+    {
+      "id": "table:saleor/payment.Payment",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Payment",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/payment/models.py",
+        "line": 291
+      }
+    },
+    {
+      "id": "table:saleor/payment.Transaction",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Transaction",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/payment/models.py",
+        "line": 479
+      }
+    },
+    {
+      "id": "table:saleor/payment.TransactionEvent",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "TransactionEvent",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/payment/models.py",
+        "line": 224
+      }
+    },
+    {
+      "id": "table:saleor/payment.TransactionItem",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "TransactionItem",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/payment/models.py",
+        "line": 31
+      }
+    },
+    {
+      "id": "table:saleor/permission.Permission",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Permission",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/permission/models.py",
+        "line": 42
+      }
+    },
+    {
+      "id": "table:saleor/plugins.EmailTemplate",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "EmailTemplate",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/plugins/models.py",
+        "line": 27
+      }
+    },
+    {
+      "id": "table:saleor/plugins.PluginConfiguration",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "PluginConfiguration",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/plugins/models.py",
+        "line": 9
+      }
+    },
+    {
+      "id": "table:saleor/product.Category",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Category",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 57
+      }
+    },
+    {
+      "id": "table:saleor/product.Collection",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Collection",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 688
+      }
+    },
+    {
+      "id": "table:saleor/product.CollectionChannelListing",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CollectionChannelListing",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 726
+      }
+    },
+    {
+      "id": "table:saleor/product.CollectionProduct",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CollectionProduct",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 673
+      }
+    },
+    {
+      "id": "table:saleor/product.Product",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Product",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 183
+      }
+    },
+    {
+      "id": "table:saleor/product.ProductChannelListing",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ProductChannelListing",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 318
+      }
+    },
+    {
+      "id": "table:saleor/product.ProductMedia",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ProductMedia",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 598
+      }
+    },
+    {
+      "id": "table:saleor/product.ProductType",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ProductType",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 134
+      }
+    },
+    {
+      "id": "table:saleor/product.ProductVariant",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ProductVariant",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 362
+      }
+    },
+    {
+      "id": "table:saleor/product.ProductVariantChannelListing",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ProductVariantChannelListing",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 492
+      }
+    },
+    {
+      "id": "table:saleor/product.VariantChannelListingPromotionRule",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "VariantChannelListingPromotionRule",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 573
+      }
+    },
+    {
+      "id": "table:saleor/product.VariantMedia",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "VariantMedia",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 661
+      }
+    },
+    {
+      "id": "table:saleor/schedulers.CustomSchedule",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "CustomSchedule",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/schedulers/models.py",
+        "line": 16
+      }
+    },
+    {
+      "id": "table:saleor/shipping.ShippingMethod",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ShippingMethod",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/shipping/models.py",
+        "line": 235
+      }
+    },
+    {
+      "id": "table:saleor/shipping.ShippingMethodChannelListing",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ShippingMethodChannelListing",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/shipping/models.py",
+        "line": 299
+      }
+    },
+    {
+      "id": "table:saleor/shipping.ShippingMethodPostalCodeRule",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ShippingMethodPostalCodeRule",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/shipping/models.py",
+        "line": 283
+      }
+    },
+    {
+      "id": "table:saleor/shipping.ShippingZone",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ShippingZone",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/shipping/models.py",
+        "line": 87
+      }
+    },
+    {
+      "id": "table:saleor/site.SiteSettings",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "SiteSettings",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/site/models.py",
+        "line": 38
+      }
+    },
+    {
+      "id": "table:saleor/tax.TaxClass",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "TaxClass",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/tax/models.py",
+        "line": 10
+      }
+    },
+    {
+      "id": "table:saleor/tax.TaxClassCountryRate",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "TaxClassCountryRate",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/tax/models.py",
+        "line": 20
+      }
+    },
+    {
+      "id": "table:saleor/tax.TaxConfiguration",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "TaxConfiguration",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/tax/models.py",
+        "line": 51
+      }
+    },
+    {
+      "id": "table:saleor/tax.TaxConfigurationPerCountry",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "TaxConfigurationPerCountry",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/tax/models.py",
+        "line": 72
+      }
+    },
+    {
+      "id": "table:saleor/thumbnail.Thumbnail",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Thumbnail",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/thumbnail/models.py",
+        "line": 18
+      }
+    },
+    {
+      "id": "table:saleor/warehouse.Allocation",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Allocation",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 573
+      }
+    },
+    {
+      "id": "table:saleor/warehouse.ChannelWarehouse",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "ChannelWarehouse",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 265
+      }
+    },
+    {
+      "id": "table:saleor/warehouse.PreorderAllocation",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "PreorderAllocation",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 597
+      }
+    },
+    {
+      "id": "table:saleor/warehouse.PreorderReservation",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "PreorderReservation",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 638
+      }
+    },
+    {
+      "id": "table:saleor/warehouse.Reservation",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Reservation",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 668
+      }
+    },
+    {
+      "id": "table:saleor/warehouse.Stock",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Stock",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 527
+      }
+    },
+    {
+      "id": "table:saleor/warehouse.Warehouse",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Warehouse",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 284
+      }
+    },
+    {
+      "id": "table:saleor/webhook.Webhook",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Webhook",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/webhook/models.py",
+        "line": 28
+      }
+    },
+    {
+      "id": "table:saleor/webhook.WebhookEvent",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "WebhookEvent",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/webhook/models.py",
+        "line": 91
+      }
     }
   ],
-  "edges": [],
+  "edges": [
+    {
+      "from": "table:saleor/account.CustomerEvent",
+      "to": "table:saleor/account.User",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/account.CustomerEvent",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/account.CustomerEvent",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/account.Group",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/account.Group",
+      "to": "table:saleor/permission.Permission",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/account.StaffNotificationRecipient",
+      "to": "table:saleor/account.User",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/account.User",
+      "to": "table:saleor/account.Address",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/account.User",
+      "to": "table:saleor/account.CustomerType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/app.App",
+      "to": "table:saleor/permission.Permission",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/app.AppExtension",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/app.AppExtension",
+      "to": "table:saleor/permission.Permission",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/app.AppInstallation",
+      "to": "table:saleor/permission.Permission",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/app.AppProblem",
+      "to": "table:saleor/account.User",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/app.AppProblem",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/app.AppToken",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedPageAttributeValue",
+      "to": "table:saleor/attribute.AttributeValue",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedPageAttributeValue",
+      "to": "table:saleor/page.Page",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedProductAttributeValue",
+      "to": "table:saleor/attribute.AttributeValue",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedProductAttributeValue",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedUserAttributeValue",
+      "to": "table:saleor/account.User",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedUserAttributeValue",
+      "to": "table:saleor/attribute.AttributeValue",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedVariantAttribute",
+      "to": "table:saleor/attribute.AttributeValue",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedVariantAttribute",
+      "to": "table:saleor/attribute.AttributeVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedVariantAttribute",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedVariantAttributeValue",
+      "to": "table:saleor/attribute.AssignedVariantAttribute",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedVariantAttributeValue",
+      "to": "table:saleor/attribute.AttributeValue",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AssignedVariantAttributeValue",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.Attribute",
+      "to": "table:saleor/account.CustomerType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.Attribute",
+      "to": "table:saleor/page.PageType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.Attribute",
+      "to": "table:saleor/product.ProductType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeCustomerType",
+      "to": "table:saleor/account.CustomerType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeCustomerType",
+      "to": "table:saleor/attribute.Attribute",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributePage",
+      "to": "table:saleor/attribute.Attribute",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributePage",
+      "to": "table:saleor/page.PageType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeProduct",
+      "to": "table:saleor/attribute.Attribute",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeProduct",
+      "to": "table:saleor/product.ProductType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeValue",
+      "to": "table:saleor/attribute.Attribute",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeValue",
+      "to": "table:saleor/page.Page",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeValue",
+      "to": "table:saleor/product.Category",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeValue",
+      "to": "table:saleor/product.Collection",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeValue",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeValue",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeVariant",
+      "to": "table:saleor/attribute.Attribute",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeVariant",
+      "to": "table:saleor/product.ProductType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/attribute.AttributeVariant",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.Checkout",
+      "to": "table:saleor/account.Address",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.Checkout",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.Checkout",
+      "to": "table:saleor/checkout.CheckoutDelivery",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.Checkout",
+      "to": "table:saleor/giftcard.GiftCard",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.Checkout",
+      "to": "table:saleor/shipping.ShippingMethod",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.Checkout",
+      "to": "table:saleor/warehouse.Warehouse",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.CheckoutDelivery",
+      "to": "table:saleor/checkout.Checkout",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.CheckoutLine",
+      "to": "table:saleor/checkout.Checkout",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.CheckoutLine",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/checkout.CheckoutMetadata",
+      "to": "table:saleor/checkout.Checkout",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/core.EventDelivery",
+      "to": "table:saleor/core.EventPayload",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/core.EventDelivery",
+      "to": "table:saleor/webhook.Webhook",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/core.EventDeliveryAttempt",
+      "to": "table:saleor/core.EventDelivery",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/csv.ExportEvent",
+      "to": "table:saleor/account.User",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/csv.ExportEvent",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/csv.ExportEvent",
+      "to": "table:saleor/csv.ExportFile",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/csv.ExportFile",
+      "to": "table:saleor/account.User",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/csv.ExportFile",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.CheckoutDiscount",
+      "to": "table:saleor/checkout.Checkout",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.CheckoutLineDiscount",
+      "to": "table:saleor/checkout.CheckoutLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.OrderDiscount",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.OrderLineDiscount",
+      "to": "table:saleor/order.OrderLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.PromotionEvent",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.PromotionEvent",
+      "to": "table:saleor/discount.Promotion",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.PromotionRule",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.PromotionRule",
+      "to": "table:saleor/discount.Promotion",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.PromotionRule",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.PromotionRule_Variants",
+      "to": "table:saleor/discount.PromotionRule",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.PromotionRule_Variants",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.Voucher",
+      "to": "table:saleor/product.Category",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.Voucher",
+      "to": "table:saleor/product.Collection",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.Voucher",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.Voucher",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.VoucherChannelListing",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.VoucherChannelListing",
+      "to": "table:saleor/discount.Voucher",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.VoucherCode",
+      "to": "table:saleor/discount.Voucher",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/discount.VoucherCustomer",
+      "to": "table:saleor/discount.VoucherCode",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/giftcard.GiftCard",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/giftcard.GiftCard",
+      "to": "table:saleor/giftcard.GiftCardTag",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/giftcard.GiftCard",
+      "to": "table:saleor/order.FulfillmentLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/giftcard.GiftCard",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/giftcard.GiftCardEvent",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/giftcard.GiftCardEvent",
+      "to": "table:saleor/giftcard.GiftCard",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/giftcard.GiftCardEvent",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/invoice.Invoice",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/invoice.InvoiceEvent",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/invoice.InvoiceEvent",
+      "to": "table:saleor/invoice.Invoice",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/invoice.InvoiceEvent",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/menu.MenuItem",
+      "to": "table:saleor/menu.Menu",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/menu.MenuItem",
+      "to": "table:saleor/page.Page",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/menu.MenuItem",
+      "to": "table:saleor/product.Category",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/menu.MenuItem",
+      "to": "table:saleor/product.Collection",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Fulfillment",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Fulfillment",
+      "to": "table:saleor/page.Page",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.FulfillmentLine",
+      "to": "table:saleor/order.Fulfillment",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.FulfillmentLine",
+      "to": "table:saleor/order.OrderLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.FulfillmentLine",
+      "to": "table:saleor/page.Page",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.FulfillmentLine",
+      "to": "table:saleor/warehouse.Stock",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Order",
+      "to": "table:saleor/account.Address",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Order",
+      "to": "table:saleor/account.User",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Order",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Order",
+      "to": "table:saleor/discount.Voucher",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Order",
+      "to": "table:saleor/giftcard.GiftCard",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Order",
+      "to": "table:saleor/shipping.ShippingMethod",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Order",
+      "to": "table:saleor/tax.TaxClass",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.Order",
+      "to": "table:saleor/warehouse.Warehouse",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderEvent",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderEvent",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderGrantedRefund",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderGrantedRefund",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderGrantedRefund",
+      "to": "table:saleor/page.Page",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderGrantedRefund",
+      "to": "table:saleor/payment.TransactionItem",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderGrantedRefundLine",
+      "to": "table:saleor/order.OrderGrantedRefund",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderGrantedRefundLine",
+      "to": "table:saleor/order.OrderLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderGrantedRefundLine",
+      "to": "table:saleor/page.Page",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderLine",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderLine",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/order.OrderLine",
+      "to": "table:saleor/tax.TaxClass",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/page.Page",
+      "to": "table:saleor/page.PageType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.Payment",
+      "to": "table:saleor/checkout.Checkout",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.Payment",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.Transaction",
+      "to": "table:saleor/payment.Payment",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.TransactionEvent",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.TransactionEvent",
+      "to": "table:saleor/order.OrderGrantedRefund",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.TransactionEvent",
+      "to": "table:saleor/page.Page",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.TransactionEvent",
+      "to": "table:saleor/payment.TransactionItem",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.TransactionItem",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.TransactionItem",
+      "to": "table:saleor/checkout.Checkout",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.TransactionItem",
+      "to": "table:saleor/giftcard.GiftCard",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/payment.TransactionItem",
+      "to": "table:saleor/order.Order",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/plugins.EmailTemplate",
+      "to": "table:saleor/plugins.PluginConfiguration",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/plugins.PluginConfiguration",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.Collection",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.CollectionChannelListing",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.CollectionChannelListing",
+      "to": "table:saleor/product.Collection",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.CollectionProduct",
+      "to": "table:saleor/product.Collection",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.CollectionProduct",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.Product",
+      "to": "table:saleor/product.Category",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.Product",
+      "to": "table:saleor/product.ProductType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.Product",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.Product",
+      "to": "table:saleor/tax.TaxClass",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductChannelListing",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductChannelListing",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductMedia",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductType",
+      "to": "table:saleor/tax.TaxClass",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductVariant",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductVariant",
+      "to": "table:saleor/product.ProductMedia",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductVariantChannelListing",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductVariantChannelListing",
+      "to": "table:saleor/discount.PromotionRule",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.ProductVariantChannelListing",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.VariantChannelListingPromotionRule",
+      "to": "table:saleor/discount.PromotionRule",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.VariantChannelListingPromotionRule",
+      "to": "table:saleor/product.ProductVariantChannelListing",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.VariantMedia",
+      "to": "table:saleor/product.ProductMedia",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/product.VariantMedia",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/shipping.ShippingMethod",
+      "to": "table:saleor/product.Product",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/shipping.ShippingMethod",
+      "to": "table:saleor/shipping.ShippingZone",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/shipping.ShippingMethod",
+      "to": "table:saleor/tax.TaxClass",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/shipping.ShippingMethodChannelListing",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/shipping.ShippingMethodChannelListing",
+      "to": "table:saleor/shipping.ShippingMethod",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/shipping.ShippingMethodPostalCodeRule",
+      "to": "table:saleor/shipping.ShippingMethod",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/shipping.ShippingZone",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/site.SiteSettings",
+      "to": "table:saleor/account.Address",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/site.SiteSettings",
+      "to": "table:saleor/menu.Menu",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/site.SiteSettings",
+      "to": "table:saleor/page.PageType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/tax.TaxClassCountryRate",
+      "to": "table:saleor/tax.TaxClass",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/tax.TaxConfiguration",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/tax.TaxConfigurationPerCountry",
+      "to": "table:saleor/tax.TaxConfiguration",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/thumbnail.Thumbnail",
+      "to": "table:saleor/account.User",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/thumbnail.Thumbnail",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/thumbnail.Thumbnail",
+      "to": "table:saleor/app.AppInstallation",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/thumbnail.Thumbnail",
+      "to": "table:saleor/product.Category",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/thumbnail.Thumbnail",
+      "to": "table:saleor/product.Collection",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/thumbnail.Thumbnail",
+      "to": "table:saleor/product.ProductMedia",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Allocation",
+      "to": "table:saleor/order.OrderLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Allocation",
+      "to": "table:saleor/warehouse.Stock",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.ChannelWarehouse",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.ChannelWarehouse",
+      "to": "table:saleor/warehouse.Warehouse",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.PreorderAllocation",
+      "to": "table:saleor/order.OrderLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.PreorderAllocation",
+      "to": "table:saleor/product.ProductVariantChannelListing",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.PreorderReservation",
+      "to": "table:saleor/checkout.CheckoutLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.PreorderReservation",
+      "to": "table:saleor/product.ProductVariantChannelListing",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Reservation",
+      "to": "table:saleor/checkout.CheckoutLine",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Reservation",
+      "to": "table:saleor/warehouse.Stock",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Stock",
+      "to": "table:saleor/product.ProductVariant",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Stock",
+      "to": "table:saleor/warehouse.Warehouse",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Warehouse",
+      "to": "table:saleor/account.Address",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Warehouse",
+      "to": "table:saleor/channel.Channel",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/warehouse.Warehouse",
+      "to": "table:saleor/shipping.ShippingZone",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/webhook.Webhook",
+      "to": "table:saleor/app.App",
+      "kind": "fk"
+    },
+    {
+      "from": "table:saleor/webhook.WebhookEvent",
+      "to": "table:saleor/webhook.Webhook",
+      "kind": "fk"
+    }
+  ],
   "findings": [
+    {
+      "nodeId": "app:.",
+      "lens": "data",
+      "severity": "warn",
+      "message": "112 migraciones con SQL a mano (RunSQL): revise que sean reversibles y portables",
+      "ruleId": "data/django-runsql",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/migrations/0063_save_customerevent_order_token.py",
+        "line": 19
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Migraciones de Django: 1443 en 25 apps",
+      "ruleId": "data/migrations-django"
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "data",
+      "severity": "ok",
+      "message": "ORM: Django ORM",
+      "ruleId": "data/orm"
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Django: 100 modelos",
+      "ruleId": "data/tables-django"
+    },
     {
       "nodeId": "app:.",
       "lens": "deployment",
@@ -457,6 +2666,1206 @@
       "location": {
         "repo": "saleor",
         "path": ".github/workflows/tests.yaml"
+      }
+    },
+    {
+      "nodeId": "table:saleor/account.Address",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 63
+      }
+    },
+    {
+      "nodeId": "table:saleor/account.CustomerEvent",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 392
+      }
+    },
+    {
+      "nodeId": "table:saleor/account.CustomerNote",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 377
+      }
+    },
+    {
+      "nodeId": "table:saleor/account.CustomerType",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 144
+      }
+    },
+    {
+      "nodeId": "table:saleor/account.Group",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 443
+      }
+    },
+    {
+      "nodeId": "table:saleor/account.StaffNotificationRecipient",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 416
+      }
+    },
+    {
+      "nodeId": "table:saleor/account.User",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/account/models.py",
+        "line": 169
+      }
+    },
+    {
+      "nodeId": "table:saleor/app.App",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 54
+      }
+    },
+    {
+      "nodeId": "table:saleor/app.AppExtension",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 164
+      }
+    },
+    {
+      "nodeId": "table:saleor/app.AppInstallation",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 238
+      }
+    },
+    {
+      "nodeId": "table:saleor/app.AppProblem",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 199
+      }
+    },
+    {
+      "nodeId": "table:saleor/app.AppToken",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/app/models.py",
+        "line": 151
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AssignedPageAttributeValue",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/page.py",
+        "line": 9
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AssignedProductAttributeValue",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product.py",
+        "line": 9
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AssignedUserAttributeValue",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/customer.py",
+        "line": 9
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AssignedVariantAttribute",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product_variant.py",
+        "line": 35
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AssignedVariantAttributeValue",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product_variant.py",
+        "line": 8
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.Attribute",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/base.py",
+        "line": 135
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AttributeCustomerType",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/customer.py",
+        "line": 33
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AttributePage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/page.py",
+        "line": 33
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AttributeProduct",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product.py",
+        "line": 35
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AttributeValue",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/base.py",
+        "line": 386
+      }
+    },
+    {
+      "nodeId": "table:saleor/attribute.AttributeVariant",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/attribute/models/product_variant.py",
+        "line": 55
+      }
+    },
+    {
+      "nodeId": "table:saleor/channel.Channel",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/channel/models.py",
+        "line": 12
+      }
+    },
+    {
+      "nodeId": "table:saleor/checkout.Checkout",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/checkout/models.py",
+        "line": 110
+      }
+    },
+    {
+      "nodeId": "table:saleor/checkout.CheckoutDelivery",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/checkout/models.py",
+        "line": 38
+      }
+    },
+    {
+      "nodeId": "table:saleor/checkout.CheckoutLine",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/checkout/models.py",
+        "line": 434
+      }
+    },
+    {
+      "nodeId": "table:saleor/checkout.CheckoutMetadata",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/checkout/models.py",
+        "line": 536
+      }
+    },
+    {
+      "nodeId": "table:saleor/core.EventDelivery",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/core/models.py",
+        "line": 212
+      }
+    },
+    {
+      "nodeId": "table:saleor/core.EventDeliveryAttempt",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/core/models.py",
+        "line": 229
+      }
+    },
+    {
+      "nodeId": "table:saleor/core.EventPayload",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/core/models.py",
+        "line": 177
+      }
+    },
+    {
+      "nodeId": "table:saleor/csv.ExportEvent",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/csv/models.py",
+        "line": 22
+      }
+    },
+    {
+      "nodeId": "table:saleor/csv.ExportFile",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/csv/models.py",
+        "line": 12
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.CheckoutDiscount",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 617
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.CheckoutLineDiscount",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 637
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.OrderDiscount",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 563
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.OrderLineDiscount",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 585
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.Promotion",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 363
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.PromotionEvent",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 669
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.PromotionRule",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 423
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.PromotionRule_Variants",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 485
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.Voucher",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 122
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.VoucherChannelListing",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 276
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.VoucherCode",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 261
+      }
+    },
+    {
+      "nodeId": "table:saleor/discount.VoucherCustomer",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/discount/models.py",
+        "line": 312
+      }
+    },
+    {
+      "nodeId": "table:saleor/giftcard.GiftCard",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/giftcard/models.py",
+        "line": 45
+      }
+    },
+    {
+      "nodeId": "table:saleor/giftcard.GiftCardEvent",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/giftcard/models.py",
+        "line": 171
+      }
+    },
+    {
+      "nodeId": "table:saleor/giftcard.GiftCardTag",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/giftcard/models.py",
+        "line": 19
+      }
+    },
+    {
+      "nodeId": "table:saleor/invoice.Invoice",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/invoice/models.py",
+        "line": 24
+      }
+    },
+    {
+      "nodeId": "table:saleor/invoice.InvoiceEvent",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/invoice/models.py",
+        "line": 62
+      }
+    },
+    {
+      "nodeId": "table:saleor/menu.Menu",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/menu/models.py",
+        "line": 12
+      }
+    },
+    {
+      "nodeId": "table:saleor/menu.MenuItem",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/menu/models.py",
+        "line": 24
+      }
+    },
+    {
+      "nodeId": "table:saleor/order.Fulfillment",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 776
+      }
+    },
+    {
+      "nodeId": "table:saleor/order.FulfillmentLine",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 856
+      }
+    },
+    {
+      "nodeId": "table:saleor/order.Order",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 109
+      }
+    },
+    {
+      "nodeId": "table:saleor/order.OrderEvent",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 893
+      }
+    },
+    {
+      "nodeId": "table:saleor/order.OrderGrantedRefund",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 940
+      }
+    },
+    {
+      "nodeId": "table:saleor/order.OrderGrantedRefundLine",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 992
+      }
+    },
+    {
+      "nodeId": "table:saleor/order.OrderLine",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/order/models.py",
+        "line": 567
+      }
+    },
+    {
+      "nodeId": "table:saleor/page.Page",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/page/models.py",
+        "line": 28
+      }
+    },
+    {
+      "nodeId": "table:saleor/page.PageType",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/page/models.py",
+        "line": 95
+      }
+    },
+    {
+      "nodeId": "table:saleor/payment.Payment",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/payment/models.py",
+        "line": 291
+      }
+    },
+    {
+      "nodeId": "table:saleor/payment.Transaction",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/payment/models.py",
+        "line": 479
+      }
+    },
+    {
+      "nodeId": "table:saleor/payment.TransactionEvent",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/payment/models.py",
+        "line": 224
+      }
+    },
+    {
+      "nodeId": "table:saleor/payment.TransactionItem",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/payment/models.py",
+        "line": 31
+      }
+    },
+    {
+      "nodeId": "table:saleor/permission.Permission",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/permission/models.py",
+        "line": 42
+      }
+    },
+    {
+      "nodeId": "table:saleor/plugins.EmailTemplate",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/plugins/models.py",
+        "line": 27
+      }
+    },
+    {
+      "nodeId": "table:saleor/plugins.PluginConfiguration",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/plugins/models.py",
+        "line": 9
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.Category",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 57
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.Collection",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 688
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.CollectionChannelListing",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 726
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.CollectionProduct",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 673
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.Product",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 183
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.ProductChannelListing",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 318
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.ProductMedia",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 598
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.ProductType",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 134
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.ProductVariant",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 362
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.ProductVariantChannelListing",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 492
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.VariantChannelListingPromotionRule",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 573
+      }
+    },
+    {
+      "nodeId": "table:saleor/product.VariantMedia",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/product/models.py",
+        "line": 661
+      }
+    },
+    {
+      "nodeId": "table:saleor/schedulers.CustomSchedule",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/schedulers/models.py",
+        "line": 16
+      }
+    },
+    {
+      "nodeId": "table:saleor/shipping.ShippingMethod",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/shipping/models.py",
+        "line": 235
+      }
+    },
+    {
+      "nodeId": "table:saleor/shipping.ShippingMethodChannelListing",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/shipping/models.py",
+        "line": 299
+      }
+    },
+    {
+      "nodeId": "table:saleor/shipping.ShippingMethodPostalCodeRule",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/shipping/models.py",
+        "line": 283
+      }
+    },
+    {
+      "nodeId": "table:saleor/shipping.ShippingZone",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/shipping/models.py",
+        "line": 87
+      }
+    },
+    {
+      "nodeId": "table:saleor/site.SiteSettings",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/site/models.py",
+        "line": 38
+      }
+    },
+    {
+      "nodeId": "table:saleor/tax.TaxClass",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/tax/models.py",
+        "line": 10
+      }
+    },
+    {
+      "nodeId": "table:saleor/tax.TaxClassCountryRate",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/tax/models.py",
+        "line": 20
+      }
+    },
+    {
+      "nodeId": "table:saleor/tax.TaxConfiguration",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/tax/models.py",
+        "line": 51
+      }
+    },
+    {
+      "nodeId": "table:saleor/tax.TaxConfigurationPerCountry",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/tax/models.py",
+        "line": 72
+      }
+    },
+    {
+      "nodeId": "table:saleor/thumbnail.Thumbnail",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/thumbnail/models.py",
+        "line": 18
+      }
+    },
+    {
+      "nodeId": "table:saleor/warehouse.Allocation",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 573
+      }
+    },
+    {
+      "nodeId": "table:saleor/warehouse.ChannelWarehouse",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 265
+      }
+    },
+    {
+      "nodeId": "table:saleor/warehouse.PreorderAllocation",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 597
+      }
+    },
+    {
+      "nodeId": "table:saleor/warehouse.PreorderReservation",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 638
+      }
+    },
+    {
+      "nodeId": "table:saleor/warehouse.Reservation",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 668
+      }
+    },
+    {
+      "nodeId": "table:saleor/warehouse.Stock",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 527
+      }
+    },
+    {
+      "nodeId": "table:saleor/warehouse.Warehouse",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/warehouse/models.py",
+        "line": 284
+      }
+    },
+    {
+      "nodeId": "table:saleor/webhook.Webhook",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/webhook/models.py",
+        "line": 28
+      }
+    },
+    {
+      "nodeId": "table:saleor/webhook.WebhookEvent",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/webhook/models.py",
+        "line": 91
       }
     }
   ]

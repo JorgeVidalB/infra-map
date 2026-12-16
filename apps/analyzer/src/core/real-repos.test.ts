@@ -6,7 +6,13 @@
 import { validateGraph } from "@infra-map/graph-schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeRepo, type TempRepo } from "../test/fixtures.ts";
-import { fixtureKind, parseSources, readBundle, SOURCES } from "../test/real-repos.ts";
+import {
+  fixtureKind,
+  isModelSkeleton,
+  parseSources,
+  readBundle,
+  SOURCES,
+} from "../test/real-repos.ts";
 import { analyze } from "./analyze.ts";
 
 let repo: TempRepo | undefined;
@@ -76,15 +82,17 @@ describe("repos reales (tarea 3.7)", () => {
       const { graph } = await analyze(repo.root, { name: source.name, now });
       expect(validateGraph(graph).ok).toBe(true);
       // El código y la configuración solo se guardan si una lente encontró algo en ellos
-      // (ADR-028 L8, ADR-029).
+      // (ADR-028 L8, ADR-029), salvo los esqueletos de modelos de la lente de datos (ADR-031).
       const withFindings = new Set(graph.findings.map((f) => f.location?.path));
-      const unused = Object.keys(bundle.files).filter(
-        (p) => (fixtureKind(p) === "code" || fixtureKind(p) === "config") && !withFindings.has(p),
-      );
+      const unused = Object.entries(bundle.files)
+        .filter(([p]) => fixtureKind(p) === "code" || fixtureKind(p) === "config")
+        .filter(([p, text]) => !withFindings.has(p) && !isModelSkeleton(text))
+        .map(([p]) => p);
       expect(unused).toEqual([]);
       await expect(`${JSON.stringify(graph, null, 2)}\n`).toMatchFileSnapshot(
         `../test/real-repos/${source.name}.graph.json`,
       );
-    });
+      // saleor tiene casi 1800 archivos: el plazo por defecto (5 s) no basta bajo carga.
+    }, 30_000);
   }
 });

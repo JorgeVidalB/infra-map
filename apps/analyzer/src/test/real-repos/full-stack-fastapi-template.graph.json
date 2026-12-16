@@ -207,6 +207,30 @@
         "repo": "full-stack-fastapi-template",
         "path": "compose.yml"
       }
+    },
+    {
+      "id": "table:app:backend:item",
+      "parentId": "app:backend",
+      "level": 3,
+      "kind": "table",
+      "name": "item",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "backend/app/models.py",
+        "line": 87
+      }
+    },
+    {
+      "id": "table:app:backend:user",
+      "parentId": "app:backend",
+      "level": 3,
+      "kind": "table",
+      "name": "user",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "backend/app/models.py",
+        "line": 51
+      }
     }
   ],
   "edges": [
@@ -233,9 +257,35 @@
       "to": "svc:db",
       "kind": "sql",
       "label": "depends_on"
+    },
+    {
+      "from": "table:app:backend:item",
+      "to": "table:app:backend:user",
+      "kind": "fk"
     }
   ],
   "findings": [
+    {
+      "nodeId": "app:backend",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Migraciones de Alembic: 5",
+      "ruleId": "data/migrations-alembic"
+    },
+    {
+      "nodeId": "app:backend",
+      "lens": "data",
+      "severity": "ok",
+      "message": "ORM: SQLModel",
+      "ruleId": "data/orm"
+    },
+    {
+      "nodeId": "app:backend",
+      "lens": "data",
+      "severity": "ok",
+      "message": "SQLAlchemy: 2 tablas",
+      "ruleId": "data/tables-sqlalchemy"
+    },
     {
       "nodeId": "app:backend",
       "lens": "deployment",
@@ -677,6 +727,30 @@
         "repo": "full-stack-fastapi-template",
         "path": ".env",
         "line": 18
+      }
+    },
+    {
+      "nodeId": "table:app:backend:item",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de SQLAlchemy",
+      "ruleId": "data/table-sqlalchemy",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "backend/app/models.py",
+        "line": 87
+      }
+    },
+    {
+      "nodeId": "table:app:backend:user",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de SQLAlchemy",
+      "ruleId": "data/table-sqlalchemy",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "backend/app/models.py",
+        "line": 51
       }
     }
   ]

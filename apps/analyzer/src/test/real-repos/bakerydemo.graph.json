@@ -111,6 +111,282 @@
         "repo": "bakerydemo",
         "path": "docker-compose.yml"
       }
+    },
+    {
+      "id": "table:bakerydemo/base.FooterText",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "FooterText",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 186
+      }
+    },
+    {
+      "id": "table:bakerydemo/base.FormPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "FormPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 532
+      }
+    },
+    {
+      "id": "table:bakerydemo/base.GalleryPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "GalleryPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 467
+      }
+    },
+    {
+      "id": "table:bakerydemo/base.GenericSettings",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "GenericSettings",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 581
+      }
+    },
+    {
+      "id": "table:bakerydemo/base.HomePage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "HomePage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 270
+      }
+    },
+    {
+      "id": "table:bakerydemo/base.Person",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Person",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 46
+      }
+    },
+    {
+      "id": "table:bakerydemo/base.SiteSettings",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "SiteSettings",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 602
+      }
+    },
+    {
+      "id": "table:bakerydemo/base.StandardPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "StandardPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 234
+      }
+    },
+    {
+      "id": "table:bakerydemo/blog.BlogIndexPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "BlogIndexPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/blog/models.py",
+        "line": 161
+      }
+    },
+    {
+      "id": "table:bakerydemo/blog.BlogPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "BlogPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/blog/models.py",
+        "line": 54
+      }
+    },
+    {
+      "id": "table:bakerydemo/blog.BlogPersonRelationship",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "BlogPersonRelationship",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/blog/models.py",
+        "line": 19
+      }
+    },
+    {
+      "id": "table:bakerydemo/breads.BreadIngredient",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "BreadIngredient",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 42
+      }
+    },
+    {
+      "id": "table:bakerydemo/breads.BreadPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "BreadPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 116
+      }
+    },
+    {
+      "id": "table:bakerydemo/breads.BreadType",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "BreadType",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 79
+      }
+    },
+    {
+      "id": "table:bakerydemo/breads.BreadsIndexPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "BreadsIndexPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 202
+      }
+    },
+    {
+      "id": "table:bakerydemo/breads.Country",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "Country",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 16
+      }
+    },
+    {
+      "id": "table:bakerydemo/locations.LocationOperatingDay",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "LocationOperatingDay",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/locations/models.py",
+        "line": 19
+      }
+    },
+    {
+      "id": "table:bakerydemo/locations.LocationOperatingTimeSlot",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "LocationOperatingTimeSlot",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/locations/models.py",
+        "line": 70
+      }
+    },
+    {
+      "id": "table:bakerydemo/locations.LocationPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "LocationPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/locations/models.py",
+        "line": 157
+      }
+    },
+    {
+      "id": "table:bakerydemo/locations.LocationsIndexPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "LocationsIndexPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/locations/models.py",
+        "line": 112
+      }
+    },
+    {
+      "id": "table:bakerydemo/recipes.RecipeIndexPage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "RecipeIndexPage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/recipes/models.py",
+        "line": 150
+      }
+    },
+    {
+      "id": "table:bakerydemo/recipes.RecipePage",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "RecipePage",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/recipes/models.py",
+        "line": 46
+      }
+    },
+    {
+      "id": "table:bakerydemo/recipes.RecipePersonRelationship",
+      "parentId": "app:.",
+      "level": 3,
+      "kind": "table",
+      "name": "RecipePersonRelationship",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/recipes/models.py",
+        "line": 19
+      }
     }
   ],
   "edges": [
@@ -131,9 +407,75 @@
       "to": "svc:redis",
       "kind": "depends",
       "label": "depends_on"
+    },
+    {
+      "from": "table:bakerydemo/blog.BlogPersonRelationship",
+      "to": "table:bakerydemo/base.Person",
+      "kind": "fk"
+    },
+    {
+      "from": "table:bakerydemo/blog.BlogPersonRelationship",
+      "to": "table:bakerydemo/blog.BlogPage",
+      "kind": "fk"
+    },
+    {
+      "from": "table:bakerydemo/breads.BreadPage",
+      "to": "table:bakerydemo/breads.BreadIngredient",
+      "kind": "fk"
+    },
+    {
+      "from": "table:bakerydemo/breads.BreadPage",
+      "to": "table:bakerydemo/breads.BreadType",
+      "kind": "fk"
+    },
+    {
+      "from": "table:bakerydemo/breads.BreadPage",
+      "to": "table:bakerydemo/breads.Country",
+      "kind": "fk"
+    },
+    {
+      "from": "table:bakerydemo/locations.LocationOperatingDay",
+      "to": "table:bakerydemo/locations.LocationPage",
+      "kind": "fk"
+    },
+    {
+      "from": "table:bakerydemo/locations.LocationOperatingTimeSlot",
+      "to": "table:bakerydemo/locations.LocationOperatingDay",
+      "kind": "fk"
+    },
+    {
+      "from": "table:bakerydemo/recipes.RecipePersonRelationship",
+      "to": "table:bakerydemo/base.Person",
+      "kind": "fk"
+    },
+    {
+      "from": "table:bakerydemo/recipes.RecipePersonRelationship",
+      "to": "table:bakerydemo/recipes.RecipePage",
+      "kind": "fk"
     }
   ],
   "findings": [
+    {
+      "nodeId": "app:.",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Migraciones de Django: 69 en 6 apps",
+      "ruleId": "data/migrations-django"
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "data",
+      "severity": "ok",
+      "message": "ORM: Django ORM",
+      "ruleId": "data/orm"
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Django: 23 modelos",
+      "ruleId": "data/tables-django"
+    },
     {
       "nodeId": "app:.",
       "lens": "deployment",
@@ -254,6 +596,282 @@
       "location": {
         "repo": "bakerydemo",
         "path": ".github/workflows/nightly.yml"
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/base.FooterText",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 186
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/base.FormPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 532
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/base.GalleryPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 467
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/base.GenericSettings",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 581
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/base.HomePage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 270
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/base.Person",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 46
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/base.SiteSettings",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 602
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/base.StandardPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/base/models.py",
+        "line": 234
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/blog.BlogIndexPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/blog/models.py",
+        "line": 161
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/blog.BlogPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/blog/models.py",
+        "line": 54
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/blog.BlogPersonRelationship",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/blog/models.py",
+        "line": 19
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/breads.BreadIngredient",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 42
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/breads.BreadPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 116
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/breads.BreadType",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 79
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/breads.BreadsIndexPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 202
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/breads.Country",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/breads/models.py",
+        "line": 16
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/locations.LocationOperatingDay",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/locations/models.py",
+        "line": 19
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/locations.LocationOperatingTimeSlot",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/locations/models.py",
+        "line": 70
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/locations.LocationPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/locations/models.py",
+        "line": 157
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/locations.LocationsIndexPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/locations/models.py",
+        "line": 112
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/recipes.RecipeIndexPage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/recipes/models.py",
+        "line": 150
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/recipes.RecipePage",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/recipes/models.py",
+        "line": 46
+      }
+    },
+    {
+      "nodeId": "table:bakerydemo/recipes.RecipePersonRelationship",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Modelo de Django",
+      "ruleId": "data/table-django",
+      "location": {
+        "repo": "bakerydemo",
+        "path": "bakerydemo/recipes/models.py",
+        "line": 19
       }
     }
   ]
