@@ -422,6 +422,101 @@
           }
         }
       }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "complete",
+        "languages",
+        "gaps"
+      ],
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "files",
+              "status"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "enum": [
+                  "analyzed",
+                  "manifest-only",
+                  "unsupported"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 100
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "repo",
+              "path",
+              "reason",
+              "files"
+            ],
+            "properties": {
+              "repo": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "reason": {
+                "enum": [
+                  "unsupported-language",
+                  "unsupported-manifest",
+                  "no-owner",
+                  "limit",
+                  "skipped"
+                ]
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@-]*$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 500
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,

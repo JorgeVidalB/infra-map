@@ -5,10 +5,14 @@
  */
 import { Type, type Static } from "typebox";
 import {
+  COVERAGE_REASONS,
+  COVERAGE_STATUSES,
   EDGE_KINDS,
   ID_MAX_LENGTH,
   ID_PATTERN,
   LENSES,
+  MAX_COVERAGE_GAPS,
+  MAX_COVERAGE_LANGUAGES,
   MAX_LEVEL,
   MIN_LEVEL,
   NODE_KINDS,
@@ -146,6 +150,45 @@ export const Finding = Type.Object(
   { additionalProperties: false },
 );
 
+/** Lenguaje encontrado en el repo y cuánto se entendió (0.5.0, ADR-038). */
+export const CoverageLanguage = Type.Object(
+  {
+    name: Type.String({ minLength: 1, maxLength: 50 }),
+    files: Type.Integer({ minimum: 1 }),
+    status: Type.Enum(COVERAGE_STATUSES),
+  },
+  { additionalProperties: false },
+);
+
+/**
+ * Parte del repo que no se entendió (0.5.0, ADR-038): una carpeta o un manifiesto, con el motivo,
+ * el lenguaje dominante, cuántos archivos y el contenedor al que pertenece, si hay uno.
+ */
+export const CoverageGap = Type.Object(
+  {
+    repo: ShortText,
+    path: RepoPath,
+    reason: Type.Enum(COVERAGE_REASONS),
+    language: Type.Optional(Type.String({ minLength: 1, maxLength: 50 })),
+    files: Type.Integer({ minimum: 1 }),
+    nodeId: Type.Optional(Id),
+  },
+  { additionalProperties: false },
+);
+
+/**
+ * Cobertura del análisis (0.5.0, ADR-038): qué se entendió y qué no. Ausente en grafos anteriores
+ * o hechos a mano. `complete` es `false` si el análisis se cortó por un límite o por tiempo.
+ */
+export const Coverage = Type.Object(
+  {
+    complete: Type.Boolean(),
+    languages: Type.Array(CoverageLanguage, { maxItems: MAX_COVERAGE_LANGUAGES }),
+    gaps: Type.Array(CoverageGap, { maxItems: MAX_COVERAGE_GAPS }),
+  },
+  { additionalProperties: false },
+);
+
 /** Posición en % del lienzo (0–100). */
 export const Position = Type.Object({ x: Percent, y: Percent }, { additionalProperties: false });
 
@@ -165,6 +208,7 @@ export const Graph = Type.Object(
     edges: Type.Array(Edge, { maxItems: 500_000 }),
     findings: Type.Array(Finding, { maxItems: 500_000 }),
     layout: Type.Optional(Layout),
+    coverage: Type.Optional(Coverage),
   },
   {
     additionalProperties: false,
@@ -184,4 +228,7 @@ export type Edge = Static<typeof Edge>;
 export type Finding = Static<typeof Finding>;
 export type Position = Static<typeof Position>;
 export type Layout = Static<typeof Layout>;
+export type CoverageLanguage = Static<typeof CoverageLanguage>;
+export type CoverageGap = Static<typeof CoverageGap>;
+export type Coverage = Static<typeof Coverage>;
 export type Graph = Static<typeof Graph>;
