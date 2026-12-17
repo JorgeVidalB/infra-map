@@ -5,6 +5,29 @@
 
 ---
 
+## 2026-12-17 · Fase 6A · Tarea 6A.1: cobertura honesta
+
+- **PR #48 (nuevo alcance)** fusionado con squash (`1911ed1`); traspaso del Claude con navegador aplicado y borrado.
+- Diseño K1–K8 aprobado el 2026-12-17 ([ADR-038](decisiones/038-cobertura-honesta.md)); el [ADR-036](decisiones/036-cobertura-multilenguaje.md) pasa a Aceptada.
+- **Contrato 0.5.0:** campo opcional `coverage` con `complete`, `languages` (nombre, archivos y estado) y `gaps` (ruta, motivo, lenguaje, archivos y contenedor). `validateGraph` comprueba repos, nodos y lenguajes repetidos.
+- **Analizador** (`src/core/report/`):
+  - tabla propia de unas 45 extensiones; JS, TS y Python `analyzed`, Terraform `manifest-only` y el resto `unsupported` (SQL hasta la 6A.4);
+  - huecos por contenedor o carpeta de primer nivel; manifiestos sin leer (`go.mod`, `pom.xml`, `Cargo.toml`…); archivos saltados o fuera de un límite, que `Diagnostics` guarda aparte;
+  - sin tests, ejemplos, documentación ni carpetas ocultas; rutas con forma de secreto descartadas;
+  - la CLI imprime un resumen de la cobertura por stderr.
+- **Web:** el worker calcula la cobertura al cargar; aviso "N partes sin analizar" en la cabecera, sección "Cobertura" en la barra lateral y "Sin analizar" en el panel del nodo.
+- **Repos reales:** la comparación de fidelidad ignora `coverage` (la fixture reducida no guarda todos los archivos); instantáneas y ejemplos regenerados.
+- La carpeta del módulo no puede llamarse `coverage/`: la ignoran `.gitignore` y `RepoReader`.
+- **Comprobado en Chrome headless** contra `vite preview` (CSP de producción) con el ejemplo de este repo: aviso, barra lateral y panel en los temas claro y oscuro y a 800 px; consola sin mensajes ni violaciones de CSP. Este repo muestra dos huecos: las migraciones SQL de `apps/api/` y un JavaScript suelto en la raíz.
+- `pnpm check` en verde: 409 tests en el analizador, 38 en el contrato, 218 en la web y 106 en la API. Bundle principal: 592 KB. El test del ejemplo de la web superó una vez su plazo de 5 s con todas las suites a la vez (ya anotado como sensible a la carga); pasó al repetirlo.
+- **Estado al cerrar:** 6A.1 hecha en la rama `feat/coverage`; contrato 0.5.0; producción en `v0.3.0`; siguiente ADR, 039.
+- **Pendiente:**
+  - PR de esta rama;
+  - 6A.2 Go (diseño G1–G9 aprobado, con `tree-sitter-go` 0.25.0); después, volver a analizar el repo privado en local;
+  - lo pendiente de entradas anteriores (infraestructura de la 6.5 en pausa, check obligatorio "API contra Postgres", partir el bundle, `foreignKey()` compuestas de Drizzle, tests sensibles a la carga).
+
+---
+
 ## 2026-12-17 · Nuevo alcance: pausa de la 6.5, análisis confiable y estrategia
 
 - **PR #47 (código de la 6.5)** fusionado con squash (`41915f6`); CI y CodeQL de `main` en verde.

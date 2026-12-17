@@ -45,5 +45,6 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [033](033-api-endpoints-tokens.md)       | Endpoints de la API y tokens por workspace: `/v1/workspaces/:id`, subida validada, cuotas, límite por IP, OpenAPI              | Aceptada  |
 | [034](034-web-lee-api.md)                | La web lee de la API: el worker pide los grafos, token `read` en memoria, origen exacto en la CSP, TanStack Router             | Aceptada  |
 | [035](035-deploy-api.md)                 | Deploy de la API: Cloud Run en la UE con OIDC sin secretos, imagen distroless, Neon con roles separados, migraciones en un job | Aceptada  |
-| [036](036-cobertura-multilenguaje.md)    | Cobertura y análisis multilenguaje: bloque `coverage`, tree-sitter para más lenguajes, catálogo de huellas, menos ruido        | Propuesta |
+| [036](036-cobertura-multilenguaje.md)    | Cobertura y análisis multilenguaje: bloque `coverage`, tree-sitter para más lenguajes, catálogo de huellas, menos ruido        | Aceptada  |
 | [037](037-generacion-edicion-codigo.md)  | Generación y edición de código: plantillas más IA, todo por PR, blueprints en el monorepo, aislamiento por cliente             | Propuesta |
+| [038](038-cobertura-honesta.md)          | Cobertura honesta: `coverage` en el contrato 0.5.0, lenguajes por tabla, huecos por contenedor o carpeta, aviso en el visor    | Aceptada  |

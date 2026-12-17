@@ -1,6 +1,6 @@
 # ADR-036: Cobertura y análisis multilenguaje
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada (2026-12-17, con la 6A.1)
 - **Fecha:** 2026-12-17
 
 ## Contexto
@@ -90,3 +90,6 @@ Se proponen las opciones en negrita.
 - **Tamaño:** la CLI crece con cada gramática; si pesa demasiado, las gramáticas se cargan bajo
   demanda.
 - **Privacidad:** sin cambios: el código no sale de la máquina mientras M5 siga diferida.
+
+> **Nota (2026-12-17, tarea 6A.1):** M1 se concreta en el [ADR-038](038-cobertura-honesta.md)
+> (contrato 0.5.0). Este ADR pasa a Aceptada.
