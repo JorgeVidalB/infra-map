@@ -37,7 +37,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - Detectores: package.json (catálogo de stack-analyser), monorepo, docker-compose, Python,
     Django y Go (`go.mod`, ADR-039). Un detector nuevo va en `DEFAULT_DETECTORS`.
   - Lentes (`src/core/lens/`, ADR-028): corren tras los detectores con los nodos ensamblados; una
-    nueva va en `DEFAULT_LENSES`. Código con tree-sitter en WASM: `src/core/code/parser.ts` es el
+    nueva va en `DEFAULT_LENSES`. La de huellas (ADR-040) crea los nodos de servicio del nivel 1;
+    de las variables de entorno solo lee el nombre y nunca abre un `.env` con valores. Código con tree-sitter en WASM: `src/core/code/parser.ts` es el
     único sitio que importa `web-tree-sitter` (ADR-027); reglas como datos en `rules.ts`.
   - Override del usuario con `.infra-map.yaml`.
   - Cobertura (`src/core/report/`, ADR-038): tras el ensamblado, qué no se entendió (lenguajes por
