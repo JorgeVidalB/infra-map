@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.4.0",
+  "schemaVersion": "0.5.0",
   "analysis": {
     "generatedAt": "2026-12-10T12:00:00.000Z",
     "generator": {
@@ -296,5 +296,16 @@
         "path": ".github/workflows/call-docker-build-worker.yaml"
       }
     }
-  ]
+  ],
+  "coverage": {
+    "complete": true,
+    "languages": [
+      {
+        "name": "JavaScript",
+        "files": 1,
+        "status": "analyzed"
+      }
+    ],
+    "gaps": []
+  }
 }

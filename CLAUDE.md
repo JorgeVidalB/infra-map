@@ -40,6 +40,9 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     nueva va en `DEFAULT_LENSES`. Código con tree-sitter en WASM: `src/core/code/parser.ts` es el
     único sitio que importa `web-tree-sitter` (ADR-027); reglas como datos en `rules.ts`.
   - Override del usuario con `.infra-map.yaml`.
+  - Cobertura (`src/core/report/`, ADR-038): tras el ensamblado, qué no se entendió (lenguajes por
+    tabla, manifiestos sin leer, archivos saltados). Un lenguaje o manifiesto nuevo actualiza
+    `languages.ts`. La carpeta no puede llamarse `coverage/` (la ignoran git y `RepoReader`).
   - Fixtures con repos reales; se regeneran con `pnpm --filter @infra-map/analyzer real-repos`.
   - Ejemplo web: `… web-example` (descarta el cambio si solo cambia `generatedAt`).
 - `apps/web`: React 19 + Vite + Tailwind + React Flow + ELK en un Web Worker.

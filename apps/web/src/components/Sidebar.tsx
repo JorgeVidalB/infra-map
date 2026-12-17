@@ -6,17 +6,30 @@
  * - Stack agregado por el worker; se ven `STACK_PREVIEW` etiquetas y "+N" despliega el resto (B3).
  * - Solo lectura: filtrar por tecnología es cosa de las lentes (5.4) (B6).
  * - Desde `lg` es una columna fija; en pantallas estrechas, un botón la pliega (B5).
+ * - Cobertura (tarea 6A.1, ADR-038, K6): lenguajes y partes que no se entendieron, si el grafo
+ *   la trae. Se ven `GAPS_PREVIEW` huecos y "+N" despliega el resto.
  *
  * Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React.
  */
 import { useId, useState, type ReactNode } from "react";
+import type { CoverageData } from "../graph/coverage.ts";
 import type { SidebarRepo, StackEntry } from "../graph/sidebar.ts";
 import { safeUrl } from "../graph/safe-url.ts";
 import { KIND_LABELS } from "../graph/summary.ts";
 import type { GraphInfo } from "../worker/protocol.ts";
+import { CoverageGaps } from "./CoverageGaps.tsx";
 
 /** Etiquetas del stack visibles antes de pulsar "+N". */
 export const STACK_PREVIEW = 24;
+
+/** Huecos de cobertura visibles antes de pulsar "+N". */
+export const GAPS_PREVIEW = 8;
+
+const STATUS_TEXT = {
+  analyzed: "analizado",
+  "manifest-only": "solo manifiestos",
+  unsupported: "sin soporte",
+} as const;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -106,6 +119,60 @@ function Stack({ stack, omitted }: { stack: readonly StackEntry[]; omitted: numb
   );
 }
 
+function Coverage({ coverage }: { coverage: CoverageData }) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const shown = expanded ? coverage.gaps : coverage.gaps.slice(0, GAPS_PREVIEW);
+  const rest = coverage.gaps.length - shown.length;
+  const omitted = coverage.gapCount - coverage.gaps.length;
+  return (
+    <Section
+      title={`Cobertura · ${plural(coverage.gapCount, "parte sin analizar", "partes sin analizar")}`}
+    >
+      {!coverage.complete && (
+        <p className="text-sm text-warn">El análisis se cortó por un límite: puede faltar algo.</p>
+      )}
+      {coverage.gapCount === 0 ? (
+        <p className="text-sm text-muted">Se entendió todo el código encontrado.</p>
+      ) : (
+        <div id={listId} className="flex flex-col gap-2">
+          <CoverageGaps gaps={shown} />
+          {rest > 0 && (
+            <button
+              type="button"
+              aria-expanded={false}
+              aria-controls={listId}
+              aria-label={`Ver ${rest} partes más`}
+              onClick={() => setExpanded(true)}
+              className="self-start rounded-md border border-dashed border-line px-2 py-0.5 font-mono text-xs text-muted hover:border-accent hover:text-accent"
+            >
+              +{rest}
+            </button>
+          )}
+          {expanded && omitted > 0 && (
+            <p className="text-xs text-muted">Y {omitted} más que no se muestran.</p>
+          )}
+        </div>
+      )}
+      {coverage.languages.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-sm">
+          {coverage.languages.map((language) => (
+            <li key={language.name} className="flex items-center gap-2">
+              <span className="break-all">{language.name}</span>
+              <span
+                className={`text-xs ${language.status === "unsupported" ? "text-warn" : "text-muted"}`}
+              >
+                {STATUS_TEXT[language.status]}
+              </span>
+              <span className="ml-auto text-xs text-muted">{language.files}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 export function Sidebar({ info }: { info: GraphInfo }) {
   const [open, setOpen] = useState(false);
   const contentId = useId();
@@ -150,6 +217,7 @@ export function Sidebar({ info }: { info: GraphInfo }) {
           </ul>
         </Section>
         <Stack stack={sidebar.stack} omitted={sidebar.stackOmitted} />
+        {info.coverage !== undefined && <Coverage coverage={info.coverage} />}
       </div>
     </aside>
   );

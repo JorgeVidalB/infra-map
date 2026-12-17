@@ -217,9 +217,9 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 
 ## Fase 6A — Análisis confiable
 
-Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes vacías sin decirlo ([ADR-036](decisiones/036-cobertura-multilenguaje.md), en Propuesta). Cada tarea empieza con su diseño; tests con fixtures sintéticos, nunca código de repos privados. Al cerrar cada una, se vuelve a correr la CLI en local sobre el repo privado de prueba.
+Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes vacías sin decirlo ([ADR-036](decisiones/036-cobertura-multilenguaje.md)). Cada tarea empieza con su diseño; tests con fixtures sintéticos, nunca código de repos privados. Al cerrar cada una, se vuelve a correr la CLI en local sobre el repo privado de prueba.
 
-- [ ] 6A.1 Cobertura honesta: bloque `coverage` en el grafo (carpetas, lenguajes y manifiestos no entendidos), visible en el visor. Contrato 0.5.0.
+- [x] 6A.1 Cobertura honesta: bloque `coverage` en el grafo (carpetas, lenguajes y manifiestos no entendidos), visible en el visor. Contrato 0.5.0 ([ADR-038](decisiones/038-cobertura-honesta.md)). _(2026-12-17)_
 - [ ] 6A.2 Go: detector de `go.mod` y gramática `tree-sitter-go` con reglas de las lentes.
 - [ ] 6A.3 Catálogo de huellas independiente del lenguaje: manifiestos (`pom.xml`, `build.gradle`, `Gemfile`, `composer.json`, `Cargo.toml`, `*.csproj`), variables de entorno, recursos de Terraform y SDKs conocidos.
 - [ ] 6A.4 Migraciones `.sql` en la lente de datos.

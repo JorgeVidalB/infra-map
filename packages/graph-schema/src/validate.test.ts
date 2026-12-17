@@ -13,6 +13,25 @@ function variant(change: (g: Graph) => void): unknown {
   return copy;
 }
 
+/** Añade una cobertura válida: Go sin soporte en la carpeta del primer nodo con ubicación. */
+function withCoverage(g: Graph): void {
+  const node = g.nodes.find((n) => n.location !== undefined)!;
+  g.coverage = {
+    complete: true,
+    languages: [{ name: "Go", files: 3, status: "unsupported" }],
+    gaps: [
+      {
+        repo: node.location!.repo,
+        path: "api/",
+        reason: "unsupported-language",
+        language: "Go",
+        files: 3,
+        nodeId: node.id,
+      },
+    ],
+  };
+}
+
 function errorsOf(input: unknown): string[] {
   const result = validateGraph(input);
   return result.ok ? [] : result.errors.map((e) => `${e.path} ${e.message}`);
@@ -171,6 +190,44 @@ describe("validación semántica", () => {
       }),
     );
     expect(result.ok).toBe(true);
+  });
+
+  it("acepta la cobertura (0.5.0)", () => {
+    const result = validateGraph(variant(withCoverage));
+    expect(result.ok).toBe(true);
+  });
+
+  it("rechaza huecos de cobertura con repos o nodos inexistentes", () => {
+    const errors = errorsOf(
+      variant((g) => {
+        withCoverage(g);
+        Object.assign(g.coverage!.gaps[0]!, { repo: "otro", nodeId: "no-existe" });
+      }),
+    );
+    expect(errors).toEqual([
+      "/coverage/gaps/0/repo repositorio no declarado en analysis.sources: otro",
+      "/coverage/gaps/0/nodeId nodo inexistente: no-existe",
+    ]);
+  });
+
+  it("rechaza lenguajes de cobertura repetidos", () => {
+    const errors = errorsOf(
+      variant((g) => {
+        withCoverage(g);
+        g.coverage!.languages.push({ name: "Go", files: 1, status: "analyzed" });
+      }),
+    );
+    expect(errors).toEqual(["/coverage/languages/1/name lenguaje duplicado: Go"]);
+  });
+
+  it("rechaza un motivo de cobertura desconocido", () => {
+    const result = validateGraph(
+      variant((g) => {
+        withCoverage(g);
+        Object.assign(g.coverage!.gaps[0]!, { reason: "otro" });
+      }),
+    );
+    expect(result.ok).toBe(false);
   });
 
   it("assertGraph lanza un error con el detalle", () => {

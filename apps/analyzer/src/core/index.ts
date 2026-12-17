@@ -22,6 +22,12 @@ export type {
   NodeDraft,
   NodePatch,
 } from "./detect/types.ts";
+export {
+  computeCoverage,
+  countsForCoverage,
+  coverageSummary,
+  type CoverageInput,
+} from "./report/coverage.ts";
 export type { AnalysisWarning, WarningCode } from "./diagnostics.ts";
 export { makeId, ROOT_ID } from "./ids.ts";
 export { DEFAULT_LIMITS, resolveLimits, type Limits } from "./limits.ts";

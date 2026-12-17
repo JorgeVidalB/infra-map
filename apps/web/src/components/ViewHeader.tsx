@@ -9,11 +9,15 @@
  * paneles de pestaña); cada lente muestra las alertas de los nodos de la vista, y una lente sin
  * datos en el grafo lo dice en texto.
  *
+ * Tarea 6A.1 (ADR-038, K6): aviso de cobertura si hay partes sin analizar o el análisis se cortó;
+ * el detalle está en la barra lateral.
+ *
  * Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React.
  */
 import type { ValidationIssue } from "@infra-map/graph-schema";
 import { LENSES } from "@infra-map/graph-schema/constants";
 import type { LaidOutView } from "../graph/layout.ts";
+import { hasCoverageIssues } from "../graph/coverage.ts";
 import { ALL_LENSES, viewLensTotals, type LensFilter } from "../graph/lenses.ts";
 import { LENS_LABELS } from "../graph/summary.ts";
 import type { ViewCrumb } from "../graph/views.ts";
@@ -30,6 +34,22 @@ interface ViewHeaderProps {
   onClose: () => void;
   lens: LensFilter;
   onLensChange: (lens: LensFilter) => void;
+}
+
+function CoverageNotice({ info }: { info: GraphInfo }) {
+  const gaps = info.coverage?.gapCount ?? 0;
+  const text =
+    gaps === 0
+      ? "Análisis parcial"
+      : `${gaps} ${gaps === 1 ? "parte sin analizar" : "partes sin analizar"}`;
+  return (
+    <p
+      title="Detalle en la sección Cobertura del panel del proyecto"
+      className="rounded-md border border-warn/30 bg-warn-soft px-2 py-0.5 text-xs text-warn"
+    >
+      {text}
+    </p>
+  );
 }
 
 const LEVEL_NAMES = ["Sistema", "Contenedores", "Componentes", "Detalle"] as const;
@@ -64,6 +84,7 @@ export function ViewHeader({
           </button>
         )}
         <div className="ml-auto flex items-center gap-3">
+          {hasCoverageIssues(info.coverage) && <CoverageNotice info={info} />}
           <p className="text-xs text-muted">
             {summary.nodeCount} nodos · {summary.edgeCount} relaciones · {summary.findingCount}{" "}
             hallazgos

@@ -5,7 +5,7 @@
  */
 
 /** Versión semver del esquema. Cambios incompatibles suben la versión mayor. */
-export const SCHEMA_VERSION = "0.4.0";
+export const SCHEMA_VERSION = "0.5.0";
 
 /**
  * Caracteres válidos de un id (lo usan también los productores para validar antes de emitir, y la
@@ -63,6 +63,34 @@ export const LENSES = ["security", "communication", "data", "deployment"] as con
 /** Severidad de un hallazgo. `ok` = hallazgo positivo o informativo. */
 export const SEVERITIES = ["ok", "warn", "error"] as const;
 
+/**
+ * Cobertura (0.5.0, ADR-038): cuánto se entendió de cada lenguaje.
+ * - `analyzed`: con gramática y reglas (las lentes leen su código).
+ * - `manifest-only`: solo se leen sus manifiestos o se cuentan sus archivos.
+ * - `unsupported`: no se lee.
+ */
+export const COVERAGE_STATUSES = ["analyzed", "manifest-only", "unsupported"] as const;
+
+/**
+ * Motivo de un hueco de cobertura (0.5.0, ADR-038).
+ * - `unsupported-language`: código en un lenguaje sin soporte.
+ * - `unsupported-manifest`: manifiesto conocido que no se lee (ej. `pom.xml`).
+ * - `no-owner`: código con soporte que no pertenece a ningún contenedor.
+ * - `limit`: no se leyó por un límite del análisis.
+ * - `skipped`: no se pudo leer o analizar (demasiado grande, minificado, tiempo agotado…).
+ */
+export const COVERAGE_REASONS = [
+  "unsupported-language",
+  "unsupported-manifest",
+  "no-owner",
+  "limit",
+  "skipped",
+] as const;
+
+/** Máximos de `coverage.languages` y `coverage.gaps`. */
+export const MAX_COVERAGE_LANGUAGES = 100;
+export const MAX_COVERAGE_GAPS = 500;
+
 /** Niveles del modelo C4: 1 sistema, 2 contenedores, 3 componentes, 4 detalle. */
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 4;
@@ -71,3 +99,5 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 export type EdgeKind = (typeof EDGE_KINDS)[number];
 export type Lens = (typeof LENSES)[number];
 export type Severity = (typeof SEVERITIES)[number];
+export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
+export type CoverageReason = (typeof COVERAGE_REASONS)[number];

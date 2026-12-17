@@ -138,6 +138,22 @@ function checkSemantics(graph: Graph): ValidationIssue[] {
     }
   });
 
+  // Cobertura (0.5.0): repos declarados, contenedores existentes y lenguajes sin repetir
+  const languages = new Set<string>();
+  graph.coverage?.languages.forEach((l, i) => {
+    if (languages.has(l.name))
+      add(`/coverage/languages/${i}/name`, `lenguaje duplicado: ${l.name}`);
+    languages.add(l.name);
+  });
+  graph.coverage?.gaps.forEach((g, i) => {
+    if (!repos.has(g.repo)) {
+      add(`/coverage/gaps/${i}/repo`, `repositorio no declarado en analysis.sources: ${g.repo}`);
+    }
+    if (g.nodeId !== undefined && !nodes.has(g.nodeId)) {
+      add(`/coverage/gaps/${i}/nodeId`, `nodo inexistente: ${g.nodeId}`);
+    }
+  });
+
   // Layout: vistas y nodos deben existir
   for (const [view, positions] of Object.entries(graph.layout ?? {})) {
     if (view !== ROOT_VIEW_ID && !nodes.has(view))

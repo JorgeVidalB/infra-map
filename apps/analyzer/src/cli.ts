@@ -7,6 +7,7 @@ import { DEFAULT_MAX_BYTES, parseGraphJson } from "@infra-map/graph-schema";
 import { Command, InvalidArgumentError } from "commander";
 import {
   analyze,
+  coverageSummary,
   describeValidation,
   getVersionInfo,
   MAX_PUSH_TIMEOUT_SECONDS,
@@ -96,6 +97,7 @@ program
     console.error(
       `grafo: ${nodes.length} nodos, ${edges.length} aristas, ${findings.length} hallazgos${partial}`,
     );
+    for (const line of coverageSummary(result.graph.coverage)) console.error(line);
 
     const json = `${JSON.stringify(result.graph, null, 2)}\n`;
     if (opts.output === undefined) {

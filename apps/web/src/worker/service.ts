@@ -16,6 +16,7 @@ import { layoutView, type LaidOutView } from "../graph/layout.ts";
 import { isLens, LENS_EDGE_KINDS } from "../graph/lenses.ts";
 import { readGraphFile } from "../graph/read-graph-file.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
+import { buildCoverage } from "../graph/coverage.ts";
 import { buildSidebar } from "../graph/sidebar.ts";
 import { summarize } from "../graph/summary.ts";
 import { buildView, indexGraph, type GraphIndex } from "../graph/views.ts";
@@ -107,6 +108,7 @@ function infoOf(graph: Graph): GraphInfo {
     summary: summarize(graph),
     sidebar: buildSidebar(graph),
     lenses: lensesWithData(graph),
+    coverage: buildCoverage(graph),
   };
 }
 

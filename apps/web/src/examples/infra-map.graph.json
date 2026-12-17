@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "0.4.0",
+  "schemaVersion": "0.5.0",
   "analysis": {
-    "generatedAt": "2026-12-17T17:05:14.821Z",
+    "generatedAt": "2026-12-17T19:12:47.901Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -487,5 +487,47 @@
         "line": 40
       }
     }
-  ]
+  ],
+  "coverage": {
+    "complete": true,
+    "languages": [
+      {
+        "name": "TypeScript",
+        "files": 138,
+        "status": "analyzed"
+      },
+      {
+        "name": "SQL",
+        "files": 3,
+        "status": "unsupported"
+      },
+      {
+        "name": "JavaScript",
+        "files": 1,
+        "status": "analyzed"
+      },
+      {
+        "name": "Shell",
+        "files": 1,
+        "status": "unsupported"
+      }
+    ],
+    "gaps": [
+      {
+        "repo": "infra-map",
+        "path": "./",
+        "reason": "no-owner",
+        "language": "JavaScript",
+        "files": 1
+      },
+      {
+        "repo": "infra-map",
+        "path": "apps/api/",
+        "reason": "unsupported-language",
+        "language": "SQL",
+        "files": 3,
+        "nodeId": "app:apps/api"
+      }
+    ]
+  }
 }

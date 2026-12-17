@@ -6,6 +6,7 @@
  * entero (con 50 000 nodos, clonarlo bloquearía la pantalla igual que validarlo).
  */
 import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
+import type { CoverageData } from "../graph/coverage.ts";
 import type { NodeDetail } from "../graph/detail.ts";
 import type { LaidOutView } from "../graph/layout.ts";
 import type { SidebarData } from "../graph/sidebar.ts";
@@ -34,6 +35,11 @@ export interface GraphInfo {
    * El selector marca las demás como "sin datos".
    */
   lenses: Lens[];
+  /**
+   * Qué partes del repo no se entendieron (tarea 6A.1, ADR-038). Ausente si el grafo no trae
+   * `coverage` (anterior a 0.5.0 o hecho a mano).
+   */
+  coverage?: CoverageData | undefined;
 }
 
 export type LoadResult =

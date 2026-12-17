@@ -1,6 +1,6 @@
 # Contrato `graph.json`
 
-Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.3.0**.
+Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.5.0**.
 
 - Fuente de verdad: [`packages/graph-schema/src/schema.ts`](../packages/graph-schema/src/schema.ts) (TypeBox, [ADR-007](decisiones/007-contrato-graph-json.md)).
 - JSON Schema generado: [`packages/graph-schema/graph.schema.json`](../packages/graph-schema/graph.schema.json).
@@ -11,7 +11,7 @@ Formato único que produce el analizador y consumen la web y la API. Versión ac
 
 ```json
 {
-  "schemaVersion": "0.4.0",
+  "schemaVersion": "0.5.0",
   "analysis": {
     "generatedAt": "2026-12-04T12:00:00Z",
     "generator": { "name": "infra-map", "version": "0.1.0" },
@@ -49,6 +49,7 @@ Formato único que produce el analizador y consumen la web y la API. Versión ac
 | `edges`         | [Arista](#arista)[]     | sí          | Relaciones entre nodos de cualquier nivel.                     |
 | `findings`      | [Hallazgo](#hallazgo)[] | sí          | Observaciones de las lentes sobre los nodos.                   |
 | `layout`        | [Layout](#layout)       | no          | Posiciones manuales; sin ellas la web calcula el layout (ELK). |
+| `coverage`      | [Cobertura](#cobertura) | no          | Qué se entendió del repo y qué no (desde 0.5.0).               |
 
 No se aceptan campos desconocidos en ningún objeto (`additionalProperties: false`).
 
@@ -97,6 +98,18 @@ Una arista puede unir nodos de **niveles distintos** (ej. un módulo con una bas
 | `ruleId`   | Regla del analizador que lo generó (ej. `security/token-in-web-storage`).                      |
 | `location` | `{ repo, path, line? }`.                                                                       |
 
+## Cobertura
+
+Opcional (desde 0.5.0, [ADR-038](decisiones/038-cobertura-honesta.md)). Dice qué partes del repo no se entendieron, para que ninguna quede vacía sin aviso.
+
+| Campo       | Descripción                                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `complete`  | `false` si el análisis se cortó por un límite o por tiempo.                                                                          |
+| `languages` | Máx. 100: `name` (de la tabla del analizador, nunca del repo), `files` y `status`: `analyzed`, `manifest-only` o `unsupported`.      |
+| `gaps`      | Máx. 500 huecos: `repo`, `path` (carpeta con `/` final o archivo), `reason`, `language?`, `files` y `nodeId?` (contenedor afectado). |
+
+Motivos (`reason`): `unsupported-language` (código en un lenguaje sin soporte), `unsupported-manifest` (manifiesto conocido que no se lee, como `pom.xml`), `no-owner` (código con soporte fuera de todo contenedor), `limit` (no se leyó por un límite) y `skipped` (no se pudo leer o analizar). Los tests y las carpetas ignoradas no cuentan.
+
 ## Layout
 
 Opcional. `{ [vista]: { [nodeId]: { x, y } } }`, con `x`, `y` en porcentaje del lienzo (0–100).
@@ -114,6 +127,7 @@ Además del JSON Schema:
 - `from`, `to` y `nodeId` apuntan a nodos existentes; ninguna arista une un nodo consigo mismo.
 - Todo `location.repo` está declarado en `analysis.sources`.
 - Las vistas y nodos de `layout` existen.
+- En `coverage`, los lenguajes no se repiten, cada `repo` está en `analysis.sources` y cada `nodeId` existe (desde 0.5.0).
 - `schemaVersion`: versión mayor distinta → error; versión menor más nueva → advertencia.
 
 ## Cómo lo interpreta la web
@@ -150,6 +164,7 @@ Historial:
 | 0.2.0   | 2026-12-10 | Tipo de arista `depends` para dependencias sin protocolo conocido ([ADR-016](decisiones/016-detector-docker-compose.md)).                             |
 | 0.3.0   | 2026-12-11 | El id `root` queda reservado para la vista raíz. Límite más estricto, en `0.x` como minor ([ADR-011](decisiones/011-diseno-contrato-graph.md), nota). |
 | 0.4.0   | 2026-12-15 | Tipo de arista `http` para HTTP sin TLS ([ADR-028](decisiones/028-lente-comunicacion.md)).                                                            |
+| 0.5.0   | 2026-12-17 | Campo opcional `coverage`: lenguajes y huecos de lo que no se entendió ([ADR-038](decisiones/038-cobertura-honesta.md)).                              |
 
 ## Herramientas
 
