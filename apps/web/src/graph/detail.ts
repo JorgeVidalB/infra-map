@@ -14,6 +14,7 @@
  */
 import type { Activity, Finding, Lens, NodeKind, Severity, Tech } from "@infra-map/graph-schema";
 import { LENSES } from "@infra-map/graph-schema/constants";
+import { gapsOf, type ViewGap } from "./coverage.ts";
 import type { GraphIndex } from "./views.ts";
 
 /** Hallazgos que se envían por nodo; con miles, el panel no los lista todos. */
@@ -54,6 +55,8 @@ export interface NodeDetail {
   findingCount: number;
   /** Hallazgos de sus descendientes. */
   innerFindingCount: number;
+  /** Partes de este nodo que no se entendieron (tarea 6A.1, ADR-038). */
+  gaps: ViewGap[];
 }
 
 const SEVERITY_ORDER: Readonly<Record<Severity, number>> = { error: 0, warn: 1, ok: 2 };
@@ -124,6 +127,7 @@ export function buildDetail(
     findings: own.toSorted(compareFindings).slice(0, MAX_DETAIL_FINDINGS),
     findingCount: own.length,
     innerFindingCount: countInner(index, node.id, lens),
+    gaps: gapsOf(index.graph, node.id),
     ...(node.description === undefined ? {} : { description: node.description }),
     ...(node.location === undefined
       ? {}

@@ -1,0 +1,120 @@
+/**
+ * Lenguajes que reconoce la cobertura (ADR-038, K2 y K3), como datos. Tabla propia de extensiones
+ * tomando como referencia `languages.yml` de GitHub Linguist (MIT); no se copia código.
+ *
+ * El estado de cada lenguaje es fijo:
+ * - `analyzed`: tiene gramática y reglas (`codeLanguage` en `code/files.ts`).
+ * - `manifest-only`: solo se cuentan o leen sus archivos (Terraform, lente de despliegue).
+ * - `unsupported`: no se lee.
+ *
+ * `gaps: false` marca lenguajes auxiliares (scripts de shell): salen en la lista de lenguajes,
+ * pero no generan huecos, para no llenar el visor de avisos que no cambian el mapa.
+ */
+import path from "node:path";
+import type { CoverageStatus } from "@infra-map/graph-schema";
+
+export interface LanguageInfo {
+  name: string;
+  status: CoverageStatus;
+  /** `false` si no genera huecos (lenguaje auxiliar). Por defecto, `true`. */
+  gaps?: boolean;
+}
+
+const JAVASCRIPT: LanguageInfo = { name: "JavaScript", status: "analyzed" };
+const TYPESCRIPT: LanguageInfo = { name: "TypeScript", status: "analyzed" };
+const PYTHON: LanguageInfo = { name: "Python", status: "analyzed" };
+const unsupported = (name: string): LanguageInfo => ({ name, status: "unsupported" });
+const SHELL: LanguageInfo = { name: "Shell", status: "unsupported", gaps: false };
+const POWERSHELL: LanguageInfo = { name: "PowerShell", status: "unsupported", gaps: false };
+
+/** Extensión (en minúsculas) → lenguaje. Solo lenguajes de programación, no marcado ni datos. */
+const BY_EXTENSION: ReadonlyMap<string, LanguageInfo> = new Map([
+  [".js", JAVASCRIPT],
+  [".jsx", JAVASCRIPT],
+  [".mjs", JAVASCRIPT],
+  [".cjs", JAVASCRIPT],
+  [".ts", TYPESCRIPT],
+  [".mts", TYPESCRIPT],
+  [".cts", TYPESCRIPT],
+  [".tsx", TYPESCRIPT],
+  [".py", PYTHON],
+  [".tf", { name: "Terraform", status: "manifest-only" }],
+  [".go", unsupported("Go")],
+  [".java", unsupported("Java")],
+  [".kt", unsupported("Kotlin")],
+  [".kts", unsupported("Kotlin")],
+  [".scala", unsupported("Scala")],
+  [".groovy", unsupported("Groovy")],
+  [".cs", unsupported("C#")],
+  [".fs", unsupported("F#")],
+  [".vb", unsupported("Visual Basic")],
+  [".php", unsupported("PHP")],
+  [".rb", unsupported("Ruby")],
+  [".rs", unsupported("Rust")],
+  [".swift", unsupported("Swift")],
+  [".c", unsupported("C")],
+  [".h", unsupported("C")],
+  [".cc", unsupported("C++")],
+  [".cpp", unsupported("C++")],
+  [".cxx", unsupported("C++")],
+  [".hpp", unsupported("C++")],
+  [".dart", unsupported("Dart")],
+  [".ex", unsupported("Elixir")],
+  [".exs", unsupported("Elixir")],
+  [".erl", unsupported("Erlang")],
+  [".clj", unsupported("Clojure")],
+  [".hs", unsupported("Haskell")],
+  [".ml", unsupported("OCaml")],
+  [".elm", unsupported("Elm")],
+  [".lua", unsupported("Lua")],
+  [".pl", unsupported("Perl")],
+  [".r", unsupported("R")],
+  [".jl", unsupported("Julia")],
+  [".zig", unsupported("Zig")],
+  [".sol", unsupported("Solidity")],
+  [".vue", unsupported("Vue")],
+  [".svelte", unsupported("Svelte")],
+  [".astro", unsupported("Astro")],
+  [".sql", unsupported("SQL")],
+  [".sh", SHELL],
+  [".bash", SHELL],
+  [".zsh", SHELL],
+  [".ps1", POWERSHELL],
+]);
+
+/** Lenguaje de un archivo por su extensión, o `undefined` si no es código. */
+export function languageOf(relPath: string): LanguageInfo | undefined {
+  return BY_EXTENSION.get(path.posix.extname(relPath).toLowerCase());
+}
+
+/**
+ * Manifiestos conocidos que todavía no se leen (K5): nombre exacto o extensión → lenguaje. Al dar
+ * soporte a uno (por ejemplo, `go.mod` en la 6A.2), se quita de aquí.
+ */
+const UNREAD_MANIFESTS: ReadonlyMap<string, string> = new Map([
+  ["go.mod", "Go"],
+  ["go.work", "Go"],
+  ["pom.xml", "Java"],
+  ["build.gradle", "Java"],
+  ["build.gradle.kts", "Kotlin"],
+  ["Cargo.toml", "Rust"],
+  ["Gemfile", "Ruby"],
+  ["composer.json", "PHP"],
+  ["Package.swift", "Swift"],
+  ["mix.exs", "Elixir"],
+  ["pubspec.yaml", "Dart"],
+]);
+
+const UNREAD_MANIFEST_EXTENSIONS: ReadonlyMap<string, string> = new Map([
+  [".csproj", "C#"],
+  [".fsproj", "F#"],
+  [".vbproj", "Visual Basic"],
+]);
+
+/** Lenguaje de un manifiesto conocido que no se lee, o `undefined`. */
+export function unreadManifest(name: string): string | undefined {
+  return (
+    UNREAD_MANIFESTS.get(name) ??
+    UNREAD_MANIFEST_EXTENSIONS.get(path.posix.extname(name).toLowerCase())
+  );
+}

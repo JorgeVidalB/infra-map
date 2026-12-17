@@ -1,13 +1,14 @@
 /**
  * `analyze(ruta) → Graph` (ADR-003, ADR-012, ADR-028): índice seguro del repo → detectores →
  * ensamblado previo → lentes → ensamblador. Librería pura: no escribe en consola; las
- * advertencias se devuelven.
+ * advertencias se devuelven. Al final, la cobertura (ADR-038) dice qué no se entendió.
  */
 import path from "node:path";
-import type { Graph } from "@infra-map/graph-schema";
+import type { Coverage, Graph } from "@infra-map/graph-schema";
 import pkg from "../../package.json" with { type: "json" };
 import { assemble, clamp, type DetectorOutput } from "./assemble/assemble.ts";
 import { CodeParser } from "./code/parser.ts";
+import { computeCoverage } from "./report/coverage.ts";
 import { DEFAULT_DETECTORS } from "./detect/index.ts";
 import type { Detector, NodeDependencies } from "./detect/types.ts";
 import { Diagnostics, type AnalysisWarning } from "./diagnostics.ts";
@@ -32,7 +33,8 @@ export interface AnalyzeOptions {
 }
 
 export interface AnalyzeResult {
-  graph: Graph;
+  /** El grafo, siempre con su cobertura (ADR-038). */
+  graph: Graph & { coverage: Coverage };
   warnings: AnalysisWarning[];
   /** `true` si se cortó por un límite o por tiempo: el grafo es parcial. */
   truncated: boolean;
@@ -133,12 +135,16 @@ export async function analyze(
     diagnostics.warn("timeout", `se superó el tiempo máximo (${limits.timeoutMs} ms)`);
   }
 
-  const graph = assemble({ ...base, outputs, diagnostics });
-  return {
-    graph,
-    warnings: diagnostics.list(),
-    truncated: repo.truncated || timeout.aborted || lensTruncated,
-  };
+  const assembled = assemble({ ...base, outputs, diagnostics });
+  const truncated = repo.truncated || timeout.aborted || lensTruncated;
+  const coverage = computeCoverage({
+    files: repo.files(),
+    nodes: assembled.nodes,
+    source: name,
+    skipped: diagnostics.skipped(),
+    complete: !truncated,
+  });
+  return { graph: { ...assembled, coverage }, warnings: diagnostics.list(), truncated };
 }
 
 /** Espera la promesa, pero deja de esperar si se aborta (un detector colgado no bloquea). */

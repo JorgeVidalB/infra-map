@@ -128,19 +128,19 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
     files: Object.fromEntries(Object.entries(files).toSorted(([a], [b]) => compare(a, b))),
   };
 
-  // El repo reducido debe dar exactamente el mismo grafo que el completo.
+  // El repo reducido debe dar exactamente el mismo grafo que el completo. La cobertura (ADR-038)
+  // no se compara: cuenta todos los archivos del índice y el reducido solo guarda los que se leen.
   const reduced = path.join(work, "reduced");
   await rm(reduced, { recursive: true, force: true });
   await mkdir(reduced);
   await writeFiles(reduced, bundle.files);
   const small = await analyze(reduced, { name: source.name, now });
-  if (JSON.stringify({ ...full.graph, findings: kept }) !== JSON.stringify(small.graph)) {
+  const { coverage: _fullCoverage, ...fullGraph } = { ...full.graph, findings: kept };
+  const { coverage: _smallCoverage, ...smallGraph } = small.graph;
+  if (JSON.stringify(fullGraph) !== JSON.stringify(smallGraph)) {
     // Para compararlos a mano: `.tools/real/<nombre>/{full,reduced}.graph.json`.
-    await writeFile(
-      path.join(work, "full.graph.json"),
-      JSON.stringify({ ...full.graph, findings: kept }, null, 2),
-    );
-    await writeFile(path.join(work, "reduced.graph.json"), JSON.stringify(small.graph, null, 2));
+    await writeFile(path.join(work, "full.graph.json"), JSON.stringify(fullGraph, null, 2));
+    await writeFile(path.join(work, "reduced.graph.json"), JSON.stringify(smallGraph, null, 2));
     throw new Error(`${source.name}: el grafo reducido no coincide con el del repo completo`);
   }
 

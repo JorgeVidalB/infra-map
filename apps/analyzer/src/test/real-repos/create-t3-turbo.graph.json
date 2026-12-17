@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.4.0",
+  "schemaVersion": "0.5.0",
   "analysis": {
     "generatedAt": "2026-12-10T12:00:00.000Z",
     "generator": {
@@ -548,5 +548,16 @@
         "line": 46
       }
     }
-  ]
+  ],
+  "coverage": {
+    "complete": true,
+    "languages": [
+      {
+        "name": "TypeScript",
+        "files": 2,
+        "status": "analyzed"
+      }
+    ],
+    "gaps": []
+  }
 }

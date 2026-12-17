@@ -8,6 +8,7 @@
  *   enlaces a archivos del repo (D4).
  * - Con una lente elegida (tarea 5.4, ADR-030, W5), solo los hallazgos de esa lente: los filtra el
  *   worker, y la ficha se vuelve a pedir al cambiar de lente.
+ * - Partes del nodo que no se entendieron (tarea 6A.1, ADR-038, K6).
  * - Sin `aria-live`: un lector de pantalla leería el panel entero a cada selección (D7).
  */
 import type { Lens, Severity } from "@infra-map/graph-schema";
@@ -17,6 +18,7 @@ import type { DetailFinding, DetailLocation, NodeDetail } from "../graph/detail.
 import { ALL_LENSES, type LensFilter } from "../graph/lenses.ts";
 import { safeUrl } from "../graph/safe-url.ts";
 import { KIND_LABELS, LENS_LABELS } from "../graph/summary.ts";
+import { CoverageGaps } from "./CoverageGaps.tsx";
 
 interface DetailPanelProps {
   /** Nodo que se muestra; `undefined` si no hay ninguno que mostrar (D1). */
@@ -249,6 +251,11 @@ function Detail({
               </li>
             ))}
           </ul>
+        </Section>
+      )}
+      {detail.gaps.length > 0 && (
+        <Section title="Sin analizar">
+          <CoverageGaps gaps={detail.gaps} />
         </Section>
       )}
       {!actor && <Findings detail={detail} canEnter={canEnter} lens={lens} />}
