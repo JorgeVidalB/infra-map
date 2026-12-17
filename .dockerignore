@@ -1,0 +1,14 @@
+# Contexto de la imagen de la API (ADR-035): nada de secretos, historial ni builds locales.
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+.git
+.tools
+.env
+.env.*
+**/*.log
+.DS_Store
+.vscode
+.idea
+docs

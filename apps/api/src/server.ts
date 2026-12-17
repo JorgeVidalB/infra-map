@@ -18,7 +18,10 @@ function startupMessage(error: unknown): string {
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const database = createDatabase(config.databaseUrl);
-  const app = buildApp(config, database.db, { corsOrigins: config.corsOrigins });
+  const app = buildApp(config, database.db, {
+    corsOrigins: config.corsOrigins,
+    trustProxyHops: config.trustProxyHops,
+  });
   app.addHook("onClose", database.close);
 
   const shutdown = (signal: NodeJS.Signals): void => {

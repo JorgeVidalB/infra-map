@@ -24,7 +24,17 @@ describe("loadConfig", () => {
       databaseUrl: SECRET_URL,
       graphMaxBytes: 5 * 1024 * 1024,
       corsOrigins: [],
+      trustProxyHops: 0,
     });
+  });
+
+  it("lee TRUST_PROXY_HOPS de 0 a 3", () => {
+    expect(loadConfig({ ...DB, TRUST_PROXY_HOPS: "1" }).trustProxyHops).toBe(1);
+    for (const value of ["4", "-1", "1.5", "true", "01"]) {
+      expect(configError(() => loadConfig({ ...DB, TRUST_PROXY_HOPS: value }))).toContain(
+        "TRUST_PROXY_HOPS",
+      );
+    }
   });
 
   it("lee CORS_ORIGINS como orígenes exactos sin repetir", () => {

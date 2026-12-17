@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.4.0",
   "analysis": {
-    "generatedAt": "2026-12-17T16:46:07.631Z",
+    "generatedAt": "2026-12-17T17:05:14.821Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -22,6 +22,12 @@
       "level": 1,
       "kind": "cloud",
       "name": "Cloudflare"
+    },
+    {
+      "id": "cloud:google-cloud",
+      "level": 1,
+      "kind": "cloud",
+      "name": "Google Cloud"
     },
     {
       "id": "system",
@@ -264,6 +270,12 @@
       "label": "Deploy"
     },
     {
+      "from": "system",
+      "to": "cloud:google-cloud",
+      "kind": "deploy",
+      "label": "Deploy"
+    },
+    {
       "from": "table:app:apps/api:api_token",
       "to": "table:app:apps/api:workspace",
       "kind": "fk"
@@ -320,7 +332,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 2",
+      "message": "Migraciones de Drizzle: 3",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -338,6 +350,17 @@
       "ruleId": "data/tables-drizzle"
     },
     {
+      "nodeId": "app:apps/api",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base NodeJS · 2 etapas",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/Dockerfile"
+      }
+    },
+    {
       "nodeId": "system",
       "lens": "deployment",
       "severity": "ok",
@@ -352,7 +375,29 @@
       "nodeId": "system",
       "lens": "deployment",
       "severity": "ok",
-      "message": "GitHub Actions: 5 jobs (pull_request, push)",
+      "message": "Despliega en Google Cloud",
+      "ruleId": "deployment/deploy",
+      "location": {
+        "repo": "infra-map",
+        "path": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Publica una imagen de contenedor",
+      "ruleId": "deployment/image-push",
+      "location": {
+        "repo": "infra-map",
+        "path": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 7 jobs (pull_request, push)",
       "ruleId": "deployment/workflow",
       "location": {
         "repo": "infra-map",
