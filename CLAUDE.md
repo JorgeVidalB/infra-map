@@ -45,16 +45,21 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/components/`: `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
-- `apps/api`: Fastify + Drizzle + Postgres (ADR-032). `buildApp` en `src/app.ts` (tests con
-  `app.inject`); esquema en `src/db/schema.ts` y migraciones SQL en `drizzle/` (`db:generate`, y
-  `db:migrate` aparte, nunca al arrancar); tests de BD con PGlite. Toda tabla de un workspace lleva
-  `workspace_id` y las hijas apuntan al proyecto con `(workspace_id, project_id)`.
+- `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033).
+  - `buildApp` en `src/app.ts` (tests con `app.inject`); rutas en `src/routes/v1.ts` bajo
+    `/v1/workspaces/:workspaceId`; dominio sin Fastify en `src/domain/`; repositorios en `src/db/`,
+    que exigen `workspaceId`.
+  - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados con `admin`; un recurso de
+    otro workspace responde 404.
+  - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`
+    aparte, nunca al arrancar). Tras cambiar rutas, `openapi` (un test lo comprueba).
+  - Tests con PGlite; el job `api-postgres` los repite contra Postgres.
 - `packages/graph-schema`: contrato `graph.json` (TypeBox), validador y constantes
   (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado.
 - `.github/deploy/`: wrangler con su propio `package.json`, lockfile, `pnpm-workspace.yaml` y
   `.npmrc`, fuera del monorepo; `wrangler.jsonc` (Worker solo de assets).
 - `.github/workflows/ci.yml`: `check` (formato, lint, tipos, tests y build; sube el artefacto
-  `web-dist`), `audit`, `secrets` (gitleaks) y `deploy`, que publica ese artefacto sin construir ni
+  `web-dist`), `audit`, `api-postgres`, `secrets` (gitleaks) y `deploy`, que publica ese artefacto sin construir ni
   ejecutar código. `codeql.yml` aparte.
 - Documentación: `docs/roadmap.md`, `docs/bitacora.md`, `docs/decisiones/` (ADRs),
   `docs/guias/`, `docs/contrato-graph.md`.
