@@ -5,6 +5,29 @@
 
 ---
 
+## 2026-12-17 · Fase 6A · Tarea 6A.2: soporte de Go
+
+- **PR #49 (cobertura honesta)** fusionado con squash (`1294b48`).
+- Diseño G1–G9 aprobado el 2026-12-17 ([ADR-039](decisiones/039-soporte-go.md)), con la dependencia `tree-sitter-go` 0.25.0 (script de instalación denegado).
+- **Detector `go`:** parser propio de `go.mod` (module, go y require, sin las indirectas), contenedor por módulo, nombre del módulo y versión solo de la propia tecnología.
+- **Catálogo:** ecosistema `golang` en `TechCatalog` (unas 170 reglas de `stack-analyser`) y `go-extra.ts` con Gin, Echo, Fiber, chi, gRPC y drivers; Gin, Echo, Fiber, chi y gRPC deciden `backend`.
+- **Lentes:**
+  - comunicación: `net/http` (Get, Post, Head, PostForm, NewRequest y NewRequestWithContext) con alias de import y URL base de resty;
+  - seguridad: `InsecureSkipVerify: true` y librerías de auth de Go;
+  - datos: GORM, ent, sqlx y Bun como ORM (pgx no: es un driver);
+  - se saltan `_test.go`, `testdata/` y los archivos con la cabecera `Code generated … DO NOT EDIT.`
+- **Cobertura:** Go pasa a `analyzed`; `go.mod` y `go.work` dejan de ser manifiestos sin leer.
+- **Prueba con un repo sintético con la forma del repo privado:** el back sale como backend con Gin, AWS S3, Rekognition, Cognito y Postgres; la API de WhatsApp como nodo externo `graph.facebook.com`; solo quedan como huecos SQL y Astro.
+- `pnpm check` en verde: 423 tests en el analizador, 38 en el contrato, 218 en la web y 106 en la API. Instantáneas de los repos reales sin cambios; ejemplo de la web regenerado (3 archivos TypeScript más).
+- **Estado al cerrar:** 6A.1 en `main`; 6A.2 en la rama `feat/go`; contrato 0.5.0; producción en `v0.3.0`; siguiente ADR, 040.
+- **Pendiente:**
+  - PR de esta rama;
+  - Jorge vuelve a analizar el repo privado en local y se anota el resultado en `CONTEXTO.local.md`;
+  - 6A.3 catálogo de huellas (WhatsApp, Neon, AWS por variables de entorno y Terraform), 6A.4 migraciones `.sql`, 6A.5 menos ruido;
+  - lo pendiente de entradas anteriores.
+
+---
+
 ## 2026-12-17 · Fase 6A · Tarea 6A.1: cobertura honesta
 
 - **PR #48 (nuevo alcance)** fusionado con squash (`1911ed1`); traspaso del Claude con navegador aplicado y borrado.

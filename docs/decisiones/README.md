@@ -48,3 +48,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [036](036-cobertura-multilenguaje.md)    | Cobertura y análisis multilenguaje: bloque `coverage`, tree-sitter para más lenguajes, catálogo de huellas, menos ruido        | Aceptada  |
 | [037](037-generacion-edicion-codigo.md)  | Generación y edición de código: plantillas más IA, todo por PR, blueprints en el monorepo, aislamiento por cliente             | Propuesta |
 | [038](038-cobertura-honesta.md)          | Cobertura honesta: `coverage` en el contrato 0.5.0, lenguajes por tabla, huecos por contenedor o carpeta, aviso en el visor    | Aceptada  |
+| [039](039-soporte-go.md)                 | Soporte de Go: detector de `go.mod`, catálogo con `go-extra.ts`, `tree-sitter-go` y reglas de comunicación y seguridad         | Aceptada  |
