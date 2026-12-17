@@ -40,6 +40,31 @@ Errores: `{ "error": "<código>" }` (`unauthorized`, `forbidden`, `not_found`, `
 `quota_exceeded`, `payload_too_large`, `too_many_requests`…). Un grafo inválido da 422 con
 `issues`.
 
+## Subir un grafo desde la CLI
+
+```sh
+export INFRA_MAP_API=https://api.example.com   # http solo en localhost
+export INFRA_MAP_WORKSPACE=<workspace-id> INFRA_MAP_PROJECT=<project-id>
+export INFRA_MAP_TOKEN=im_…                      # token con permiso write; nunca como opción
+
+infra-map analyze . | infra-map push -          # o: infra-map push graph.json
+```
+
+- Valida el grafo antes de subirlo y no sigue redirecciones.
+- Salida: `0` subido o sin cambios (igual que el último análisis), `1` rechazado por la API, `2`
+  error de entrada o configuración, `3` reintentable (red, tiempo, 429 o 5xx).
+
+En la CI, el token va en un secreto del repositorio y se pasa solo como variable de entorno:
+
+```yaml
+- run: infra-map analyze . -o graph.json && infra-map push graph.json
+  env:
+    INFRA_MAP_API: https://api.example.com
+    INFRA_MAP_WORKSPACE: ${{ vars.INFRA_MAP_WORKSPACE }}
+    INFRA_MAP_PROJECT: ${{ vars.INFRA_MAP_PROJECT }}
+    INFRA_MAP_TOKEN: ${{ secrets.INFRA_MAP_TOKEN }}
+```
+
 ## Tokens
 
 ```sh
