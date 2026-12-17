@@ -16,6 +16,7 @@
   - salida 0/1/2/3 (429 cuenta como reintentable, 3).
 - `validate` comparte la lectura con límite y también acepta `-`.
 - **Tests:** 39 nuevos (destino, subida contra un servidor `node:http` local y CLI de extremo a extremo). Comprobado a mano contra la API real con PGlite: 201, 200 duplicado y 404 con un proyecto ajeno.
+- **CI:** el `beforeAll` de `v1.test.ts` (PGlite y migraciones) pasó de 10 s en la CI al correr a la vez que el analizador; `hookTimeout` de la API sube a 30 s.
 - `pnpm check` en verde: 392 tests en el analizador, 34 en el contrato, 134 en la web y 78 en la API. El ejemplo de la web no cambia.
 - **Estado al cerrar:** 6.0–6.3 hechas (la 6.3 en la rama `feat/cli-push`); contrato 0.4.0; producción en `v0.3.0`; siguiente ADR, 034.
 - **Pendiente:**
