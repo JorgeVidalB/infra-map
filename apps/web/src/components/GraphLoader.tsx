@@ -2,16 +2,19 @@
  * Pantalla de carga (tarea 4.1, ADR-021): arrastrar o elegir un graph.json, o abrir un ejemplo.
  * El archivo se lee en el navegador y nunca se envía a ningún servidor (W2).
  */
-import { useId, useState, type DragEvent } from "react";
+import { useId, useState, type DragEvent, type FormEvent } from "react";
+import { isUuid } from "../api/ids.ts";
 import { EXAMPLES, type GraphExample } from "../graph/examples.ts";
 
 interface GraphLoaderProps {
   onFile: (file: File) => void;
   onExample: (example: GraphExample) => void;
   busy: boolean;
+  /** Abrir un workspace de la API (ADR-034). Sin ella, no se ofrece: el build no tiene API. */
+  onWorkspace?: ((workspaceId: string) => void) | undefined;
 }
 
-export function GraphLoader({ onFile, onExample, busy }: GraphLoaderProps) {
+export function GraphLoader({ onFile, onExample, busy, onWorkspace }: GraphLoaderProps) {
   const inputId = useId();
   const [dragging, setDragging] = useState(false);
 
@@ -82,6 +85,56 @@ export function GraphLoader({ onFile, onExample, busy }: GraphLoaderProps) {
           ))}
         </ul>
       </div>
+
+      {onWorkspace && <WorkspaceForm onWorkspace={onWorkspace} />}
     </section>
+  );
+}
+
+function WorkspaceForm({ onWorkspace }: { onWorkspace: (workspaceId: string) => void }) {
+  const id = useId();
+  const [invalid, setInvalid] = useState(false);
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const value = new FormData(event.currentTarget).get("workspace");
+    const workspaceId = typeof value === "string" ? value.trim().toLowerCase() : "";
+    if (!isUuid(workspaceId)) {
+      setInvalid(true);
+      return;
+    }
+    onWorkspace(workspaceId);
+  };
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2" noValidate>
+      <label htmlFor={id} className="text-sm font-medium text-muted">
+        O abre un workspace de la API
+      </label>
+      <div className="flex gap-2">
+        <input
+          id={id}
+          name="workspace"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="id del workspace"
+          aria-invalid={invalid}
+          aria-describedby={invalid ? `${id}-error` : undefined}
+          onChange={() => setInvalid(false)}
+          className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 font-mono text-sm"
+        />
+        <button
+          type="submit"
+          className="rounded-lg border border-line bg-panel px-4 py-2 text-sm font-medium hover:border-accent"
+        >
+          Abrir
+        </button>
+      </div>
+      {invalid && (
+        <p id={`${id}-error`} className="text-xs text-err">
+          El id del workspace es un UUID (8-4-4-4-12 caracteres hexadecimales).
+        </p>
+      )}
+    </form>
   );
 }

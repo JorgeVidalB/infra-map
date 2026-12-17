@@ -8,9 +8,18 @@ interface ValidationErrorsProps {
   source: string;
   errors: readonly ValidationIssue[];
   onBack: () => void;
+  /** Título en lugar de "‹source› no es un graph.json válido" (un proyecto de la API, ADR-034). */
+  title?: string | undefined;
+  backLabel?: string | undefined;
 }
 
-export function ValidationErrors({ source, errors, onBack }: ValidationErrorsProps) {
+export function ValidationErrors({
+  source,
+  errors,
+  onBack,
+  title,
+  backLabel = "Probar con otro archivo",
+}: ValidationErrorsProps) {
   return (
     <section
       role="alert"
@@ -18,7 +27,7 @@ export function ValidationErrors({ source, errors, onBack }: ValidationErrorsPro
       className="flex w-full max-w-2xl flex-col gap-4 rounded-xl border border-err/40 bg-err-soft p-6"
     >
       <h2 id="validation-title" className="text-lg font-medium text-err">
-        {source} no es un graph.json válido
+        {title ?? `${source} no es un graph.json válido`}
       </h2>
       <p className="text-sm text-ink">
         {errors.length === 1 ? "1 problema" : `${errors.length} problemas`} (se muestran como mucho
@@ -39,7 +48,7 @@ export function ValidationErrors({ source, errors, onBack }: ValidationErrorsPro
         onClick={onBack}
         className="self-start rounded-md border border-err/50 bg-panel px-3 py-1.5 text-sm text-err hover:bg-err/10"
       >
-        Probar con otro archivo
+        {backLabel}
       </button>
     </section>
   );

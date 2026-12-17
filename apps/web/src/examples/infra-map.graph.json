@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.4.0",
   "analysis": {
-    "generatedAt": "2026-12-17T00:32:54.648Z",
+    "generatedAt": "2026-12-17T16:46:07.631Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -129,6 +129,10 @@
         {
           "name": "Tailwind",
           "version": "^4.3.5"
+        },
+        {
+          "name": "TanStack Router",
+          "version": "1.171.0"
         },
         {
           "name": "Testing Library",
