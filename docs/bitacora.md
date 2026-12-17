@@ -5,6 +5,29 @@
 
 ---
 
+## 2026-12-17 · Fase 6 · Tarea 6.3: `infra-map push`
+
+- **PR #44 (endpoints y tokens)** fusionado con squash (`807657e`): checks en verde (incluido `api-postgres`: 78 tests contra Postgres 17), `CLEAN` y sin alertas de CodeQL. CI y CodeQL de `main` en verde.
+- Diseño C1–C10 aprobado el 2026-12-17 (nota de B11 en el [ADR-033](decisiones/033-api-endpoints-tokens.md)).
+- **`infra-map push <archivo|->`** (`src/core/push/`):
+  - token solo desde `INFRA_MAP_TOKEN`; URL, workspace y proyecto por opción o entorno, validados con formatos estrictos;
+  - https salvo localhost, sin redirecciones, plazo de 30 s y respuesta de 64 KiB como máximo;
+  - valida el grafo antes de subirlo; solo muestra el id, el código de error y el número de `issues`;
+  - salida 0/1/2/3 (429 cuenta como reintentable, 3).
+- `validate` comparte la lectura con límite y también acepta `-`.
+- **Tests:** 39 nuevos (destino, subida contra un servidor `node:http` local y CLI de extremo a extremo). Comprobado a mano contra la API real con PGlite: 201, 200 duplicado y 404 con un proyecto ajeno.
+- **CI:** el `beforeAll` de `v1.test.ts` (PGlite y migraciones) pasó de 10 s en la CI al correr a la vez que el analizador; `hookTimeout` de la API sube a 30 s.
+- `pnpm check` en verde: 392 tests en el analizador, 34 en el contrato, 134 en la web y 78 en la API. El ejemplo de la web no cambia.
+- **Estado al cerrar:** 6.0–6.3 hechas (la 6.3 en la rama `feat/cli-push`); contrato 0.4.0; producción en `v0.3.0`; siguiente ADR, 034.
+- **Pendiente:**
+  - PR de esta rama;
+  - decidir si `api-postgres` pasa a ser un check obligatorio de `main` (ajuste en GitHub con un Claude con navegador, con permiso);
+  - 6.4 la web lee de la API (TanStack Router) y 6.5 deploy con Neon (elegir PaaS);
+  - analizador: claves compuestas de `foreignKey()` de Drizzle;
+  - lo pendiente de entradas anteriores (layout de vistas grandes, opcionales, tests sensibles a la carga).
+
+---
+
 ## 2026-12-17 · Fase 6 · Tarea 6.2: endpoints y tokens por workspace
 
 - **PR #43 (API base y modelo de datos)** fusionado con squash (`220b4a6`): checks en verde, `CLEAN` y sin alertas de CodeQL en `/head` ni en `/merge`. CI de `main` y deploy de `dev` en verde.

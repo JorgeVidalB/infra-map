@@ -9,8 +9,14 @@ import {
   analyze,
   describeValidation,
   getVersionInfo,
+  MAX_PUSH_TIMEOUT_SECONDS,
+  PushConfigError,
+  pushGraph,
   RepoAccessError,
+  resolvePushTarget,
   type Limits,
+  type PushResult,
+  type PushTarget,
 } from "./core/index.ts";
 
 const { analyzer, schema } = getVersionInfo();
@@ -25,29 +31,8 @@ program
   .description("valida un graph.json contra el contrato")
   .argument("<archivo>", "ruta al graph.json")
   .action(async (file: string) => {
-    let text: string;
-    try {
-      // Revisar el tamaño antes de leer para no cargar archivos enormes (ADR-009). Tamaño y
-      // lectura usan el mismo descriptor: si el archivo se reemplaza en medio, no se cuela otro.
-      const handle = await open(file, "r");
-      try {
-        const { size } = await handle.stat();
-        if (size > DEFAULT_MAX_BYTES) {
-          console.error(`error: ${file} pesa ${size} bytes (máximo ${DEFAULT_MAX_BYTES})`);
-          process.exitCode = 2;
-          return;
-        }
-        text = await handle.readFile({ encoding: "utf8" });
-      } finally {
-        await handle.close();
-      }
-    } catch (error) {
-      console.error(
-        `error: no se pudo leer ${file}: ${error instanceof Error ? error.message : error}`,
-      );
-      process.exitCode = 2;
-      return;
-    }
+    const text = await readGraphText(file);
+    if (text === undefined) return;
     const result = parseGraphJson(text);
     for (const line of describeValidation(result)) {
       (result.ok ? console.log : console.error)(line);
@@ -126,6 +111,154 @@ program
       process.exitCode = 2;
     }
   });
+
+interface PushCliOptions {
+  api?: string;
+  workspace?: string;
+  project?: string;
+  timeout?: number;
+}
+
+program
+  .command("push")
+  .description(
+    "sube un graph.json a la API de Infra Map (token en la variable de entorno INFRA_MAP_TOKEN)",
+  )
+  .argument("<archivo>", "ruta al graph.json, o - para leerlo de la entrada estándar")
+  .option("--api <url>", "URL base de la API (o INFRA_MAP_API); https salvo localhost")
+  .option("--workspace <id>", "id del workspace (o INFRA_MAP_WORKSPACE)")
+  .option("--project <id>", "id del proyecto (o INFRA_MAP_PROJECT)")
+  .option(
+    "--timeout <segundos>",
+    `tiempo máximo de la subida (por defecto, 30; máximo ${MAX_PUSH_TIMEOUT_SECONDS})`,
+    positiveInt,
+  )
+  .action(async (file: string, opts: PushCliOptions) => {
+    // El token solo sale del entorno (ADR-033, B11): una opción quedaría en el historial y en `ps`.
+    let target: PushTarget;
+    try {
+      target = resolvePushTarget({
+        api: opts.api ?? process.env.INFRA_MAP_API,
+        workspace: opts.workspace ?? process.env.INFRA_MAP_WORKSPACE,
+        project: opts.project ?? process.env.INFRA_MAP_PROJECT,
+        token: process.env.INFRA_MAP_TOKEN,
+        timeoutSeconds: opts.timeout,
+      });
+    } catch (error) {
+      if (!(error instanceof PushConfigError)) throw error;
+      console.error(`error: ${error.message}`);
+      process.exitCode = 2;
+      return;
+    }
+
+    const text = await readGraphText(file);
+    if (text === undefined) return;
+    // Validar antes de subir: un grafo roto no gasta la cuota ni el límite de peticiones.
+    const validation = parseGraphJson(text);
+    if (!validation.ok) {
+      for (const line of describeValidation(validation)) console.error(line);
+      console.error("error: el grafo no es válido; no se ha subido");
+      process.exitCode = 2;
+      return;
+    }
+
+    const result = await pushGraph(text, target, {
+      userAgent: `infra-map-cli/${analyzer}`,
+    });
+    const { message, exitCode } = describePush(result);
+    (exitCode === 0 ? console.log : console.error)(message);
+    process.exitCode = exitCode;
+  });
+
+/** Códigos de salida: 0 subido, 1 rechazado, 2 entrada o configuración, 3 reintentable. */
+function describePush(result: PushResult): { message: string; exitCode: number } {
+  switch (result.kind) {
+    case "uploaded":
+      return {
+        message: result.duplicate
+          ? `sin cambios: el grafo es igual al último análisis (${result.analysisId})`
+          : `subido: análisis ${result.analysisId}`,
+        exitCode: 0,
+      };
+    case "rejected": {
+      const code = result.code === undefined ? "" : ` (${result.code})`;
+      const issues = result.issues === undefined ? "" : `, ${result.issues} problemas`;
+      return {
+        message: `error: la API rechazó la subida: ${result.status}${code}${issues}`,
+        exitCode: 1,
+      };
+    }
+    case "unavailable":
+      return { message: `error: no se pudo subir (${UNAVAILABLE[result.reason]})`, exitCode: 3 };
+    case "unexpected":
+      return {
+        message:
+          result.reason === "redirect"
+            ? `error: la API respondió con una redirección (${result.status}); no se sigue`
+            : `error: respuesta inesperada de la API (${result.status})`,
+        exitCode: 3,
+      };
+  }
+}
+
+const UNAVAILABLE: Record<Extract<PushResult, { kind: "unavailable" }>["reason"], string> = {
+  network: "error de red",
+  timeout: "se agotó el tiempo",
+  rate_limited: "demasiadas peticiones; reinténtalo más tarde",
+  server: "error del servidor",
+};
+
+/**
+ * Lee un graph.json (o la entrada estándar con `-`) sin pasar de `DEFAULT_MAX_BYTES` (ADR-009).
+ * Si falla, escribe el error, pone el código de salida 2 y devuelve `undefined`.
+ */
+async function readGraphText(file: string): Promise<string | undefined> {
+  try {
+    if (file === "-") {
+      const text = await readStdin(DEFAULT_MAX_BYTES);
+      if (text === undefined) {
+        console.error(`error: la entrada estándar supera ${DEFAULT_MAX_BYTES} bytes`);
+        process.exitCode = 2;
+      }
+      return text;
+    }
+    // Tamaño y lectura usan el mismo descriptor: si el archivo se reemplaza en medio, no se cuela
+    // otro.
+    const handle = await open(file, "r");
+    try {
+      const { size } = await handle.stat();
+      if (size > DEFAULT_MAX_BYTES) {
+        console.error(`error: ${file} pesa ${size} bytes (máximo ${DEFAULT_MAX_BYTES})`);
+        process.exitCode = 2;
+        return undefined;
+      }
+      return await handle.readFile({ encoding: "utf8" });
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    console.error(
+      `error: no se pudo leer ${file}: ${error instanceof Error ? error.message : error}`,
+    );
+    process.exitCode = 2;
+    return undefined;
+  }
+}
+
+async function readStdin(maxBytes: number): Promise<string | undefined> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of process.stdin) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += buffer.byteLength;
+    if (size > maxBytes) {
+      process.stdin.destroy();
+      return undefined;
+    }
+    chunks.push(buffer);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
 
 function positiveInt(value: string): number {
   const n = Number(value);

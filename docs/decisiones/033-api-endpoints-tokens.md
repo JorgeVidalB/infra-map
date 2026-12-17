@@ -108,6 +108,24 @@ Diseño B1–B13 aprobado el 2026-12-17.
 - Los mensajes de `issues` (422) pueden nombrar una propiedad desconocida del grafo subido: son
   datos de quien sube, que es quien los recibe.
 
+### Implementación de B11 (2026-12-17)
+
+`infra-map push <archivo|->` (diseño C1–C10, aprobado el 2026-12-17):
+
+- Es un comando aparte: `analyze` sigue sin conectarse a nada (ADR-009).
+- El proyecto se elige por id (`--project`); buscarlo por nombre puede llegar más adelante.
+- `--api`, `--workspace` y `--project` también se leen de `INFRA_MAP_API`,
+  `INFRA_MAP_WORKSPACE` e `INFRA_MAP_PROJECT`; el token, solo de `INFRA_MAP_TOKEN`.
+- `--api` no admite credenciales, query ni fragmento; http solo en `localhost`, `127.0.0.1` y
+  `::1`.
+- `fetch` nativo: las redirecciones no se siguen (`redirect: "manual"` y un 3xx es un error), un
+  único plazo (30 s por defecto, `--timeout` hasta 600) y la respuesta se lee hasta 64 KiB.
+- El grafo se valida en local antes de subirlo, para no gastar cuota.
+- De la respuesta solo se muestran el id del análisis (UUID), el código de error (`[a-z_]`) y el
+  número de `issues`.
+- Salida: 0 subido o sin cambios, 1 rechazado (4xx), 2 entrada o configuración, 3 reintentable
+  (red, plazo, 5xx y también **429**, que se aparta de "4xx = 1" porque basta con reintentar).
+
 ## Consecuencias
 
 - La CLI y la CI pueden guardar y leer grafos con un token; un workspace no ve los datos de otro

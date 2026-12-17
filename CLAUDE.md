@@ -27,7 +27,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
 
 ## Estructura (monorepo pnpm + Turborepo)
 
-- `apps/analyzer`: CLI `infra-map analyze`.
+- `apps/analyzer`: CLI `infra-map analyze`, `validate` y `push` (sube el grafo a la API; token
+  solo desde `INFRA_MAP_TOKEN`, sin redirecciones; `analyze` nunca usa la red).
   - Detectores: package.json (catálogo de stack-analyser), monorepo, docker-compose, Python y
     Django. Un detector nuevo va en `DEFAULT_DETECTORS`.
   - Lentes (`src/core/lens/`, ADR-028): corren tras los detectores con los nodos ensamblados; una
