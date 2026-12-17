@@ -201,7 +201,7 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 - [x] 6.1 Modelo de datos (workspace, project, repository, node, edge, finding, analysis_run) con `owner_id` desde el inicio. `app_user`, `workspace`, `project`, `repository` y `analysis_run` con el grafo en JSONB y claves compuestas por workspace; `node`, `edge` y `finding` se derivarán cuando haga falta ([ADR-032](decisiones/032-api-base-modelo-datos.md)). _(2026-12-16)_
 - [x] 6.2 Endpoints: crear proyecto, subir un análisis, leer el grafo de un proyecto. Tokens de API por workspace (`admin`), rutas `/v1/workspaces/:id/…`, validación con el contrato, cuotas, límite por IP, OpenAPI y tests contra Postgres en la CI ([ADR-033](decisiones/033-api-endpoints-tokens.md), [guía](guias/api.md)). _(2026-12-17)_
 - [x] 6.3 `infra-map push`: la CLI sube su `graph.json` a la API con un token (2026-12-17, [ADR-033](decisiones/033-api-endpoints-tokens.md)).
-- [ ] 6.4 La web lee el grafo desde la API en lugar de un archivo. Entra TanStack Router para las rutas ([ADR-023](decisiones/023-visor-zoom-niveles.md)).
+- [x] 6.4 La web lee el grafo desde la API, además de los ejemplos y archivos. Entra TanStack Router para las rutas ([ADR-023](decisiones/023-visor-zoom-niveles.md), [ADR-034](decisiones/034-web-lee-api.md)). _(2026-12-17)_
 - [ ] 6.5 Deploy de la API + Postgres administrado.
 
 ---
