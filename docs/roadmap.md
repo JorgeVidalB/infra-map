@@ -221,7 +221,9 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 
 - [x] 6A.1 Cobertura honesta: bloque `coverage` en el grafo (carpetas, lenguajes y manifiestos no entendidos), visible en el visor. Contrato 0.5.0 ([ADR-038](decisiones/038-cobertura-honesta.md)). _(2026-12-17)_
 - [x] 6A.2 Go: detector de `go.mod` y gramática `tree-sitter-go` con reglas de las lentes ([ADR-039](decisiones/039-soporte-go.md)). _(2026-12-17)_
-- [ ] 6A.3 Catálogo de huellas independiente del lenguaje: manifiestos (`pom.xml`, `build.gradle`, `Gemfile`, `composer.json`, `Cargo.toml`, `*.csproj`), variables de entorno, recursos de Terraform y SDKs conocidos.
+- [x] 6A.3 Catálogo de huellas independiente del lenguaje: variables de entorno, hosts conocidos, recursos y proveedores de Terraform y SDKs; cada servicio remoto es un nodo del nivel 1 ([ADR-040](decisiones/040-catalogo-huellas.md)). _(2026-12-17)_
+- [ ] 6A.3b Manifiestos de PHP (`composer.json`), Ruby (`Gemfile`) y Rust (`Cargo.toml`) con el catálogo de `stack-analyser`.
+- [ ] 6A.3c Manifiestos de Java (`pom.xml`, `build.gradle`) y C# (`*.csproj`) con tablas propias.
 - [ ] 6A.4 Migraciones `.sql` en la lente de datos.
 - [ ] 6A.5 Menos ruido: `*.example*`, plantillas y compose local bajan a "info"; un `.env` ignorado por `.gitignore` no avisa.
 - [ ] 6A.6 Más lenguajes, uno por PR: Java, C#, PHP, Ruby, Rust y Kotlin.

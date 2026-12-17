@@ -5,6 +5,34 @@
 
 ---
 
+## 2026-12-17 · Fase 6A · Tarea 6A.3: catálogo de huellas
+
+- **PR #50 (soporte de Go)** fusionado con squash (`2bd98ba`).
+- Diseño H1–H11 aprobado el 2026-12-17 ([ADR-040](decisiones/040-catalogo-huellas.md)); la 6A.3 se parte en tres: esta (variables, hosts, Terraform y nodos de servicio), 6A.3b (PHP, Ruby y Rust) y 6A.3c (Java y C#).
+- **Lente `footprints`:**
+  - nombres de variables de plantillas `.env.example`, de `environment:` en compose y del código (`process.env`, `import.meta.env`, `os.getenv`, `os.environ`, `os.Getenv`); un `.env` con valores nunca se lee;
+  - hosts de proveedores conocidos (`.neon.tech`, `.supabase.co`…) en plantillas, YAML y literales de código; solo sale la clave del proveedor;
+  - recursos y proveedores de Terraform;
+  - dependencias de npm, PyPI y Go.
+- **Nodos de servicio:** cada servicio remoto es un nodo del nivel 1 (`cloud:<slug>`, el mismo que el destino de despliegue, o `external:<clave>`), con una arista `depends` "Usa" y un hallazgo con el archivo y la línea de su primera huella. Los subservicios (S3, Cognito…) cuelgan de su nube; los motores que se instalan en casa (Postgres, Redis…) siguen como tecnología. Tope de 30 nodos.
+- **Catálogo:** ecosistemas `terraform` y `terraform.resource`, `fromEnvNames` y la tabla `footprints-extra.ts` (prefijos de nubes, Neon por Terraform, Cognito y Rekognition, prefijos de framework como `VITE_`).
+- **Cambios respecto al diseño:**
+  - H7: un motor como Postgres, Redis o Kafka no tiene nodo aunque no esté en compose (`LOCAL_ENGINES`): por su cliente no se sabe si es remoto, y saldría junto al proveedor real (Neon);
+  - `hosting` también cuenta como nube;
+  - en el código, los hosts solo se buscan en literales de cadena: un comentario de este mismo repo daba un falso positivo.
+- **Prueba con un repo sintético con la forma del repo privado:** AWS (con S3, Cognito y Rekognition), NeonDB, WhatsApp y Stripe salen como nodos; ni el valor de `DATABASE_URL` ni el host llegan al grafo.
+- **Repos reales:** salen Sentry, SendGrid, Vercel Postgres, Cloud Storage, AWS y Azure; fixtures idénticas al repo completo. Este repo no gana nodos.
+- `pnpm check` en verde: 438 tests en el analizador, 38 en el contrato, 218 en la web y 106 en la API. Sin comprobación en navegador: el visor no cambia (los nodos `cloud` y `external` del nivel 1 ya existían).
+- **Estado al cerrar:** 6A.3 en la rama `feat/huellas`; contrato 0.5.0 sin cambios; producción en `v0.3.0`; siguiente ADR, 041.
+- **Pendiente:**
+  - PR de esta rama;
+  - Jorge vuelve a analizar el repo privado en local (ahora con huellas) y se anota en `CONTEXTO.local.md`;
+  - 6A.3b y 6A.3c, 6A.4 migraciones `.sql`, 6A.5 menos ruido;
+  - unir un servicio por huella y por URL (`external:stripe` y `external:api.stripe.com`);
+  - lo pendiente de entradas anteriores.
+
+---
+
 ## 2026-12-17 · Fase 6A · Tarea 6A.2: soporte de Go
 
 - **PR #49 (cobertura honesta)** fusionado con squash (`1294b48`).

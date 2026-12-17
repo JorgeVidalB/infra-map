@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   goModuleBase,
+  isEnvName,
+  isTerraformResource,
   isDockerImageName,
   isGoModulePath,
   isNpmName,
@@ -10,9 +12,20 @@ import {
   sanitizeDependencyNames,
 } from "./catalog.ts";
 import { BACKEND_KEYS, FRONTEND_KEYS, inferContainerKind, versionDescribesTech } from "./kind.ts";
+import {
+  ENV_EXTRA_PREFIXES,
+  TERRAFORM_EXTRA_PROVIDERS,
+  TERRAFORM_EXTRA_RESOURCES,
+} from "./footprints-extra.ts";
 import { GO_EXTRA_DEPENDENCIES, GO_EXTRA_TECHS } from "./go-extra.ts";
 import { PYTHON_EXTRA_DEPENDENCIES, PYTHON_EXTRA_TECHS } from "./python-extra.ts";
-import { loadStackAnalyserCatalog, pythonIndex } from "./stack-analyser.ts";
+import {
+  envKeys,
+  envPrefixIndex,
+  loadStackAnalyserCatalog,
+  MIN_ENV_PREFIX_LENGTH,
+  pythonIndex,
+} from "./stack-analyser.ts";
 
 describe("catálogo de stack-analyser (ADR-013)", () => {
   // Primero: mide la carga del módulo, que es cuando el paquete podría escribir algo.
@@ -310,5 +323,86 @@ describe("inferContainerKind (ADR-014, D2)", () => {
   it("module en otro caso", () => {
     expect(inferContainerKind([])).toBe("module");
     expect(inferContainerKind([t("typebox", "validation")])).toBe("module");
+  });
+});
+
+describe("huellas del catálogo (tarea 6A.3, ADR-040)", () => {
+  it("variables de entorno: por prefijo, sin el del framework y nunca por uno corto", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    const keys = (names: string[]) => catalog.fromEnvNames(names).map((m) => [m.key, m.dependency]);
+    expect(keys(["WHATSAPP_TOKEN", "AWS_REGION", "STRIPE_SECRET_KEY"])).toEqual([
+      ["aws", "AWS_REGION"],
+      ["stripe", "STRIPE_SECRET_KEY"],
+      ["whatsapp", "WHATSAPP_TOKEN"],
+    ]);
+    expect(keys(["VITE_POSTHOG_KEY", "NEXT_PUBLIC_SENTRY_DSN"])).toEqual([
+      ["posthog", "VITE_POSTHOG_KEY"],
+      ["sentry", "NEXT_PUBLIC_SENTRY_DSN"],
+    ]);
+    // `DD_` (3 caracteres) dice demasiado poco; `MATOMO` no reconoce `MATOMOX`.
+    expect(keys(["DD_API_KEY", "MATOMOX", "DATABASE_URL", "stripe_key", "VITE_"])).toEqual([]);
+    expect(keys(["MATOMO_URL"])).toEqual([["matomo", "MATOMO_URL"]]);
+  });
+
+  it("variables de entorno: el índice ignora prefijos cortos y une los de la tabla propia", () => {
+    const index = envPrefixIndex([
+      { tech: "datadog", dotenv: ["DD_"] },
+      { tech: "mistralai", dotenv: ["MISTRAL"] },
+    ]);
+    expect(index.has("DD_")).toBe(false);
+    expect(index.get("AWS_")).toEqual(["aws"]);
+    expect(envKeys("MISTRAL_API_KEY", index)).toEqual(["mistralai"]);
+    expect(envKeys("MISTRALX", index)).toEqual([]);
+  });
+
+  it("Terraform: proveedores y recursos, con las tablas propias", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    const keys = (ecosystem: "terraform" | "terraform.resource", names: string[]) =>
+      catalog.fromDependencies(ecosystem, names).map((m) => m.key);
+    expect(
+      keys("terraform", [
+        "registry.terraform.io/hashicorp/aws",
+        "registry.terraform.io/kislerdm/neon",
+        "hashicorp/aws",
+      ]),
+    ).toEqual(["aws", "neondb"]);
+    expect(
+      keys("terraform.resource", [
+        "aws_s3_bucket",
+        "aws_cognito_user_pool",
+        "aws_rekognition_collection",
+        "AWS_S3",
+      ]),
+    ).toEqual(["aws.cognito", "aws.rekognition", "aws.s3"]);
+  });
+
+  it("valida nombres de variable y tipos de recurso", () => {
+    expect(isEnvName("AWS_REGION")).toBe(true);
+    expect(isEnvName("A")).toBe(false);
+    expect(isEnvName("aws_region")).toBe(false);
+    expect(isEnvName(`A${"B".repeat(64)}`)).toBe(false);
+    expect(isTerraformResource("aws_s3_bucket")).toBe(true);
+    expect(isTerraformResource("bucket")).toBe(false);
+    expect(isTerraformResource("aws_s3; rm")).toBe(false);
+  });
+
+  it("las tablas propias no duplican el catálogo y sus claves existen", async () => {
+    const { dependencies, rules } = await import("@specfy/stack-analyser");
+    const catalog = await loadStackAnalyserCatalog();
+    const fromCatalog = new Set(rules.list.flatMap((r) => r.dotenv ?? []));
+    for (const [prefix, key] of Object.entries(ENV_EXTRA_PREFIXES)) {
+      expect(fromCatalog.has(prefix)).toBe(false);
+      expect(prefix.length).toBeGreaterThanOrEqual(MIN_ENV_PREFIX_LENGTH);
+      expect(catalog.byKey(key)?.key).toBe(key);
+    }
+    for (const [provider, key] of Object.entries(TERRAFORM_EXTRA_PROVIDERS)) {
+      expect([...dependencies.detect([provider], "terraform").keys()]).toEqual([]);
+      expect(catalog.byKey(key)?.key).toBe(key);
+    }
+    for (const [prefix, key] of Object.entries(TERRAFORM_EXTRA_RESOURCES)) {
+      const resource = `${prefix}x`;
+      expect([...dependencies.detect([resource], "terraform.resource").keys()]).toEqual([]);
+      expect(catalog.byKey(key)?.key).toBe(key);
+    }
   });
 });

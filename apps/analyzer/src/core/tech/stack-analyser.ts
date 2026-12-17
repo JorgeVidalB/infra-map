@@ -6,6 +6,8 @@
 import { compare } from "../repo/reader.ts";
 import {
   goModuleBase,
+  isEnvName,
+  MAX_DEPENDENCY_NAMES,
   normalizePythonName,
   sanitizeDependencyNames,
   type Ecosystem,
@@ -13,6 +15,12 @@ import {
   type TechInfo,
   type TechMatch,
 } from "./catalog.ts";
+import {
+  ENV_EXTRA_PREFIXES,
+  FRAMEWORK_ENV_PREFIXES,
+  TERRAFORM_EXTRA_PROVIDERS,
+  TERRAFORM_EXTRA_RESOURCES,
+} from "./footprints-extra.ts";
 import { GO_EXTRA_DEPENDENCIES, GO_EXTRA_TECHS } from "./go-extra.ts";
 import { PYTHON_EXTRA_DEPENDENCIES, PYTHON_EXTRA_TECHS } from "./python-extra.ts";
 
@@ -33,7 +41,7 @@ export function loadStackAnalyserCatalog(): Promise<TechCatalog> {
 async function load(): Promise<TechCatalog> {
   // Registra las reglas (efecto secundario del módulo).
   await import("@specfy/stack-analyser/dist/autoload.js");
-  const { dependencies, tech } = await import("@specfy/stack-analyser");
+  const { dependencies, rules, tech } = await import("@specfy/stack-analyser");
   // Su logger (consola) escribe en stdout, que está reservado para el grafo: se silencia.
   const { l } = await import("@specfy/stack-analyser/dist/common/log.js");
   l.level = Number.NEGATIVE_INFINITY;
@@ -50,6 +58,7 @@ async function load(): Promise<TechCatalog> {
     return extra ? { key, ...extra } : undefined;
   };
   const python = pythonIndex(dependencies.list.python);
+  const envPrefixes = envPrefixIndex(rules.list);
 
   return {
     fromDependencies(ecosystem: Ecosystem, names: Iterable<string>): TechMatch[] {
@@ -61,8 +70,24 @@ async function load(): Promise<TechCatalog> {
             ? (python.get(name) ?? [])
             : ecosystem === "golang"
               ? goKeys(name, dependencies.detect([name], ecosystem).keys())
-              : dependencies.detect([name], ecosystem).keys();
+              : ecosystem === "terraform"
+                ? terraformKeys(name, dependencies.detect([name], ecosystem).keys())
+                : ecosystem === "terraform.resource"
+                  ? resourceKeys(name, dependencies.detect([name], ecosystem).keys())
+                  : dependencies.detect([name], ecosystem).keys();
         for (const key of keys) {
+          if (byKey.has(key)) continue;
+          const item = info(key);
+          if (item) byKey.set(key, { ...item, dependency: name });
+        }
+      }
+      return [...byKey.values()].toSorted((a, b) => compare(a.key, b.key));
+    },
+    fromEnvNames(names: Iterable<string>): TechMatch[] {
+      const byKey = new Map<string, TechMatch>();
+      const valid = [...new Set([...names].filter((n) => isEnvName(n)))].toSorted(compare);
+      for (const name of valid.slice(0, MAX_DEPENDENCY_NAMES)) {
+        for (const key of envKeys(name, envPrefixes)) {
           if (byKey.has(key)) continue;
           const item = info(key);
           if (item) byKey.set(key, { ...item, dependency: name });
@@ -82,6 +107,66 @@ function goKeys(name: string, fromCatalog: Iterable<string>): string[] {
     ? GO_EXTRA_DEPENDENCIES[base]
     : undefined;
   if (extra !== undefined && !keys.includes(extra)) keys.push(extra);
+  return keys;
+}
+
+/** Claves de un proveedor de Terraform: las del catálogo más la de la tabla propia, si la hay. */
+function terraformKeys(name: string, fromCatalog: Iterable<string>): string[] {
+  const keys = [...fromCatalog];
+  const extra = Object.hasOwn(TERRAFORM_EXTRA_PROVIDERS, name)
+    ? TERRAFORM_EXTRA_PROVIDERS[name]
+    : undefined;
+  if (extra !== undefined && !keys.includes(extra)) keys.push(extra);
+  return keys;
+}
+
+/** Claves de un tipo de recurso de Terraform: las del catálogo más las de la tabla propia. */
+function resourceKeys(name: string, fromCatalog: Iterable<string>): string[] {
+  const keys = [...fromCatalog];
+  for (const [prefix, key] of Object.entries(TERRAFORM_EXTRA_RESOURCES)) {
+    if (name.startsWith(prefix) && !keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+/** Longitud mínima de un prefijo de variable (ADR-040, H3): `DD_` o `S3_` dirían demasiado poco. */
+export const MIN_ENV_PREFIX_LENGTH = 4;
+
+/** Prefijo de variable de entorno → claves de tecnología (catálogo y tabla propia). */
+export function envPrefixIndex(
+  list: readonly { tech: string; dotenv?: readonly string[] | undefined }[],
+): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  const add = (prefix: string, key: string) => {
+    if (prefix.length < MIN_ENV_PREFIX_LENGTH) return;
+    const keys = index.get(prefix) ?? [];
+    if (!keys.includes(key)) keys.push(key);
+    index.set(prefix, keys);
+  };
+  for (const rule of list) for (const prefix of rule.dotenv ?? []) add(prefix, rule.tech);
+  for (const [prefix, key] of Object.entries(ENV_EXTRA_PREFIXES)) add(prefix, key);
+  return index;
+}
+
+/**
+ * Claves que delata un nombre de variable. Un prefijo acabado en `_` cuenta si el nombre empieza
+ * por él; uno sin `_` final (`MISTRAL`, `GOOGLE_APPLICATION_CREDENTIALS`) solo si el nombre es
+ * igual o sigue con `_`: así `MATOMO` no reconoce `MATOMOX`.
+ */
+export function envKeys(name: string, index: ReadonlyMap<string, readonly string[]>): string[] {
+  // Sin el prefijo del framework (`VITE_POSTHOG_KEY` → `POSTHOG_KEY`); el más largo primero.
+  const framework = FRAMEWORK_ENV_PREFIXES.filter(
+    (p) => name.startsWith(p) && name.length > p.length,
+  ).toSorted((a, b) => b.length - a.length)[0];
+  const bare = framework === undefined ? name : name.slice(framework.length);
+  const keys: string[] = [];
+  for (const [prefix, techs] of index) {
+    const matches = prefix.endsWith("_")
+      ? bare.startsWith(prefix)
+      : bare === prefix || bare.startsWith(`${prefix}_`);
+    if (!matches) continue;
+    for (const key of techs) if (!keys.includes(key)) keys.push(key);
+  }
   return keys;
 }
 

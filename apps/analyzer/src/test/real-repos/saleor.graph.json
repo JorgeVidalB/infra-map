@@ -18,6 +18,41 @@
   },
   "nodes": [
     {
+      "id": "cloud:aws",
+      "level": 1,
+      "kind": "cloud",
+      "name": "AWS"
+    },
+    {
+      "id": "cloud:azure",
+      "level": 1,
+      "kind": "cloud",
+      "name": "Azure"
+    },
+    {
+      "id": "cloud:google-cloud",
+      "level": 1,
+      "kind": "cloud",
+      "name": "Google Cloud",
+      "tech": [
+        {
+          "name": "Cloud Storage"
+        }
+      ]
+    },
+    {
+      "id": "external:sendgrid",
+      "level": 1,
+      "kind": "external",
+      "name": "Sendgrid"
+    },
+    {
+      "id": "external:sentry",
+      "level": 1,
+      "kind": "external",
+      "name": "Sentry"
+    },
+    {
       "id": "system",
       "level": 1,
       "kind": "system",
@@ -1273,6 +1308,36 @@
   ],
   "edges": [
     {
+      "from": "app:.",
+      "to": "cloud:aws",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
+      "from": "app:.",
+      "to": "cloud:azure",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
+      "from": "app:.",
+      "to": "cloud:google-cloud",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
+      "from": "app:.",
+      "to": "external:sendgrid",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
+      "from": "app:.",
+      "to": "external:sentry",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
       "from": "table:saleor/account.CustomerEvent",
       "to": "table:saleor/account.User",
       "kind": "fk"
@@ -2251,6 +2316,25 @@
   "findings": [
     {
       "nodeId": "app:.",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Sendgrid: el código lee la variable SENDGRID_PASSWORD",
+      "ruleId": "footprints/code-env",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/settings.py",
+        "line": 168
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Sentry: dependencia sentry-sdk",
+      "ruleId": "footprints/dependency"
+    },
+    {
+      "nodeId": "app:.",
       "lens": "data",
       "severity": "warn",
       "message": "112 migraciones con SQL a mano (RunSQL): revise que sean reversibles y portables",
@@ -2303,6 +2387,32 @@
         "repo": "saleor",
         "path": "Dockerfile"
       }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Azure: el código lee la variable AZURE_ACCOUNT_KEY",
+      "ruleId": "footprints/code-env",
+      "location": {
+        "repo": "saleor",
+        "path": "saleor/settings.py",
+        "line": 566
+      }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "AWS: dependencia boto3",
+      "ruleId": "footprints/dependency"
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Cloud Storage: dependencia google-cloud-storage",
+      "ruleId": "footprints/dependency"
     },
     {
       "nodeId": "app:.",
