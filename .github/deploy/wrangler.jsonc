@@ -8,8 +8,9 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "../../apps/web/dist",
-    // Una ruta desconocida devuelve 404: el visor solo usa `/` con parámetros.
-    "not_found_handling": "none",
+    // SPA (ADR-034, D6): una ruta sin archivo (`/w/…`) sirve index.html y el router elige la
+    // pantalla; una ruta desconocida la pinta como "no existe". Las cabeceras de _headers aplican.
+    "not_found_handling": "single-page-application",
   },
   "workers_dev": true,
   "preview_urls": true,
