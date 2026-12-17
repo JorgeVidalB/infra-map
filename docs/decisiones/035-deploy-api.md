@@ -48,7 +48,7 @@ Restricciones:
   ejecución. Sin claves JSON. `id-token: write` solo en los jobs de deploy.
 - **E4 Imagen:** Dockerfile multietapa:
   - la etapa de build usa `pnpm deploy --prod` (solo las dependencias de producción de la API);
-  - la final es `gcr.io/distroless/nodejs24-debian12:nonroot`, fijada por digest: sin shell ni
+  - la final es `gcr.io/distroless/nodejs24-debian13:nonroot`, fijada por digest: sin shell ni
     gestor de paquetes, y usuario sin privilegios;
   - solo lleva `dist/` y `node_modules` de producción.
 
@@ -125,6 +125,9 @@ Restricciones:
 - **E10:** Fastify 5 no admite un número en `trustProxy` en sus tipos; se usa la función
   equivalente (`hop < TRUST_PROXY_HOPS`). Un test comprueba que una IP inventada delante de la
   real no evita el límite.
+- **E4, Debian 13.** La imagen `distroless/nodejs24-debian12` traía glibc y OpenSSL con
+  vulnerabilidades altas y críticas ya arregladas en Debian; Trivy las paró en el primer PR. Las
+  dos etapas pasan a Debian 13 (`node:24-trixie-slim` y `distroless/nodejs24-debian13`).
 - **E14:** `deploy-cloudrun` instala `gcloud` (de Google) por su cuenta.
 
 ## Consecuencias
