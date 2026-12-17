@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@infra-map/graph-schema": "workspace:*",
+    "@tanstack/react-router": "1.171.0",
     "@xyflow/react": "^13.1.0",
     "elkjs": "^0.12.2",
     "react": "^19.3.1",
