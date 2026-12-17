@@ -15,6 +15,13 @@
       "when": 1797466835438,
       "tag": "0001_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797526837421,
+      "tag": "0002_permisos_app",
+      "breakpoints": true
     }
   ]
 }

@@ -145,3 +145,66 @@ describe("CORS (ADR-034, D4)", () => {
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
 });
+
+describe("GET /ready (ADR-035, E9)", () => {
+  it("responde ok si la base contesta", async () => {
+    const response = await newApp().inject({ method: "GET", url: "/ready" });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ status: "ok" });
+  });
+
+  it("responde 503 sin detalles si la base falla", async () => {
+    const broken = {
+      execute: async () => {
+        throw new Error("connect ECONNREFUSED postgresql://usuario:clave@db");
+      },
+    } as unknown as TestDatabase["db"];
+    const app = buildApp(CONFIG, broken);
+    apps.push(app);
+    const response = await app.inject({ method: "GET", url: "/ready" });
+    expect(response.statusCode).toBe(503);
+    expect(response.body).toBe('{"error":"service_unavailable"}');
+  });
+
+  it("responde 503 si la base no contesta a tiempo", async () => {
+    const stuck = {
+      execute: () => new Promise(() => undefined),
+    } as unknown as TestDatabase["db"];
+    const app = buildApp(CONFIG, stuck, { readyTimeoutMs: 20 });
+    apps.push(app);
+    const response = await app.inject({ method: "GET", url: "/ready" });
+    expect(response.statusCode).toBe(503);
+  });
+});
+
+function readyFrom(app: ReturnType<typeof buildApp>, forwardedFor: string) {
+  return app.inject({
+    method: "GET",
+    url: "/ready",
+    headers: { "x-forwarded-for": forwardedFor },
+  });
+}
+
+describe("TRUST_PROXY_HOPS (ADR-035, E10)", () => {
+  const ready = readyFrom;
+
+  it("con un salto, el límite usa la IP que añade el proxy, no la que inventa el cliente", async () => {
+    const app = buildApp(CONFIG, database.db, {
+      rateLimit: { write: 1, read: 1 },
+      trustProxyHops: 1,
+    });
+    apps.push(app);
+    expect((await ready(app, "1.1.1.1, 203.0.113.7")).statusCode).toBe(200);
+    // Mismo cliente real, otra IP inventada delante: sigue contando como el mismo.
+    expect((await ready(app, "9.9.9.9, 203.0.113.7")).statusCode).toBe(429);
+    // Otro cliente real.
+    expect((await ready(app, "1.1.1.1, 203.0.113.8")).statusCode).toBe(200);
+  });
+
+  it("sin saltos, X-Forwarded-For no cuenta", async () => {
+    const app = buildApp(CONFIG, database.db, { rateLimit: { write: 1, read: 1 } });
+    apps.push(app);
+    expect((await ready(app, "203.0.113.7")).statusCode).toBe(200);
+    expect((await ready(app, "203.0.113.8")).statusCode).toBe(429);
+  });
+});

@@ -18,13 +18,14 @@ pnpm --filter @infra-map/api dev              # http://127.0.0.1:3000
 `bootstrap` muestra el id del workspace y un token `im_…` **una sola vez**. Guárdalo en un gestor
 de secretos.
 
-| Variable          | Por defecto         | Qué es                                                   |
-| ----------------- | ------------------- | -------------------------------------------------------- |
-| `DATABASE_URL`    | —                   | Obligatoria. `postgres://` o `postgresql://`             |
-| `HOST`, `PORT`    | `127.0.0.1`, `3000` | Dónde escucha                                            |
-| `LOG_LEVEL`       | `info`              | `fatal` … `trace` o `silent`                             |
-| `GRAPH_MAX_BYTES` | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
-| `CORS_ORIGINS`    | —                   | Orígenes exactos de la web, separados por comas (≤ 10)   |
+| Variable           | Por defecto         | Qué es                                                   |
+| ------------------ | ------------------- | -------------------------------------------------------- |
+| `DATABASE_URL`     | —                   | Obligatoria. `postgres://` o `postgresql://`             |
+| `HOST`, `PORT`     | `127.0.0.1`, `3000` | Dónde escucha                                            |
+| `LOG_LEVEL`        | `info`              | `fatal` … `trace` o `silent`                             |
+| `GRAPH_MAX_BYTES`  | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
+| `CORS_ORIGINS`     | —                   | Orígenes exactos de la web, separados por comas (≤ 10)   |
+| `TRUST_PROXY_HOPS` | `0`                 | Proxies de confianza delante (1 en Cloud Run)            |
 
 ## Usarla
 

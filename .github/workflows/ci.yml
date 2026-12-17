@@ -1,6 +1,9 @@
 # CI principal (ADR-008, ADR-009). En PRs solo corre lo afectado (turbo --affected).
 # Deploy del visor (tarea 4.6, ADR-020, ADR-026): tras la CI en verde, `main` → dev, tag `v*` →
 # producción con aprobación, y cada PR de una rama de este repo → preview.
+# Deploy de la API (tarea 6.5, ADR-035): imagen construida y escaneada en cada PR; en `main` y en
+# tags `v*`, migraciones y servicio en Cloud Run (OIDC, sin secretos de GCP en GitHub) antes que la
+# web. Se activa con la variable del repo `API_DEPLOY=true` cuando la infraestructura existe.
 name: CI
 
 on:
@@ -52,6 +55,16 @@ jobs:
         id: web
         run: |
           if [ -f apps/web/dist/index.html ]; then echo "built=true" >> "$GITHUB_OUTPUT"; fi
+      # En `main` y en tags, el visor lleva el origen de la API de su entorno (ADR-034 y ADR-035,
+      # E8): va en el build y en la CSP. Los previews de PR no usan la API.
+      - name: Visor con la API del entorno
+        if: steps.web.outputs.built == 'true' && github.event_name == 'push'
+        env:
+          API_ORIGIN: ${{ startsWith(github.ref, 'refs/tags/v') && vars.API_ORIGIN_PRODUCTION || vars.API_ORIGIN_DEV }}
+        run: |
+          if [ -n "$API_ORIGIN" ]; then
+            VITE_API_ORIGIN="$API_ORIGIN" pnpm --filter @infra-map/web build
+          fi
       - if: steps.web.outputs.built == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -107,6 +120,37 @@ jobs:
       - run: pnpm install
       - run: pnpm --filter @infra-map/api test
 
+  # Imagen de la API (ADR-035, E4): se construye y se escanea siempre; en `main` y en tags se
+  # guarda como artefacto para que el deploy publique exactamente la imagen escaneada.
+  api-image:
+    name: Imagen de la API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build --pull -f apps/api/Dockerfile -t "infra-map-api:$GITHUB_SHA" .
+      # Falla con vulnerabilidades altas o críticas que ya tengan arreglo.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: infra-map-api:${{ github.sha }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Guardar la imagen
+        if: github.event_name == 'push'
+        run: docker save "infra-map-api:$GITHUB_SHA" | gzip > api-image.tar.gz
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-image
+          path: api-image.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
   secrets:
     name: Secretos (gitleaks)
     runs-on: ubuntu-latest
@@ -119,14 +163,106 @@ jobs:
       - run: bash scripts/install-gitleaks.sh
       - run: ./.tools/bin/gitleaks git --redact --verbose
 
+  deploy-api:
+    name: Deploy de la API
+    needs: [check, audit, secrets, api-postgres, api-image]
+    if: >-
+      vars.API_DEPLOY == 'true' && github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # `id-token: write` solo aquí: GitHub firma un token OIDC que Google cambia por credenciales
+    # de corta duración de la cuenta de deploy de este Environment (ADR-035, E3).
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'dev' }}
+      url: ${{ steps.service.outputs.url }}
+    concurrency:
+      group: deploy-api-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      REGION: europe-west3
+      PROJECT: ${{ vars.GCP_PROJECT }}
+      REGISTRY: europe-west3-docker.pkg.dev
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-image
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: deploy@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 900s
+      - name: Subir la imagen
+        id: image
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          image="$REGISTRY/$PROJECT/infra-map/api"
+          printf '%s' "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://$REGISTRY"
+          gunzip -c api-image.tar.gz | docker load
+          docker tag "infra-map-api:$GITHUB_SHA" "$image:$GITHUB_SHA"
+          docker push "$image:$GITHUB_SHA"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:$GITHUB_SHA")
+          docker logout "https://$REGISTRY"
+          echo "ref=$digest" >> "$GITHUB_OUTPUT"
+      # Migraciones antes del servicio, con el rol dueño del esquema (ADR-035, E6). Si fallan, no
+      # se despliega nada.
+      - name: Migraciones
+        uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
+        with:
+          job: infra-map-migrate
+          region: europe-west3
+          image: ${{ steps.image.outputs.ref }}
+          secrets: DATABASE_URL=migrate-database-url:latest
+          secrets_update_strategy: overwrite
+          wait: true
+          flags: >-
+            --args=dist/migrate.mjs
+            --service-account=migrate-runtime@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+            --max-retries=0 --task-timeout=300s --memory=512Mi
+      - name: Servicio
+        id: service
+        uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
+        with:
+          service: infra-map-api
+          region: europe-west3
+          image: ${{ steps.image.outputs.ref }}
+          env_vars: |-
+            CORS_ORIGINS=${{ vars.CORS_ORIGINS }}
+            LOG_LEVEL=info
+            TRUST_PROXY_HOPS=1
+          env_vars_update_strategy: overwrite
+          secrets: DATABASE_URL=api-database-url:latest
+          secrets_update_strategy: overwrite
+          flags: >-
+            --service-account=api-runtime@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+            --min-instances=0 --max-instances=2 --concurrency=80
+            --memory=512Mi --cpu=1 --cpu-throttling --timeout=30 --port=8080
+      # La base (Neon) puede tardar en despertar: unos reintentos antes de dar el deploy por malo.
+      - name: Comprobar /ready
+        env:
+          URL: ${{ steps.service.outputs.url }}
+        run: curl --fail --silent --show-error --max-time 20 --retry 4 --retry-all-errors --retry-delay 5 "$URL/ready"
+
   deploy:
     # Nombre fijo: si el job se omite, GitHub muestra la expresión sin evaluar. El entorno sale en
     # `environment`.
     name: Deploy del visor
-    needs: [check, audit, secrets]
+    needs: [check, audit, secrets, deploy-api]
     # Solo con build del visor. Los PR de forks y de Dependabot no tienen secretos: sin preview.
     # Nunca `pull_request_target`: no se despliega código ajeno con secretos (ADR-009).
+    # Después de la API (ADR-035, E8): si su deploy falla, la web no se publica; si se omite (PRs o
+    # sin `API_DEPLOY`), sí.
     if: >-
+      !cancelled() && needs.check.result == 'success' && needs.audit.result == 'success' &&
+      needs.secrets.result == 'success' &&
+      (needs.deploy-api.result == 'success' || needs.deploy-api.result == 'skipped') &&
       needs.check.outputs.web == 'true' && (
         (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) ||
         (github.event_name == 'pull_request' &&

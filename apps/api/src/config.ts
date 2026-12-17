@@ -15,6 +15,8 @@ export interface Config {
   readonly graphMaxBytes: number;
   /** Orígenes de la web que pueden leer la API desde el navegador (ADR-034, D4). */
   readonly corsOrigins: readonly string[];
+  /** Proxies de confianza delante de la API (ADR-035, E10): 1 en Cloud Run. */
+  readonly trustProxyHops: number;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -92,6 +94,19 @@ function parseCorsOrigins(value: string | undefined): readonly string[] {
   return [...new Set(origins)];
 }
 
+// Saltos de proxy de confianza (ADR-035, E10). 0 por defecto: no se lee `X-Forwarded-For`. En
+// Cloud Run, 1: la IP del cliente es la que añade el frontal de Google, no la que manda el cliente.
+const MAX_TRUST_PROXY_HOPS = 3;
+
+function parseTrustProxyHops(value: string | undefined): number {
+  if (value === undefined || value === "") return 0;
+  const hops = /^[0-9]$/.test(value) ? Number(value) : Number.NaN;
+  if (!(hops >= 0 && hops <= MAX_TRUST_PROXY_HOPS)) {
+    throw new ConfigError(`TRUST_PROXY_HOPS debe ser un entero de 0 a ${MAX_TRUST_PROXY_HOPS}`);
+  }
+  return hops;
+}
+
 export function loadConfig(env: Env): Config {
   return {
     host: parseHost(env["HOST"]),
@@ -100,6 +115,7 @@ export function loadConfig(env: Env): Config {
     databaseUrl: loadDatabaseUrl(env),
     graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
     corsOrigins: parseCorsOrigins(env["CORS_ORIGINS"]),
+    trustProxyHops: parseTrustProxyHops(env["TRUST_PROXY_HOPS"]),
   };
 }
 

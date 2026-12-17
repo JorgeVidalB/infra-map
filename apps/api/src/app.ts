@@ -51,12 +51,22 @@ export interface AppOptions {
   readonly beforeRoutes?: ((app: FastifyInstance) => void) | undefined;
   // Orígenes exactos que pueden leer la API desde un navegador; vacío, sin CORS (ADR-034, D4).
   readonly corsOrigins?: readonly string[] | undefined;
+  // Proxies de confianza (ADR-035, E10); 0, no se lee `X-Forwarded-For`.
+  readonly trustProxyHops?: number | undefined;
+  // Plazo de la comprobación de la base en `/ready` (los tests lo bajan).
+  readonly readyTimeoutMs?: number | undefined;
 }
 
 export function buildApp(
   config: Pick<Config, "logLevel" | "graphMaxBytes">,
   db: Db,
-  { beforeRoutes, rateLimit: rate = DEFAULT_RATE_LIMIT, corsOrigins = [] }: AppOptions = {},
+  {
+    beforeRoutes,
+    rateLimit: rate = DEFAULT_RATE_LIMIT,
+    corsOrigins = [],
+    trustProxyHops = 0,
+    readyTimeoutMs,
+  }: AppOptions = {},
 ): FastifyInstance {
   const app = Fastify({
     logger: {
@@ -67,8 +77,10 @@ export function buildApp(
     bodyLimit: BODY_LIMIT_BYTES,
     connectionTimeout: CONNECTION_TIMEOUT_MS,
     requestTimeout: REQUEST_TIMEOUT_MS,
-    // Sin proxy delante hasta la 6.5: no se confía en X-Forwarded-*.
-    trustProxy: false,
+    // Solo los saltos configurados (ADR-035, E10): con 0, no se confía en X-Forwarded-*.
+    // `hop` cuenta desde la conexión directa: se confía en los `trustProxyHops` más cercanos.
+    trustProxy:
+      trustProxyHops > 0 ? (_address: string, hop: number) => hop < trustProxyHops : false,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   // Los errores nunca devuelven trazas ni citan la entrada (ADR-009): solo un código. Los del
@@ -105,7 +117,11 @@ export function buildApp(
   // Límite de peticiones por IP (ADR-033, B7), en memoria: solo en las rutas que lo configuran.
   app.register(rateLimit, { global: false, errorResponseBuilder: rateLimited });
 
-  app.register(healthRoutes);
+  app.register(healthRoutes, {
+    db,
+    readsPerMinute: rate.read,
+    ...(readyTimeoutMs === undefined ? {} : { readyTimeoutMs }),
+  });
   app.register(v1Routes, {
     prefix: "/v1/workspaces/:workspaceId",
     db,
