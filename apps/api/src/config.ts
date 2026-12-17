@@ -2,6 +2,8 @@
 // Se valida al arrancar: si algo falta o no es válido, la API no arranca. Los errores nombran la
 // variable, nunca su valor (puede ser un secreto).
 
+import { DEFAULT_GRAPH_MAX_BYTES, GRAPH_MAX_BYTES_CEILING } from "./domain/limits.ts";
+
 export const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
@@ -9,6 +11,8 @@ export interface Config {
   readonly host: string;
   readonly port: number;
   readonly logLevel: LogLevel;
+  readonly databaseUrl: string;
+  readonly graphMaxBytes: number;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -48,15 +52,29 @@ function parseLogLevel(value: string | undefined): LogLevel {
   return value;
 }
 
+// Tamaño máximo de un graph.json subido (ADR-033, B4): 5 MiB por defecto, como mucho 50 MiB.
+function parseGraphMaxBytes(value: string | undefined): number {
+  if (value === undefined || value === "") return DEFAULT_GRAPH_MAX_BYTES;
+  const bytes = /^[0-9]{1,9}$/.test(value) ? Number(value) : Number.NaN;
+  if (!(bytes >= 1024 && bytes <= GRAPH_MAX_BYTES_CEILING)) {
+    throw new ConfigError(
+      `GRAPH_MAX_BYTES debe ser un entero de 1024 a ${GRAPH_MAX_BYTES_CEILING}`,
+    );
+  }
+  return bytes;
+}
+
 export function loadConfig(env: Env): Config {
   return {
     host: parseHost(env["HOST"]),
     port: parsePort(env["PORT"]),
     logLevel: parseLogLevel(env["LOG_LEVEL"]),
+    databaseUrl: loadDatabaseUrl(env),
+    graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
   };
 }
 
-// Cadena de conexión a Postgres. Solo la usa por ahora `db:migrate`; el servidor la leerá en la 6.2.
+// Cadena de conexión a Postgres: la usan el servidor, `db:migrate` y `admin`. Sin valor por defecto.
 const DATABASE_URL_PATTERN = /^postgres(ql)?:\/\/\S+$/;
 
 export function loadDatabaseUrl(env: Env): string {

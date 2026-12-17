@@ -1,17 +1,26 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { BODY_LIMIT_BYTES, buildApp } from "./app.ts";
-import type { Config } from "./config.ts";
+import { testDatabase, type TestDatabase } from "./test/db.ts";
 
-const CONFIG: Config = { host: "127.0.0.1", port: 0, logLevel: "silent" };
+const CONFIG = { logLevel: "silent", graphMaxBytes: 64 * 1024 } as const;
 
+let database: TestDatabase;
 const apps: ReturnType<typeof buildApp>[] = [];
 
 function newApp(): ReturnType<typeof buildApp> {
-  const app = buildApp(CONFIG);
+  const app = buildApp(CONFIG, database.db, { rateLimit: { write: 100_000, read: 100_000 } });
   apps.push(app);
   return app;
 }
+
+beforeAll(async () => {
+  database = await testDatabase();
+});
+
+afterAll(async () => {
+  await database.close();
+});
 
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.close()));

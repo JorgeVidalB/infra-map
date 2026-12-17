@@ -21,8 +21,10 @@ import {
 //   se derivarán cuando haya consultas que las necesiten.
 // - Los ids son UUID v4 generados por Postgres (`gen_random_uuid()`).
 
-// Nombres visibles: de 1 a 100 caracteres. El formato fino lo validará la API (6.2).
+// Nombres visibles: de 1 a 100 caracteres. El formato fino lo valida la API.
 const NAME_MAX = 100;
+// Los repositorios toman el nombre de `analysis.sources` (ShortText del contrato: hasta 200).
+export const REPOSITORY_NAME_MAX = 200;
 // El mismo máximo que acepta el validador del contrato (DEFAULT_MAX_BYTES en graph-schema).
 export const GRAPH_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -94,7 +96,7 @@ export const repository = pgTable(
     unique("repository_workspace_id_project_id_name_key").on(t.workspaceId, t.projectId, t.name),
     check(
       "repository_name_length",
-      sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,
+      sql`char_length(${t.name}) between 1 and ${sql.raw(String(REPOSITORY_NAME_MAX))}`,
     ),
   ],
 );
@@ -135,5 +137,39 @@ export const analysisRun = pgTable(
     ),
     check("analysis_run_sha256_format", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
     check("analysis_run_graph_object", sql`jsonb_typeof(${t.graph}) = 'object'`),
+  ],
+);
+
+// Tokens de API por workspace (ADR-033, B1). Solo se guarda el SHA-256 del token: el token se
+// muestra una vez al crearlo. Caducidad obligatoria; revocar es poner `revoked_at`.
+export const TOKEN_SCOPES = ["read", "write"] as const;
+export type TokenScope = (typeof TOKEN_SCOPES)[number];
+
+export const apiToken = pgTable(
+  "api_token",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique("api_token_token_hash_key"),
+    scopes: text("scopes").array().notNull().$type<TokenScope[]>(),
+    createdAt: createdAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("api_token_workspace_id_idx").on(t.workspaceId),
+    check(
+      "api_token_name_length",
+      sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,
+    ),
+    check("api_token_token_hash_format", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "api_token_scopes_valid",
+      sql`cardinality(${t.scopes}) >= 1 and ${t.scopes} <@ array['read', 'write']::text[]`,
+    ),
+    check("api_token_expires_after_created", sql`${t.expiresAt} > ${t.createdAt}`),
   ],
 );

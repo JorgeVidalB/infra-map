@@ -2,6 +2,7 @@ import process from "node:process";
 
 import { buildApp } from "./app.ts";
 import { ConfigError, loadConfig } from "./config.ts";
+import { createDatabase } from "./db/client.ts";
 
 // Punto de entrada del servidor (ADR-032). Toda la lógica está en `buildApp`, que se prueba sin
 // abrir puertos.
@@ -16,7 +17,9 @@ function startupMessage(error: unknown): string {
 
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
-  const app = buildApp(config);
+  const database = createDatabase(config.databaseUrl);
+  const app = buildApp(config, database.db);
+  app.addHook("onClose", database.close);
 
   const shutdown = (signal: NodeJS.Signals): void => {
     app.log.info({ signal }, "cerrando");

@@ -1,0 +1,120 @@
+import process from "node:process";
+import { parseArgs } from "node:util";
+
+import { ConfigError, loadDatabaseUrl } from "./config.ts";
+import { createDatabase } from "./db/client.ts";
+import type { Db } from "./db/database.ts";
+import { revokeToken } from "./db/tokens.ts";
+import { createUserAndWorkspace } from "./db/workspaces.ts";
+import { createToken, parseDays, parseScopes, TokenRequestError } from "./domain/tokens.ts";
+
+// Comandos de administración (ADR-033, B2). Corren donde está `DATABASE_URL`, nunca por HTTP:
+//
+//   admin bootstrap --workspace <nombre> [--days 90]
+//   admin token --workspace-id <uuid> --name <nombre> [--scopes read,write] [--days 90]
+//   admin revoke --workspace-id <uuid> --token-id <uuid>
+//
+// El token se muestra una sola vez; en la base solo queda su hash.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Como el nombre de un proyecto: sin caracteres de control ni espacios en los extremos.
+const NAME = /^[^\s\p{Cc}](?:[^\p{Cc}]{0,98}[^\s\p{Cc}])?$/u;
+
+class UsageError extends Error {
+  override name = "UsageError";
+}
+
+function required(value: string | undefined, flag: string, pattern: RegExp): string {
+  if (value === undefined || !pattern.test(value)) throw new UsageError(`${flag} no es válido`);
+  return value;
+}
+
+function printToken(result: { tokenId: string; token: string; expiresAt: Date }): void {
+  console.log(`token id: ${result.tokenId}`);
+  console.log(`caduca:   ${result.expiresAt.toISOString()}`);
+  console.log(`token:    ${result.token}`);
+  console.log("Guárdalo ahora: no se vuelve a mostrar.");
+}
+
+async function run(db: Db, command: string | undefined, args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    strict: true,
+    options: {
+      workspace: { type: "string" },
+      "workspace-id": { type: "string" },
+      name: { type: "string" },
+      scopes: { type: "string" },
+      days: { type: "string" },
+      "token-id": { type: "string" },
+    },
+  });
+  if (command === "bootstrap") {
+    const workspaceId = await createUserAndWorkspace(
+      db,
+      required(values.workspace, "--workspace", NAME),
+    );
+    console.log(`workspace id: ${workspaceId}`);
+    const days = parseDays(values.days);
+    printToken(
+      await createToken(db, { workspaceId, name: "bootstrap", scopes: ["read", "write"], days }),
+    );
+    return;
+  }
+  if (command === "token") {
+    printToken(
+      await createToken(db, {
+        workspaceId: required(values["workspace-id"], "--workspace-id", UUID),
+        name: required(values.name, "--name", NAME),
+        scopes: parseScopes(values.scopes ?? "read,write"),
+        days: parseDays(values.days),
+      }),
+    );
+    return;
+  }
+  if (command === "revoke") {
+    const revoked = await revokeToken(
+      db,
+      required(values["workspace-id"], "--workspace-id", UUID),
+      required(values["token-id"], "--token-id", UUID),
+    );
+    console.log(revoked ? "token revocado" : "no hay un token activo con ese id en ese workspace");
+    return;
+  }
+  throw new UsageError("comando desconocido (bootstrap, token o revoke)");
+}
+
+function failure(error: unknown): string {
+  if (
+    error instanceof ConfigError ||
+    error instanceof UsageError ||
+    error instanceof TokenRequestError
+  ) {
+    return error.message;
+  }
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    String(error.code).startsWith("ERR_PARSE_ARGS")
+  ) {
+    return "argumentos no válidos";
+  }
+  // Los errores de pg pueden citar la cadena de conexión o el SQL: solo el código.
+  const code = error instanceof Error && "code" in error ? String(error.code) : "";
+  return /^[A-Z0-9_]{1,40}$/.test(code) ? `falló (${code})` : "falló";
+}
+
+async function main(): Promise<void> {
+  const [command, ...args] = process.argv.slice(2);
+  const { db, close } = createDatabase(loadDatabaseUrl(process.env));
+  try {
+    await run(db, command, args);
+  } finally {
+    await close();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(`infra-map admin: ${failure(error)}`);
+  process.exit(1);
+});
