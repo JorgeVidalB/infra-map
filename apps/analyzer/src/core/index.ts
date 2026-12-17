@@ -25,6 +25,15 @@ export type {
 export type { AnalysisWarning, WarningCode } from "./diagnostics.ts";
 export { makeId, ROOT_ID } from "./ids.ts";
 export { DEFAULT_LIMITS, resolveLimits, type Limits } from "./limits.ts";
+export {
+  DEFAULT_PUSH_TIMEOUT_SECONDS,
+  MAX_PUSH_TIMEOUT_SECONDS,
+  PushConfigError,
+  pushGraph,
+  resolvePushTarget,
+  type PushResult,
+  type PushTarget,
+} from "./push/index.ts";
 export { RepoAccessError, RepoReader, type ReadResult, type RepoFile } from "./repo/reader.ts";
 export {
   loadStackAnalyserCatalog,
