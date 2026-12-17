@@ -164,6 +164,22 @@ describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
     });
   });
 
+  it("acepta un proyecto de la API con ids UUID y un puerto (ADR-034, D7)", () => {
+    const { port1 } = new MessageChannel();
+    const ws = "11111111-2222-4333-8444-555555555555";
+    const project = "66666666-7777-4888-9999-aaaaaaaaaaaa";
+    const source = { type: "api", workspaceId: ws, projectId: project, port: port1 };
+    expect(parseRequest({ id: 6, type: "load", source })?.type).toBe("load");
+    for (const bad of [
+      { ...source, workspaceId: "../x" },
+      { ...source, projectId: project.toUpperCase() },
+      { ...source, port: {} },
+    ]) {
+      expect(parseRequest({ id: 6, type: "load", source: bad })).toBeUndefined();
+    }
+    port1.close();
+  });
+
   it("rechaza mensajes con otra forma", () => {
     const rejected: unknown[] = [
       null,

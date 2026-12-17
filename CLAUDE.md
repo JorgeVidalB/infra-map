@@ -43,10 +43,17 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/graph/`: lógica pura que corre en el worker (vistas, layout, detalle, barra lateral,
     resumen).
   - `src/graph-view/`: el único sitio donde se usa React Flow.
-  - `src/components/`: `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`.
-  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=` con la History API, todo validado.
+  - `src/api/`: el worker de la API (ADR-034), que guarda el token de lectura solo en memoria y
+    pasa el grafo al worker del grafo por un `MessagePort`; `VITE_API_ORIGIN` fija su origen en
+    el build.
+  - `src/components/`: `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`, `ConnectForm`,
+    `ProjectList`.
+  - `src/router.tsx`: TanStack Router con rutas en código (`/`, `/w/$workspaceId`,
+    `/w/$workspaceId/p/$projectId`); solo elige la pantalla.
+  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
-- `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033).
+- `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033); CORS solo para `CORS_ORIGINS`
+  (ADR-034).
   - `buildApp` en `src/app.ts` (tests con `app.inject`); rutas en `src/routes/v1.ts` bajo
     `/v1/workspaces/:workspaceId`; dominio sin Fastify en `src/domain/`; repositorios en `src/db/`,
     que exigen `workspaceId`.
@@ -58,7 +65,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
 - `packages/graph-schema`: contrato `graph.json` (TypeBox), validador y constantes
   (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado.
 - `.github/deploy/`: wrangler con su propio `package.json`, lockfile, `pnpm-workspace.yaml` y
-  `.npmrc`, fuera del monorepo; `wrangler.jsonc` (Worker solo de assets).
+  `.npmrc`, fuera del monorepo; `wrangler.jsonc` (Worker solo de assets, con SPA).
 - `.github/workflows/ci.yml`: `check` (formato, lint, tipos, tests y build; sube el artefacto
   `web-dist`), `audit`, `api-postgres`, `secrets` (gitleaks) y `deploy`, que publica ese artefacto sin construir ni
   ejecutar código. `codeql.yml` aparte.
@@ -99,13 +106,16 @@ Todo dato externo es no confiable.
   ningún valor libre llega al grafo sin un formato estricto; los errores del parser no se propagan.
 - **Web:** el texto del grafo se pinta siempre como texto (nunca `dangerouslySetInnerHTML`); los
   enlaces pasan por `safeUrl` (solo http y https); los errores no citan el contenido; la CSP
-  (`apps/web/public/_headers`) es estricta y no cambia; el worker valida el origen y la forma de
-  cada mensaje; la URL y `history.state` son entrada no confiable.
+  (`apps/web/public/_headers`) es estricta y solo se amplía con el origen exacto de la API en
+  `connect-src` (`VITE_API_ORIGIN`, ADR-034); los workers validan el origen y la forma de cada
+  mensaje; la URL y `history.state` son entrada no confiable; el token nunca va a la URL ni al
+  almacenamiento del navegador.
 
 ## Arquitectura web (ADR-022)
 
 - El worker es el dueño del grafo; al hilo principal solo llegan `GraphInfo` y `LaidOutView` (más
-  `NodeDetail` cuando se pide).
+  `NodeDetail` cuando se pide). Un grafo de la API llega del worker de la API por un
+  `MessagePort`, sin pasar por el hilo principal (ADR-034).
 - El hilo principal solo importa valores de `@infra-map/graph-schema/constants`.
 - Aristas rectas y nodos de tamaño fijo.
 

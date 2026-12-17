@@ -23,7 +23,36 @@ describe("loadConfig", () => {
       logLevel: "info",
       databaseUrl: SECRET_URL,
       graphMaxBytes: 5 * 1024 * 1024,
+      corsOrigins: [],
     });
+  });
+
+  it("lee CORS_ORIGINS como orígenes exactos sin repetir", () => {
+    const env = {
+      ...DB,
+      CORS_ORIGINS:
+        "https://infra-map.example.com, http://localhost:4173,https://infra-map.example.com",
+    };
+    expect(loadConfig(env).corsOrigins).toStrictEqual([
+      "https://infra-map.example.com",
+      "http://localhost:4173",
+    ]);
+  });
+
+  it.each([
+    "*",
+    "https://*.example.com",
+    "https://example.com/",
+    "https://example.com/ruta",
+    "http://example.com",
+    "ftp://example.com",
+    "https://usuario:clave@example.com",
+    "null",
+    Array.from({ length: 11 }, (_, i) => `https://w${i}.example.com`).join(","),
+  ])("rechaza CORS_ORIGINS=%s sin citarlo", (value) => {
+    const message = configError(() => loadConfig({ ...DB, CORS_ORIGINS: value }));
+    expect(message).toContain("CORS_ORIGINS");
+    expect(message).not.toContain(value);
   });
 
   it("lee HOST, PORT, LOG_LEVEL y GRAPH_MAX_BYTES", () => {

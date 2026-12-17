@@ -8,6 +8,8 @@
  */
 import { parseGraphJson, type Graph, type ValidationResult } from "@infra-map/graph-schema";
 import { LENSES } from "@infra-map/graph-schema/constants";
+import { isUuid } from "../api/ids.ts";
+import { API_ERROR_MESSAGES } from "../api/protocol.ts";
 import { buildDetail } from "../graph/detail.ts";
 import { EXAMPLES } from "../graph/examples.ts";
 import { layoutView, type LaidOutView } from "../graph/layout.ts";
@@ -26,14 +28,9 @@ import {
   type WorkerRequest,
   type WorkerResponse,
 } from "./protocol.ts";
+import { requestGraph } from "./api-source.ts";
 
-/**
- * Origen aceptable para un mensaje al worker: vacío (el de un worker dedicado, que solo recibe de
- * la página que lo creó) o el del propio sitio.
- */
-export function isTrustedOrigin(origin: string, ownOrigin: string): boolean {
-  return origin === "" || origin === ownOrigin;
-}
+export { isTrustedOrigin } from "./origin.ts";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -62,11 +59,26 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
   if (source.type === "example" && typeof source.id === "string") {
     return { id, type: "load", source: { type: "example", id: source.id } };
   }
+  if (
+    source.type === "api" &&
+    isUuid(source.workspaceId) &&
+    isUuid(source.projectId) &&
+    source.port instanceof MessagePort
+  ) {
+    const { workspaceId, projectId, port } = source;
+    return { id, type: "load", source: { type: "api", workspaceId, projectId, port } };
+  }
   return undefined;
 }
 
 async function read(source: LoadSource): Promise<ValidationResult | LoadResult> {
   if (source.type === "file") return readGraphFile(source.file);
+  if (source.type === "api") {
+    const response = await requestGraph(source.port, source.workspaceId, source.projectId);
+    return response.ok
+      ? parseGraphJson(response.value)
+      : failure(API_ERROR_MESSAGES[response.error]);
+  }
   // Solo ejemplos de la lista: el id no se usa para construir ninguna ruta.
   const example = EXAMPLES.find((candidate) => candidate.id === source.id);
   if (!example) return failure("ejemplo desconocido");

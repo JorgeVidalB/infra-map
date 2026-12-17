@@ -37,8 +37,10 @@ export function createWorkerService(): GraphService {
     new Promise<WorkerResponse>((resolve) => {
       const id = ++nextId;
       pending.set(id, resolve);
+      // El puerto de un grafo de la API se transfiere: deja de ser usable en este hilo (ADR-034).
+      const transfer = body.type === "load" && body.source.type === "api" ? [body.source.port] : [];
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Worker: sin targetOrigin
-      worker.postMessage({ ...body, id });
+      worker.postMessage({ ...body, id }, transfer);
     });
 
   return {

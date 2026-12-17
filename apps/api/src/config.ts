@@ -13,6 +13,8 @@ export interface Config {
   readonly logLevel: LogLevel;
   readonly databaseUrl: string;
   readonly graphMaxBytes: number;
+  /** Orígenes de la web que pueden leer la API desde el navegador (ADR-034, D4). */
+  readonly corsOrigins: readonly string[];
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -64,6 +66,32 @@ function parseGraphMaxBytes(value: string | undefined): number {
   return bytes;
 }
 
+// Orígenes exactos para CORS (ADR-034, D4), separados por comas. Vacío por defecto: sin CORS.
+// Cada uno es un origen tal cual (`https://host[:puerto]`), sin ruta ni barra final; http solo en
+// localhost. Nada de comodines: un `*` o un patrón abriría la API a cualquier web.
+const MAX_CORS_ORIGINS = 10;
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function isWebOrigin(value: string): boolean {
+  if (value.length > 200 || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  // `URL` admite hosts como `*.example.com`: solo letras, dígitos, puntos y guiones (o IPv6).
+  if (url.origin !== value || !/^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])$/.test(url.hostname)) return false;
+  return url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname));
+}
+
+function parseCorsOrigins(value: string | undefined): readonly string[] {
+  if (value === undefined || value.trim() === "") return [];
+  const origins = value.split(",").map((origin) => origin.trim());
+  if (origins.length > MAX_CORS_ORIGINS || !origins.every(isWebOrigin)) {
+    throw new ConfigError(
+      `CORS_ORIGINS debe ser una lista de hasta ${MAX_CORS_ORIGINS} orígenes exactos ` +
+        "(https://host[:puerto]; http solo en localhost), separados por comas",
+    );
+  }
+  return [...new Set(origins)];
+}
+
 export function loadConfig(env: Env): Config {
   return {
     host: parseHost(env["HOST"]),
@@ -71,6 +99,7 @@ export function loadConfig(env: Env): Config {
     logLevel: parseLogLevel(env["LOG_LEVEL"]),
     databaseUrl: loadDatabaseUrl(env),
     graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
+    corsOrigins: parseCorsOrigins(env["CORS_ORIGINS"]),
   };
 }
 

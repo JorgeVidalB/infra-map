@@ -43,13 +43,24 @@ export function readUrl(search: string): UrlTarget {
   const params = new URLSearchParams(search);
   const exampleParam = params.get(EXAMPLE_PARAM);
   const example = EXAMPLES.find((candidate) => candidate.id === exampleParam)?.id;
-  const viewParam = params.get(VIEW_PARAM);
   // Sin ejemplo no hay grafo al que aplicar la vista.
-  const view = example !== undefined && isViewId(viewParam) ? viewParam : ROOT_VIEW;
+  if (example === undefined) return { example, view: ROOT_VIEW, node: undefined, lens: undefined };
+  return { example, ...readViewParams(search) };
+}
+
+/**
+ * Vista, nodo y lente de la URL cuando la ruta ya identifica el grafo (un proyecto de la API,
+ * ADR-034, D5). Las mismas reglas que con un ejemplo. Nunca lanza.
+ */
+export function readViewParams(search: string): Omit<UrlTarget, "example"> {
+  const params = new URLSearchParams(search);
+  const viewParam = params.get(VIEW_PARAM);
   const nodeParam = params.get(NODE_PARAM);
-  const node = example !== undefined && isNodeId(nodeParam) ? nodeParam : undefined;
-  const lens = example === undefined ? undefined : lensFromSlug(params.get(LENS_PARAM));
-  return { example, view, node, lens };
+  return {
+    view: isViewId(viewParam) ? viewParam : ROOT_VIEW,
+    node: isNodeId(nodeParam) ? nodeParam : undefined,
+    lens: lensFromSlug(params.get(LENS_PARAM)),
+  };
 }
 
 /**
@@ -64,11 +75,20 @@ export function searchFor(
   lens?: Lens,
 ): string {
   if (example === undefined) return "";
-  const params = new URLSearchParams({ [EXAMPLE_PARAM]: example });
+  return paramsFor(new URLSearchParams({ [EXAMPLE_PARAM]: example }), view, node, lens);
+}
+
+/** Como `searchFor`, para un grafo que identifica la ruta: sin `ejemplo` (ADR-034, D5). */
+export function routeSearchFor(view: string, node?: string, lens?: Lens): string {
+  return paramsFor(new URLSearchParams(), view, node, lens);
+}
+
+function paramsFor(params: URLSearchParams, view: string, node?: string, lens?: Lens): string {
   if (view !== ROOT_VIEW) params.set(VIEW_PARAM, view);
   if (node !== undefined) params.set(NODE_PARAM, node);
   if (lens !== undefined) params.set(LENS_PARAM, LENS_SLUGS[lens]);
-  return `?${params.toString()}`;
+  const search = params.toString();
+  return search === "" ? "" : `?${search}`;
 }
 
 /**

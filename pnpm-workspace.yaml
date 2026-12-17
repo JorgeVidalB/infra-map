@@ -22,9 +22,12 @@ allowBuilds:
   # Llega con drizzle-kit (ADR-032). Su postinstall solo comprueba el binario, que ya viene como
   # dependencia opcional por plataforma.
   esbuild: false
-# Permisos extra que piden los paquetes (pnpm 12). tsdown trae "skills" para agentes de IA: no se usan.
+# Permisos extra que piden los paquetes (pnpm 12). tsdown y @tanstack/react-router traen "skills"
+# para agentes de IA: no se usan.
 permissions:
   tsdown:
+    skills: false
+  "@tanstack/react-router":
     skills: false
 # Versiones corregidas de dependencias de @specfy/stack-analyser (ADR-013). Se limitan a los rangos
 # vulnerables para no tocar otras copias. Revisar en cada actualización de stack-analyser.

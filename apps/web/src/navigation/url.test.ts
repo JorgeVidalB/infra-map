@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ROOT_VIEW } from "../graph/views.ts";
-import { historyState, readHistoryState, readUrl, searchFor } from "./url.ts";
+import {
+  historyState,
+  readHistoryState,
+  readUrl,
+  readViewParams,
+  routeSearchFor,
+  searchFor,
+} from "./url.ts";
 
 describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
   it("abre un ejemplo de la lista con su vista", () => {
@@ -126,5 +133,25 @@ describe("history.state", () => {
     ]) {
       expect(readHistoryState(state)).toBeUndefined();
     }
+  });
+});
+
+describe("rutas de la API (ADR-034, D5)", () => {
+  it("lee vista, nodo y lente sin ejemplo, con las mismas reglas", () => {
+    expect(readViewParams("?vista=nova&nodo=web&lente=datos")).toStrictEqual({
+      view: "nova",
+      node: "web",
+      lens: "data",
+    });
+    expect(readViewParams("?vista=../etc&nodo=%3Cb%3E&lente=x&ejemplo=nova-store")).toStrictEqual({
+      view: ROOT_VIEW,
+      node: undefined,
+      lens: undefined,
+    });
+  });
+
+  it("escribe la query sin ejemplo, y vacía en la raíz", () => {
+    expect(routeSearchFor(ROOT_VIEW)).toBe("");
+    expect(routeSearchFor("nova", "web", "data")).toBe("?vista=nova&nodo=web&lente=datos");
   });
 });

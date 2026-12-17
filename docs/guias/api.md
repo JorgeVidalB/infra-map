@@ -24,6 +24,7 @@ de secretos.
 | `HOST`, `PORT`    | `127.0.0.1`, `3000` | Dónde escucha                                            |
 | `LOG_LEVEL`       | `info`              | `fatal` … `trace` o `silent`                             |
 | `GRAPH_MAX_BYTES` | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
+| `CORS_ORIGINS`    | —                   | Orígenes exactos de la web, separados por comas (≤ 10)   |
 
 ## Usarla
 
@@ -64,6 +65,24 @@ En la CI, el token va en un secreto del repositorio y se pasa solo como variable
     INFRA_MAP_PROJECT: ${{ vars.INFRA_MAP_PROJECT }}
     INFRA_MAP_TOKEN: ${{ secrets.INFRA_MAP_TOKEN }}
 ```
+
+## Leer desde la web
+
+La web lee el último grafo de cada proyecto con un token de **lectura** ([ADR-034](../decisiones/034-web-lee-api.md)):
+
+```sh
+# API: deja leer a la web de vite preview.
+CORS_ORIGINS=http://localhost:4173 pnpm --filter @infra-map/api dev
+# Web: el origen de la API entra en el build y en connect-src de la CSP.
+VITE_API_ORIGIN=http://127.0.0.1:3000 pnpm --filter @infra-map/web build
+pnpm --filter @infra-map/web preview
+```
+
+- Rutas: `/w/<workspace-id>` (pegar el token y ver los proyectos) y
+  `/w/<workspace-id>/p/<project-id>` (el último grafo, con `?vista=&nodo=&lente=`).
+- El token solo vive en la memoria de la pestaña: al recargar se vuelve a pedir. Usa un token
+  `read` de caducidad corta (`admin token … --scopes read --days 7`).
+- Sin `VITE_API_ORIGIN`, la web no ofrece la API y su CSP es la de siempre.
 
 ## Tokens
 

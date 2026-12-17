@@ -5,6 +5,31 @@
 
 ---
 
+## 2026-12-17 · Fase 6 · Tarea 6.4: la web lee de la API
+
+- **PR #45 (`infra-map push`)** fusionado con squash (`d9b519a`) tras dos errores 500 de GitHub al fusionar; CI y CodeQL de `main` en verde. Preparado el prompt para hacer obligatorio el check "API contra Postgres" (pendiente de aplicar).
+- Diseño D1–D12 aprobado el 2026-12-17, con la opción **a** en D1: token de lectura pegado en la web, solo en memoria ([ADR-034](decisiones/034-web-lee-api.md)).
+- **API:** CORS con `CORS_ORIGINS` (orígenes exactos, validados al arrancar; solo `GET`, sin credenciales, expone `ETag`).
+- **Web:**
+  - TanStack Router con rutas `/`, `/w/$workspaceId` y `/w/$workspaceId/p/$projectId`; dentro del visor, la History API de siempre;
+  - worker de la API con el token en memoria; el grafo pasa al worker del grafo por un `MessagePort`, sin tocar el hilo principal;
+  - peticiones sin redirecciones, cookies ni caché, con plazo y límite de bytes; errores con mensajes fijos; un 401 borra el token; `ETag` para no repetir descargas;
+  - `VITE_API_ORIGIN` (validado en el build) se añade a `connect-src`; sin él, la CSP no cambia;
+  - Cloudflare sirve la SPA en rutas sin archivo.
+- **Cambios respecto a lo aprobado** (en el ADR-034): dos workers en vez de uno, el router solo elige la pantalla, el `ETag` ahorra la descarga pero no la validación, y el host del origen se valida carácter a carácter.
+- **Comprobado en Chrome headless** contra `vite preview` (CSP de producción con el origen de la API) y la API local sobre PGlite: portada, token, lista (un nombre con HTML se pinta como texto), grafo, entrar en un nodo y "atrás", recarga (pide el token otra vez) y ruta inexistente. Consola sin mensajes ni violaciones de CSP, temas claro y oscuro, 800 px; el token no aparece en el DOM ni en el almacenamiento. Un `VITE_API_ORIGIN` inválido hace fallar el build.
+- `pnpm check` en verde: 392 tests en el analizador, 34 en el contrato, 212 en la web y 92 en la API. Bundle principal: 589 KB (antes 507). Ejemplo de la web regenerado (TanStack Router).
+- **Estado al cerrar:** 6.0–6.4 hechas (la 6.4 en la rama `feat/web-api`); contrato 0.4.0; producción en `v0.3.0`; siguiente ADR, 035.
+- **Pendiente:**
+  - PR de esta rama;
+  - aplicar el check obligatorio "API contra Postgres" (prompt para el Claude con navegador);
+  - 6.5 deploy de la API con Neon (elegir PaaS); entonces se fijan `VITE_API_ORIGIN` y `CORS_ORIGINS` de `dev` y producción;
+  - el bundle principal crece: partirlo pasa a ser más útil;
+  - analizador: claves compuestas de `foreignKey()` de Drizzle;
+  - lo pendiente de entradas anteriores (layout de vistas grandes, opcionales, tests sensibles a la carga).
+
+---
+
 ## 2026-12-17 · Fase 6 · Tarea 6.3: `infra-map push`
 
 - **PR #44 (endpoints y tokens)** fusionado con squash (`807657e`): checks en verde (incluido `api-postgres`: 78 tests contra Postgres 17), `CLEAN` y sin alertas de CodeQL. CI y CodeQL de `main` en verde.

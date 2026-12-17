@@ -11,7 +11,14 @@ import type { LaidOutView } from "../graph/layout.ts";
 import type { SidebarData } from "../graph/sidebar.ts";
 import type { GraphSummaryData } from "../graph/summary.ts";
 
-export type LoadSource = { type: "file"; file: File } | { type: "example"; id: string };
+export type LoadSource =
+  | { type: "file"; file: File }
+  | { type: "example"; id: string }
+  /**
+   * Último grafo de un proyecto de la API (ADR-034, D7). El texto llega por `port` desde el worker
+   * de la API, que es quien tiene el token.
+   */
+  | { type: "api"; workspaceId: string; projectId: string; port: MessagePort };
 
 /** Lo que la interfaz necesita del grafo cargado, sin sus nodos. */
 export interface GraphInfo {
