@@ -191,3 +191,11 @@ Pendientes por decidir:
 - Django/DRF vs FastAPI para la API.
 - Nombre definitivo del producto ("Infra Map" es provisional).
 - Si el análisis de código (imports, llamadas HTTP) se hace con AST por lenguaje o con heurísticas + LLM.
+
+> **Nota (2026-12-17, nuevo objetivo):** Infra Map pasa de visor de infraestructura a herramienta
+> para crear, editar, mantener y entregar muchos productos SaaS de distintos clientes, rápido,
+> seguro, escalable y entregable, también para quien casi no programa. Orden: análisis confiable
+> de cualquier tecnología → reporte en lenguaje simple → editar por PR → crear desde cero. Primero
+> se vende el servicio (auditorías y mantenimiento hechos con Infra Map), no la herramienta. Ver
+> [roadmap](roadmap.md), [ADR-036](decisiones/036-cobertura-multilenguaje.md) y
+> [ADR-037](decisiones/037-generacion-edicion-codigo.md).

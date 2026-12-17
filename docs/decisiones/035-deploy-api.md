@@ -139,3 +139,9 @@ Restricciones:
 - Dos instancias como máximo: el límite por IP sigue en memoria y se multiplica como mucho por dos.
 - Los grafos se guardan en Neon (UE); Google y Neon pasan a ser subencargados del tratamiento.
 - `CLAUDE.md` cambia: deploy de la API, OIDC sin secretos de GCP y reglas de las migraciones.
+
+> **Nota (2026-12-17, pausa):** la configuración de GCP se detuvo en el primer paso sin crear nada: la cuenta
+> de Google no tiene cuenta de facturación. Decisión: no activar facturación ni recursos de pago
+> hasta tener clientes; la infraestructura (GCP y Neon) queda en pausa y `API_DEPLOY` sigue en
+> `false`. El código, la imagen y el workflow siguen válidos. Si se usa la prueba gratuita de GCP,
+> la cuenta queda en USD y el presupuesto de E12 pasa a fijarse en USD.

@@ -5,6 +5,37 @@
 
 ---
 
+## 2026-12-17 · Nuevo alcance: pausa de la 6.5, análisis confiable y estrategia
+
+- **PR #47 (código de la 6.5)** fusionado con squash (`41915f6`); CI y CodeQL de `main` en verde.
+- **GCP en pausa:** la configuración se detuvo en el primer paso sin crear nada (ni proyectos, APIs, cuentas de servicio, secretos, WIF, Cloud Run ni presupuesto): la cuenta de Google no tiene cuenta de facturación. Neon no se configuró. Decisiones de Jorge:
+  - no pagar ni activar facturación hasta terminar el desarrollo y tener clientes;
+  - la infraestructura de la 6.5 queda en pausa; `API_DEPLOY` sigue en `false` y no se crean variables ni secretos de GCP en GitHub;
+  - si se usa la prueba gratuita, la cuenta queda en USD y el presupuesto de 5 € (E12) pasa a USD (nota en el [ADR-035](decisiones/035-deploy-api.md));
+  - se mantiene la forma de trabajar: VS Code para código, git y documentación; el Claude con navegador para consolas web y pruebas en local, con traspasos en `.tools/prompts/`.
+- **Nuevo alcance:** Infra Map pasa a ser la herramienta para crear, editar, mantener y entregar muchos productos SaaS de clientes: analizar (hecho), crear desde cero, editar desde el visor, convertir fallas y pedidos en cambios, y entregar. Fases nuevas en el [roadmap](roadmap.md): 6A análisis confiable y 6B reporte simple; después, 11 editar, 12 fallas y pedidos, 13 fábrica y entrega, y 10 crear desde cero al final ([ADR-037](decisiones/037-generacion-edicion-codigo.md), en Propuesta).
+- **Prueba con un repo privado real** (Go, React, Astro y Terraform; servicios de AWS, de mensajería y Postgres administrado), analizado solo en local: 9 nodos, 6 aristas y 32 hallazgos.
+  - **Bien:** apps y estructura, Postgres, destinos de nube, contenedores como root, acciones sin fijar por SHA, workflows sin `permissions` y la librería de auth de la web.
+  - **Mal:** el back en Go sale vacío y sin aviso; AWS no aparece como nodo; el servicio de mensajería no aparece (la lente de comunicación solo lee JS y Python); el Postgres administrado no aparece; 57 migraciones `.sql` sin hallazgos; ruido de "posible secreto" en ejemplos, compose local y un workflow de tests, y aviso por un `.env` no versionado.
+  - Su código no se copia al repo: para tests, fixtures sintéticos (regla nueva en `CLAUDE.md`).
+- **Cambio de enfoque del analizador** ([ADR-036](decisiones/036-cobertura-multilenguaje.md), en Propuesta): cobertura honesta, un motor para muchos lenguajes, catálogo de huellas, menos ruido e IA de respaldo como decisión diferida. Licencias de herramientas parecidas comprobadas (M6).
+- **Estrategia acordada:**
+  1. seguir con Infra Map; el diferenciador es el flujo de una consultora (analizar, editar por PR, mantener y entregar muchos proyectos), que no une ninguna herramienta parecida;
+  2. primer usuario: Jorge y su consultora con proyectos reales; cada fallo real es la siguiente tarea;
+  3. orden: análisis confiable → reporte en lenguaje simple (semáforo) → editar por PR → crear desde cero;
+  4. primero se vende el servicio (auditorías y mantenimiento), no la herramienta; sin gasto en nube hasta tener clientes;
+  5. las herramientas para expertos se suman poco a poco, sin complicar la vista simple.
+- **`CLAUDE.md`:** objetivo y estrategia, sin facturación sin permiso, traspasos del Claude con navegador, sin código de repos privados y `CONTEXTO.local.md`.
+- **Estado al cerrar:** fases 0–6.4 hechas; 6.5 con el código en `main` y la infraestructura en pausa; contrato 0.4.0; producción en `v0.3.0`; siguiente ADR, 038.
+- **Pendiente:**
+  - PR de esta rama (`docs/nuevo-alcance`) y borrar el traspaso del 2026-12-17;
+  - 6A.1 cobertura honesta + 6A.2 Go, empezando por su diseño; después, volver a analizar el repo privado en local;
+  - lo pendiente de entradas anteriores (check obligatorio "API contra Postgres", partir el bundle, `foreignKey()` compuestas de Drizzle).
+
+**Prompt de traspaso:** "Lee `CLAUDE.md` y sigue 'Empieza así'. Estamos en la fase 6A: propón el diseño de la 6A.1 (cobertura honesta, contrato 0.5.0) y la 6A.2 (Go) según el ADR-036 y espera mi aprobación."
+
+---
+
 ## 2026-12-17 · Fase 6 · Tarea 6.5 (código): deploy de la API
 
 - **PR #46 (la web lee de la API)** fusionado con squash (`021108d`); CI y CodeQL de `main` en verde.
