@@ -4,7 +4,9 @@
  */
 
 /** ORM y bibliotecas de acceso a datos por ecosistema (nombre normalizado → etiqueta). */
-export const ORM_LIBRARIES: Readonly<Record<"npm" | "python", ReadonlyMap<string, string>>> = {
+export const ORM_LIBRARIES: Readonly<
+  Record<"npm" | "python" | "golang", ReadonlyMap<string, string>>
+> = {
   npm: new Map([
     ["@mikro-orm/core", "MikroORM"],
     ["@prisma/client", "Prisma"],
@@ -26,6 +28,14 @@ export const ORM_LIBRARIES: Readonly<Record<"npm" | "python", ReadonlyMap<string
     ["sqlalchemy", "SQLAlchemy"],
     ["sqlmodel", "SQLModel"],
     ["tortoise-orm", "Tortoise ORM"],
+  ]),
+  // Go (tarea 6A.2, ADR-039, G6): ruta del módulo sin versión mayor. Los drivers (pgx, lib/pq)
+  // no son ORM: salen como Postgres en el stack.
+  golang: new Map([
+    ["entgo.io/ent", "ent"],
+    ["github.com/jmoiron/sqlx", "sqlx"],
+    ["github.com/uptrace/bun", "Bun"],
+    ["gorm.io/gorm", "GORM"],
   ]),
 };
 

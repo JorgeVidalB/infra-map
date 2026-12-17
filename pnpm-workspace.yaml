@@ -16,6 +16,7 @@ allowBuilds:
   # Su postinstall instala los hooks; se hace con el script `prepare` en su lugar.
   lefthook: false
   # Gramáticas de tree-sitter (ADR-027): solo se usa su .wasm; el módulo nativo (node-gyp) no se compila.
+  tree-sitter-go: false
   tree-sitter-javascript: false
   tree-sitter-python: false
   tree-sitter-typescript: false

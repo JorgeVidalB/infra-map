@@ -5,6 +5,7 @@
  */
 import { compare } from "../repo/reader.ts";
 import {
+  goModuleBase,
   normalizePythonName,
   sanitizeDependencyNames,
   type Ecosystem,
@@ -12,6 +13,7 @@ import {
   type TechInfo,
   type TechMatch,
 } from "./catalog.ts";
+import { GO_EXTRA_DEPENDENCIES, GO_EXTRA_TECHS } from "./go-extra.ts";
 import { PYTHON_EXTRA_DEPENDENCIES, PYTHON_EXTRA_TECHS } from "./python-extra.ts";
 
 let loading: Promise<TechCatalog> | undefined;
@@ -40,7 +42,11 @@ async function load(): Promise<TechCatalog> {
   const info = (key: string): TechInfo | undefined => {
     const item = Object.hasOwn(indexed, key) ? indexed[key] : undefined;
     if (item) return { key: item.key, name: item.name, type: item.type };
-    const extra = Object.hasOwn(PYTHON_EXTRA_TECHS, key) ? PYTHON_EXTRA_TECHS[key] : undefined;
+    const extra = Object.hasOwn(PYTHON_EXTRA_TECHS, key)
+      ? PYTHON_EXTRA_TECHS[key]
+      : Object.hasOwn(GO_EXTRA_TECHS, key)
+        ? GO_EXTRA_TECHS[key]
+        : undefined;
     return extra ? { key, ...extra } : undefined;
   };
   const python = pythonIndex(dependencies.list.python);
@@ -53,7 +59,9 @@ async function load(): Promise<TechCatalog> {
         const keys =
           ecosystem === "python"
             ? (python.get(name) ?? [])
-            : dependencies.detect([name], ecosystem).keys();
+            : ecosystem === "golang"
+              ? goKeys(name, dependencies.detect([name], ecosystem).keys())
+              : dependencies.detect([name], ecosystem).keys();
         for (const key of keys) {
           if (byKey.has(key)) continue;
           const item = info(key);
@@ -64,6 +72,17 @@ async function load(): Promise<TechCatalog> {
     },
     byKey: info,
   };
+}
+
+/** Claves de un módulo de Go: las del catálogo más la de `go-extra.ts`, si la hay. */
+function goKeys(name: string, fromCatalog: Iterable<string>): string[] {
+  const keys = [...fromCatalog];
+  const base = goModuleBase(name);
+  const extra = Object.hasOwn(GO_EXTRA_DEPENDENCIES, base)
+    ? GO_EXTRA_DEPENDENCIES[base]
+    : undefined;
+  if (extra !== undefined && !keys.includes(extra)) keys.push(extra);
+  return keys;
 }
 
 /** Una regla de dependencia del catálogo: expresión regular → clave de tecnología. */

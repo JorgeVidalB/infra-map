@@ -4,6 +4,7 @@
  * - `CALL_RULES`: llamadas (con el nombre resuelto por los imports del archivo) y qué se mira en
  *   sus argumentos.
  * - `ASSIGNMENT_RULES` y `FALSE_OPTION_RULES`: asignaciones y opciones `clave: false` de JS.
+ * - `TRUE_FIELD_RULES`: campos `Clave: true` de un literal compuesto de Go (ADR-039, G5).
  * - `DJANGO_INSECURE_SETTINGS`: ajustes de Django que, a `False`, quitan una protección.
  * - `AUTH_LIBRARIES`: librerías de autenticación que no están en el catálogo de stack-analyser.
  *
@@ -201,6 +202,19 @@ export const FALSE_OPTION_RULES: readonly FalseOptionRule[] = [
   },
 ];
 
+/**
+ * Campo `Clave: true` en un literal compuesto de Go (`tls.Config{InsecureSkipVerify: true}`), en
+ * cualquier sitio (tarea 6A.2, ADR-039, G5). El nombre del campo es propio de `crypto/tls`.
+ */
+export const TRUE_FIELD_RULES: readonly FalseOptionRule[] = [
+  {
+    id: "security/tls-verification-disabled",
+    severity: "warn",
+    message: MESSAGES.tls,
+    key: "InsecureSkipVerify",
+  },
+];
+
 /** Ajustes de Django que quitan una protección de las cookies si valen `False` (en un módulo). */
 export const DJANGO_INSECURE_SETTINGS: ReadonlySet<string> = new Set([
   "CSRF_COOKIE_SECURE",
@@ -259,7 +273,9 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
  * nombre visible. En Python, nombres normalizados (PEP 503). Las del catálogo (Auth0, Clerk,
  * Better Auth, Cognito…) salen de él.
  */
-export const AUTH_LIBRARIES: Readonly<Record<"npm" | "python", ReadonlyMap<string, string>>> = {
+export const AUTH_LIBRARIES: Readonly<
+  Record<"npm" | "python" | "golang", ReadonlyMap<string, string>>
+> = {
   npm: new Map([
     ["@auth/core", "Auth.js"],
     ["@fastify/jwt", "JWT de Fastify"],
@@ -290,15 +306,25 @@ export const AUTH_LIBRARIES: Readonly<Record<"npm" | "python", ReadonlyMap<strin
     ["python-jose", "python-jose (JWT)"],
     ["social-auth-app-django", "Python Social Auth"],
   ]),
+  // Go (tarea 6A.2, ADR-039, G5): ruta del módulo sin versión mayor.
+  golang: new Map([
+    ["github.com/auth0/go-jwt-middleware", "go-jwt-middleware (Auth0)"],
+    ["github.com/coreos/go-oidc", "go-oidc"],
+    ["github.com/golang-jwt/jwt", "golang-jwt (JWT)"],
+    ["github.com/lestrrat-go/jwx", "jwx (JWT)"],
+    ["golang.org/x/crypto", "golang.org/x/crypto"],
+    ["golang.org/x/oauth2", "golang.org/x/oauth2"],
+  ]),
 };
 
-type Family = "js" | "python";
+type Family = "js" | "python" | "go";
 
 export function family(language: CodeLanguage): Family {
-  return language === "python" ? "python" : "js";
+  if (language === "python" || language === "go") return language;
+  return "js";
 }
 
-export type QueryName = "calls" | "assignments" | "false-options" | "imports";
+export type QueryName = "calls" | "assignments" | "false-options" | "true-fields" | "imports";
 
 /**
  * Consultas de tree-sitter por familia. Capturas: `@function` y `@args` (llamadas), `@left` y
@@ -314,6 +340,7 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
       left: (member_expression) @left
       right: [(string) (template_string) (number)] @value)`,
     "false-options": `(pair key: [(property_identifier) (string)] @key value: (false) @value)`,
+    "true-fields": "",
     imports: `
       (import_statement (import_clause (identifier) @local) source: (string (string_fragment) @module))
       (import_statement (import_clause (namespace_import (identifier) @local))
@@ -333,11 +360,21 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
       arguments: (argument_list) @args)`,
     assignments: `(module (expression_statement (assignment left: (identifier) @left right: (false) @value)))`,
     "false-options": "",
+    "true-fields": "",
     imports: `
       (import_statement name: (dotted_name) @module)
       (import_statement name: (aliased_import name: (dotted_name) @module alias: (identifier) @local))
       (import_from_statement module_name: (dotted_name) @module name: (dotted_name) @name)
       (import_from_statement module_name: (dotted_name) @module
                              name: (aliased_import name: (dotted_name) @name alias: (identifier) @local))`,
+  },
+  go: {
+    calls: "",
+    assignments: "",
+    "false-options": "",
+    "true-fields": `(keyed_element
+      key: (literal_element (identifier) @key)
+      value: (literal_element (true) @value))`,
+    imports: "",
   },
 };

@@ -20,6 +20,7 @@ const GRAMMARS: Readonly<Record<CodeLanguage, string>> = {
   typescript: "tree-sitter-typescript/tree-sitter-typescript.wasm",
   tsx: "tree-sitter-typescript/tree-sitter-tsx.wasm",
   python: "tree-sitter-python/tree-sitter-python.wasm",
+  go: "tree-sitter-go/tree-sitter-go.wasm",
 };
 
 /** Máximo de coincidencias en curso de una consulta (protege de consultas que explotan). */

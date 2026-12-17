@@ -38,8 +38,8 @@ const BY_EXTENSION: ReadonlyMap<string, LanguageInfo> = new Map([
   [".cts", TYPESCRIPT],
   [".tsx", TYPESCRIPT],
   [".py", PYTHON],
+  [".go", { name: "Go", status: "analyzed" }],
   [".tf", { name: "Terraform", status: "manifest-only" }],
-  [".go", unsupported("Go")],
   [".java", unsupported("Java")],
   [".kt", unsupported("Kotlin")],
   [".kts", unsupported("Kotlin")],
@@ -89,11 +89,9 @@ export function languageOf(relPath: string): LanguageInfo | undefined {
 
 /**
  * Manifiestos conocidos que todavía no se leen (K5): nombre exacto o extensión → lenguaje. Al dar
- * soporte a uno (por ejemplo, `go.mod` en la 6A.2), se quita de aquí.
+ * soporte a uno, se quita de aquí (`go.mod` y `go.work` salieron con la 6A.2, ADR-039).
  */
 const UNREAD_MANIFESTS: ReadonlyMap<string, string> = new Map([
-  ["go.mod", "Go"],
-  ["go.work", "Go"],
   ["pom.xml", "Java"],
   ["build.gradle", "Java"],
   ["build.gradle.kts", "Kotlin"],

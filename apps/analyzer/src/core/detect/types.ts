@@ -48,7 +48,7 @@ export interface DetectorResult {
 
 export interface NodeDependencies {
   nodeId: string;
-  ecosystem: "npm" | "python";
+  ecosystem: "npm" | "python" | "golang";
   /** Nombres tal como los dejó el parser del manifiesto (en Python, ya normalizados). */
   names: string[];
 }

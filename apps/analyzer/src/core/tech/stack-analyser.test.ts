@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  goModuleBase,
   isDockerImageName,
+  isGoModulePath,
   isNpmName,
   isPythonName,
   MAX_DEPENDENCY_NAMES,
@@ -8,6 +10,7 @@ import {
   sanitizeDependencyNames,
 } from "./catalog.ts";
 import { BACKEND_KEYS, FRONTEND_KEYS, inferContainerKind, versionDescribesTech } from "./kind.ts";
+import { GO_EXTRA_DEPENDENCIES, GO_EXTRA_TECHS } from "./go-extra.ts";
 import { PYTHON_EXTRA_DEPENDENCIES, PYTHON_EXTRA_TECHS } from "./python-extra.ts";
 import { loadStackAnalyserCatalog, pythonIndex } from "./stack-analyser.ts";
 
@@ -185,6 +188,50 @@ describe("catálogo Python (tarea 3.5, ADR-017, G5)", () => {
     expect(Object.keys(PYTHON_EXTRA_DEPENDENCIES).every((n) => n === normalizePythonName(n))).toBe(
       true,
     );
+  });
+
+  it("Go: el catálogo y la tabla propia reconocen SDKs, frameworks y drivers", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    const keys = catalog
+      .fromDependencies("golang", [
+        "github.com/gin-gonic/gin",
+        "github.com/aws/aws-sdk-go-v2/service/s3",
+        "github.com/aws/aws-sdk-go-v2/service/rekognition",
+        "github.com/jackc/pgx/v5",
+        "gorm.io/gorm",
+        "../fuera",
+        "github.com/x//y",
+      ])
+      .map((match) => [match.key, match.dependency]);
+    expect(keys).toEqual([
+      ["aws.rekognition", "github.com/aws/aws-sdk-go-v2/service/rekognition"],
+      ["aws.s3", "github.com/aws/aws-sdk-go-v2/service/s3"],
+      ["gin", "github.com/gin-gonic/gin"],
+      ["gorm", "gorm.io/gorm"],
+      ["postgresql", "github.com/jackc/pgx/v5"],
+    ]);
+    expect(catalog.byKey("gin")?.name).toBe("Gin");
+  });
+
+  it("Go: la tabla propia no duplica el catálogo (revisar al actualizar stack-analyser)", async () => {
+    const { dependencies, tech } = await import("@specfy/stack-analyser");
+    for (const [module, key] of Object.entries(GO_EXTRA_DEPENDENCIES)) {
+      expect([...dependencies.detect([module], "golang").keys()]).not.toContain(key);
+      expect(goModuleBase(module)).toBe(module);
+    }
+    const known: Readonly<Record<string, unknown>> = tech.indexed;
+    expect(Object.keys(GO_EXTRA_TECHS).filter((key) => Object.hasOwn(known, key))).toEqual([]);
+  });
+
+  it("Go: valida rutas de módulo y quita la versión mayor", () => {
+    expect(isGoModulePath("github.com/gin-gonic/gin")).toBe(true);
+    expect(isGoModulePath("golang.org/x/net")).toBe(true);
+    expect(isGoModulePath("github.com/a/../b")).toBe(false);
+    expect(isGoModulePath("github.com/a b")).toBe(false);
+    expect(isGoModulePath("/abs")).toBe(false);
+    expect(goModuleBase("github.com/jackc/pgx/v5")).toBe("github.com/jackc/pgx");
+    expect(goModuleBase("gopkg.in/yaml.v3")).toBe("gopkg.in/yaml");
+    expect(goModuleBase("github.com/gin-gonic/gin")).toBe("github.com/gin-gonic/gin");
   });
 
   it("pythonIndex suma la tabla propia e ignora reglas que no son nombres literales", () => {

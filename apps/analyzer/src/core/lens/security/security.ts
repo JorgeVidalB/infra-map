@@ -21,7 +21,7 @@ import type { Diagnostics } from "../../diagnostics.ts";
 import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
 import { compare } from "../../repo/reader.ts";
 import { secretShapesIn } from "../../secrets.ts";
-import type { TechCatalog } from "../../tech/catalog.ts";
+import { tableKey, type TechCatalog } from "../../tech/catalog.ts";
 import { loadStackAnalyserCatalog } from "../../tech/stack-analyser.ts";
 import {
   captureNode,
@@ -45,6 +45,7 @@ import {
   isTokenName,
   QUERIES,
   TRACKED_MODULES,
+  TRUE_FIELD_RULES,
   type CallCheck,
   type CallRule,
   type QueryName,
@@ -131,7 +132,7 @@ function authLibraries(dependencies: readonly NodeDependencies[], catalog: TechC
     }
     const own = AUTH_LIBRARIES[ecosystem];
     for (const name of names) {
-      const label = own.get(name);
+      const label = own.get(tableKey(ecosystem, name));
       if (label !== undefined) found.add(label);
     }
     byNode.set(nodeId, found);
@@ -195,7 +196,7 @@ function textHits({ file, owner, text }: TextFile): Hit[] {
 
 type Compiled = Map<CodeLanguage, Map<QueryName, CodeQuery>>;
 
-const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python"];
+const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python", "go"];
 
 async function compileQueries(code: CodeParser): Promise<Compiled> {
   const compiled: Compiled = new Map();
@@ -280,6 +281,13 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const node = captureNode(match, "key");
     if (key === undefined || !node) continue;
     for (const rule of FALSE_OPTION_RULES.filter((r) => r.key === unquote(key))) hit(rule, node);
+  }
+
+  for (const match of run("true-fields")) {
+    const key = captureText(match, "key");
+    const node = captureNode(match, "key");
+    if (key === undefined || !node) continue;
+    for (const rule of TRUE_FIELD_RULES.filter((r) => r.key === key)) hit(rule, node);
   }
 
   return hits.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));
