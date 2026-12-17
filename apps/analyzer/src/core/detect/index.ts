@@ -1,8 +1,9 @@
 /**
  * Detectores que usa `analyze` por defecto. Se agregan a partir de la tarea 3.2; el override del
- * usuario (`infra-map-yaml`, 3.6) también es uno más.
+ * usuario (`infra-map-yaml`, 3.6) también es uno más. Go, desde la 6A.2 (ADR-039).
  */
 import { dockerComposeDetector } from "./docker-compose.ts";
+import { goDetector } from "./go.ts";
 import { infraMapYamlDetector } from "./infra-map-yaml.ts";
 import { packageJsonDetector } from "./package-json.ts";
 import { pythonDetector } from "./python.ts";
@@ -13,6 +14,7 @@ export {
   DOCKER_COMPOSE_DETECTOR_ID,
   dockerComposeDetector,
 } from "./docker-compose.ts";
+export { createGoDetector, GO_DETECTOR_ID, goDetector } from "./go.ts";
 export {
   INFRA_MAP_YAML_DETECTOR_ID,
   infraMapYamlDetector,
@@ -37,6 +39,7 @@ export type {
 
 export const DEFAULT_DETECTORS: readonly Detector[] = [
   dockerComposeDetector,
+  goDetector,
   infraMapYamlDetector,
   packageJsonDetector,
   pythonDetector,

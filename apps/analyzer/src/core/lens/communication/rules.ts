@@ -17,8 +17,18 @@ import type { CodeLanguage } from "../../code/files.ts";
 
 export type RuleRole = "endpoint" | "base-url" | "websocket";
 
-/** Forma de la llamada: literal como primer argumento, o como opción con nombre. */
-export type RuleShape = "first-arg" | "new-first-arg" | "option";
+/**
+ * Forma de la llamada: literal como primer argumento, como opción con nombre, como segundo o
+ * tercer argumento (`http.NewRequest(método, url, …)` de Go), o como primer argumento de un
+ * método sobre cualquier valor (`resty.New().SetBaseURL(url)`, ADR-039).
+ */
+export type RuleShape =
+  | "first-arg"
+  | "new-first-arg"
+  | "option"
+  | "second-arg"
+  | "third-arg"
+  | "method-first-arg";
 
 export interface CommunicationRule {
   /** Va en `ruleId` del hallazgo. */
@@ -27,7 +37,10 @@ export interface CommunicationRule {
   shape: RuleShape;
   /** Nombre visible del cliente (va en el mensaje). */
   client: string;
-  /** Nombres resueltos que cuentan. */
+  /**
+   * Nombres resueltos que cuentan. En `method-first-arg` son `<módulo>.<método>` y cuentan si el
+   * archivo importa el módulo, sea cual sea el valor sobre el que se llama al método.
+   */
   callees: readonly string[];
   /** Para `option`: nombre de la opción (`baseURL`, `base_url`). */
   option?: string;
@@ -36,6 +49,7 @@ export interface CommunicationRule {
 
 const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
+const GO: readonly CodeLanguage[] = ["go"];
 
 /** Métodos HTTP que se ven en el nombre de la llamada (`axios.get`, `requests.post`). */
 export const HTTP_METHODS: ReadonlySet<string> = new Set([
@@ -120,6 +134,39 @@ export const RULES: readonly CommunicationRule[] = [
     option: "base_url",
     languages: PY,
   },
+  // Go (tarea 6A.2, ADR-039, G4).
+  {
+    id: "communication/go-http",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "net/http",
+    callees: ["net/http.Get", "net/http.Post", "net/http.Head", "net/http.PostForm"],
+    languages: GO,
+  },
+  {
+    id: "communication/go-http-request",
+    role: "endpoint",
+    shape: "second-arg",
+    client: "net/http",
+    callees: ["net/http.NewRequest"],
+    languages: GO,
+  },
+  {
+    id: "communication/go-http-request",
+    role: "endpoint",
+    shape: "third-arg",
+    client: "net/http",
+    callees: ["net/http.NewRequestWithContext"],
+    languages: GO,
+  },
+  {
+    id: "communication/resty-base-url",
+    role: "base-url",
+    shape: "method-first-arg",
+    client: "resty",
+    callees: ["github.com/go-resty/resty.SetBaseURL"],
+    languages: GO,
+  },
 ];
 
 /** Módulos cuyos imports se siguen; el resto no cambia el nombre de nada. */
@@ -130,15 +177,19 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "httpx",
   "node-fetch",
   "requests",
+  // Go: rutas de módulo sin versión mayor.
+  "net/http",
+  "github.com/go-resty/resty",
 ]);
 
 /** Llamada que devuelve una instancia que se usa como el propio módulo (`axios.create()`). */
 export const INSTANCE_FACTORIES: ReadonlySet<string> = new Set(["axios.create"]);
 
-type Family = "js" | "python";
+export type Family = "js" | "python" | "go";
 
 export function family(language: CodeLanguage): Family {
-  return language === "python" ? "python" : "js";
+  if (language === "python" || language === "go") return language;
+  return "js";
 }
 
 /**
@@ -173,6 +224,9 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "impor
         name: (identifier) @local
         value: (call_expression
           function: (member_expression object: (identifier) @object property: (property_identifier) @property)))`,
+    "second-arg": "",
+    "third-arg": "",
+    "method-first-arg": "",
   },
   python: {
     "first-arg": `(call
@@ -190,5 +244,30 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "impor
       (import_from_statement module_name: (dotted_name) @module name: (dotted_name) @name)
       (import_from_statement module_name: (dotted_name) @module
                              name: (aliased_import name: (dotted_name) @name alias: (identifier) @local))`,
+    "second-arg": "",
+    "third-arg": "",
+    "method-first-arg": "",
+  },
+  go: {
+    "first-arg": `(call_expression
+      function: [(identifier) @callee
+                 (selector_expression operand: (identifier) @object field: (field_identifier) @property)]
+      arguments: (argument_list . [(interpreted_string_literal) (raw_string_literal)] @url))`,
+    "new-first-arg": "",
+    option: "",
+    "second-arg": `(call_expression
+      function: (selector_expression operand: (identifier) @object field: (field_identifier) @property)
+      arguments: (argument_list . (_) . [(interpreted_string_literal) (raw_string_literal)] @url))`,
+    "third-arg": `(call_expression
+      function: (selector_expression operand: (identifier) @object field: (field_identifier) @property)
+      arguments: (argument_list . (_) . (_) . [(interpreted_string_literal) (raw_string_literal)] @url))`,
+    "method-first-arg": `(call_expression
+      function: (selector_expression field: (field_identifier) @method)
+      arguments: (argument_list . [(interpreted_string_literal) (raw_string_literal)] @url))`,
+    imports: `
+      (import_spec name: (package_identifier) @local
+                   path: (interpreted_string_literal (interpreted_string_literal_content) @module))
+      (import_spec !name
+                   path: (interpreted_string_literal (interpreted_string_literal_content) @module))`,
   },
 };

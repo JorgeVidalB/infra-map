@@ -7,8 +7,11 @@
  */
 import { compare } from "../repo/reader.ts";
 
-/** Ecosistemas soportados: paquetes npm, imágenes Docker y paquetes de PyPI (tarea 3.5). */
-export type Ecosystem = "npm" | "docker" | "python";
+/**
+ * Ecosistemas soportados: paquetes npm, imágenes Docker, paquetes de PyPI (tarea 3.5) y módulos de
+ * Go (tarea 6A.2, ADR-039).
+ */
+export type Ecosystem = "npm" | "docker" | "python" | "golang";
 
 /** Tecnología del catálogo. `key` es estable; `name` es el nombre visible. */
 export interface TechInfo {
@@ -80,10 +83,43 @@ export function normalizePythonName(name: string): string {
   return name.toLowerCase().replaceAll(/[-_.]+/g, "-");
 }
 
+/** Longitud máxima de una ruta de módulo de Go. */
+export const GO_MODULE_MAX_LENGTH = 300;
+
+/**
+ * Ruta de módulo de Go (`github.com/gin-gonic/gin`, `gorm.io/gorm`, `golang.org/x/net`): un
+ * dominio o nombre en minúsculas y segmentos con letras, números y `._~+-`. Sin `..` ni `//`.
+ */
+const GO_MODULE = /^[a-z0-9][a-z0-9.-]*(?:\/[A-Za-z0-9_~+-][A-Za-z0-9._~+-]*)*$/;
+
+/** `true` si `name` es una ruta de módulo de Go válida. */
+export function isGoModulePath(name: string): boolean {
+  return name.length <= GO_MODULE_MAX_LENGTH && GO_MODULE.test(name) && !name.includes("..");
+}
+
+/**
+ * Ruta de un módulo de Go sin su versión mayor (`github.com/jackc/pgx/v5` → `github.com/jackc/pgx`;
+ * `gopkg.in/yaml.v3` → `gopkg.in/yaml`). Las tablas propias usan esta forma.
+ */
+export function goModuleBase(name: string): string {
+  return name.replace(/\/v\d+$/, "").replace(/^(gopkg\.in\/[^/]+)\.v\d+$/, "$1");
+}
+
+/**
+ * Forma con la que se busca una dependencia en las tablas propias de las lentes: en PyPI, el
+ * nombre normalizado (PEP 503); en Go, la ruta sin versión mayor; en el resto, tal cual.
+ */
+export function tableKey(ecosystem: Ecosystem, name: string): string {
+  if (ecosystem === "python") return normalizePythonName(name);
+  if (ecosystem === "golang") return goModuleBase(name);
+  return name;
+}
+
 /** `true` si `name` es válido en el ecosistema. */
 function isValidName(ecosystem: Ecosystem, name: string): boolean {
   if (ecosystem === "npm") return isNpmName(name);
   if (ecosystem === "docker") return isDockerImageName(name);
+  if (ecosystem === "golang") return isGoModulePath(name);
   return isPythonName(name);
 }
 

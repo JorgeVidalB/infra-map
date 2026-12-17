@@ -42,6 +42,20 @@ function summary(graph: Graph): string[] {
     .toSorted();
 }
 
+const GO_API = {
+  "api/go.mod": [
+    "module example.com/api",
+    "",
+    "go 1.23",
+    "",
+    "require (",
+    "\tgithub.com/gin-gonic/gin v1.10.0",
+    "\tgithub.com/go-resty/resty/v2 v2.16.0",
+    "\tgithub.com/golang-jwt/jwt/v5 v5.2.1",
+    ")",
+    "",
+  ].join("\n"),
+};
 const WEB = { "web/package.json": '{"name":"web","dependencies":{"react":"19.0.0"}}' };
 const API = { "api/pyproject.toml": '[project]\nname = "api"\ndependencies = ["fastapi"]\n' };
 
@@ -255,5 +269,27 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
     await repo?.cleanup();
     const second = await run(files);
     expect(JSON.stringify(second.graph)).toBe(JSON.stringify(first.graph));
+  });
+
+  it("Go: TLS sin verificar y librerías de auth del go.mod (ADR-039)", async () => {
+    const { graph } = await run({
+      ...GO_API,
+      "api/tls.go": [
+        "package main",
+        "",
+        'import "crypto/tls"',
+        "",
+        "var insecure = &tls.Config{InsecureSkipVerify: true}",
+        "var safe = &tls.Config{InsecureSkipVerify: false}",
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/tls-verification-disabled@api/tls.go:5 warn",
+    ]);
+    expect(security(graph).find((f) => f.ruleId === "security/auth-library")?.message).toContain(
+      "golang-jwt",
+    );
   });
 });

@@ -25,7 +25,7 @@ import type { Diagnostics } from "../../diagnostics.ts";
 import { makeId, ROOT_ID } from "../../ids.ts";
 import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
 import { compare, type RepoFile, type RepoReader } from "../../repo/reader.ts";
-import { normalizePythonName } from "../../tech/catalog.ts";
+import { tableKey } from "../../tech/catalog.ts";
 import type { Lens, LensResult } from "../types.ts";
 import type { SyntaxNode } from "../../code/parser.ts";
 import {
@@ -135,8 +135,7 @@ function orms(dependencies: readonly NodeDependencies[]): Hit[] {
   for (const { nodeId, ecosystem, names } of dependencies) {
     const found = byNode.get(nodeId) ?? new Set<string>();
     for (const name of names) {
-      const key = ecosystem === "python" ? normalizePythonName(name) : name;
-      const label = ORM_LIBRARIES[ecosystem].get(key);
+      const label = ORM_LIBRARIES[ecosystem].get(tableKey(ecosystem, name));
       if (label !== undefined) found.add(label);
     }
     byNode.set(nodeId, found);
@@ -157,9 +156,7 @@ function familiesByNode(
   const byNode = new Map<string, Set<ModelFamily>>();
   for (const { nodeId, ecosystem, names } of dependencies) {
     const set = byNode.get(nodeId) ?? new Set<ModelFamily>();
-    const normalized = new Set(
-      names.map((n) => (ecosystem === "python" ? normalizePythonName(n) : n)),
-    );
+    const normalized = new Set(names.map((n) => tableKey(ecosystem, n)));
     for (const [family, deps] of Object.entries(FAMILY_DEPENDENCIES)) {
       if (deps.some((d) => normalized.has(d))) set.add(family as ModelFamily);
     }
@@ -178,6 +175,7 @@ export function mayDeclareModels(file: RepoFile, text: string): boolean {
   if (file.name.endsWith(".py")) {
     return text.includes("class ") && (text.includes("Model") || text.includes("__tablename__"));
   }
+  if (file.name.endsWith(".go")) return false;
   return text.includes("drizzle-orm") && text.includes("Table(");
 }
 
@@ -199,7 +197,8 @@ function collect(
     }
     return;
   }
-  if (!active.has("drizzle")) return;
+  // Los modelos de Go (GORM, ent) aún no se leen (ADR-039, G6).
+  if (file.language === "go" || !active.has("drizzle")) return;
   for (const table of drizzleTables(root, file.deadline)) {
     drizzle.push({ ...table, owner: file.owner, path: filePath });
   }

@@ -5,6 +5,7 @@
  * `@object` + `@property` (llamadas).
  */
 import type { Capture, SyntaxNode } from "../code/parser.ts";
+import { goModuleBase } from "../tech/catalog.ts";
 
 /** Marca de una parte calculada dentro de un literal (`${id}` en JS, `{id}` en una f-string). */
 export const DYNAMIC = "{}";
@@ -50,6 +51,27 @@ export function resolveImports(
     if (local !== undefined && callee !== undefined && factories.has(callee)) {
       bindings.set(local, callee.slice(0, callee.lastIndexOf(".")));
     }
+  }
+  return bindings;
+}
+
+/**
+ * Imports de Go (tarea 6A.2, ADR-039): nombre local → ruta del módulo sin versión mayor
+ * (`http` → `net/http`, `resty` → `github.com/go-resty/resty`). El nombre local es el alias o el
+ * último segmento de la ruta. `""` marca un módulo que no se sigue; `_` y `.` no dan nombre.
+ */
+export function resolveGoImports(
+  matches: readonly Capture[][],
+  modules: ReadonlySet<string>,
+): Map<string, string> {
+  const bindings = new Map<string, string>();
+  for (const match of matches) {
+    const module = captureText(match, "module");
+    if (module === undefined) continue;
+    const base = goModuleBase(module);
+    const local = captureText(match, "local") ?? base.split("/").at(-1);
+    if (local === undefined || local === "_" || local === ".") continue;
+    bindings.set(local, modules.has(base) ? base : "");
   }
   return bindings;
 }
@@ -104,6 +126,9 @@ export function literalText(node: SyntaxNode): string | undefined {
   if (node.type === "string" && node.namedChildren.some((c) => c?.type === "string_start")) {
     return pythonString(node);
   }
+  if (node.type === "interpreted_string_literal" || node.type === "raw_string_literal") {
+    return goString(node);
+  }
   if (node.type !== "string" && node.type !== "template_string") return undefined;
   let out = "";
   for (const child of node.namedChildren) {
@@ -116,10 +141,19 @@ export function literalText(node: SyntaxNode): string | undefined {
 
 /** `true` si el nodo es una cadena sin ninguna parte calculada (ni `${…}` ni f-string). */
 export function isPlainString(node: SyntaxNode): boolean {
+  // Go no tiene interpolación: toda cadena literal es fija.
+  if (node.type === "interpreted_string_literal" || node.type === "raw_string_literal") return true;
   if (node.type !== "string" && node.type !== "template_string") return false;
   return !node.namedChildren.some(
     (c) => c?.type === "template_substitution" || c?.type === "interpolation",
   );
+}
+
+/** Cadena de Go: `"…"` (con escapes tal cual) o `` `…` `` (cruda). */
+function goString(node: SyntaxNode): string {
+  let out = "";
+  for (const child of node.namedChildren) if (child) out += child.text;
+  return out;
 }
 
 function pythonString(node: SyntaxNode): string {

@@ -66,7 +66,7 @@ describe("computeCoverage", () => {
   it("cuenta lenguajes con su estado, de más a menos archivos", () => {
     const coverage = coverageOf(["a.go", "b.go", "c.ts", "README.md", "d.py"]);
     expect(coverage.languages).toEqual([
-      { name: "Go", files: 2, status: "unsupported" },
+      { name: "Go", files: 2, status: "analyzed" },
       { name: "Python", files: 1, status: "analyzed" },
       { name: "TypeScript", files: 1, status: "analyzed" },
     ]);
@@ -93,19 +93,19 @@ describe("computeCoverage", () => {
     const coverage = coverageOf(["api/main.go", "api/x/y.go", "services/pay/main.rs", "tool.py"]);
     expect(coverage.gaps.map((g) => [g.path, g.reason, g.language, g.files])).toEqual([
       ["./", "no-owner", "Python", 1],
-      ["api/", "unsupported-language", "Go", 2],
+      ["api/", "no-owner", "Go", 2],
       ["services/pay/", "unsupported-language", "Rust", 1],
     ]);
   });
 
   it("en un contenedor en la raíz agrupa por carpeta y conserva el nodo", () => {
-    const coverage = coverageOf(["api/main.go"], [container("app", "./")]);
+    const coverage = coverageOf(["api/main.rs"], [container("app", "./")]);
     expect(coverage.gaps).toEqual([
       {
         repo: "r",
         path: "api/",
         reason: "unsupported-language",
-        language: "Go",
+        language: "Rust",
         files: 1,
         nodeId: "app",
       },
@@ -162,34 +162,47 @@ describe("computeCoverage", () => {
   });
 
   it("descarta rutas con forma de secreto", () => {
-    const coverage = coverageOf(["a1b2c3d4e5f6a7b8c9d0e1f2a3b4/main.go"]);
+    const coverage = coverageOf(["a1b2c3d4e5f6a7b8c9d0e1f2a3b4/main.rs"]);
     expect(coverage.gaps).toEqual([]);
     expect(coverage.languages).toHaveLength(1);
   });
 
   it("es determinista sea cual sea el orden de los nodos", () => {
     const nodes = [container("b", "b/"), container("a", "a/")];
-    const paths = ["a/x.go", "b/y.go"];
+    const paths = ["a/x.rs", "b/y.rs"];
     expect(coverageOf(paths, nodes)).toEqual(coverageOf(paths, nodes.toReversed()));
   });
 });
 
 describe("tabla de lenguajes", () => {
   it("todo lo que tiene gramática se marca como analizado", () => {
-    for (const ext of [".js", ".jsx", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".tsx", ".py"]) {
+    for (const ext of [
+      ".js",
+      ".jsx",
+      ".mjs",
+      ".cjs",
+      ".ts",
+      ".mts",
+      ".cts",
+      ".tsx",
+      ".py",
+      ".go",
+    ]) {
       expect(codeLanguage(`src/a${ext}`)).toBeDefined();
       expect(languageOf(`src/a${ext}`)?.status).toBe("analyzed");
     }
   });
 
   it("reconoce manifiestos sin soporte por nombre y por extensión", () => {
-    expect(unreadManifest("go.mod")).toBe("Go");
+    expect(unreadManifest("Cargo.toml")).toBe("Rust");
+    // Desde la 6A.2 (ADR-039), `go.mod` se lee.
+    expect(unreadManifest("go.mod")).toBeUndefined();
     expect(unreadManifest("Api.csproj")).toBe("C#");
     expect(unreadManifest("package.json")).toBeUndefined();
   });
 
   it("countsForCoverage acepta archivos de la raíz", () => {
-    expect(countsForCoverage(file("main.go"))).toBe(true);
+    expect(countsForCoverage(file("main.rs"))).toBe(true);
   });
 });
 
@@ -201,10 +214,10 @@ describe("coverageSummary", () => {
   });
 
   it("lista los huecos de más a menos archivos", () => {
-    const coverage = coverageOf(["api/a.go", "api/b.go", "svc/pom.xml"]);
+    const coverage = coverageOf(["api/a.rs", "api/b.rs", "svc/pom.xml"]);
     expect(coverageSummary(coverage)).toEqual([
       "cobertura: 2 partes sin entender",
-      "  api/: lenguaje sin soporte (Go, 2 archivos)",
+      "  api/: lenguaje sin soporte (Rust, 2 archivos)",
       "  svc/pom.xml: manifiesto que no se lee (Java, 1 archivos)",
     ]);
   });
@@ -218,7 +231,7 @@ describe("analyze con un repo de varios stacks", () => {
     const { coverage } = graph;
     expect(coverage.complete).toBe(true);
     expect(coverage.languages).toEqual([
-      { name: "Go", files: 2, status: "unsupported" },
+      { name: "Go", files: 2, status: "analyzed" },
       { name: "Astro", files: 1, status: "unsupported" },
       { name: "SQL", files: 1, status: "unsupported" },
       { name: "Shell", files: 1, status: "unsupported" },
@@ -226,9 +239,8 @@ describe("analyze con un repo de varios stacks", () => {
       { name: "TypeScript", files: 1, status: "analyzed" },
     ]);
     expect(coverage.gaps.map((g) => [g.path, g.reason, g.language, g.files, g.nodeId])).toEqual([
-      ["api/", "unsupported-language", "Go", 2, undefined],
-      ["api/", "unsupported-language", "SQL", 1, undefined],
-      ["api/go.mod", "unsupported-manifest", "Go", 1, undefined],
+      // Desde la 6A.2 (ADR-039) el back en Go es una app: solo quedan SQL (6A.4) y Astro.
+      ["api/", "unsupported-language", "SQL", 1, "app:api"],
       ["landing/", "unsupported-language", "Astro", 1, "app:landing"],
     ]);
   });

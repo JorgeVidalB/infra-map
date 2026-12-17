@@ -37,6 +37,7 @@ import {
   captureText,
   literalText,
   resolveCallee,
+  resolveGoImports,
   resolveImports,
   unquote,
   type ImportTracking,
@@ -96,7 +97,7 @@ export const communicationLens: Lens = createCommunicationLens();
 
 type Compiled = Map<CodeLanguage, Map<RuleShape | "imports", CodeQuery>>;
 
-const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python"];
+const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python", "go"];
 
 async function compileQueries(code: CodeParser): Promise<Compiled> {
   const compiled: Compiled = new Map();
@@ -123,11 +124,22 @@ function fileHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const query = byShape.get(shape);
     return query ? code.matches(query, root, file.deadline) : [];
   };
-  const bindings = resolveImports(run("imports"), TRACKING);
+  const bindings =
+    family(file.language) === "go"
+      ? resolveGoImports(run("imports"), TRACKED_MODULES)
+      : resolveImports(run("imports"), TRACKING);
   const rules = RULES.filter((rule) => rule.languages.includes(file.language));
 
   const hits: Hit[] = [];
-  for (const shape of ["first-arg", "new-first-arg", "option"] as const) {
+  const shapes = [
+    "first-arg",
+    "new-first-arg",
+    "option",
+    "second-arg",
+    "third-arg",
+    "method-first-arg",
+  ] as const;
+  for (const shape of shapes) {
     const shapeRules = rules.filter((rule) => rule.shape === shape);
     if (shapeRules.length === 0) continue;
     for (const match of run(shape)) {
@@ -144,7 +156,7 @@ function toHit(
   bindings: ReadonlyMap<string, string>,
   file: CodeFile,
 ): Hit | undefined {
-  const callee = resolveCallee(match, bindings);
+  const callee = calleeOf(match, rules, bindings);
   if (callee === undefined) return undefined;
   const key = captureText(match, "key");
   const rule = rules.find(
@@ -161,11 +173,32 @@ function toHit(
   return {
     owner: file.owner,
     rule,
-    method: HTTP_METHODS.has(last) ? last.toUpperCase() : undefined,
+    method: HTTP_METHODS.has(last.toLowerCase()) ? last.toUpperCase() : undefined,
     target,
     path: file.file.path,
     line: url.startPosition.row + 1,
   };
+}
+
+/**
+ * Nombre resuelto de la llamada. En `method-first-arg` (ADR-039) es `<módulo>.<método>` con un
+ * módulo que el archivo importa; en el resto, el de `resolveCallee`.
+ */
+function calleeOf(
+  match: readonly Capture[],
+  rules: readonly CommunicationRule[],
+  bindings: ReadonlyMap<string, string>,
+): string | undefined {
+  if (rules[0]?.shape !== "method-first-arg") return resolveCallee(match, bindings);
+  const method = captureText(match, "method");
+  if (method === undefined) return undefined;
+  const imported = new Set(bindings.values());
+  return rules
+    .flatMap((rule) => rule.callees)
+    .find(
+      (callee) =>
+        callee.endsWith(`.${method}`) && imported.has(callee.slice(0, -method.length - 1)),
+    );
 }
 
 // ---------------------------------------------------------------------------
