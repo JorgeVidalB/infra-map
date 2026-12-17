@@ -5,6 +5,30 @@
 
 ---
 
+## 2026-12-17 · Fase 6 · Tarea 6.5 (código): deploy de la API
+
+- **PR #46 (la web lee de la API)** fusionado con squash (`021108d`); CI y CodeQL de `main` en verde.
+- Diseño E1–E14 aprobado el 2026-12-17 con **Google Cloud Run** en E1 ([ADR-035](decisiones/035-deploy-api.md), [guía](guias/deploy-api.md)).
+- **API:** `/ready` (consulta la base con un plazo de 5 s, 503 sin detalles, con límite de lectura); `TRUST_PROXY_HOPS`; migración `0002_permisos_app` con los permisos de `infra_map_app` (sin DDL).
+- **Imagen:** `apps/api/Dockerfile` multietapa: `pnpm deploy --prod` y distroless `nodejs24` sin privilegios, las dos bases fijadas por digest.
+- **CI:**
+  - job `Imagen de la API`: construye y escanea con Trivy en cada PR;
+  - job `Deploy de la API`: OIDC, sube la imagen, migraciones en un job de Cloud Run, servicio por digest y `/ready`;
+  - la web se compila con el origen de la API de su entorno y se publica después de la API;
+  - todo desactivado hasta `API_DEPLOY=true`.
+- **Cambios respecto a lo aprobado** (en el ADR-035): un proyecto de GCP por entorno, la imagen se construye en cada PR, conexión directa a Neon (sin pooler), roles creados con SQL, el servicio público lo crea la configuración inicial y la sonda de arranque es la TCP.
+- Comprobado en local: `pnpm deploy --prod` en una copia limpia y el bundle arranca y responde `/health`. Docker no estaba arrancado: la imagen se prueba en la CI.
+- `pnpm check` en verde: 392 tests en el analizador, 34 en el contrato, 212 en la web y 106 en la API.
+- **Estado al cerrar:** código de la 6.5 en la rama `feat/api-deploy`; la API aún no está desplegada; contrato 0.4.0; producción en `v0.3.0`; siguiente ADR, 036.
+- **Pendiente:**
+  - PR de esta rama;
+  - infraestructura con el Claude con navegador: GCP (dos proyectos) y Neon con los secretos;
+  - variables de GitHub (`API_DEPLOY`, orígenes, `GCP_PROJECT`, `GCP_WIF_PROVIDER`, `CORS_ORIGINS`) y primer deploy a `dev`; después, release `v0.4.0`;
+  - aplicar el check obligatorio "API contra Postgres";
+  - partir el bundle (589 KB); claves compuestas de `foreignKey()` de Drizzle; lo pendiente de entradas anteriores.
+
+---
+
 ## 2026-12-17 · Fase 6 · Tarea 6.4: la web lee de la API
 
 - **PR #45 (`infra-map push`)** fusionado con squash (`d9b519a`) tras dos errores 500 de GitHub al fusionar; CI y CodeQL de `main` en verde. Preparado el prompt para hacer obligatorio el check "API contra Postgres" (pendiente de aplicar).

@@ -53,7 +53,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
 - `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033); CORS solo para `CORS_ORIGINS`
-  (ADR-034).
+  (ADR-034); `/health` sin base y `/ready` con ella; `Dockerfile` desde la raíz (ADR-035).
   - `buildApp` en `src/app.ts` (tests con `app.inject`); rutas en `src/routes/v1.ts` bajo
     `/v1/workspaces/:workspaceId`; dominio sin Fastify en `src/domain/`; repositorios en `src/db/`,
     que exigen `workspaceId`.
@@ -133,6 +133,11 @@ Todo dato externo es no confiable.
 - Para actualizar wrangler: versión exacta en `.github/deploy/package.json` y
   `corepack pnpm install --lockfile-only --ignore-scripts` en esa carpeta.
 - Para actualizar elkjs: `cp node_modules/elkjs/LICENSE.md apps/web/public/licenses/elkjs.txt`.
+- **API (ADR-035):** Cloud Run en `europe-west3`, un proyecto de GCP por entorno; GitHub entra con
+  OIDC (Workload Identity Federation), sin claves ni secretos de GCP en GitHub. Las URLs de la
+  base viven solo en Secret Manager. Las migraciones corren en el job `infra-map-migrate` con el
+  rol dueño; la API usa `infra_map_app` (sin DDL). Imagen distroless fijada por digest y
+  desplegada por digest; Trivy en cada PR. Se activa con `API_DEPLOY=true` ([guía](docs/guias/deploy-api.md)).
 
 ## Git
 
