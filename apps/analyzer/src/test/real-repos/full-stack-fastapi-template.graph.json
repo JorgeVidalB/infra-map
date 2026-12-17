@@ -18,6 +18,12 @@
   },
   "nodes": [
     {
+      "id": "external:sentry",
+      "level": 1,
+      "kind": "external",
+      "name": "Sentry"
+    },
+    {
       "id": "system",
       "level": 1,
       "kind": "system",
@@ -236,6 +242,12 @@
   "edges": [
     {
       "from": "app:backend",
+      "to": "external:sentry",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
+      "from": "app:backend",
       "to": "svc:db",
       "kind": "sql",
       "label": "depends_on"
@@ -259,12 +271,25 @@
       "label": "depends_on"
     },
     {
+      "from": "system",
+      "to": "external:sentry",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
       "from": "table:app:backend:item",
       "to": "table:app:backend:user",
       "kind": "fk"
     }
   ],
   "findings": [
+    {
+      "nodeId": "app:backend",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Sentry: dependencia sentry-sdk",
+      "ruleId": "footprints/dependency"
+    },
     {
       "nodeId": "app:backend",
       "lens": "data",
@@ -370,6 +395,18 @@
         "repo": "full-stack-fastapi-template",
         "path": "frontend/src/hooks/useAuth.ts",
         "line": 45
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "communication",
+      "severity": "ok",
+      "message": "Sentry: variable de entorno SENTRY_DSN",
+      "ruleId": "footprints/env",
+      "location": {
+        "repo": "full-stack-fastapi-template",
+        "path": "compose.yml",
+        "line": 65
       }
     },
     {

@@ -1,0 +1,161 @@
+/**
+ * Reglas de la lente de huellas (tarea 6A.3, ADR-040), como datos. Lo que llega al grafo sale
+ * del catálogo o de estas listas: nombres de servicio, claves y prefijos. Nada del repo se copia,
+ * salvo nombres de variables y tipos de recurso que pasan un formato estricto.
+ */
+import type { CodeLanguage } from "../../code/files.ts";
+
+/**
+ * Categorías del catálogo que son un servicio remoto y se dibujan como un nodo del nivel 1 (H6 y
+ * H7). `cloud` y `hosting` van como `cloud:<slug>`; el resto, como `external:<clave>`.
+ */
+export const SERVICE_NODE_TYPES: ReadonlySet<string> = new Set([
+  "ai",
+  "auth",
+  "cloud",
+  "communication",
+  "db",
+  "hosting",
+  "monitoring",
+  "notification",
+  "payment",
+  "queue",
+  "saas",
+  "storage",
+]);
+
+/** Categorías que se dibujan como nube (`cloud:<slug>`). */
+export const CLOUD_TYPES: ReadonlySet<string> = new Set(["cloud", "hosting"]);
+
+/**
+ * Motores, librerías y herramientas que se instalan en casa: con su cliente o su variable no se
+ * sabe si es un servicio remoto, así que se quedan como tecnología del contenedor, sin nodo. Un
+ * proveedor administrado (Neon, Atlas, RDS…) sí tiene nodo.
+ */
+export const LOCAL_ENGINES: ReadonlySet<string> = new Set([
+  "apache_cassandra",
+  "apache_couchdb",
+  "apache_hadoop",
+  "apache_hive",
+  "apache_iceberg",
+  "apache_kafka",
+  "apache_solr",
+  "apache_spark",
+  "betterauth",
+  "celery",
+  "chromadb",
+  "clickhouse",
+  "cockroachdb",
+  "couchbase",
+  "cratedb",
+  "duckdb",
+  "elasticsearch",
+  "hashicorp_vault",
+  "influxdb",
+  "kubernetes",
+  "libsql",
+  "mariadb",
+  "meilisearch",
+  "memcached",
+  "milvusdb",
+  "mongodb",
+  "mssql",
+  "mysql",
+  "nats",
+  "neo4j",
+  "ollama",
+  "opentelemetry",
+  "percona",
+  "postgresql",
+  "prometheus",
+  "qdrant",
+  "questdb",
+  "rabbitmq",
+  "redis",
+  "rethinkdb",
+  "sqlite",
+  "surrealdb",
+  "tdengine",
+  "timescaledb",
+  "typesense",
+  "uptimekuma",
+  "valkey",
+  "victoriametrics",
+  "zipkin",
+]);
+
+/**
+ * Clave del catálogo → slug del nodo `cloud:<slug>` cuando no coinciden, para que una nube
+ * detectada por sus huellas y la misma nube como destino de despliegue (ADR-031, E4) sean un solo
+ * nodo.
+ */
+export const CLOUD_SLUGS: Readonly<Record<string, string>> = {
+  flyio: "fly",
+  gcp: "google-cloud",
+  "github.pages": "github-pages",
+};
+
+/**
+ * Sufijo de host de un proveedor conocido → clave del catálogo (H4). Se buscan en plantillas,
+ * configuración y código; solo sale la clave, nunca el host ni el resto del valor.
+ */
+export const HOST_SUFFIXES: Readonly<Record<string, string>> = {
+  ".firebaseio.com": "firebase",
+  ".mongodb.net": "mongodbatlas",
+  ".neon.tech": "neondb",
+  ".psdb.cloud": "planetscale",
+  ".rds.amazonaws.com": "aws.rds",
+  ".supabase.co": "supabase",
+  ".turso.io": "tursodb",
+  ".upstash.io": "upstash",
+};
+
+/** Máximo de nodos de servicio por análisis (H6); al pasarlo, se avisa y el grafo es parcial. */
+export const MAX_SERVICE_NODES = 30;
+
+/** Máximo de nombres de variable por archivo: acota el trabajo con un archivo hostil. */
+export const MAX_ENV_NAMES_PER_FILE = 500;
+
+/** Familia de gramáticas para las consultas: las tres de JS comparten consultas. */
+export type Family = "js" | "python" | "go";
+
+export function family(language: CodeLanguage): Family {
+  if (language === "python") return "python";
+  if (language === "go") return "go";
+  return "js";
+}
+
+/**
+ * Lectura de variables de entorno en el código (H2). Las consultas solo buscan la forma; el
+ * objeto o la función (`@object`) se compara después con `ENV_ACCESSORS`, y `@name` es el literal
+ * con el nombre.
+ */
+export const ENV_QUERIES: Readonly<Record<Family, string>> = {
+  js: `
+    (member_expression object: (member_expression) @object property: (property_identifier) @name)
+    (subscript_expression object: (member_expression) @object index: (string) @name)`,
+  python: `
+    (call function: [(attribute) (identifier)] @object arguments: (argument_list . (string) @name))
+    (subscript value: (attribute) @object subscript: (string) @name)`,
+  go: `
+    (call_expression
+      function: (selector_expression) @object
+      arguments: (argument_list . (interpreted_string_literal) @name))`,
+};
+
+/**
+ * Literales de cadena del código, donde se buscan hosts conocidos (H4): así un host en un
+ * comentario no cuenta.
+ */
+export const STRING_QUERIES: Readonly<Record<Family, string>> = {
+  js: "[(string) (template_string)] @string",
+  python: "(string) @string",
+  go: "[(interpreted_string_literal) (raw_string_literal)] @string",
+};
+
+/** Texto de `@object` que lee una variable de entorno, por familia. */
+export const ENV_ACCESSORS: Readonly<Record<Family, ReadonlySet<string>>> = {
+  js: new Set(["process.env", "import.meta.env"]),
+  python: new Set(["os.getenv", "getenv", "os.environ.get", "environ.get", "os.environ"]),
+  go: new Set(["os.Getenv", "os.LookupEnv"]),
+};

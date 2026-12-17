@@ -18,6 +18,17 @@
   },
   "nodes": [
     {
+      "id": "cloud:vercel",
+      "level": 1,
+      "kind": "cloud",
+      "name": "Vercel",
+      "tech": [
+        {
+          "name": "Vercel Postgres"
+        }
+      ]
+    },
+    {
       "id": "system",
       "level": 1,
       "kind": "system",
@@ -401,6 +412,12 @@
       "kind": "import"
     },
     {
+      "from": "app:packages/db",
+      "to": "cloud:vercel",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
       "from": "table:app:packages/db:account",
       "to": "table:app:packages/db:user",
       "kind": "fk"
@@ -453,6 +470,13 @@
       "severity": "ok",
       "message": "Drizzle: 5 tablas",
       "ruleId": "data/tables-drizzle"
+    },
+    {
+      "nodeId": "app:packages/db",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Vercel Postgres: dependencia @vercel/postgres",
+      "ruleId": "footprints/dependency"
     },
     {
       "nodeId": "system",

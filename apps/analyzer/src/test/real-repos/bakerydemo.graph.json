@@ -18,6 +18,23 @@
   },
   "nodes": [
     {
+      "id": "cloud:aws",
+      "level": 1,
+      "kind": "cloud",
+      "name": "AWS"
+    },
+    {
+      "id": "cloud:google-cloud",
+      "level": 1,
+      "kind": "cloud",
+      "name": "Google Cloud",
+      "tech": [
+        {
+          "name": "Cloud Storage"
+        }
+      ]
+    },
+    {
       "id": "cloud:heroku",
       "level": 1,
       "kind": "cloud",
@@ -392,6 +409,18 @@
   "edges": [
     {
       "from": "app:.",
+      "to": "cloud:aws",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
+      "from": "app:.",
+      "to": "cloud:google-cloud",
+      "kind": "depends",
+      "label": "Usa"
+    },
+    {
+      "from": "app:.",
       "to": "cloud:heroku",
       "kind": "deploy",
       "label": "Deploy"
@@ -508,6 +537,20 @@
         "repo": "bakerydemo",
         "path": "heroku.yml"
       }
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "AWS: dependencia boto3",
+      "ruleId": "footprints/dependency"
+    },
+    {
+      "nodeId": "app:.",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Cloud Storage: dependencia google-cloud-storage",
+      "ruleId": "footprints/dependency"
     },
     {
       "nodeId": "app:.",

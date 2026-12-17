@@ -8,10 +8,10 @@
 import { compare } from "../repo/reader.ts";
 
 /**
- * Ecosistemas soportados: paquetes npm, imágenes Docker, paquetes de PyPI (tarea 3.5) y módulos de
- * Go (tarea 6A.2, ADR-039).
+ * Ecosistemas soportados: paquetes npm, imágenes Docker, paquetes de PyPI (tarea 3.5), módulos de
+ * Go (tarea 6A.2, ADR-039) y proveedores y recursos de Terraform (tarea 6A.3, ADR-040).
  */
-export type Ecosystem = "npm" | "docker" | "python" | "golang";
+export type Ecosystem = "npm" | "docker" | "python" | "golang" | "terraform" | "terraform.resource";
 
 /** Tecnología del catálogo. `key` es estable; `name` es el nombre visible. */
 export interface TechInfo {
@@ -30,6 +30,11 @@ export interface TechMatch extends TechInfo {
 export interface TechCatalog {
   /** Tecnologías que activan esas dependencias, sin repetir y ordenadas por `key`. */
   fromDependencies(ecosystem: Ecosystem, names: Iterable<string>): TechMatch[];
+  /**
+   * Tecnologías que delatan esos nombres de variables de entorno, por su prefijo (`STRIPE_KEY` →
+   * Stripe). `dependency` es la variable. Solo nombres que pasan `isEnvName` (ADR-040, H2).
+   */
+  fromEnvNames(names: Iterable<string>): TechMatch[];
   /** Una tecnología por su clave (ej. `nodejs`), si existe en el catálogo. */
   byKey(key: string): TechInfo | undefined;
 }
@@ -115,11 +120,36 @@ export function tableKey(ecosystem: Ecosystem, name: string): string {
   return name;
 }
 
+/**
+ * Nombre de variable de entorno (ADR-040, H2): mayúsculas, números y `_`, de 2 a 64 caracteres.
+ * Solo el nombre: el valor nunca llega al catálogo.
+ */
+const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
+
+/** `true` si `name` es un nombre de variable de entorno válido. */
+export function isEnvName(name: string): boolean {
+  return ENV_NAME.test(name);
+}
+
+/** Proveedor de Terraform con su registro (`registry.terraform.io/hashicorp/aws`). */
+const TERRAFORM_PROVIDER =
+  /^registry\.terraform\.io\/[a-z0-9][a-z0-9-]{0,63}\/[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** Tipo de recurso de Terraform (`aws_s3_bucket`). */
+const TERRAFORM_RESOURCE = /^[a-z][a-z0-9]{0,30}_[a-z0-9_]{1,80}$/;
+
+/** `true` si `name` es un tipo de recurso de Terraform válido. */
+export function isTerraformResource(name: string): boolean {
+  return TERRAFORM_RESOURCE.test(name);
+}
+
 /** `true` si `name` es válido en el ecosistema. */
 function isValidName(ecosystem: Ecosystem, name: string): boolean {
   if (ecosystem === "npm") return isNpmName(name);
   if (ecosystem === "docker") return isDockerImageName(name);
   if (ecosystem === "golang") return isGoModulePath(name);
+  if (ecosystem === "terraform") return TERRAFORM_PROVIDER.test(name);
+  if (ecosystem === "terraform.resource") return isTerraformResource(name);
   return isPythonName(name);
 }
 
