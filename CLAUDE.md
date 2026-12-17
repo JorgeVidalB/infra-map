@@ -1,7 +1,10 @@
 # Infra Map — instrucciones para Claude
 
 SaaS que mapea la infraestructura de un repo: una CLI analiza el código y genera un `graph.json`, y
-un visor web lo muestra por niveles (estilo C4). Repo público JorgeVidalB/infra-map, licencia
+un visor web lo muestra por niveles (estilo C4). Objetivo (2026-12-17): la herramienta para crear,
+editar, mantener y entregar muchos productos SaaS de clientes, también para quien no programa.
+Estrategia: análisis confiable → reporte simple → editar por PR → crear desde cero; primero el
+servicio de consultora, sin gasto en nube hasta tener clientes. Repo público JorgeVidalB/infra-map, licencia
 FSL-1.1-MIT. Trabaja solo en este repo; no apliques convenciones de otros proyectos.
 
 ## Cómo responder
@@ -18,7 +21,9 @@ FSL-1.1-MIT. Trabaja solo en este repo; no apliques convenciones de otros proyec
    - `docs/bitacora.md` (las tres primeras entradas: estado, pendientes y siguiente trabajo);
    - `docs/roadmap.md` (la fase en curso y la siguiente);
    - `docs/decisiones/README.md` (índice de ADRs; el siguiente número es el último + 1);
-   - `docs/analisis-inicial.md` (contexto del producto).
+   - `docs/analisis-inicial.md` (contexto del producto);
+   - `CONTEXTO.local.md` (raíz, solo local, en `.git/info/exclude`) si existe;
+   - los traspasos `.tools/prompts/traspaso-*.md` si existen.
 2. Comprueba el estado con `git status`, `gh pr list` y `gh run list --branch main --limit 3`.
 3. Resume en un párrafo dónde estamos y pregunta qué hacemos, con una recomendación.
 
@@ -100,7 +105,8 @@ siempre en un párrafo final propio, nombrando cada acción y su objetivo.
 
 ## Seguridad (ADR-009)
 
-Todo dato externo es no confiable.
+Todo dato externo es no confiable. Nunca copies código de repos privados de Jorge o de sus
+clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sintéticos.
 
 - **Analizador:** no ejecuta código del repo ni `git`; todo acceso a disco pasa por `RepoReader`;
   ningún valor libre llega al grafo sin un formato estricto; los errores del parser no se propagan.
@@ -121,6 +127,7 @@ Todo dato externo es no confiable.
 
 ## Deploy (ADR-020 y ADR-026)
 
+- No actives facturación ni recursos de pago sin que Jorge lo pida.
 - Nunca uses `pull_request_target`; sin previews para forks ni Dependabot.
 - Cada Environment (`preview`, `dev`, `production`) tiene su `CLOUDFLARE_API_TOKEN` y
   `CLOUDFLARE_ACCOUNT_ID`; los tokens solo tienen _Workers Scripts: Edit_ y caducan el 14-jun-2027.
@@ -128,7 +135,8 @@ Todo dato externo es no confiable.
   (`gh secret list --env <e>`).
 - Los pasos en consolas web (Cloudflare, ajustes de GitHub) los hace otro Claude con navegador a
   partir de un prompt que escribes tú, con reglas de seguridad y un formato de respuesta sin
-  secretos. Si un token nuevo falla con `9109`, puede ser que su `not_before` aún no haya llegado.
+  secretos. El Claude con navegador lee el repo (`Desktop/infra-map`) y deja traspasos en
+  `.tools/prompts/traspaso-*.md`; léelos al empezar la sesión si existen. Si un token nuevo falla con `9109`, puede ser que su `not_before` aún no haya llegado.
 - Producción se publica con un tag `v*` y la aprobación manual del Environment `production`.
 - Para actualizar wrangler: versión exacta en `.github/deploy/package.json` y
   `corepack pnpm install --lockfile-only --ignore-scripts` en esa carpeta.
@@ -193,6 +201,8 @@ toca.
 - **Roadmap y bitácora:** marca `[x]` con la fecha al cerrar una tarea; al final de cada sesión,
   entrada nueva arriba en la bitácora (estado al cerrar y pendientes) más un prompt de traspaso.
   Si cambia una regla de este archivo, actualízalo en el mismo PR.
+- **`CONTEXTO.local.md`:** al cerrar cada sesión, actualiza su Estado, su Siguiente paso y una
+  línea del Registro. Nunca lo añadas a git.
 
 ## Decisiones diferidas (no las tomes tú)
 
