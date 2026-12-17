@@ -197,8 +197,8 @@ Objetivo: portar el mock a React leyendo un `graph.json` real.
 
 ## Fase 6 — API y base de datos
 
-- [ ] 6.0 Crear `apps/api` (Fastify + TS) en el monorepo con `GET /health`, tests, lint y CI.
-- [ ] 6.1 Modelo de datos (workspace, project, repository, node, edge, finding, analysis_run) con `owner_id` desde el inicio.
+- [x] 6.0 Crear `apps/api` (Fastify + TS) en el monorepo con `GET /health`, tests, lint y CI. Errores sin citar la entrada, límites de cuerpo y tiempo, configuración validada ([ADR-032](decisiones/032-api-base-modelo-datos.md)). _(2026-12-16)_
+- [x] 6.1 Modelo de datos (workspace, project, repository, node, edge, finding, analysis_run) con `owner_id` desde el inicio. `app_user`, `workspace`, `project`, `repository` y `analysis_run` con el grafo en JSONB y claves compuestas por workspace; `node`, `edge` y `finding` se derivarán cuando haga falta ([ADR-032](decisiones/032-api-base-modelo-datos.md)). _(2026-12-16)_
 - [ ] 6.2 Endpoints: crear proyecto, subir un análisis, leer el grafo de un proyecto.
 - [ ] 6.3 `infra-map push`: la CLI sube su `graph.json` a la API con un token.
 - [ ] 6.4 La web lee el grafo desde la API en lugar de un archivo. Entra TanStack Router para las rutas ([ADR-023](decisiones/023-visor-zoom-niveles.md)).

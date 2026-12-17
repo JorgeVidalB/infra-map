@@ -41,3 +41,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [029](029-lente-seguridad.md)            | Lente de seguridad: secretos por forma (nunca el valor), tokens con AST, librerías de auth; vulnerables a la fase 7 | Aceptada |
 | [030](030-selector-lentes.md)            | Selector de lentes: resumen por lente en el worker, nodos sin datos atenuados, aristas por tipo, `?lente=`          | Aceptada |
 | [031](031-lentes-datos-despliegue.md)    | Lentes de datos y despliegue: Dockerfiles, GitHub Actions, destinos `cloud` con `deploy`, IaC; migraciones y tablas | Aceptada |
+| [032](032-api-base-modelo-datos.md)      | API base y modelo de datos: Fastify con `/health`, Postgres con Drizzle, FKs compuestas por workspace, sin RLS aún  | Aceptada |

@@ -19,6 +19,9 @@ allowBuilds:
   tree-sitter-javascript: false
   tree-sitter-python: false
   tree-sitter-typescript: false
+  # Llega con drizzle-kit (ADR-032). Su postinstall solo comprueba el binario, que ya viene como
+  # dependencia opcional por plataforma.
+  esbuild: false
 # Permisos extra que piden los paquetes (pnpm 12). tsdown trae "skills" para agentes de IA: no se usan.
 permissions:
   tsdown:
@@ -33,3 +36,6 @@ overrides:
   # Llega por @actions/core (solo el punto de entrada de GitHub Action; no se carga). undici 6
   # ya no depende de @fastify/busboy, que sale del árbol sin override propio.
   "undici@<6.29.1": ^6.29.1
+  # Llega por drizzle-kit > @esbuild-kit (ADR-032). El aviso afecta al servidor de desarrollo de
+  # esbuild, que drizzle-kit no usa; @esbuild-kit solo llama a `transform`, que no cambia en 0.25.
+  "esbuild@<=0.24.2": ^0.25.0

@@ -28,6 +28,9 @@ pnpm está configurado para seguridad de la cadena de suministro (`pnpm-workspac
 | `pnpm --filter @infra-map/web dev`                                   | Solo la web (http://localhost:5173)                               |
 | `pnpm --filter @infra-map/web preview`                               | Sirve el build de la web con la CSP de producción (`_headers`)    |
 | `pnpm --filter @infra-map/analyzer dev --help`                       | CLI desde el código fuente                                        |
+| `pnpm --filter @infra-map/api dev`                                   | API en http://127.0.0.1:3000 (`GET /health`); no necesita base    |
+| `pnpm --filter @infra-map/api db:generate`                           | Genera el SQL de una migración tras cambiar `src/db/schema.ts`    |
+| `DATABASE_URL=… pnpm --filter @infra-map/api db:migrate`             | Aplica las migraciones pendientes a esa base                      |
 | `pnpm build`                                                         | Build de producción (`dist/` en cada app)                         |
 | `node apps/analyzer/dist/cli.mjs --version`                          | CLI compilada                                                     |
 | `pnpm --filter @infra-map/analyzer dev analyze <ruta> -o graph.json` | Analiza un repo (solo lee archivos; límites en `--help`)          |
