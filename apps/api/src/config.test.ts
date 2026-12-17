@@ -13,33 +13,59 @@ function configError(load: () => unknown): string {
   return "sin error";
 }
 
+const DB = { DATABASE_URL: SECRET_URL };
+
 describe("loadConfig", () => {
   it("usa valores por defecto seguros", () => {
-    expect(loadConfig({})).toStrictEqual({ host: "127.0.0.1", port: 3000, logLevel: "info" });
-  });
-
-  it("lee HOST, PORT y LOG_LEVEL", () => {
-    expect(loadConfig({ HOST: "0.0.0.0", PORT: "8080", LOG_LEVEL: "warn" })).toStrictEqual({
-      host: "0.0.0.0",
-      port: 8080,
-      logLevel: "warn",
+    expect(loadConfig(DB)).toStrictEqual({
+      host: "127.0.0.1",
+      port: 3000,
+      logLevel: "info",
+      databaseUrl: SECRET_URL,
+      graphMaxBytes: 5 * 1024 * 1024,
     });
   });
 
+  it("lee HOST, PORT, LOG_LEVEL y GRAPH_MAX_BYTES", () => {
+    const env = {
+      ...DB,
+      HOST: "0.0.0.0",
+      PORT: "8080",
+      LOG_LEVEL: "warn",
+      GRAPH_MAX_BYTES: "2048",
+    };
+    expect(loadConfig(env)).toMatchObject({
+      host: "0.0.0.0",
+      port: 8080,
+      logLevel: "warn",
+      graphMaxBytes: 2048,
+    });
+  });
+
+  it("exige DATABASE_URL", () => {
+    expect(configError(() => loadConfig({}))).toBe("falta DATABASE_URL");
+  });
+
+  it.each(["100", "52428801", "5MB", "-1"])("rechaza GRAPH_MAX_BYTES=%j", (value) => {
+    expect(configError(() => loadConfig({ ...DB, GRAPH_MAX_BYTES: value }))).toMatch(
+      /^GRAPH_MAX_BYTES/,
+    );
+  });
+
   it.each(["0", "65536", "80a", "-1", "1e3", " 80", "123456"])("rechaza PORT=%j", (port) => {
-    expect(configError(() => loadConfig({ PORT: port }))).toBe(
+    expect(configError(() => loadConfig({ ...DB, PORT: port }))).toBe(
       "PORT debe ser un entero de 1 a 65535",
     );
   });
 
   it("rechaza un HOST con caracteres no válidos", () => {
-    expect(configError(() => loadConfig({ HOST: "http://x/y" }))).toBe(
+    expect(configError(() => loadConfig({ ...DB, HOST: "http://x/y" }))).toBe(
       "HOST no es un nombre de host válido",
     );
   });
 
   it("rechaza un LOG_LEVEL desconocido sin citarlo", () => {
-    expect(configError(() => loadConfig({ LOG_LEVEL: "verbose-xyz" }))).not.toContain(
+    expect(configError(() => loadConfig({ ...DB, LOG_LEVEL: "verbose-xyz" }))).not.toContain(
       "verbose-xyz",
     );
   });

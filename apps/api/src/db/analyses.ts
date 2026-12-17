@@ -1,0 +1,140 @@
+import { and, count, desc, eq, sql } from "drizzle-orm";
+
+import type { IngestedGraph } from "../domain/ingest.ts";
+import { DomainError } from "../domain/errors.ts";
+import { MAX_ANALYSES_PER_PROJECT } from "../domain/limits.ts";
+import type { Db } from "./database.ts";
+import { analysisRun, project, repository } from "./schema.ts";
+
+// Repositorio de análisis (ADR-033, B4–B6 y B8). Toda función exige `workspaceId`.
+
+export interface AnalysisView {
+  readonly id: string;
+  readonly projectId: string;
+  readonly schemaVersion: string;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+  readonly createdAt: string;
+}
+
+export interface StoredGraph {
+  readonly analysisId: string;
+  // El JSONB como texto, tal cual sale de Postgres: no se vuelve a parsear.
+  readonly text: string;
+}
+
+const columns = {
+  id: analysisRun.id,
+  projectId: analysisRun.projectId,
+  schemaVersion: analysisRun.schemaVersion,
+  sizeBytes: analysisRun.sizeBytes,
+  sha256: analysisRun.sha256,
+  createdAt: analysisRun.createdAt,
+};
+
+type Row = { [K in keyof typeof columns]: (typeof columns)[K]["_"]["data"] };
+
+function toView(row: Row): AnalysisView {
+  return { ...row, createdAt: row.createdAt.toISOString() };
+}
+
+function ofProject(workspaceId: string, projectId: string) {
+  return and(eq(analysisRun.workspaceId, workspaceId), eq(analysisRun.projectId, projectId));
+}
+
+const newestFirst = [desc(analysisRun.createdAt), desc(analysisRun.id)];
+
+export async function addAnalysis(
+  db: Db,
+  workspaceId: string,
+  projectId: string,
+  graph: IngestedGraph,
+): Promise<{ analysis: AnalysisView; duplicate: boolean }> {
+  return db.transaction(async (tx) => {
+    // Bloquea el proyecto: serializa las subidas, así la cuota y la deduplicación son exactas.
+    const [proj] = await tx
+      .select({ id: project.id })
+      .from(project)
+      .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
+      .for("update");
+    if (proj === undefined) throw new DomainError("not_found");
+
+    const [last] = await tx
+      .select(columns)
+      .from(analysisRun)
+      .where(ofProject(workspaceId, projectId))
+      .orderBy(...newestFirst)
+      .limit(1);
+    if (last !== undefined && last.sha256 === graph.sha256) {
+      return { analysis: toView(last), duplicate: true };
+    }
+
+    const [total] = await tx
+      .select({ value: count() })
+      .from(analysisRun)
+      .where(ofProject(workspaceId, projectId));
+    if ((total?.value ?? 0) >= MAX_ANALYSES_PER_PROJECT) throw new DomainError("quota_exceeded");
+
+    const [row] = await tx
+      .insert(analysisRun)
+      .values({
+        workspaceId,
+        projectId,
+        schemaVersion: graph.schemaVersion,
+        graph: graph.value,
+        sizeBytes: graph.sizeBytes,
+        sha256: graph.sha256,
+      })
+      .returning(columns);
+
+    // Los repos del análisis (B4): se crean la primera vez que aparecen.
+    await tx
+      .insert(repository)
+      .values(graph.repositories.map((name) => ({ workspaceId, projectId, name })))
+      .onConflictDoNothing();
+
+    return { analysis: toView(row!), duplicate: false };
+  });
+}
+
+export async function listAnalyses(
+  db: Db,
+  workspaceId: string,
+  projectId: string,
+  limit: number,
+): Promise<AnalysisView[]> {
+  // Comprueba el proyecto para distinguir "sin análisis" de "no existe".
+  const [proj] = await db
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
+    .limit(1);
+  if (proj === undefined) throw new DomainError("not_found");
+  const rows = await db
+    .select(columns)
+    .from(analysisRun)
+    .where(ofProject(workspaceId, projectId))
+    .orderBy(...newestFirst)
+    .limit(limit);
+  return rows.map(toView);
+}
+
+export async function readGraph(
+  db: Db,
+  workspaceId: string,
+  projectId: string,
+  analysisId?: string | undefined,
+): Promise<StoredGraph> {
+  const where =
+    analysisId === undefined
+      ? ofProject(workspaceId, projectId)
+      : and(ofProject(workspaceId, projectId), eq(analysisRun.id, analysisId));
+  const [row] = await db
+    .select({ analysisId: analysisRun.id, text: sql<string>`${analysisRun.graph}::text` })
+    .from(analysisRun)
+    .where(where)
+    .orderBy(...newestFirst)
+    .limit(1);
+  if (row === undefined) throw new DomainError("not_found");
+  return row;
+}

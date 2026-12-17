@@ -74,6 +74,39 @@ jobs:
           node-version-file: .nvmrc
       - run: pnpm audit --audit-level high
 
+  # Los tests de la API contra Postgres real (ADR-033, B10); en local y en `check` usan PGlite.
+  api-postgres:
+    name: API contra Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+        env:
+          POSTGRES_DB: infra_map_test
+          # Base efímera del runner, sin datos reales: sin contraseña, así no hay nada que filtrar.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infra_map_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/infra_map_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install
+      - run: pnpm --filter @infra-map/api test
+
   secrets:
     name: Secretos (gitleaks)
     runs-on: ubuntu-latest

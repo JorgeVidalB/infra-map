@@ -78,6 +78,12 @@
       "rules": {
         "no-restricted-imports": "off"
       }
+    },
+    {
+      "files": ["apps/api/src/**"],
+      "rules": {
+        "oxc/no-async-endpoint-handlers": "off"
+      }
     }
   ]
 }

@@ -1,0 +1,75 @@
+import { and, asc, count, eq } from "drizzle-orm";
+
+import { DomainError } from "../domain/errors.ts";
+import { MAX_PROJECTS_PER_WORKSPACE } from "../domain/limits.ts";
+import { type Db, violatedConstraint } from "./database.ts";
+import { project, workspace } from "./schema.ts";
+
+// Repositorio de proyectos (ADR-033, B8). Toda función exige `workspaceId`.
+
+export interface ProjectView {
+  readonly id: string;
+  readonly name: string;
+  readonly createdAt: string;
+}
+
+const columns = { id: project.id, name: project.name, createdAt: project.createdAt };
+
+function toView(row: { id: string; name: string; createdAt: Date }): ProjectView {
+  return { id: row.id, name: row.name, createdAt: row.createdAt.toISOString() };
+}
+
+export async function createProject(
+  db: Db,
+  workspaceId: string,
+  name: string,
+): Promise<ProjectView> {
+  try {
+    return await db.transaction(async (tx) => {
+      // Bloquea el workspace: dos altas a la vez no pueden saltarse la cuota.
+      const [ws] = await tx
+        .select({ id: workspace.id })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+        .for("update");
+      if (ws === undefined) throw new DomainError("not_found");
+      const [total] = await tx
+        .select({ value: count() })
+        .from(project)
+        .where(eq(project.workspaceId, workspaceId));
+      if ((total?.value ?? 0) >= MAX_PROJECTS_PER_WORKSPACE)
+        throw new DomainError("quota_exceeded");
+      const [row] = await tx.insert(project).values({ workspaceId, name }).returning(columns);
+      return toView(row!);
+    });
+  } catch (error) {
+    if (violatedConstraint(error) === "project_workspace_id_name_key") {
+      throw new DomainError("already_exists");
+    }
+    throw error;
+  }
+}
+
+export async function listProjects(db: Db, workspaceId: string): Promise<ProjectView[]> {
+  const rows = await db
+    .select(columns)
+    .from(project)
+    .where(eq(project.workspaceId, workspaceId))
+    .orderBy(asc(project.name))
+    .limit(MAX_PROJECTS_PER_WORKSPACE);
+  return rows.map(toView);
+}
+
+export async function getProject(
+  db: Db,
+  workspaceId: string,
+  projectId: string,
+): Promise<ProjectView> {
+  const [row] = await db
+    .select(columns)
+    .from(project)
+    .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
+    .limit(1);
+  if (row === undefined) throw new DomainError("not_found");
+  return toView(row);
+}

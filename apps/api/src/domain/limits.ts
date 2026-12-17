@@ -1,0 +1,16 @@
+// Cuotas y límites de la API (ADR-033, B4 y B6). El plan gratis de Neon tiene 0,5 GB: las cuotas
+// acotan lo que un workspace puede guardar sin borrar historial (la fase 8 lo necesita).
+export const MAX_PROJECTS_PER_WORKSPACE = 50;
+export const MAX_ANALYSES_PER_PROJECT = 200;
+
+// Grafos: 5 MiB por defecto (saleor ocupa 97 KB) y nunca más que el validador del contrato.
+export const DEFAULT_GRAPH_MAX_BYTES = 5 * 1024 * 1024;
+export const GRAPH_MAX_BYTES_CEILING = 50 * 1024 * 1024;
+
+// Límite de peticiones por token (o por IP sin token), por minuto.
+export const WRITE_RATE_PER_MINUTE = 60;
+export const READ_RATE_PER_MINUTE = 600;
+
+// Tokens: caducidad por defecto y máxima, en días.
+export const TOKEN_DEFAULT_DAYS = 90;
+export const TOKEN_MAX_DAYS = 365;

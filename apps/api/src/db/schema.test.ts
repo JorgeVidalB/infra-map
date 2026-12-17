@@ -1,20 +1,17 @@
-import { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
-import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { MIGRATIONS_DIR } from "../paths.ts";
+import { testDatabase, type TestDatabase } from "../test/db.ts";
+import type { Db } from "./database.ts";
+import { violatedConstraint } from "./database.ts";
 import * as schema from "./schema.ts";
 
-// Postgres en WASM (PGlite): aplica las migraciones reales y comprueba las restricciones del
-// modelo (ADR-032, A12). Las consultas de la 6.2 se probarán contra Postgres en la CI.
-
-type Db = PgliteDatabase<typeof schema>;
+// Aplica las migraciones reales y comprueba las restricciones del modelo (ADR-032, A12): con
+// PGlite en local y con Postgres en el job `api-postgres` de la CI (ADR-033, B10).
 
 const SHA = "a".repeat(64);
 
-let client: PGlite;
+let database: TestDatabase;
 let db: Db;
 
 async function newTenant(name: string): Promise<{ workspaceId: string; projectId: string }> {
@@ -43,37 +40,32 @@ function run(
   });
 }
 
-// Postgres informa del motivo en `cause` (el error de drizzle envuelve al del driver).
 async function constraintOf(promise: PromiseLike<unknown>): Promise<string> {
   try {
     await promise;
   } catch (error) {
-    const cause = error instanceof Error ? error.cause : undefined;
-    if (cause !== null && typeof cause === "object" && "constraint" in cause) {
-      return String(cause.constraint);
-    }
-    return "sin restricción";
+    return violatedConstraint(error) ?? "sin restricción";
   }
   return "sin error";
 }
 
 beforeAll(async () => {
-  client = new PGlite();
-  db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  database = await testDatabase();
+  db = database.db;
 });
 
 afterAll(async () => {
-  await client.close();
+  await database.close();
 });
 
 describe("migraciones", () => {
-  it("crean las cinco tablas", async () => {
-    const result = await db.execute<{ table_name: string }>(
+  it("crean las seis tablas", async () => {
+    const result = (await db.execute(
       sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
-    );
+    )) as unknown as { rows: { table_name: string }[] };
     expect(result.rows.map((row) => row.table_name)).toStrictEqual([
       "analysis_run",
+      "api_token",
       "app_user",
       "project",
       "repository",
@@ -164,5 +156,43 @@ describe("restricciones", () => {
       .insert(schema.project)
       .values({ workspaceId: a.workspaceId, name: "Nova Store" });
     expect(await constraintOf(insert)).toBe("project_workspace_id_name_key");
+  });
+});
+
+describe("tokens", () => {
+  it.each([
+    ["hash que no es SHA-256", { tokenHash: "x" }, "api_token_token_hash_format"],
+    ["sin permisos", { scopes: [] }, "api_token_scopes_valid"],
+    ["permiso desconocido", { scopes: ["admin"] }, "api_token_scopes_valid"],
+    [
+      "caducidad anterior al alta",
+      { expiresAt: new Date("2000-01-01T00:00:00Z") },
+      "api_token_expires_after_created",
+    ],
+  ])("rechaza un token con %s", async (_label, extra, constraint) => {
+    const a = await newTenant("A");
+    const insert = db.insert(schema.apiToken).values({
+      workspaceId: a.workspaceId,
+      name: "ci",
+      tokenHash: "b".repeat(64),
+      scopes: ["read"],
+      expiresAt: new Date(Date.now() + 86_400_000),
+      ...(extra as object),
+    });
+    expect(await constraintOf(insert)).toBe(constraint);
+  });
+
+  it("admite nombres de repositorio de hasta 200 caracteres (como analysis.sources)", async () => {
+    const a = await newTenant("A");
+    const ok = db
+      .insert(schema.repository)
+      .values({ workspaceId: a.workspaceId, projectId: a.projectId, name: "r".repeat(200) });
+    const long = db
+      .insert(schema.repository)
+      .values({ workspaceId: a.workspaceId, projectId: a.projectId, name: "r".repeat(201) });
+    expect([await constraintOf(ok), await constraintOf(long)]).toStrictEqual([
+      "sin error",
+      "repository_name_length",
+    ]);
   });
 });

@@ -42,3 +42,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [030](030-selector-lentes.md)            | Selector de lentes: resumen por lente en el worker, nodos sin datos atenuados, aristas por tipo, `?lente=`          | Aceptada |
 | [031](031-lentes-datos-despliegue.md)    | Lentes de datos y despliegue: Dockerfiles, GitHub Actions, destinos `cloud` con `deploy`, IaC; migraciones y tablas | Aceptada |
 | [032](032-api-base-modelo-datos.md)      | API base y modelo de datos: Fastify con `/health`, Postgres con Drizzle, FKs compuestas por workspace, sin RLS aún  | Aceptada |
+| [033](033-api-endpoints-tokens.md)       | Endpoints de la API y tokens por workspace: `/v1/workspaces/:id`, subida validada, cuotas, límite por IP, OpenAPI   | Aceptada |

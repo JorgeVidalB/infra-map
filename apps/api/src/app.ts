@@ -1,12 +1,18 @@
 import { STATUS_CODES } from "node:http";
 
+import rateLimit from "@fastify/rate-limit";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 
 import type { Config } from "./config.ts";
+import type { Db } from "./db/database.ts";
+import { DomainError } from "./domain/errors.ts";
+import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
+import { HttpError } from "./http-error.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { v1Routes } from "./routes/v1.ts";
 
-// Límites de la API (ADR-032, A5). El de los grafos (6.2) irá en su ruta.
+// Límites de la API (ADR-032, A5). El de los grafos va en su ruta (ADR-033, B4).
 export const BODY_LIMIT_BYTES = 1024 * 1024;
 const CONNECTION_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -26,7 +32,25 @@ function statusOf(error: FastifyError): number {
   return status !== undefined && status >= 400 && status <= 599 ? status : 500;
 }
 
-export function buildApp(config: Config): FastifyInstance {
+const DEFAULT_RATE_LIMIT = { write: WRITE_RATE_PER_MINUTE, read: READ_RATE_PER_MINUTE };
+
+function rateLimited(): HttpError {
+  return new HttpError(429);
+}
+
+export interface AppOptions {
+  // Peticiones por minuto y por IP (ADR-033, B7). Los tests suben el límite.
+  readonly rateLimit?: { readonly write: number; readonly read: number } | undefined;
+  // Se llama antes de registrar las rutas, en el contexto raíz (por ejemplo, el generador de
+  // OpenAPI, que tiene que ver todas las rutas).
+  readonly beforeRoutes?: ((app: FastifyInstance) => void) | undefined;
+}
+
+export function buildApp(
+  config: Pick<Config, "logLevel" | "graphMaxBytes">,
+  db: Db,
+  { beforeRoutes, rateLimit: rate = DEFAULT_RATE_LIMIT }: AppOptions = {},
+): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.logLevel,
@@ -40,12 +64,14 @@ export function buildApp(config: Config): FastifyInstance {
     trustProxy: false,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  // Los errores nunca devuelven trazas ni citan la entrada (ADR-009): solo un código por estado.
+  // Los errores nunca devuelven trazas ni citan la entrada (ADR-009): solo un código. Los del
+  // dominio usan el suyo (`quota_exceeded`, `already_exists`…).
   app.setErrorHandler<FastifyError>((error, request, reply) => {
     const status = statusOf(error);
     if (status >= 500) request.log.error({ err: error }, "error interno");
     else request.log.info({ code: error.code, status }, "solicitud rechazada");
-    const body: ErrorBody = { error: errorCode(status) };
+    const code = (error as unknown) instanceof DomainError ? error.code : errorCode(status);
+    const body: ErrorBody = { error: code };
     return reply.status(status).send(body);
   });
 
@@ -54,7 +80,18 @@ export function buildApp(config: Config): FastifyInstance {
     return reply.status(404).send(body);
   });
 
+  beforeRoutes?.(app);
+
+  // Límite de peticiones por IP (ADR-033, B7), en memoria: solo en las rutas que lo configuran.
+  app.register(rateLimit, { global: false, errorResponseBuilder: rateLimited });
+
   app.register(healthRoutes);
+  app.register(v1Routes, {
+    prefix: "/v1/workspaces/:workspaceId",
+    db,
+    graphMaxBytes: config.graphMaxBytes,
+    rateLimit: rate,
+  });
 
   return app;
 }

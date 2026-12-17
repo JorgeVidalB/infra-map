@@ -5,6 +5,41 @@
 
 ---
 
+## 2026-12-17 · Fase 6 · Tarea 6.2: endpoints y tokens por workspace
+
+- **PR #43 (API base y modelo de datos)** fusionado con squash (`220b4a6`): checks en verde, `CLEAN` y sin alertas de CodeQL en `/head` ni en `/merge`. CI de `main` y deploy de `dev` en verde.
+- Diseño B1–B13 aprobado el 2026-12-17 ([ADR-033](decisiones/033-api-endpoints-tokens.md)).
+- **Tokens** `im_…` por workspace (tabla `api_token`, migración `0001_tokens`): solo su SHA-256 en la base, caducidad obligatoria, revocación y permisos `read`/`write`. Se crean con `admin bootstrap | token | revoke`.
+- **Rutas** `/v1/workspaces/:workspaceId/…`:
+  - crear, listar y leer proyectos;
+  - subir un `graph.json`, validado con el contrato, deduplicado por SHA-256 y con los repositorios de `analysis.sources`;
+  - listar análisis y leer el último grafo o uno concreto, con `ETag`.
+- **Seguridad:**
+  - un recurso de otro workspace responde 404;
+  - la autenticación va antes de leer el cuerpo;
+  - cuotas de 50 proyectos y 200 análisis, con bloqueo `FOR UPDATE`;
+  - límite de 60 escrituras y 600 lecturas por minuto y por IP;
+  - errores como código estable (`invalid_graph` con `issues`).
+- **OpenAPI** generado en `docs/api/openapi.json` (test de que está al día) y [guía de la API](guias/api.md).
+- **CI:** job `api-postgres` con `postgres:17-alpine` fijado por digest y los mismos tests que con PGlite.
+- **Cambios respecto a lo aprobado** (en el ADR-033): límite por IP y no por token; la lista de análisis usa `?limit=` sin cursor; `admin` también tiene `token` y `revoke`; repositorios de hasta 200 caracteres; `no-async-endpoint-handlers` desactivada en `apps/api`.
+- Comprobado a mano el build:
+  - `/health` responde;
+  - sin base, la API responde `internal_server_error` sin citar la URL;
+  - los errores del comando `admin` no citan valores.
+
+  Docker no estaba arrancado: los tests contra Postgres real corren solo en la CI.
+
+- `pnpm check` en verde: 353 tests en el analizador, 34 en el contrato, 134 en la web y 78 en la API. Ejemplo de la web regenerado (tabla `api_token` y arista `api → graph-schema`).
+- **Estado al cerrar:** 6.0–6.2 hechas (la 6.2 en la rama `feat/api-endpoints`); contrato 0.4.0 sin cambios; producción en `v0.3.0`; el siguiente ADR es el 034.
+- **Pendiente:**
+  - PR de esta rama; tras fusionarlo, decidir si `api-postgres` pasa a ser un check obligatorio de `main` (ajuste en GitHub, con permiso);
+  - 6.3 `infra-map push` (B11), 6.4 la web lee de la API y 6.5 deploy con Neon (elegir PaaS);
+  - analizador: claves compuestas de `foreignKey()` de Drizzle;
+  - lo pendiente de entradas anteriores (layout de vistas grandes, opcionales, tests sensibles a la carga).
+
+---
+
 ## 2026-12-16 · Fase 6 · Tareas 6.0 y 6.1: API base y modelo de datos
 
 - Diseño A1–A14 aprobado el 2026-12-16 ([ADR-032](decisiones/032-api-base-modelo-datos.md)).
