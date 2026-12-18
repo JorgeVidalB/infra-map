@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-18 · Fase 6A · Tarea 6A.4: migraciones `.sql`
+
+- **Diseño S1–S7 aprobado** ([ADR-042](decisiones/042-migraciones-sql.md)): un `.sql` es migración
+  por su carpeta o su nombre; lector propio por sentencias (sin dependencias) que aplica la parte
+  Up en orden y da tablas `sql`, relaciones `fk` y RLS; si el contenedor ya tiene tablas de un ORM,
+  solo se cuenta. La cobertura llama a esos archivos "SQL (migraciones)" (`manifest-only`).
+- Comprobado sobre Cloki en local: 21 tablas, 40 relaciones, 17 con RLS, 28 migraciones con
+  reversión; cobertura "todo entendido".
+- Tests del analizador: 457 (+8). Repos reales idénticos; ejemplo web: las migraciones de
+  `apps/api` ya no son un hueco.
+- **Siguiente:** 6A.3b (PHP, Ruby, Rust) o 6A.3c (Java, C#).
+
 ## 2026-12-18 · Entorno local: `pnpm dev`
 
 - `pnpm dev` levanta solo la web: la API exige `DATABASE_URL` y el `dev` del analizador es la
