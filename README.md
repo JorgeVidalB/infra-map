@@ -1,8 +1,8 @@
 # Infra Map
 
-Analiza repositorios y muestra su infraestructura (front, back, base de datos, nube) como un **mapa navegable** con zoom por niveles ([modelo C4](https://c4model.com)) y vistas de seguridad, comunicación, datos y despliegue.
+Herramienta para **visualizar, editar y crear** proyectos de software. Hoy analiza repositorios y muestra su infraestructura (front, back, base de datos, nube) como un **mapa navegable** con zoom por niveles ([modelo C4](https://c4model.com)) y vistas de seguridad, comunicación, datos y despliegue. Después llegan editar por PR y crear desde cero; primero SaaS y, más adelante, apps mobile.
 
-> Estado: en desarrollo, fase 3 (CLI analizadora). Contrato `graph.json` 0.3.0 listo: [docs/contrato-graph.md](docs/contrato-graph.md). Nombre provisional. Ver el [roadmap](docs/roadmap.md).
+> Estado: en desarrollo, fase 6A (análisis confiable). Contrato `graph.json` 0.6.0: [docs/contrato-graph.md](docs/contrato-graph.md). Nombre provisional. Ver el [roadmap](docs/roadmap.md).
 
 ## Estructura
 
@@ -10,12 +10,11 @@ Analiza repositorios y muestra su infraestructura (front, back, base de datos, n
 apps/
   analyzer/          # CLI `infra-map`: analiza un repo y genera graph.json
   web/               # Visor web (React + React Flow)
+  api/               # API (Fastify + Postgres): guarda proyectos y grafos
 packages/
   graph-schema/      # Contrato graph.json compartido
 docs/                # Análisis, roadmap, bitácora y decisiones (ADRs)
 ```
-
-La API (`apps/api`) llega en la fase 6.
 
 ## Empezar
 
@@ -32,7 +31,7 @@ Guía completa: [docs/guias/arranque-local.md](docs/guias/arranque-local.md).
 
 ## Documentación
 
-- [Análisis inicial](docs/analisis-inicial.md): objetivo y diseño del producto.
+- [Análisis inicial](docs/analisis-inicial.md): la idea original (el alcance vigente está en el roadmap).
 - [Roadmap](docs/roadmap.md) y [bitácora](docs/bitacora.md).
 - [Contrato `graph.json`](docs/contrato-graph.md).
 - [Decisiones de arquitectura](docs/decisiones/README.md).
