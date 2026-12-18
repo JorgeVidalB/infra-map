@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-18 · Entorno local: `pnpm dev`
+
+- `pnpm dev` levanta solo la web: la API exige `DATABASE_URL` y el `dev` del analizador es la
+  CLI sin argumentos, y su error cortaba la web. Guía de arranque local corregida.
+- Comprobados en local y en producción (`v0.3.0`) por Jorge.
+- **Siguiente:** 6A.4 migraciones `.sql` en la lente de datos (proponer diseño antes).
+
 ## 2026-12-18 · Fase 6A · Tarea 6A.5: menos ruido
 
 - PR #52 (6A.3a y regla de tokens en `CLAUDE.md`) fusionado como `5ff3c8e`.
