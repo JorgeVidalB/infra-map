@@ -13,6 +13,20 @@ export interface DeployTarget {
   commands: readonly RegExp[];
   /** Archivos de configuración de la plataforma (por nombre exacto). */
   configFiles: readonly string[];
+  /**
+   * Servicio concreto de la nube según la acción o el comando (Cloud Run, Pages…). `key` es una
+   * clave del catálogo, que da el nombre; si nada coincide, solo se sabe la nube.
+   */
+  services?: readonly DeployService[] | undefined;
+}
+
+/** Servicio de una nube que delata una acción o un comando de despliegue. */
+export interface DeployService {
+  key: string;
+  actions?: readonly string[] | undefined;
+  commands?: readonly RegExp[] | undefined;
+  /** Entrada `with:` de una acción del destino que delata el servicio (`command: pages deploy`). */
+  inputs?: readonly { name: string; pattern: RegExp }[] | undefined;
 }
 
 export const DEPLOY_TARGETS: readonly DeployTarget[] = [
@@ -30,6 +44,24 @@ export const DEPLOY_TARGETS: readonly DeployTarget[] = [
       /\bcopilot\s+(?:(?:svc|job|app)\s+)?deploy\b/,
     ],
     configFiles: ["cdk.json", "samconfig.toml", "copilot.yml"],
+    services: [
+      {
+        key: "aws.ecs",
+        actions: ["aws-actions/amazon-ecs-deploy-task-definition"],
+        commands: [/\baws\s+ecs\s+update-service\b/],
+      },
+      {
+        key: "aws.lambda",
+        actions: ["aws-actions/aws-lambda-deploy"],
+        commands: [/\baws\s+lambda\s+update-function-code\b/, /\bsam\s+deploy\b/],
+      },
+      {
+        key: "aws.cloudformation",
+        actions: ["aws-actions/aws-cloudformation-github-deploy"],
+        commands: [/\baws\s+cloudformation\s+deploy\b/],
+      },
+      { key: "aws.s3", commands: [/\baws\s+s3\s+(?:sync|cp)\b/] },
+    ],
   },
   {
     slug: "azure",
@@ -51,6 +83,18 @@ export const DEPLOY_TARGETS: readonly DeployTarget[] = [
     actions: ["cloudflare/wrangler-action", "cloudflare/pages-action"],
     commands: [/\bwrangler\s+(?:deploy|publish|pages\s+deploy|versions\s+deploy)\b/],
     configFiles: ["wrangler.json", "wrangler.jsonc", "wrangler.toml"],
+    services: [
+      {
+        key: "cloudflare.pages",
+        actions: ["cloudflare/pages-action"],
+        commands: [/\bwrangler\s+pages\s+deploy\b/],
+        inputs: [{ name: "command", pattern: /^\s*pages\s+deploy\b/ }],
+      },
+      {
+        key: "cloudflare.workers",
+        commands: [/\bwrangler\s+(?:deploy|publish|versions\s+deploy)\b/],
+      },
+    ],
   },
   {
     slug: "fly",
@@ -80,6 +124,23 @@ export const DEPLOY_TARGETS: readonly DeployTarget[] = [
     ],
     commands: [/\bgcloud\s+(?:run|app|functions)\s+deploy\b/],
     configFiles: [],
+    services: [
+      {
+        key: "gcp.cloudrun",
+        actions: ["google-github-actions/deploy-cloudrun"],
+        commands: [/\bgcloud\s+run\s+deploy\b/],
+      },
+      {
+        key: "gcp.appengine",
+        actions: ["google-github-actions/deploy-appengine"],
+        commands: [/\bgcloud\s+app\s+deploy\b/],
+      },
+      {
+        key: "gcp.functions",
+        actions: ["google-github-actions/deploy-cloud-functions"],
+        commands: [/\bgcloud\s+functions\s+deploy\b/],
+      },
+    ],
   },
   {
     slug: "firebase",

@@ -83,6 +83,38 @@ describe("readWorkflow (ADR-031, E3 y E4)", () => {
     expect(facts?.pushesImage).toBe(true);
   });
 
+  it("anota el servicio concreto de la nube cuando la acción o el comando lo dicen", () => {
+    const facts = readWorkflow(
+      [
+        "on: push",
+        "jobs:",
+        "  api:",
+        "    steps:",
+        "      - run: gcloud run deploy api --source api --region us-central1",
+        "      - uses: google-github-actions/deploy-cloudrun@v2",
+        "      - run: gcloud functions deploy tarea",
+        "  web:",
+        "    steps:",
+        "      - run: cd web && npx wrangler pages deploy dist --project-name app",
+        "      - run: npx wrangler deploy",
+        "      - uses: cloudflare/wrangler-action@v3",
+        "      - uses: cloudflare/wrangler-action@v3",
+        "        with: { command: pages deploy web/dist --project-name app }",
+        "",
+      ].join("\n"),
+    );
+    expect(
+      facts?.deployments.map((d) => `${d.target.slug}@${d.directory ?? "-"}:${d.service ?? "-"}`),
+    ).toEqual([
+      "google-cloud@-:gcp.cloudrun",
+      "google-cloud@-:gcp.functions",
+      "cloudflare@web:cloudflare.pages",
+      "cloudflare@-:cloudflare.workers",
+      "cloudflare@-:-",
+      "cloudflare@-:cloudflare.pages",
+    ]);
+  });
+
   it("safeDirectory normaliza y rechaza lo que no es una carpeta del repo", () => {
     expect(safeDirectory("./apps/web/")).toBe("apps/web");
     expect(safeDirectory(".")).toBe("");
