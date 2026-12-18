@@ -12,6 +12,7 @@
  */
 import path from "node:path";
 import type { CoverageStatus } from "@infra-map/graph-schema";
+import { isSqlMigrationPath } from "../lens/data/sql.ts";
 
 export interface LanguageInfo {
   name: string;
@@ -25,6 +26,7 @@ const TYPESCRIPT: LanguageInfo = { name: "TypeScript", status: "analyzed" };
 const PYTHON: LanguageInfo = { name: "Python", status: "analyzed" };
 const unsupported = (name: string): LanguageInfo => ({ name, status: "unsupported" });
 const SHELL: LanguageInfo = { name: "Shell", status: "unsupported", gaps: false };
+const SQL_MIGRATIONS: LanguageInfo = { name: "SQL (migraciones)", status: "manifest-only" };
 const POWERSHELL: LanguageInfo = { name: "PowerShell", status: "unsupported", gaps: false };
 
 /** Extensión (en minúsculas) → lenguaje. Solo lenguajes de programación, no marcado ni datos. */
@@ -84,6 +86,8 @@ const BY_EXTENSION: ReadonlyMap<string, LanguageInfo> = new Map([
 
 /** Lenguaje de un archivo por su extensión, o `undefined` si no es código. */
 export function languageOf(relPath: string): LanguageInfo | undefined {
+  // Las migraciones `.sql` las lee la lente de datos (6A.4, ADR-042); el resto de SQL, no.
+  if (isSqlMigrationPath(relPath)) return SQL_MIGRATIONS;
   return BY_EXTENSION.get(path.posix.extname(relPath).toLowerCase());
 }
 

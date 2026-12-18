@@ -191,6 +191,72 @@ describe("lente de datos (tarea 5.5, ADR-031)", () => {
     ]);
   });
 
+  it("migraciones .sql: tablas, relaciones y RLS de la parte Up, en orden natural", async () => {
+    const dir = "api/db/migrations_embed";
+    const { graph } = await run({
+      "api/package.json": '{"name":"api"}',
+      [`${dir}/0001_users.up.sql`]: lines(
+        "-- create table comentada (",
+        "CREATE TABLE IF NOT EXISTS public.users (id uuid PRIMARY KEY);",
+        "CREATE FUNCTION f() RETURNS void AS $$ CREATE TABLE falsa (id int); $$ LANGUAGE sql;",
+      ),
+      [`${dir}/0001_users.down.sql`]: "DROP TABLE users;",
+      [`${dir}/0002_posts.up.sql`]: lines(
+        'CREATE TABLE "Posts" (',
+        "  id uuid,",
+        "  author uuid REFERENCES users(id),",
+        "  note text DEFAULT 'REFERENCES fantasma'",
+        ");",
+        'ALTER TABLE "Posts" ENABLE ROW LEVEL SECURITY;',
+        "CREATE TABLE tmp (id int); DROP TABLE IF EXISTS tmp CASCADE;",
+      ),
+      [`${dir}/0002_posts.down.sql`]: 'DROP TABLE "Posts";',
+      [`${dir}/0010_rename.up.sql`]: "ALTER TABLE users RENAME TO accounts;",
+      [`${dir}/0010_rename.down.sql`]: "ALTER TABLE accounts RENAME TO users;",
+      "api/tests/migrations/0001_x.sql": "CREATE TABLE de_prueba (id int);",
+    });
+    expect(tables(graph)).toEqual([
+      "table:app:api:Posts Posts ← app:api",
+      "table:app:api:accounts accounts ← app:api",
+    ]);
+    expect(relations(graph)).toEqual(["table:app:api:Posts → table:app:api:accounts"]);
+    expect(summary(graph)).toEqual([
+      "app:api data/migrations-sql-updown ok · Migraciones de SQL (up/down): 3, con reversión",
+      "app:api data/sql-rls ok · RLS: 1 tabla",
+      "app:api data/tables-sql ok · SQL: 2 tablas",
+      `table:app:api:Posts data/table-rls ok · RLS activado`,
+      `table:app:api:Posts data/table-sql@${dir}/0002_posts.up.sql:1 ok · Tabla de SQL`,
+      `table:app:api:accounts data/table-sql@${dir}/0001_users.up.sql:2 ok · Tabla de SQL`,
+    ]);
+  });
+
+  it("migraciones .sql: goose, Flyway y un contenedor con tablas de un ORM solo cuenta", async () => {
+    const { graph } = await run({
+      "svc/package.json": '{"name":"svc"}',
+      "svc/migrations/20260101_init.sql": lines(
+        "-- +goose Up",
+        "CREATE TABLE a (id int);",
+        "-- +goose Down",
+        "CREATE TABLE b (id int);",
+      ),
+      "java/package.json": '{"name":"java","dependencies":{"drizzle-orm":"0.40.0"}}',
+      "java/src/schema.ts": lines(
+        'import { pgTable, integer } from "drizzle-orm/pg-core";',
+        'export const users = pgTable("users", { id: integer("id") });',
+      ),
+      "java/db/V2__b.sql": "CREATE TABLE extra (id int);",
+      "java/db/V10__c.sql": "DROP TABLE extra;",
+    });
+    expect(tables(graph)).toEqual([
+      "table:app:java:users users ← app:java",
+      "table:app:svc:a a ← app:svc",
+    ]);
+    expect(summary(graph).filter((s) => s.includes("data/migrations"))).toEqual([
+      "app:java data/migrations-flyway ok · Migraciones de Flyway: 2",
+      "app:svc data/migrations-goose ok · Migraciones de goose: 1",
+    ]);
+  });
+
   it("sin la dependencia del ORM, las clases no son tablas", async () => {
     const { graph } = await run({
       "svc/pyproject.toml": '[project]\nname = "svc"\ndependencies = ["fastapi"]\n',

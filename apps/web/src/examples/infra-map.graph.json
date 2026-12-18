@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-18T01:14:31.591Z",
+    "generatedAt": "2026-12-18T18:15:18.347Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -503,13 +503,13 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 147,
+        "files": 148,
         "status": "analyzed"
       },
       {
-        "name": "SQL",
+        "name": "SQL (migraciones)",
         "files": 3,
-        "status": "unsupported"
+        "status": "manifest-only"
       },
       {
         "name": "JavaScript",
@@ -529,14 +529,6 @@
         "reason": "no-owner",
         "language": "JavaScript",
         "files": 1
-      },
-      {
-        "repo": "infra-map",
-        "path": "apps/api/",
-        "reason": "unsupported-language",
-        "language": "SQL",
-        "files": 3,
-        "nodeId": "app:apps/api"
       }
     ]
   }
