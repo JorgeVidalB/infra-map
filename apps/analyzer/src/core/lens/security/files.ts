@@ -36,7 +36,7 @@ const SKIPPED_DIRS: ReadonlySet<string> = new Set([
 ]);
 
 /** Única carpeta oculta que se lee: los workflows de GitHub Actions. */
-const WORKFLOWS_DIR = ".github/workflows";
+export const WORKFLOWS_DIR = ".github/workflows";
 
 /** Sufijos de un `.env` que es una plantilla (`.env.example`), no una configuración local. */
 const ENV_TEMPLATE_SUFFIXES: ReadonlySet<string> = new Set([
@@ -72,4 +72,16 @@ export function isLocalEnvFile(name: string): boolean {
   if (!isEnvFile(name)) return false;
   const suffix = name.slice(".env.".length).toLowerCase();
   return name === ".env" || !ENV_TEMPLATE_SUFFIXES.has(suffix);
+}
+
+/**
+ * Plantilla por el nombre (ADR-041, R2): `.env.example`, `config.sample.yaml`,
+ * `compose.template.yml`. Cualquier parte tras el primer punto con un sufijo de plantilla.
+ */
+export function isTemplateFile(name: string): boolean {
+  return name
+    .toLowerCase()
+    .split(".")
+    .slice(1)
+    .some((part) => ENV_TEMPLATE_SUFFIXES.has(part));
 }

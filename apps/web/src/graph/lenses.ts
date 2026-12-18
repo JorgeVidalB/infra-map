@@ -48,7 +48,17 @@ export const LENS_SLUGS: Readonly<Record<Lens, string>> = {
   deployment: "despliegue",
 };
 
-const SEVERITY_RANK: Readonly<Record<Severity, number>> = { ok: 0, warn: 1, error: 2 };
+const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
+  info: 0,
+  ok: 1,
+  warn: 2,
+  error: 3,
+};
+
+/** `warn` y `error` cuentan como alerta; `ok` e `info` no (ADR-041). */
+export function isAlert(severity: Severity): boolean {
+  return severity === "warn" || severity === "error";
+}
 
 export function worseSeverity(a: Severity | undefined, b: Severity): Severity {
   return a === undefined || SEVERITY_RANK[b] > SEVERITY_RANK[a] ? b : a;

@@ -16,7 +16,7 @@
  */
 import type { EdgeKind, Finding, Graph, Node, NodeKind, Severity } from "@infra-map/graph-schema";
 import { ROOT_VIEW_ID, type Lens } from "@infra-map/graph-schema/constants";
-import { worseSeverity, type LensStat, type LensStats } from "./lenses.ts";
+import { isAlert, worseSeverity, type LensStat, type LensStats } from "./lenses.ts";
 
 /** Id de la vista de nivel 1 (la misma clave que usa `layout`; reservado en el contrato). */
 export const ROOT_VIEW = ROOT_VIEW_ID;
@@ -91,7 +91,7 @@ function addToLens(stats: Map<string, LensStats>, nodeId: string, lens: Lens, se
   const previous: LensStat | undefined = own[lens];
   own[lens] = {
     worst: worseSeverity(previous?.worst, severity),
-    alerts: (previous?.alerts ?? 0) + (severity === "ok" ? 0 : 1),
+    alerts: (previous?.alerts ?? 0) + (isAlert(severity) ? 1 : 0),
   };
 }
 

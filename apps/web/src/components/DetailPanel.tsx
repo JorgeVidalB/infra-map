@@ -34,6 +34,7 @@ interface DetailPanelProps {
 }
 
 const STATUS_LABELS: Readonly<Record<Severity | "none", string>> = {
+  info: "Solo informativo",
   ok: "Operando",
   warn: "Requiere atención",
   error: "Con falla",
@@ -41,6 +42,7 @@ const STATUS_LABELS: Readonly<Record<Severity | "none", string>> = {
 };
 
 const PILL_CLASSES: Readonly<Record<Severity | "none", string>> = {
+  info: "border-line bg-sunken text-muted",
   ok: "border-ok/30 bg-ok-soft text-ok",
   warn: "border-warn/30 bg-warn-soft text-warn",
   error: "border-err/30 bg-err-soft text-err",

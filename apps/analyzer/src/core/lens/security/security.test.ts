@@ -187,9 +187,9 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
       "security/secret-aws-access-key@web/src/config.ts:1 error",
       "security/secret-github-token@.github/workflows/ci.yml:2 error",
       "security/secret-github-token@web/config/app.yaml:2 error",
-      "security/secret-stripe-test-key@web/.env.example:1 warn",
+      "security/secret-stripe-test-key@web/.env.example:1 info",
       "security/secret-url-credentials@.env:1 warn",
-      "security/secret-url-credentials@docker-compose.yml:4 warn",
+      "security/secret-url-credentials@docker-compose.yml:4 info",
     ]);
     // Fuera de todo contenedor, el dueño es el sistema.
     const owners = Object.fromEntries(security(graph).map((f) => [f.location?.path, f.nodeId]));
@@ -203,6 +203,50 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
     for (const secret of [AWS_KEY, FAKE_SECRET, STRIPE_TEST, DB_URL, "clave-larga"]) {
       expect(serialized).not.toContain(secret);
     }
+  });
+
+  it("ruido (ADR-041): ejemplos, compose, workflows y relleno bajan a info; un proveedor no", async () => {
+    const placeholder = fake("postgres://", "postgres:postgres", "@localhost:5432/app");
+    const fromVar = fake("postgres://", "app:${DB_PASSWORD}", "@db/app");
+    const { graph } = await run({
+      ...WEB,
+      "web/config.sample.yaml": `db: ${DB_URL}\nkey: ${AWS_KEY}\n`,
+      "compose.test.yml": `services:\n  db:\n    environment:\n      URL: ${DB_URL}\n`,
+      ".github/workflows/test.yml": `env:\n  DB: ${DB_URL}\n`,
+      "web/settings.json": `{"a": "${placeholder}", "b": "${fromVar}"}\n`,
+      "web/src/config.ts": `const url = process.env.DB ?? "${DB_URL}";\n`,
+    });
+    expect(summary(graph)).toEqual([
+      "security/secret-aws-access-key@web/config.sample.yaml:2 error",
+      "security/secret-url-credentials@.github/workflows/test.yml:2 info",
+      "security/secret-url-credentials@compose.test.yml:4 info",
+      "security/secret-url-credentials@web/config.sample.yaml:1 info",
+      "security/secret-url-credentials@web/settings.json:1 info",
+      "security/secret-url-credentials@web/src/config.ts:1 warn",
+    ]);
+    const messages = security(graph).map((f) => f.message);
+    expect(messages).toContain("Credencial de relleno: URL con usuario y contraseña");
+    expect(messages).toContain(
+      "Credencial de ejemplo o de desarrollo (workflow): URL con usuario y contraseña",
+    );
+    expect(messages).toContain("Posible secreto en el código: URL con usuario y contraseña");
+  });
+
+  it("un .env que git ignora no se abre: queda un hallazgo info (ADR-041, R5)", async () => {
+    const { graph } = await run({
+      ...WEB,
+      ".gitignore": "# local\n.env\n",
+      ".env": `AWS_KEY=${AWS_KEY}\n`,
+      "web/.gitignore": ".env.*\n!.env.production\n",
+      "web/.env.local": `AWS_KEY=${AWS_KEY}\n`,
+      "web/.env.production": `AWS_KEY=${AWS_KEY}\n`,
+    });
+    expect(summary(graph)).toEqual([
+      "security/env-file-ignored@.env: info",
+      "security/env-file-ignored@web/.env.local: info",
+      "security/env-file@web/.env.production: warn",
+      "security/secret-aws-access-key@web/.env.production:1 warn",
+    ]);
   });
 
   it("no lee pruebas, carpetas ocultas, lockfiles ni archivos minificados", async () => {
