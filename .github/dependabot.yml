@@ -3,6 +3,7 @@ version: 2
 updates:
   - package-ecosystem: npm # cubre pnpm
     directory: /
+    target-branch: develop # ADR-042
     schedule:
       interval: weekly
     cooldown:
@@ -19,6 +20,7 @@ updates:
   # Herramientas de deploy (wrangler), con su propio lockfile fuera del monorepo (ADR-026).
   - package-ecosystem: npm
     directory: /.github/deploy
+    target-branch: develop # ADR-042
     schedule:
       interval: weekly
     cooldown:
@@ -30,6 +32,7 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop # ADR-042
     schedule:
       interval: weekly
     cooldown:

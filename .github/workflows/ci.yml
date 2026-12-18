@@ -1,14 +1,15 @@
 # CI principal (ADR-008, ADR-009). En PRs solo corre lo afectado (turbo --affected).
-# Deploy del visor (tarea 4.6, ADR-020, ADR-026): tras la CI en verde, `main` → dev, tag `v*` →
-# producción con aprobación, y cada PR de una rama de este repo → preview.
-# Deploy de la API (tarea 6.5, ADR-035): imagen construida y escaneada en cada PR; en `main` y en
-# tags `v*`, migraciones y servicio en Cloud Run (OIDC, sin secretos de GCP en GitHub) antes que la
+# Deploy del visor (tarea 4.6, ADR-020, ADR-026, ADR-042): tras la CI en verde, `develop` → dev,
+# tag `v*` → producción con aprobación, y cada PR de una rama de este repo → preview. `main` solo
+# pasa la CI: recibe `develop` al cerrar una fase y de ahí sale el tag.
+# Deploy de la API (tarea 6.5, ADR-035): imagen construida y escaneada en cada PR; en `develop` y
+# en tags `v*`, migraciones y servicio en Cloud Run (OIDC, sin secretos de GCP en GitHub) antes que la
 # web. Se activa con la variable del repo `API_DEPLOY=true` cuando la infraestructura existe.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     tags: ["v*"]
   pull_request:
 
@@ -55,10 +56,12 @@ jobs:
         id: web
         run: |
           if [ -f apps/web/dist/index.html ]; then echo "built=true" >> "$GITHUB_OUTPUT"; fi
-      # En `main` y en tags, el visor lleva el origen de la API de su entorno (ADR-034 y ADR-035,
+      # En `develop` y en tags, el visor lleva el origen de la API de su entorno (ADR-034 y ADR-035,
       # E8): va en el build y en la CSP. Los previews de PR no usan la API.
       - name: Visor con la API del entorno
-        if: steps.web.outputs.built == 'true' && github.event_name == 'push'
+        if: >-
+          steps.web.outputs.built == 'true' && github.event_name == 'push' &&
+          (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v'))
         env:
           API_ORIGIN: ${{ startsWith(github.ref, 'refs/tags/v') && vars.API_ORIGIN_PRODUCTION || vars.API_ORIGIN_DEV }}
         run: |
@@ -120,12 +123,16 @@ jobs:
       - run: pnpm install
       - run: pnpm --filter @infra-map/api test
 
-  # Imagen de la API (ADR-035, E4): se construye y se escanea siempre; en `main` y en tags se
+  # Imagen de la API (ADR-035, E4): se construye y se escanea siempre; en `develop` y en tags se
   # guarda como artefacto para que el deploy publique exactamente la imagen escaneada.
   api-image:
     name: Imagen de la API
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      DEPLOYABLE: >-
+        ${{ github.event_name == 'push' &&
+        (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -141,9 +148,9 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
       - name: Guardar la imagen
-        if: github.event_name == 'push'
+        if: env.DEPLOYABLE == 'true'
         run: docker save "infra-map-api:$GITHUB_SHA" | gzip > api-image.tar.gz
-      - if: github.event_name == 'push'
+      - if: env.DEPLOYABLE == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-image
@@ -168,7 +175,7 @@ jobs:
     needs: [check, audit, secrets, api-postgres, api-image]
     if: >-
       vars.API_DEPLOY == 'true' && github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+      (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # `id-token: write` solo aquí: GitHub firma un token OIDC que Google cambia por credenciales
@@ -264,7 +271,7 @@ jobs:
       needs.secrets.result == 'success' &&
       (needs.deploy-api.result == 'success' || needs.deploy-api.result == 'skipped') &&
       needs.check.outputs.web == 'true' && (
-        (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) ||
+        (github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v'))) ||
         (github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           github.actor != 'dependabot[bot]')
