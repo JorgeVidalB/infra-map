@@ -56,3 +56,9 @@ Se proponen las opciones en negrita.
 - Hacen falta permisos para abrir PRs en repos de clientes: depende del ADR de la GitHub App
   (7.1).
 - Los blueprints se mantienen como código: Dependabot, auditoría y un test por blueprint.
+
+## Nota (2026-12-18)
+
+Jorge añade las apps mobile como objetivo futuro. No cambia este ADR ni se aplica todavía: los
+blueprints (fase 10) y la edición (fase 11) para mobile se diseñarán al llegar, con las mismas
+reglas (plantillas, todo por PR, aislamiento por cliente).
