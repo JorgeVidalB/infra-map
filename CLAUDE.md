@@ -28,10 +28,10 @@ FSL-1.1-MIT. Trabaja solo en este repo; no apliques convenciones de otros proyec
    - `docs/analisis-inicial.md` (contexto del producto);
    - `CONTEXTO.local.md` (raíz, solo local, en `.git/info/exclude`) si existe;
    - los traspasos `.tools/prompts/traspaso-*.md` si existen.
-2. Comprueba el estado con `git status`, `gh pr list` y `gh run list --branch main --limit 3`.
+2. Comprueba el estado con `git status`, `gh pr list` y `gh run list --branch develop --limit 3`.
 3. Resume en un párrafo dónde estamos y pregunta qué hacemos, con una recomendación.
 
-El estado (commit de `main`, número de tests, tamaño del bundle, URLs publicadas) vive en la
+El estado (commit de `develop` y de `main`, número de tests, tamaño del bundle, URLs publicadas) vive en la
 bitácora y en `docs/guias/deploy.md`, no aquí.
 
 ## Estructura (monorepo pnpm + Turborepo)
@@ -102,14 +102,15 @@ siempre en un párrafo final propio, nombrando cada acción y su objetivo.
 ## Flujo de PR
 
 1. Pide permiso.
-2. Crea el PR con la plantilla `.github/pull_request_template.md`.
+2. Crea el PR contra `develop` (contra `main` solo el de cierre de fase o una urgencia) con la
+   plantilla `.github/pull_request_template.md`.
 3. `gh pr checks <n> --watch`.
 4. Comprueba que `gh pr view <n> --json mergeStateStatus` sea `CLEAN`.
 5. Revisa las alertas de CodeQL en las dos refs:
    `gh api "repos/JorgeVidalB/infra-map/code-scanning/alerts?ref=refs/pull/<n>/head&state=open"`
    y lo mismo con `/merge`. Si sale `BLOCKED` con la CI en verde, busca un hilo de revisión de
    CodeQL sin resolver (GraphQL `reviewThreads`).
-6. Pide permiso para fusionar con squash.
+6. Pide permiso para fusionar con squash (`develop → main`: con merge commit).
 
 ## Seguridad (ADR-009)
 
@@ -145,7 +146,8 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
   partir de un prompt que escribes tú, con reglas de seguridad y un formato de respuesta sin
   secretos. El Claude con navegador lee el repo (`Desktop/infra-map`) y deja traspasos en
   `.tools/prompts/traspaso-*.md`; léelos al empezar la sesión si existen. Si un token nuevo falla con `9109`, puede ser que su `not_before` aún no haya llegado.
-- Producción se publica con un tag `v*` y la aprobación manual del Environment `production`.
+- `develop` se publica en `dev`; producción, con un tag `v*` en `main` y la aprobación manual del
+  Environment `production`.
 - Para actualizar wrangler: versión exacta en `.github/deploy/package.json` y
   `corepack pnpm install --lockfile-only --ignore-scripts` en esa carpeta.
 - Para actualizar elkjs: `cp node_modules/elkjs/LICENSE.md apps/web/public/licenses/elkjs.txt`.
@@ -157,7 +159,10 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
 
 ## Git
 
-- `main` protegida; fusiones con squash.
+- Ramas (ADR-042): cada tarea sale de `develop` y vuelve a `develop` por PR con squash; `develop`
+  se despliega en `dev`. Al cerrar una fase o subfase (o una urgencia), PR `develop → main` con
+  merge commit y tag `vX.Y.Z` en `main`. Urgencias: `fix/*` desde `main` y luego `main → develop`.
+- `main` y `develop` protegidas; `develop` es la rama por defecto.
 - Conventional Commits con el **asunto en minúscula** (commitlint rechaza "ADR-…"); líneas del
   cuerpo de 100 caracteres como máximo; revisa `git log -1` después de cada commit.
 - `pnpm check` completo antes de cada commit.

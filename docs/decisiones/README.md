@@ -51,3 +51,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [039](039-soporte-go.md)                 | Soporte de Go: detector de `go.mod`, catálogo con `go-extra.ts`, `tree-sitter-go` y reglas de comunicación y seguridad         | Aceptada  |
 | [040](040-catalogo-huellas.md)           | Catálogo de huellas: variables de entorno, hosts y Terraform; cada servicio remoto es un nodo del nivel 1                      | Aceptada  |
 | [041](041-menos-ruido.md)                | Menos ruido: severidad `info` (contrato 0.6.0), secretos de ejemplo o de relleno a `info`, `.env` ignorado sin abrir           | Aceptada  |
+| [042](042-rama-develop.md)               | Rama `develop` con entorno de pruebas: `develop` → `dev`, `main` solo al cerrar fase, tag `v*` → producción                    | Aceptada  |

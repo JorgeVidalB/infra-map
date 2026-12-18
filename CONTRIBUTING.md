@@ -1,9 +1,9 @@
 # Cómo contribuir
 
-1. Rama desde `main`: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
+1. Rama desde `develop`: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
 2. Commits con [Conventional Commits](https://www.conventionalcommits.org) (`feat(analyzer): detector de docker-compose`). Los valida un hook.
 3. Antes de abrir el PR: `pnpm check`.
-4. PR contra `main`; se fusiona con la CI en verde.
+4. PR contra `develop`; se fusiona con la CI en verde.
 
 ## Reglas
 

@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-18 · Flujo de ramas: `develop` con entorno de pruebas
+
+- [ADR-042](decisiones/042-rama-develop.md): `develop` → `dev`, `main` solo al cerrar fase o
+  subfase (merge commit) y tag `v*` → producción. CI, CodeQL y Dependabot apuntan a `develop`.
+- **Pendiente:** crear `develop` desde `main` y los ajustes de GitHub (ruleset, rama por defecto,
+  merge commit en `main`, Environment `dev` y condición OIDC de GCP) con el Claude con navegador.
+
 ## 2026-12-18 · Entorno local: `pnpm dev`
 
 - `pnpm dev` levanta solo la web: la API exige `DATABASE_URL` y el `dev` del analizador es la
