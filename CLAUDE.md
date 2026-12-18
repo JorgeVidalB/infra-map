@@ -10,6 +10,9 @@ FSL-1.1-MIT. Trabaja solo en este repo; no apliques convenciones de otros proyec
 ## Cómo responder
 
 - Siempre en español y de forma concisa.
+- **Regla de tokens (2026-12-17):** gasta solo los tokens necesarios. Lee solo los archivos y las
+  secciones que pide la tarea; no vuelques archivos enteros ni salidas largas; agrupa comandos;
+  respuestas cortas; abre un chat nuevo (con `CONTEXTO.local.md`) cuando uno se alarga.
 - Para cada decisión, presenta opciones con pros y contras y una recomendación clara (✅).
 - Prioridades: máxima seguridad, escalabilidad y código fácil de entender.
 - Antes de implementar una tarea, propón su diseño (decisiones numeradas, por ejemplo B1–B7) y
