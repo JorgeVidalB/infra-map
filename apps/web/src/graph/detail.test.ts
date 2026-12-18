@@ -28,7 +28,7 @@ describe("buildDetail (tarea 4.4, D3)", () => {
   it("ordena los hallazgos del más grave al más leve y cuenta los de los descendientes", () => {
     const api = buildDetail(index, "api");
     const severities = api?.findings.map((finding) => finding.severity) ?? [];
-    const rank = { error: 0, warn: 1, ok: 2 } as const;
+    const rank = { error: 0, warn: 1, ok: 2, info: 3 } as const;
     expect(severities).toEqual(severities.toSorted((a, b) => rank[a] - rank[b]));
     const nova = buildDetail(index, "nova");
     expect(nova?.findingCount).toBe(0);

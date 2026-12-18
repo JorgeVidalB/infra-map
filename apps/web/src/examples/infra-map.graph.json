@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "0.5.0",
+  "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-17T22:02:22.415Z",
+    "generatedAt": "2026-12-18T01:14:31.591Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -21,13 +21,23 @@
       "id": "cloud:cloudflare",
       "level": 1,
       "kind": "cloud",
-      "name": "Cloudflare"
+      "name": "Cloudflare",
+      "tech": [
+        {
+          "name": "Cloudflare Workers"
+        }
+      ]
     },
     {
       "id": "cloud:google-cloud",
       "level": 1,
       "kind": "cloud",
-      "name": "Google Cloud"
+      "name": "Google Cloud",
+      "tech": [
+        {
+          "name": "Cloud Run"
+        }
+      ]
     },
     {
       "id": "system",
@@ -296,7 +306,7 @@
       "nodeId": "app:apps/analyzer",
       "lens": "security",
       "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "message": "Posible secreto en el código: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "infra-map",
@@ -308,7 +318,7 @@
       "nodeId": "app:apps/analyzer",
       "lens": "security",
       "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "message": "Posible secreto en el código: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "infra-map",
@@ -320,7 +330,7 @@
       "nodeId": "app:apps/analyzer",
       "lens": "security",
       "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "message": "Posible secreto en el código: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "infra-map",
@@ -364,7 +374,7 @@
       "nodeId": "system",
       "lens": "deployment",
       "severity": "ok",
-      "message": "Despliega en Cloudflare",
+      "message": "Despliega en Cloudflare (Cloudflare Workers)",
       "ruleId": "deployment/deploy",
       "location": {
         "repo": "infra-map",
@@ -375,7 +385,7 @@
       "nodeId": "system",
       "lens": "deployment",
       "severity": "ok",
-      "message": "Despliega en Google Cloud",
+      "message": "Despliega en Google Cloud (Cloud Run)",
       "ruleId": "deployment/deploy",
       "location": {
         "repo": "infra-map",
@@ -493,7 +503,7 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 145,
+        "files": 147,
         "status": "analyzed"
       },
       {

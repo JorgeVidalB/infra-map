@@ -59,7 +59,12 @@ export interface NodeDetail {
   gaps: ViewGap[];
 }
 
-const SEVERITY_ORDER: Readonly<Record<Severity, number>> = { error: 0, warn: 1, ok: 2 };
+const SEVERITY_ORDER: Readonly<Record<Severity, number>> = {
+  error: 0,
+  warn: 1,
+  ok: 2,
+  info: 3,
+};
 const LENS_ORDER = new Map<Lens, number>(LENSES.map((lens, i) => [lens, i]));
 
 function compareFindings(a: DetailFinding, b: DetailFinding): number {

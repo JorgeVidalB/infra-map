@@ -17,6 +17,7 @@ import { NodeActionsContext } from "./node-actions.ts";
 import type { InfraFlowNode } from "./to-flow.ts";
 
 const STATUS_LABELS: Readonly<Record<Severity | "none", string>> = {
+  info: "Informativo",
   ok: "OK",
   warn: "Atención",
   error: "Falla",

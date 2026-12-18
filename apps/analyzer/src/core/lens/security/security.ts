@@ -7,20 +7,29 @@
  * 2. **Secretos** (S2): búsqueda por texto, línea a línea, con las formas de `SECRET_SHAPES`, en
  *    el código y en la configuración (`isConfigFile`). El hallazgo da el tipo, el archivo y la
  *    línea; nunca el valor, ni un fragmento, ni la columna.
+ *    Ruido (ADR-041): un secreto genérico de ejemplo o de desarrollo baja a `info` (`noise.ts`) y
+ *    un `.env` local que git ignora no se abre (`gitignore.ts`).
  * 3. **Manejo de tokens** (S3): reglas con AST (`rules.ts`) sobre el código de los contenedores.
  *
  * Severidades según S5 (ver `rules.ts`). Los mensajes son fijos o llevan solo nombres de las
  * listas propias (catálogo, ajustes de Django, formas de secreto).
  */
 import type { Finding, Severity } from "@infra-map/graph-schema";
-import type { CodeLanguage } from "../../code/files.ts";
+import { codeLanguage, type CodeLanguage } from "../../code/files.ts";
 import type { Capture, CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
-import { scanCode, type CodeFile, type TextFile } from "../../code/scan.ts";
+import {
+  containers,
+  ownerOf,
+  scanCode,
+  type CodeFile,
+  type Container,
+  type TextFile,
+} from "../../code/scan.ts";
 import type { NodeDependencies } from "../../detect/types.ts";
 import type { Diagnostics } from "../../diagnostics.ts";
 import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
-import { compare } from "../../repo/reader.ts";
-import { secretShapesIn } from "../../secrets.ts";
+import { compare, type RepoFile } from "../../repo/reader.ts";
+import { secretShapesIn, type SecretShape } from "../../secrets.ts";
 import { tableKey, type TechCatalog } from "../../tech/catalog.ts";
 import { loadStackAnalyserCatalog } from "../../tech/stack-analyser.ts";
 import {
@@ -34,6 +43,13 @@ import {
 } from "../syntax.ts";
 import type { Lens, LensResult } from "../types.ts";
 import { isConfigFile, isLocalEnvFile } from "./files.ts";
+import { ignoredFiles } from "./gitignore.ts";
+import {
+  hasOnlyPlaceholderCredentials,
+  isGenericShape,
+  noiseContext,
+  type NoiseContext,
+} from "./noise.ts";
 import {
   ASSIGNMENT_RULES,
   AUTH_LIBRARIES,
@@ -82,13 +98,19 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
       const hits = authLibraries(ctx.dependencies, await loadCatalog());
       const queries = await compileQueries(ctx.code);
       const system = ctx.nodes.find((n) => n.kind === "system" && n.parentId === undefined);
+      // R5: un `.env` local que git ignora ni se abre; solo queda un hallazgo `info`.
+      const files = ctx.repo.files();
+      const localEnvs = files.filter((f) => isLocalEnvFile(f.name) && isConfigFile(f));
+      const ignored = await ignoredFiles(ctx.repo, localEnvs);
+      const owners = containers(ctx.nodes, ctx.source);
+      hits.push(...ignoredEnvHits(files, ignored, owners, system?.id));
       let truncated = false;
       const stopped = await scanCode(
         {
           ...ctx,
           limits,
           text: {
-            include: isConfigFile,
+            include: (file) => isConfigFile(file) && !ignored.has(file.path),
             fallbackOwner: system?.id,
             visit(file) {
               const found = textHits(file);
@@ -157,8 +179,34 @@ function authLibraries(dependencies: readonly NodeDependencies[], catalog: TechC
 
 const ENV_FILE_MESSAGE = "Archivo .env en el repo: compruebe que no esté versionado";
 
+const IGNORED_ENV_MESSAGE = "Archivo .env local ignorado por git: no se lee";
+
+function ignoredEnvHits(
+  files: readonly RepoFile[],
+  ignored: ReadonlySet<string>,
+  owners: readonly Container[],
+  fallbackOwner: string | undefined,
+): Hit[] {
+  const hits: Hit[] = [];
+  for (const file of files) {
+    if (!ignored.has(file.path)) continue;
+    const owner = ownerOf(file.path, owners) ?? fallbackOwner;
+    if (owner === undefined) continue;
+    hits.push({
+      owner,
+      ruleId: "security/env-file-ignored",
+      severity: "info",
+      message: IGNORED_ENV_MESSAGE,
+      path: file.path,
+    });
+  }
+  return hits;
+}
+
 function textHits({ file, owner, text }: TextFile): Hit[] {
   const localEnv = isLocalEnvFile(file.name);
+  const context = noiseContext(file);
+  const code = codeLanguage(file.path) !== undefined;
   const hits: Hit[] = [];
   if (localEnv) {
     hits.push({
@@ -173,14 +221,10 @@ function textHits({ file, owner, text }: TextFile): Hit[] {
   for (const content of text.split("\n")) {
     line++;
     for (const shape of secretShapesIn(content)) {
-      // En un `.env` local, un secreto es lo esperable: el riesgo es que esté versionado (S5).
       hits.push({
         owner,
         ruleId: `security/secret-${shape.id}`,
-        severity: localEnv ? "warn" : shape.severity,
-        message: localEnv
-          ? `Posible secreto en un archivo .env: ${shape.label}`
-          : `Posible secreto: ${shape.label}`,
+        ...secretVerdict(shape, content, { localEnv, context, code }),
         path: file.path,
         line,
       });
@@ -188,6 +232,39 @@ function textHits({ file, owner, text }: TextFile): Hit[] {
     if (hits.length > MAX_SECRETS_PER_FILE) break;
   }
   return hits;
+}
+
+interface SecretPlace {
+  localEnv: boolean;
+  context: NoiseContext | undefined;
+  code: boolean;
+}
+
+/** Severidad y mensaje de un secreto según su forma y dónde está (S5 y ADR-041). */
+function secretVerdict(
+  shape: SecretShape,
+  content: string,
+  { localEnv, context, code }: SecretPlace,
+): Pick<Hit, "severity" | "message"> {
+  // En un `.env` local, un secreto es lo esperable: el riesgo es que esté versionado (S5).
+  if (localEnv) {
+    return { severity: "warn", message: `Posible secreto en un archivo .env: ${shape.label}` };
+  }
+  if (isGenericShape(shape)) {
+    // R3: contraseña de relleno en cualquier archivo. R2: genérico en un sitio de ejemplo.
+    if (shape.id === "url-credentials" && hasOnlyPlaceholderCredentials(content)) {
+      return { severity: "info", message: `Credencial de relleno: ${shape.label}` };
+    }
+    if (context !== undefined) {
+      return {
+        severity: "info",
+        message: `Credencial de ejemplo o de desarrollo (${context}): ${shape.label}`,
+      };
+    }
+  }
+  // R4: en el código suele ser un valor por defecto, que también se despliega.
+  const where = code ? " en el código" : "";
+  return { severity: shape.severity, message: `Posible secreto${where}: ${shape.label}` };
 }
 
 // ---------------------------------------------------------------------------

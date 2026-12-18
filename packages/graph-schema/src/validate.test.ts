@@ -197,6 +197,15 @@ describe("validación semántica", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("acepta hallazgos info (0.6.0)", () => {
+    const result = validateGraph(
+      variant((g) => {
+        g.findings.push({ nodeId: "web", lens: "security", severity: "info", message: "x" });
+      }),
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it("rechaza huecos de cobertura con repos o nodos inexistentes", () => {
     const errors = errorsOf(
       variant((g) => {

@@ -1,6 +1,6 @@
 # Contrato `graph.json`
 
-Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.5.0**.
+Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.6.0**.
 
 - Fuente de verdad: [`packages/graph-schema/src/schema.ts`](../packages/graph-schema/src/schema.ts) (TypeBox, [ADR-007](decisiones/007-contrato-graph-json.md)).
 - JSON Schema generado: [`packages/graph-schema/graph.schema.json`](../packages/graph-schema/graph.schema.json).
@@ -11,7 +11,7 @@ Formato único que produce el analizador y consumen la web y la API. Versión ac
 
 ```json
 {
-  "schemaVersion": "0.5.0",
+  "schemaVersion": "0.6.0",
   "analysis": {
     "generatedAt": "2026-12-04T12:00:00Z",
     "generator": { "name": "infra-map", "version": "0.1.0" },
@@ -93,7 +93,7 @@ Una arista puede unir nodos de **niveles distintos** (ej. un módulo con una bas
 | ---------- | ---------------------------------------------------------------------------------------------- |
 | `nodeId`   | Nodo al que se refiere.                                                                        |
 | `lens`     | `security`, `communication`, `data`, `deployment`.                                             |
-| `severity` | `ok` (positivo o informativo), `warn`, `error`.                                                |
+| `severity` | `info` (sin riesgo, no cuenta como aviso; desde 0.6.0), `ok` (positivo), `warn`, `error`.      |
 | `message`  | Texto (máx. 2000). **Nunca incluye el valor de un secreto**, solo dónde está y de qué tipo es. |
 | `ruleId`   | Regla del analizador que lo generó (ej. `security/token-in-web-storage`).                      |
 | `location` | `{ repo, path, line? }`.                                                                       |
@@ -137,7 +137,7 @@ Reglas de presentación ([ADR-011](decisiones/011-diseno-contrato-graph.md)); no
 - **Vista de un nodo** = sus hijos directos.
 - **Aristas implícitas**: una arista entre nodos profundos se muestra en cada nivel uniendo los ancestros visibles. Ej.: `http → gateway` (nivel 3) aparece en el nivel 2 como `web → gateway`. Si ya existe una arista explícita entre esos dos nodos, no se duplica.
 - **Nodos "ref"**: si una arista sale de la vista hacia un nodo de otra rama, ese nodo se dibuja punteado como referencia.
-- **Estado** (ok / atención / falla) de un nodo = peor severidad de sus hallazgos **y los de sus descendientes**. No hay campo `status`.
+- **Estado** (ok / atención / falla) de un nodo = peor severidad de sus hallazgos **y los de sus descendientes** (`info` < `ok` < `warn` < `error`; `info` no cuenta como aviso). No hay campo `status`.
 - **Resúmenes** (número de repos, contenedores, tecnologías, cambios) se calculan agregando descendientes.
 - **Lentes** ([ADR-030](decisiones/030-selector-lentes.md)): con una lente elegida, el estado de un nodo es la peor severidad de los hallazgos de esa lente, suyos y de sus descendientes. Un nodo sin esos hallazgos se atenúa, salvo que toque una arista que la lente resalta: seguridad, `oauth` y `http`; comunicación, `http`, `https`, `websocket`, `grpc`, `queue` y `webhook`; datos, `sql`, `fk` y `queue`; despliegue, `deploy`.
 - Todo texto del grafo se muestra como texto, nunca como HTML ([ADR-009](decisiones/009-linea-base-seguridad.md)).
@@ -165,6 +165,7 @@ Historial:
 | 0.3.0   | 2026-12-11 | El id `root` queda reservado para la vista raíz. Límite más estricto, en `0.x` como minor ([ADR-011](decisiones/011-diseno-contrato-graph.md), nota). |
 | 0.4.0   | 2026-12-15 | Tipo de arista `http` para HTTP sin TLS ([ADR-028](decisiones/028-lente-comunicacion.md)).                                                            |
 | 0.5.0   | 2026-12-17 | Campo opcional `coverage`: lenguajes y huecos de lo que no se entendió ([ADR-038](decisiones/038-cobertura-honesta.md)).                              |
+| 0.6.0   | 2026-12-18 | Severidad `info` para hallazgos sin riesgo (ruido) ([ADR-041](decisiones/041-menos-ruido.md)).                                                        |
 
 ## Herramientas
 

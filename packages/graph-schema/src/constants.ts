@@ -5,7 +5,7 @@
  */
 
 /** Versión semver del esquema. Cambios incompatibles suben la versión mayor. */
-export const SCHEMA_VERSION = "0.5.0";
+export const SCHEMA_VERSION = "0.6.0";
 
 /**
  * Caracteres válidos de un id (lo usan también los productores para validar antes de emitir, y la
@@ -60,8 +60,11 @@ export const EDGE_KINDS = [
 /** Lentes (vistas transversales). Los nombres visibles los traduce la web. */
 export const LENSES = ["security", "communication", "data", "deployment"] as const;
 
-/** Severidad de un hallazgo. `ok` = hallazgo positivo o informativo. */
-export const SEVERITIES = ["ok", "warn", "error"] as const;
+/**
+ * Severidad de un hallazgo. `info` (0.6.0, ADR-041) = dato sin riesgo, que no cuenta como aviso
+ * (ruido: plantillas, tests, valores de relleno); `ok` = hallazgo positivo.
+ */
+export const SEVERITIES = ["info", "ok", "warn", "error"] as const;
 
 /**
  * Cobertura (0.5.0, ADR-038): cuánto se entendió de cada lenguaje.

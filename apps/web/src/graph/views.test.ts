@@ -149,6 +149,9 @@ describe("buildView", () => {
         { nodeId: "orders", lens: "security", severity: "ok", message: "m" },
         { nodeId: "db", lens: "security", severity: "error", message: "m" },
         { nodeId: "http", lens: "communication", severity: "ok", message: "m" },
+        // `info` no sube la severidad ni cuenta como alerta (ADR-041).
+        { nodeId: "http", lens: "communication", severity: "info", message: "m" },
+        { nodeId: "orders", lens: "security", severity: "info", message: "m" },
       ],
     );
     const index = indexGraph(graph);

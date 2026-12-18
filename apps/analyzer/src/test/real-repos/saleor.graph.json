@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.5.0",
+  "schemaVersion": "0.6.0",
   "analysis": {
     "generatedAt": "2026-12-10T12:00:00.000Z",
     "generator": {
@@ -2443,8 +2443,8 @@
     {
       "nodeId": "app:.",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
@@ -2455,8 +2455,8 @@
     {
       "nodeId": "app:.",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
@@ -2467,8 +2467,8 @@
     {
       "nodeId": "app:.",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
@@ -2479,8 +2479,8 @@
     {
       "nodeId": "app:.",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
@@ -2491,8 +2491,8 @@
     {
       "nodeId": "app:.",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
@@ -2503,8 +2503,8 @@
     {
       "nodeId": "app:.",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
@@ -2515,8 +2515,8 @@
     {
       "nodeId": "app:.",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
@@ -2528,7 +2528,7 @@
       "nodeId": "app:.",
       "lens": "security",
       "severity": "warn",
-      "message": "Posible secreto: URL con usuario y contraseña",
+      "message": "Posible secreto en el código: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
