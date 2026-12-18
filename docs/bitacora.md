@@ -5,6 +5,23 @@
 
 ---
 
+## 2026-12-17 · Fase 6A · Tarea 6A.3a: arreglos tras la prueba con Cloki
+
+- Desde hoy Jorge da las instrucciones por voz en el chat con navegador, que también hace el
+  código y los PRs (el contexto vive en `CONTEXTO.local.md`).
+- **Prueba con Cloki tras la 6A.3** (repo privado, solo en local): el back en Go, AWS, WhatsApp y
+  Neon ya salen. Quedaban un falso positivo de Amplify Hosting y Cloud Run sin nombrar.
+- **Correcciones del catálogo** ([ADR-040](decisiones/040-catalogo-huellas.md), nota): los
+  paquetes npm de Amplify son "AWS Amplify (librería)" dentro de AWS; el hosting solo por
+  Terraform.
+- **Servicio por destino** ([ADR-031](decisiones/031-lentes-datos-despliegue.md), nota): Cloud
+  Run, App Engine, Cloud Functions, Cloudflare Pages y Workers, ECS, Lambda, CloudFormation y S3,
+  por acción, comando o entrada `with:`; van como tecnología de la nube y en el hallazgo.
+- Comprobado sobre Cloki en local: AWS con Amplify (librería), Cognito, Rekognition y S3;
+  Google Cloud con Cloud Run, Secret Manager y Cloud Tasks; Cloudflare con Pages.
+- Tests del analizador: 444 (+5).
+- **Pendiente:** 6A.3b (PHP, Ruby, Rust), 6A.3c (Java, C#), 6A.4 (`.sql`), 6A.5 (ruido).
+
 ## 2026-12-17 · Fase 6A · Tarea 6A.3: catálogo de huellas
 
 - **PR #50 (soporte de Go)** fusionado con squash (`2bd98ba`).
