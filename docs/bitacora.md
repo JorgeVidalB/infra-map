@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-18 · Fase 6A · Tarea 6A.5: menos ruido
+
+- PR #52 (6A.3a y regla de tokens en `CLAUDE.md`) fusionado como `5ff3c8e`.
+- **Diseño R1–R6 aprobado** ([ADR-041](decisiones/041-menos-ruido.md)): severidad `info`
+  (contrato 0.6.0) en gris y fuera de las alertas; secretos genéricos en plantillas, compose y
+  workflows, y URLs con contraseña de relleno, bajan a `info`; las formas de proveedor siguen en
+  `error`; en el código, "posible secreto en el código"; un `.env` que git ignora no se abre.
+- `.gitignore` leído con `RepoReader` (subconjunto; en la duda, no ignorado).
+- Repos reales: 10 hallazgos `warn` pasan a `info`. Tests: analizador 449 (+5), contrato 39 (+1).
+- **Pendiente:** comparar con Cloki en local; 6A.4 (`.sql`), 6A.3b y 6A.3c.
+
 ## 2026-12-17 · Fase 6A · Tarea 6A.3a: arreglos tras la prueba con Cloki
 
 - Desde hoy Jorge da las instrucciones por voz en el chat con navegador, que también hace el

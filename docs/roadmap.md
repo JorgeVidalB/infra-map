@@ -226,7 +226,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [ ] 6A.3b Manifiestos de PHP (`composer.json`), Ruby (`Gemfile`) y Rust (`Cargo.toml`) con el catálogo de `stack-analyser`.
 - [ ] 6A.3c Manifiestos de Java (`pom.xml`, `build.gradle`) y C# (`*.csproj`) con tablas propias.
 - [ ] 6A.4 Migraciones `.sql` en la lente de datos.
-- [ ] 6A.5 Menos ruido: `*.example*`, plantillas y compose local bajan a "info"; un `.env` ignorado por `.gitignore` no avisa.
+- [x] 6A.5 Menos ruido: severidad `info` (contrato 0.6.0); secretos genéricos en plantillas, compose y workflows, y contraseñas de relleno, bajan a `info`; un `.env` ignorado por `.gitignore` no se abre ([ADR-041](decisiones/041-menos-ruido.md)). _(2026-12-18)_
 - [ ] 6A.6 Más lenguajes, uno por PR: Java, C#, PHP, Ruby, Rust y Kotlin.
 
 ## Fase 6B — Reporte en lenguaje simple
