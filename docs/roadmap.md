@@ -34,6 +34,8 @@
 
 > **Nuevo alcance (2026-12-17):** Infra Map pasa a ser la herramienta para crear, editar, mantener y entregar muchos productos SaaS de clientes. Orden acordado: análisis confiable (6A) → reporte simple (6B) → editar por PR (11) → crear desde cero (10) al final. Los fallos en proyectos reales mandan sobre el orden. Las fases 7–9 siguen sin cambios; las 10–13 van después, en el orden de la tabla. Ver [ADR-036](decisiones/036-cobertura-multilenguaje.md) y [ADR-037](decisiones/037-generacion-edicion-codigo.md).
 
+> **Objetivo futuro (2026-12-18):** también apps mobile. No se aplica todavía y no cambia el orden: se considera al llegar a las fases afectadas (ver "Mobile" al final).
+
 Hito clave: **al cerrar la fase 3 se valida la idea**. Si el grafo que sale de repos reales no es útil, se ajusta el enfoque antes de invertir en web y back.
 
 ---
@@ -275,3 +277,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
 - **Fase 12 · Fallas y pedidos:** de hallazgos y pedidos del cliente a tareas (fase 9) y a propuestas de cambio en PR; panel de salud por proyecto.
 - **Fase 13 · Fábrica y entrega:** un workspace por cliente, plantillas reutilizables, informe de entrega (arquitectura, seguridad, despliegue), transferencia del repo y la infraestructura, límites de coste por proyecto.
 - **Fase 10 · Crear desde cero (al final):** catálogo de blueprints (stacks aprobados con seguridad base, CI, tests, deploy y `graph.json` desde el día uno) y asistente gráfico que genera el repo.
+
+### Mobile (objetivo futuro, 2026-12-18)
+
+Sin fase ni fecha; se concreta con su diseño cuando toque. Candidatos: detectores de React Native/Expo, Flutter (Dart) y Swift/Kotlin nativos en la línea de la 6A; blueprints mobile en la fase 10; edición de pantallas mobile en la fase 11.

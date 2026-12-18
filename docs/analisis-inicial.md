@@ -1,6 +1,7 @@
 # Infra Map — Análisis inicial
 
 > Proyecto personal. Registro de la sesión de definición del 2026-12-02.
+> **Alcance vigente (2026-12-17):** el objetivo ya no es solo visualizar: Infra Map sirve para crear, editar, mantener y entregar productos de software (SaaS y, más adelante, mobile). Ver el [roadmap](roadmap.md) y el [ADR-037](decisiones/037-generacion-edicion-codigo.md).
 > Estado: idea validada con un mock visual; aún no hay código.
 > Plan de trabajo vigente: [roadmap.md](roadmap.md) (reemplaza la sección 7).
 > Stack y estructura vigentes: [decisiones/](decisiones/README.md) (reemplazan las secciones 5 y 6 y los pendientes de la 10). Este documento se conserva como registro de la idea original.

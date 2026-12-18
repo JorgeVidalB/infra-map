@@ -12,6 +12,14 @@
 - Comprobados en local y en producción (`v0.3.0`) por Jorge.
 - **Siguiente:** 6A.4 migraciones `.sql` en la lente de datos (proponer diseño antes).
 
+## 2026-12-18 · Documentación: rumbo del proyecto
+
+- Revisión del rumbo: `CLAUDE.md`, roadmap y ADR-037 ya recogían crear, editar y visualizar SaaS.
+- Mobile se anota como objetivo futuro (sin aplicarse todavía) en `CLAUDE.md`, el roadmap y una
+  nota del ADR-037.
+- README al día (fase 6A, contrato 0.6.0, `apps/api`) y nota de alcance vigente en
+  `analisis-inicial.md`.
+
 ## 2026-12-18 · Fase 6A · Tarea 6A.5: menos ruido
 
 - PR #52 (6A.3a y regla de tokens en `CLAUDE.md`) fusionado como `5ff3c8e`.

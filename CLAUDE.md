@@ -2,7 +2,8 @@
 
 SaaS que mapea la infraestructura de un repo: una CLI analiza el código y genera un `graph.json`, y
 un visor web lo muestra por niveles (estilo C4). Objetivo (2026-12-17): la herramienta para crear,
-editar, mantener y entregar muchos productos SaaS de clientes, también para quien no programa.
+editar, mantener y entregar muchos productos SaaS de clientes, también para quien no programa. Más adelante, también apps
+mobile (objetivo futuro, 2026-12-18; no se aplica todavía).
 Estrategia: análisis confiable → reporte simple → editar por PR → crear desde cero; primero el
 servicio de consultora, sin gasto en nube hasta tener clientes. Repo público JorgeVidalB/infra-map, licencia
 FSL-1.1-MIT. Trabaja solo en este repo; no apliques convenciones de otros proyectos.
