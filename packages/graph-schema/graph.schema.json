@@ -349,6 +349,7 @@
           },
           "severity": {
             "enum": [
+              "info",
               "ok",
               "warn",
               "error"
