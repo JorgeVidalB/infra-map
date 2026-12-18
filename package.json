@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "prepare": "lefthook install",
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --filter=@infra-map/web",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
