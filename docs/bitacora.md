@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-18 · Entorno local: `pnpm dev`
+
+- `pnpm dev` levanta solo la web: la API exige `DATABASE_URL` y el `dev` del analizador es la
+  CLI sin argumentos, y su error cortaba la web. Guía de arranque local corregida.
+- Comprobados en local y en producción (`v0.3.0`) por Jorge.
+- **Siguiente:** 6A.4 migraciones `.sql` en la lente de datos (proponer diseño antes).
+
 ## 2026-12-18 · Documentación: rumbo del proyecto
 
 - Revisión del rumbo: `CLAUDE.md`, roadmap y ADR-037 ya recogían crear, editar y visualizar SaaS.
