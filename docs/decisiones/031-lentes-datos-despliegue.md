@@ -114,3 +114,13 @@ Se eligen las opciones en negrita (aprobadas el 2026-12-15). No cambia el contra
   - un despliegue con scripts propios (saleor) no se reconoce;
   - sin GitLab CI, CircleCI ni recursos de Terraform;
   - el estado en vivo (último deploy, migraciones aplicadas) sigue en la fase 7.
+
+## Nota (2026-12-17): servicio por destino (6A.3a)
+
+Cada destino de `DEPLOY_TARGETS` puede declarar `services`: el servicio concreto que delata una
+acción, un comando o una entrada `with:` (por ejemplo `gcloud run deploy` → Cloud Run,
+`wrangler pages deploy` o `wrangler-action` con `command: pages deploy` → Cloudflare Pages). El
+nombre sale del catálogo, se cuelga como tecnología del nodo `cloud:<slug>` y aparece en el
+hallazgo ("Despliega en Google Cloud (Cloud Run)"). Sin coincidencia, solo se sabe la nube, como
+antes. Hoy cubre AWS (ECS, Lambda, CloudFormation, S3), Cloudflare (Pages, Workers) y Google Cloud
+(Cloud Run, App Engine, Cloud Functions).

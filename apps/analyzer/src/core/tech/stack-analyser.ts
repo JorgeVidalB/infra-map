@@ -16,6 +16,8 @@ import {
   type TechMatch,
 } from "./catalog.ts";
 import {
+  CATALOG_CORRECTIONS,
+  CATALOG_EXTRA_TECHS,
   ENV_EXTRA_PREFIXES,
   FRAMEWORK_ENV_PREFIXES,
   TERRAFORM_EXTRA_PROVIDERS,
@@ -54,7 +56,9 @@ async function load(): Promise<TechCatalog> {
       ? PYTHON_EXTRA_TECHS[key]
       : Object.hasOwn(GO_EXTRA_TECHS, key)
         ? GO_EXTRA_TECHS[key]
-        : undefined;
+        : Object.hasOwn(CATALOG_EXTRA_TECHS, key)
+          ? CATALOG_EXTRA_TECHS[key]
+          : undefined;
     return extra ? { key, ...extra } : undefined;
   };
   const python = pythonIndex(dependencies.list.python);
@@ -75,7 +79,7 @@ async function load(): Promise<TechCatalog> {
                 : ecosystem === "terraform.resource"
                   ? resourceKeys(name, dependencies.detect([name], ecosystem).keys())
                   : dependencies.detect([name], ecosystem).keys();
-        for (const key of keys) {
+        for (const key of corrected(ecosystem, name, keys)) {
           if (byKey.has(key)) continue;
           const item = info(key);
           if (item) byKey.set(key, { ...item, dependency: name });
@@ -97,6 +101,19 @@ async function load(): Promise<TechCatalog> {
     },
     byKey: info,
   };
+}
+
+/** Claves con las correcciones de `CATALOG_CORRECTIONS` aplicadas, sin repetir. */
+export function corrected(ecosystem: Ecosystem, name: string, keys: Iterable<string>): string[] {
+  const out: string[] = [];
+  for (const key of keys) {
+    const fix = CATALOG_CORRECTIONS.find(
+      (c) => c.ecosystem === ecosystem && c.from === key && c.dependency.test(name),
+    );
+    const next = fix?.to ?? key;
+    if (!out.includes(next)) out.push(next);
+  }
+  return out;
 }
 
 /** Claves de un módulo de Go: las del catálogo más la de `go-extra.ts`, si la hay. */

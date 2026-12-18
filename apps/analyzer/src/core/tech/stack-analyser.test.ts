@@ -13,6 +13,8 @@ import {
 } from "./catalog.ts";
 import { BACKEND_KEYS, FRONTEND_KEYS, inferContainerKind, versionDescribesTech } from "./kind.ts";
 import {
+  CATALOG_CORRECTIONS,
+  CATALOG_EXTRA_TECHS,
   ENV_EXTRA_PREFIXES,
   TERRAFORM_EXTRA_PROVIDERS,
   TERRAFORM_EXTRA_RESOURCES,
@@ -20,6 +22,7 @@ import {
 import { GO_EXTRA_DEPENDENCIES, GO_EXTRA_TECHS } from "./go-extra.ts";
 import { PYTHON_EXTRA_DEPENDENCIES, PYTHON_EXTRA_TECHS } from "./python-extra.ts";
 import {
+  corrected,
   envKeys,
   envPrefixIndex,
   loadStackAnalyserCatalog,
@@ -403,6 +406,48 @@ describe("huellas del catálogo (tarea 6A.3, ADR-040)", () => {
       const resource = `${prefix}x`;
       expect([...dependencies.detect([resource], "terraform.resource").keys()]).toEqual([]);
       expect(catalog.byKey(key)?.key).toBe(key);
+    }
+  });
+});
+
+describe("correcciones del catálogo", () => {
+  it("las librerías npm de Amplify son AWS, no Amplify Hosting", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    for (const name of ["aws-amplify", "@aws-amplify/ui-react", "@aws-amplify/ui-react-liveness"]) {
+      const keys = catalog.fromDependencies("npm", [name]).map((m) => m.key);
+      expect(keys).toContain("aws.amplify");
+      expect(keys).not.toContain("aws.amplifyhosting");
+    }
+    expect(catalog.byKey("aws.amplify")?.name).toBe("AWS Amplify (librería)");
+  });
+
+  it("el hosting de Amplify sigue saliendo por Terraform", async () => {
+    const catalog = await loadStackAnalyserCatalog();
+    const keys = catalog
+      .fromDependencies("terraform.resource", ["aws_amplify_app"])
+      .map((m) => m.key);
+    expect(keys).toContain("aws.amplifyhosting");
+  });
+
+  it("corrected cambia solo la clave, el ecosistema y la dependencia indicados", () => {
+    expect(corrected("npm", "@aws-amplify/ui-react", ["aws.amplifyhosting", "aws"])).toEqual([
+      "aws.amplify",
+      "aws",
+    ]);
+    expect(corrected("npm", "otro", ["aws.amplifyhosting"])).toEqual(["aws.amplifyhosting"]);
+    expect(corrected("terraform.resource", "aws-amplify", ["aws.amplifyhosting"])).toEqual([
+      "aws.amplifyhosting",
+    ]);
+  });
+
+  it("las claves propias no existen en el catálogo y las correcciones apuntan a claves conocidas", async () => {
+    const { tech } = await import("@specfy/stack-analyser");
+    const known: Readonly<Record<string, unknown>> = tech.indexed;
+    expect(Object.keys(CATALOG_EXTRA_TECHS).filter((key) => Object.hasOwn(known, key))).toEqual([]);
+    const catalog = await loadStackAnalyserCatalog();
+    for (const { from, to } of CATALOG_CORRECTIONS) {
+      expect(Object.hasOwn(known, from)).toBe(true);
+      expect(catalog.byKey(to)?.key).toBe(to);
     }
   });
 });

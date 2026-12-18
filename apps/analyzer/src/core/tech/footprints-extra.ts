@@ -7,6 +7,8 @@
  * test comprueba que no duplica el catálogo y que cada clave existe en él.
  */
 
+import type { Ecosystem, TechInfo } from "./catalog.ts";
+
 /** Prefijo de variable de entorno → clave de tecnología del catálogo. */
 export const ENV_EXTRA_PREFIXES: Readonly<Record<string, string>> = {
   AWS_: "aws",
@@ -52,4 +54,29 @@ export const FRAMEWORK_ENV_PREFIXES: readonly string[] = [
   "REACT_APP_",
   "VITE_",
   "VUE_APP_",
+];
+
+/** Tecnologías propias que no son de un lenguaje concreto. Las claves no deben existir en el catálogo. */
+export const CATALOG_EXTRA_TECHS: Readonly<Record<string, Omit<TechInfo, "key">>> = {
+  // Las librerías cliente de Amplify (auth, UI, liveness): uso de AWS, no su hosting.
+  "aws.amplify": { name: "AWS Amplify (librería)", type: "cloud" },
+};
+
+/**
+ * Correcciones del catálogo: en ese ecosistema y con esa dependencia, una clave se cambia por
+ * otra. El catálogo toma cualquier paquete npm de Amplify por Amplify Hosting; el hosting solo
+ * se sabe por Terraform (`aws_amplify_*`) o por `amplify.yml`.
+ */
+export const CATALOG_CORRECTIONS: readonly {
+  ecosystem: Ecosystem;
+  dependency: RegExp;
+  from: string;
+  to: string;
+}[] = [
+  {
+    ecosystem: "npm",
+    dependency: /^(?:aws-amplify|@aws-amplify\/[a-z0-9._-]+)$/,
+    from: "aws.amplifyhosting",
+    to: "aws.amplify",
+  },
 ];

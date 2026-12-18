@@ -23,6 +23,8 @@ export interface Deployment {
   target: DeployTarget;
   /** Carpeta de trabajo normalizada (sin `./` ni `/` final), si se declara y es segura. */
   directory: string | undefined;
+  /** Clave del catálogo del servicio concreto (Cloud Run, Pages…), si la acción o el comando lo dice. */
+  service?: string | undefined;
 }
 
 export interface WorkflowFacts {
@@ -100,7 +102,8 @@ function readStep(
       const target = DEPLOY_TARGETS.find((t) => t.actions.includes(action));
       if (target) {
         const given = isRecord(params) ? safeDirectory(own(params, "workingDirectory")) : undefined;
-        facts.deployments.push({ target, directory: given ?? directory });
+        const service = actionService(target, action, params);
+        facts.deployments.push({ target, directory: given ?? directory, service });
       }
       if (IMAGE_PUSH_ACTIONS.has(action) && isRecord(params) && isTrue(own(params, "push"))) {
         facts.pushesImage = true;
@@ -112,10 +115,32 @@ function readStep(
   const script = run.slice(0, MAX_RUN_LENGTH);
   for (const target of DEPLOY_TARGETS) {
     if (target.commands.some((command) => command.test(script))) {
-      facts.deployments.push({ target, directory: commandDirectory(script) ?? directory });
+      const at = commandDirectory(script) ?? directory;
+      const services = (target.services ?? []).filter((s) =>
+        (s.commands ?? []).some((command) => command.test(script)),
+      );
+      if (services.length === 0) facts.deployments.push({ target, directory: at });
+      for (const { key } of services)
+        facts.deployments.push({ target, directory: at, service: key });
     }
   }
   if (IMAGE_PUSH_COMMAND.test(script)) facts.pushesImage = true;
+}
+
+/** Servicio de la nube por la acción misma o por sus entradas `with:` (texto acotado). */
+function actionService(target: DeployTarget, action: string, params: unknown): string | undefined {
+  const input = (name: string): string | undefined => {
+    const value = isRecord(params) ? own(params, name) : undefined;
+    return typeof value === "string" ? value.slice(0, MAX_RUN_LENGTH) : undefined;
+  };
+  return target.services?.find(
+    (s) =>
+      s.actions?.includes(action) === true ||
+      (s.inputs ?? []).some(({ name, pattern }) => {
+        const value = input(name);
+        return value !== undefined && pattern.test(value);
+      }),
+  )?.key;
 }
 
 /** `on: push`, `on: [push, pull_request]` u `on: { push: …, schedule: … }`. */
@@ -156,7 +181,7 @@ export function safeDirectory(value: unknown): string | undefined {
 function dedupe(deployments: readonly Deployment[]): Deployment[] {
   const seen = new Set<string>();
   return deployments.filter((d) => {
-    const key = `${d.target.slug}\0${d.directory ?? ""}`;
+    const key = `${d.target.slug}\0${d.directory ?? ""}\0${d.service ?? ""}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

@@ -14,7 +14,7 @@
  *
  * Los mensajes son fijos o llevan nombres de las listas propias y números: nunca texto del repo.
  */
-import type { Edge, Finding, Severity } from "@infra-map/graph-schema";
+import type { Edge, Finding, Severity, Tech } from "@infra-map/graph-schema";
 import { containers, ownerOf, type Container } from "../../code/scan.ts";
 import type { NodeDraft } from "../../detect/types.ts";
 import type { Diagnostics } from "../../diagnostics.ts";
@@ -57,6 +57,8 @@ interface Hit {
 interface Deploy {
   from: string;
   target: DeployTarget;
+  /** Nombre del servicio concreto (del catálogo), que se cuelga como tecnología de la nube. */
+  service?: string | undefined;
 }
 
 /** Recuento de una herramienta de IaC en un nodo. */
@@ -288,14 +290,15 @@ function workflow(text: string, filePath: string, input: Visit, state: State): v
     hit("deployment/unpinned-action", "warn", `${count} de terceros sin fijar por SHA`);
   }
   if (facts.pushesImage) hit("deployment/image-push", "ok", "Publica una imagen de contenedor");
-  for (const { target, directory } of facts.deployments) {
+  for (const { target, directory, service: key } of facts.deployments) {
     const from = directoryOwner(directory, owners) ?? system;
-    state.deploys.push({ from, target });
+    const service = key === undefined ? undefined : input.catalog.byKey(key)?.name;
+    state.deploys.push({ from, target, service });
     state.hits.push({
       owner: from,
       ruleId: "deployment/deploy",
       severity: "ok",
-      message: `Despliega en ${target.name}`,
+      message: `Despliega en ${target.name}${service === undefined ? "" : ` (${service})`}`,
       path: filePath,
     });
   }
@@ -407,19 +410,27 @@ function toResult(
   }
 
   // Un nodo `cloud:<slug>` por destino usado y una arista `deploy` por origen y destino.
-  const targets = new Map<string, DeployTarget>();
+  const targets = new Map<string, { target: DeployTarget; services: Set<string> }>();
   const edges: Edge[] = [];
   const edgeKeys = new Set<string>();
-  for (const { from, target } of state.deploys) {
+  for (const { from, target, service } of state.deploys) {
     const to = makeId("cloud", target.slug);
-    targets.set(to, target);
+    const entry = targets.get(to) ?? { target, services: new Set<string>() };
+    if (service !== undefined) entry.services.add(service);
+    targets.set(to, entry);
     if (edgeKeys.has(`${from}\0${to}`)) continue;
     edgeKeys.add(`${from}\0${to}`);
     edges.push({ from, to, kind: "deploy", label: "Deploy" });
   }
   const nodes: NodeDraft[] = [...targets]
     .toSorted(([a], [b]) => compare(a, b))
-    .map(([id, target]) => ({ id, kind: "cloud", name: target.name }));
+    .map(([id, { target, services }]) => {
+      const node: NodeDraft = { id, kind: "cloud", name: target.name };
+      if (services.size > 0) {
+        node.tech = [...services].toSorted(compare).map((name): Tech => ({ name }));
+      }
+      return node;
+    });
   return {
     nodes,
     edges: edges.toSorted((a, b) => compare(a.from, b.from) || compare(a.to, b.to)),

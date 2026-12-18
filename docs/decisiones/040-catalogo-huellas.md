@@ -77,3 +77,12 @@ Se eligen las opciones en negrita.
   en un repo enorme, las lentes que corren después pueden quedarse sin presupuesto (se avisa).
 - **Siguiente:** 6A.3b (PHP, Ruby y Rust con el catálogo actual) y 6A.3c (Java y C#, con tablas
   propias y una decisión sobre cómo leer XML).
+
+## Nota (2026-12-17): correcciones del catálogo (6A.3a)
+
+La prueba con un repo privado mostró que `stack-analyser` toma cualquier paquete npm de Amplify
+(`aws-amplify`, `@aws-amplify/*`) por **Amplify Hosting**. Se añade `CATALOG_CORRECTIONS` en
+`footprints-extra.ts`: en un ecosistema y con una dependencia dada, una clave del catálogo se
+cambia por otra. Esos paquetes pasan a `aws.amplify` ("AWS Amplify (librería)", subservicio de
+AWS); el hosting solo sale por Terraform (`aws_amplify_*`). Un test comprueba que las claves
+propias no existen en el catálogo y que cada corrección parte de una clave real.

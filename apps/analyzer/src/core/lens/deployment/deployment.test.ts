@@ -85,7 +85,7 @@ describe("lente de despliegue (tarea 5.5, ADR-031)", () => {
     });
     expect(summary(graph)).toEqual([
       "app:apps/web deployment/deploy@.github/workflows/ci.yml: ok · Despliega en Cloudflare",
-      "system deployment/deploy@.github/workflows/ci.yml: ok · Despliega en AWS",
+      "system deployment/deploy@.github/workflows/ci.yml: ok · Despliega en AWS (AWS S3)",
       "system deployment/pull-request-target@.github/workflows/ci.yml:1 error · pull_request_target con checkout: puede ejecutar código de forks con secretos",
       "system deployment/unpinned-action@.github/workflows/ci.yml: warn · 1 acción de terceros sin fijar por SHA",
       "system deployment/workflow-permissions@.github/workflows/ci.yml: warn · Workflow sin permissions: el token tiene los permisos por defecto",
@@ -99,6 +99,32 @@ describe("lente de despliegue (tarea 5.5, ADR-031)", () => {
     expect(deploys.map((e) => `${e.from}→${e.to}`).toSorted()).toEqual([
       "app:apps/web→cloud:cloudflare",
       "system→cloud:aws",
+    ]);
+  });
+
+  it("el servicio concreto (Cloud Run, Pages) va como tecnología de la nube y en el hallazgo", async () => {
+    const { graph } = await run({
+      "api/go.mod": "module example.com/api\n\ngo 1.22\n",
+      ...WEB,
+      ".github/workflows/deploy.yml": [
+        "on: push",
+        "permissions: { contents: read }",
+        "jobs:",
+        "  api:",
+        "    steps:",
+        "      - run: gcloud run deploy api --source api --region us-central1",
+        "  web:",
+        "    steps:",
+        "      - run: cd apps/web && npx wrangler pages deploy dist --project-name web",
+        "",
+      ].join("\n"),
+    });
+    const tech = (id: string) => graph.nodes.find((n) => n.id === id)?.tech?.map((t) => t.name);
+    expect(tech("cloud:google-cloud")).toEqual(["Cloud Run"]);
+    expect(tech("cloud:cloudflare")).toEqual(["Cloudflare Pages"]);
+    expect(summary(graph).filter((line) => line.includes("Despliega"))).toEqual([
+      "app:apps/web deployment/deploy@.github/workflows/deploy.yml: ok · Despliega en Cloudflare (Cloudflare Pages)",
+      "system deployment/deploy@.github/workflows/deploy.yml: ok · Despliega en Google Cloud (Cloud Run)",
     ]);
   });
 
