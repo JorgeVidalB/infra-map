@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-21 · Flujo de ramas: ajustes de GitHub
+
+- PR #59 fusionado (`342dd11`) y rama `develop` creada desde `main`.
+- Ajustes aplicados por el Claude con navegador (detalle en la nota del
+  [ADR-043](decisiones/043-rama-develop.md)): «Proteger main» con objetivo explícito y sin
+  historial lineal, «Proteger develop» nuevo (solo squash), rama por defecto `develop`, merge
+  commits permitidos y el Environment `dev` acepta `develop`.
+- Primer deploy de `develop` rechazado por el Environment; relanzado tras el ajuste.
+- **Pendiente:** condición de WIF en GCP cuando se retome (en pausa, sin facturación).
+
 ## 2026-12-21 · Flujo de ramas: `develop` con entorno de pruebas
 
 - [ADR-043](decisiones/043-rama-develop.md): `develop` → `dev`, `main` solo al cerrar fase o

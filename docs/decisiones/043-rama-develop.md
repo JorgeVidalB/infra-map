@@ -39,3 +39,17 @@ Plan D1–D7, aprobado por Jorge el 2026-12-18:
 - Producción no cambia: sigue saliendo de un tag con aprobación.
 - Un merge commit en `main` por cada fase; el historial de `develop` sigue lineal (squash).
 - Un PR abierto contra `main` antes del cambio se fusiona antes o se apunta a `develop`.
+
+## Nota (2026-12-21): ajustes aplicados en GitHub
+
+- **«Proteger main» con objetivo `main` explícito** (antes «Default»): al pasar la rama por
+  defecto a `develop`, la protección se habría movido con ella y `main` quedaría sin proteger.
+- **Sin «Require linear history» en `main`:** bloquea los merge commits de `develop → main` (D4).
+  `main` sigue con PR obligatorio, checks, sin force push ni borrado; métodos Squash y Merge.
+- **«Proteger develop»:** borrado y force push bloqueados, historial lineal, PR obligatorio
+  (0 aprobaciones, conversaciones resueltas), los 5 checks de `main` con la rama al día y solo
+  Squash. Por eso el PR `main → develop` de una urgencia también va con squash.
+- Rama por defecto `develop`; «Allow merge commits» activado (rebase apagado). El Environment
+  `dev` acepta `develop` y `main`.
+- **WIF de GCP, pendiente:** GCP sigue en pausa (sin facturación ni pool). Al retomarlo, la
+  condición del proveedor debe filtrar por Environment, no por rama.
