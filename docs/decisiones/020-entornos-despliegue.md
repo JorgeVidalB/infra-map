@@ -45,3 +45,6 @@ Se necesita un entorno `dev` estable donde ver lo último que se ha fusionado, s
 - La URL de `dev` y la de producción se fijan en la 4.6. El dominio propio queda para la fase 7.
 - Hacer el workflow de deploy exige subir un archivo en `.github/workflows/`: se sube por SSH, porque el token de `gh` no tiene el scope `workflow`.
 - Si algún día hacen falta varias personas o QA manual, se puede añadir un entorno `staging` entre `dev` y producción sin cambiar el flujo de ramas.
+
+> **Nota (2026-12-18):** `dev` ya no despliega `main` sino `develop`; `main` solo recibe fases
+> cerradas. Ver [ADR-043](043-rama-develop.md).

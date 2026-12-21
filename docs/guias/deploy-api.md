@@ -5,10 +5,10 @@ La API se publica en Google Cloud Run y usa Postgres en Neon, las dos en Fráncf
 
 | Entorno    | Se despliega con                | Proyecto de GCP  | Rama de Neon |
 | ---------- | ------------------------------- | ---------------- | ------------ |
-| `dev`      | Cada fusión en `main`           | el de `dev`      | `dev`        |
+| `dev`      | Cada fusión en `develop`        | el de `dev`      | `dev`        |
 | Producción | Un tag `vX.Y.Z`, con aprobación | el de producción | `production` |
 
-En cada PR solo se construye y escanea la imagen (`Imagen de la API`). En `main` y en los tags:
+En cada PR solo se construye y escanea la imagen (`Imagen de la API`). En `develop` y en los tags:
 
 1. `Imagen de la API` guarda la imagen escaneada como artefacto.
 2. `Deploy de la API` se autentica en GCP con OIDC, sin secretos guardados en GitHub. Después sube

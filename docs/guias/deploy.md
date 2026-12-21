@@ -5,7 +5,7 @@ El visor se publica en Cloudflare Workers desde la CI ([ADR-026](../decisiones/0
 | Entorno    | Se despliega con                       | URL                                                     |
 | ---------- | -------------------------------------- | ------------------------------------------------------- |
 | Preview    | Cada PR de una rama de este repo       | `https://pr-<n>-infra-map-dev.<subdominio>.workers.dev` |
-| `dev`      | Cada fusión en `main`                  | `https://infra-map-dev.<subdominio>.workers.dev`        |
+| `dev`      | Cada fusión en `develop`               | `https://infra-map-dev.<subdominio>.workers.dev`        |
 | Producción | Un tag `vX.Y.Z`, con aprobación manual | `https://infra-map.<subdominio>.workers.dev`            |
 
 ## Configuración inicial (una vez)
@@ -23,14 +23,15 @@ El visor se publica en Cloudflare Workers desde la CI ([ADR-026](../decisiones/0
 
    Con `gh`: `gh secret set CLOUDFLARE_API_TOKEN --env dev` (pide el valor sin dejarlo en el historial).
 
-5. **Primer deploy de `dev`:** se hace solo al fusionar en `main`. Los previews necesitan que el Worker `infra-map-dev` ya exista.
+5. **Primer deploy de `dev`:** se hace solo al fusionar en `develop`. Los previews necesitan que el Worker `infra-map-dev` ya exista.
 
 ## Publicar una versión
 
 1. Comprueba que `dev` funciona.
-2. Crea el tag y súbelo: `git tag vX.Y.Z && git push origin vX.Y.Z` (sube la versión menor con funciones nuevas).
-3. Aprueba el deploy en _Actions_ (el Environment `production` lo pide).
-4. Crea la release: `gh release create vX.Y.Z --generate-notes`.
+2. PR `develop → main` y fusiónalo con **merge commit** (no squash; [ADR-043](../decisiones/043-rama-develop.md)).
+3. En `main` actualizado, crea el tag y súbelo: `git tag vX.Y.Z && git push origin vX.Y.Z` (sube la versión menor con funciones nuevas).
+4. Aprueba el deploy en _Actions_ (el Environment `production` lo pide).
+5. Crea la release: `gh release create vX.Y.Z --generate-notes`.
 
 ## Probar en local
 
