@@ -5,6 +5,8 @@
  *   sus argumentos.
  * - `ASSIGNMENT_RULES` y `FALSE_OPTION_RULES`: asignaciones y opciones `clave: false` de JS.
  * - `TRUE_FIELD_RULES`: campos `Clave: true` de un literal compuesto de Go (ADR-039, G5).
+ * - `PATTERN_RULES`: patrones completos en la consulta `patterns`, una regla por captura
+ *   (ADR-046).
  * - `DJANGO_INSECURE_SETTINGS`: ajustes de Django que, a `False`, quitan una protección.
  * - `AUTH_LIBRARIES`: librerías de autenticación que no están en el catálogo de stack-analyser.
  *
@@ -231,6 +233,18 @@ export const TRUE_FIELD_RULES: readonly FalseOptionRule[] = [
   },
 ];
 
+/** Reglas de la consulta `patterns`, por nombre de captura (las que empiezan por `_` no cuentan). */
+export const PATTERN_RULES: Readonly<
+  Record<string, { id: string; severity: SecuritySeverity; message: string }>
+> = {
+  jwt_secret: {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+  },
+  tls: { id: "security/tls-verification-disabled", severity: "warn", message: MESSAGES.tls },
+};
+
 /** Ajustes de Django que quitan una protección de las cookies si valen `False` (en un módulo). */
 export const DJANGO_INSECURE_SETTINGS: ReadonlySet<string> = new Set([
   "CSRF_COOKIE_SECURE",
@@ -379,7 +393,13 @@ export const AUTH_LIBRARIES: Readonly<Record<DependencyEcosystem, ReadonlyMap<st
   ]),
 };
 
-export type QueryName = "calls" | "assignments" | "false-options" | "true-fields" | "imports";
+export type QueryName =
+  | "calls"
+  | "assignments"
+  | "false-options"
+  | "true-fields"
+  | "patterns"
+  | "imports";
 
 /**
  * Consultas de tree-sitter por familia. Capturas: `@function` (o `@object` + `@method` en Java)
@@ -397,6 +417,7 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
       right: [(string) (template_string) (number)] @value)`,
     "false-options": `(pair key: [(property_identifier) (string)] @key value: (false) @value)`,
     "true-fields": "",
+    patterns: "",
     imports: `
       (import_statement (import_clause (identifier) @local) source: (string (string_fragment) @module))
       (import_statement (import_clause (namespace_import (identifier) @local))
@@ -417,6 +438,7 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     assignments: `(module (expression_statement (assignment left: (identifier) @left right: (false) @value)))`,
     "false-options": "",
     "true-fields": "",
+    patterns: "",
     imports: `
       (import_statement name: (dotted_name) @module)
       (import_statement name: (aliased_import name: (dotted_name) @module alias: (identifier) @local))
@@ -431,6 +453,7 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     "true-fields": `(keyed_element
       key: (literal_element (identifier) @key)
       value: (literal_element (true) @value))`,
+    patterns: "",
     imports: "",
   },
   java: {
@@ -441,6 +464,28 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     assignments: "",
     "false-options": "",
     "true-fields": "",
+    patterns: "",
     imports: "(import_declaration (scoped_identifier) @module)",
+  },
+  csharp: {
+    calls: "",
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    patterns: `
+      (object_creation_expression
+        type: (identifier) @_type
+        arguments: (argument_list . (argument (invocation_expression
+          function: (member_access_expression name: (identifier) @_method)
+          arguments: (argument_list . (argument [(string_literal) (verbatim_string_literal) (raw_string_literal)] @jwt_secret)))))
+        (#eq? @_type "SymmetricSecurityKey")
+        (#eq? @_method "GetBytes"))
+      (assignment_expression
+        left: [(identifier) @_left (member_access_expression name: (identifier) @_left)]
+        right: [(lambda_expression body: (boolean_literal) @_value)
+                (member_access_expression name: (identifier) @_value)] @tls
+        (#match? @_left "^ServerCertificate(Custom)?ValidationCallback$")
+        (#match? @_value "^(true|DangerousAcceptAnyServerCertificateValidator)$"))`,
+    imports: "",
   },
 };

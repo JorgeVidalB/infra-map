@@ -361,4 +361,36 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
       "security/jwt-hardcoded-secret@api/src/main/java/com/example/Auth.java:4 error",
     ]);
   });
+
+  it("C#: clave de JWT en SymmetricSecurityKey y TLS sin verificar (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Api.csproj":
+        '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net8.0</TargetFramework>' +
+        '</PropertyGroup><ItemGroup><PackageReference Include="RestSharp" Version="112.0.0" />' +
+        "</ItemGroup></Project>\n",
+      "api/Auth.cs": [
+        "public static class Auth",
+        "{",
+        '    static readonly SymmetricSecurityKey Key = new(Encoding.UTF8.GetBytes("x"));',
+        '    static readonly SymmetricSecurityKey Hard = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("super-secret"));',
+        '    static readonly SymmetricSecurityKey Safe = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]));',
+        "    static HttpClientHandler Handler() => new HttpClientHandler",
+        "    {",
+        "        ServerCertificateCustomValidationCallback = (m, c, ch, e) => true,",
+        "    };",
+        "    static void Legacy()",
+        "    {",
+        "        ServicePointManager.ServerCertificateValidationCallback = (s, c, ch, e) => false;",
+        "        handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;",
+        "    }",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/jwt-hardcoded-secret@api/Auth.cs:4 error",
+      "security/tls-verification-disabled@api/Auth.cs:13 warn",
+      "security/tls-verification-disabled@api/Auth.cs:8 warn",
+    ]);
+  });
 });

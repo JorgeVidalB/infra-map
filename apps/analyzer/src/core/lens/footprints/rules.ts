@@ -138,6 +138,11 @@ export const ENV_QUERIES: Readonly<Record<Family, string>> = {
       name: (identifier) @method
       arguments: (argument_list . (string_literal) @name)
       (#eq? @method "getenv"))`,
+  csharp: `
+    (invocation_expression
+      function: (member_access_expression expression: (identifier) @object name: (identifier) @method)
+      arguments: (argument_list . (argument (string_literal) @name))
+      (#eq? @method "GetEnvironmentVariable"))`,
 };
 
 /**
@@ -149,6 +154,8 @@ export const STRING_QUERIES: Readonly<Record<Family, string>> = {
   python: "(string) @string",
   go: "[(interpreted_string_literal) (raw_string_literal)] @string",
   java: "(string_literal) @string",
+  csharp:
+    "[(string_literal) (verbatim_string_literal) (raw_string_literal) (interpolated_string_expression)] @string",
 };
 
 /** Texto de `@object` que lee una variable de entorno, por familia. */
@@ -158,4 +165,6 @@ export const ENV_ACCESSORS: Readonly<Record<Family, ReadonlySet<string>>> = {
   go: new Set(["os.Getenv", "os.LookupEnv"]),
   // `System.getenv("X")`: la consulta ya exige el método.
   java: new Set(["System"]),
+  // `Environment.GetEnvironmentVariable("X")`: la consulta ya exige el método.
+  csharp: new Set(["Environment"]),
 };

@@ -238,4 +238,24 @@ describe("lente de huellas (tarea 6A.3, ADR-040)", () => {
       expect(slugs.has(slug)).toBe(true);
     }
   });
+
+  it("código C#: Environment.GetEnvironmentVariable y hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Api.csproj":
+        '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net8.0</TargetFramework>' +
+        '</PropertyGroup><ItemGroup><PackageReference Include="RestSharp" Version="112.0.0" />' +
+        "</ItemGroup></Project>\n",
+      "api/Program.cs": [
+        'var key = Environment.GetEnvironmentVariable("OPENAI_API_KEY");',
+        'var other = Other.GetEnvironmentVariable("TWILIO_AUTH_TOKEN");',
+        "// ep-x.supabase.co en un comentario no cuenta",
+        'var db = $"postgres://u@ep-x.eu.aws.neon.tech/{name}";',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/Program.cs:1 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/host@api/Program.cs:4 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
 });

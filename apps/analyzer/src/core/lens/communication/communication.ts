@@ -206,8 +206,12 @@ const MAX_RECEIVER_CHARS = 512;
 
 /** Nombres que aparecen en el receptor de un método (`a.b().c` en `a.b().c.m(…)`). */
 function receiverNames(method: SyntaxNode): Set<string> {
-  const call = method.parent;
-  const receiver = call?.childForFieldName("object") ?? call?.childForFieldName("operand");
+  // En C#, `For<IApi>` es un `generic_name` dentro del acceso.
+  const call = method.parent?.type === "generic_name" ? method.parent.parent : method.parent;
+  const receiver =
+    call?.childForFieldName("object") ??
+    call?.childForFieldName("operand") ??
+    call?.childForFieldName("expression");
   const text = receiver?.text.slice(0, MAX_RECEIVER_CHARS) ?? "";
   return new Set(text.match(/[A-Za-z_]\w*/g));
 }
