@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.6: Ruby
+
+- PR #65 (PHP) fusionado en `develop` (`e6650aa`), con la carga perezosa de gramáticas.
+- Ruby: `tree-sitter-ruby` 0.23.1 (MIT, sin scripts). Constantes globales sin imports; huellas
+  (`ENV[]`, `ENV.fetch`, hosts), comunicación (URI, HTTParty, rest-client, Faraday) y seguridad
+  (JWT con clave escrita o sin verificar, `VERIFY_NONE`, `verify: false`)
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). Cobertura: `.rb` pasa a `analyzed`.
+- Tests del analizador: 525 (+4). Repos reales idénticos.
+- **Siguiente:** 6A.6 Rust (`tree-sitter-rust` 0.24.0).
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.6: PHP
 
 - PR #64 (C#) fusionado en `develop` (`6f0f264`).

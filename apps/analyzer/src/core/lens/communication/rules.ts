@@ -75,6 +75,7 @@ const GUZZLE = "GuzzleHttp\\Client";
 const LARAVEL_HTTP = "Illuminate\\Support\\Facades\\Http";
 /** Métodos de Guzzle y del cliente HTTP de Laravel cuyo primer argumento es la URL. */
 const PHP_HTTP_METHODS = ["delete", "get", "head", "patch", "post", "put"];
+const RUBY: readonly CodeLanguage[] = ["ruby"];
 
 /** Métodos de `RestTemplate` de Spring cuyo primer argumento es la URL. */
 const REST_TEMPLATE_METHODS = [
@@ -348,6 +349,48 @@ export const RULES: readonly CommunicationRule[] = [
     option: "base_uri",
     languages: PHP,
   },
+  // Ruby (tarea 6A.6, ADR-046): constantes globales de las gemas.
+  {
+    id: "communication/ruby-uri",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "URI",
+    callees: ["URI", "URI.parse"],
+    languages: RUBY,
+  },
+  {
+    id: "communication/httparty",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "HTTParty",
+    callees: withMethods("HTTParty"),
+    languages: RUBY,
+  },
+  {
+    id: "communication/rest-client",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "rest-client",
+    callees: withMethods("RestClient"),
+    languages: RUBY,
+  },
+  {
+    id: "communication/faraday-base-url",
+    role: "base-url",
+    shape: "first-arg",
+    client: "Faraday",
+    callees: ["Faraday.new"],
+    languages: RUBY,
+  },
+  {
+    id: "communication/faraday-base-url",
+    role: "base-url",
+    shape: "option",
+    client: "Faraday",
+    callees: ["Faraday.new"],
+    option: "url",
+    languages: RUBY,
+  },
 ];
 
 /** Módulos cuyos imports se siguen; el resto no cambia el nombre de nada. */
@@ -377,6 +420,11 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   // PHP: clases.
   GUZZLE,
   LARAVEL_HTTP,
+  // Ruby: constantes.
+  "Faraday",
+  "HTTParty",
+  "RestClient",
+  "URI",
 ]);
 
 /** Llamada que devuelve una instancia que se usa como el propio módulo (`axios.create()`). */
@@ -514,5 +562,25 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "impor
     imports: `
       (namespace_use_clause [(qualified_name) (name)] @module alias: (name) @local)
       (namespace_use_clause [(qualified_name) (name)] @module !alias)`,
+  },
+  ruby: {
+    "first-arg": `
+      (call
+        receiver: (constant) @object
+        method: (identifier) @property
+        arguments: (argument_list . (string) @url))
+      (call
+        !receiver
+        method: (constant) @callee
+        arguments: (argument_list . (string) @url))`,
+    "new-first-arg": "",
+    option: `(call
+      receiver: (constant) @object
+      method: (identifier) @property
+      arguments: (argument_list (pair key: (hash_key_symbol) @key value: (string) @url)))`,
+    "second-arg": "",
+    "third-arg": "",
+    "method-first-arg": "",
+    imports: "",
   },
 };

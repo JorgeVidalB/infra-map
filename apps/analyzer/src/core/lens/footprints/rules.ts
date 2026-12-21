@@ -148,6 +148,13 @@ export const ENV_QUERIES: Readonly<Record<Family, string>> = {
       function: (name) @object
       arguments: (arguments . (argument [(string) (encapsed_string)] @name)))
     (subscript_expression (variable_name) @object [(string) (encapsed_string)] @name)`,
+  ruby: `
+    (element_reference object: (constant) @object . (string) @name)
+    (call
+      receiver: (constant) @object
+      method: (identifier) @method
+      arguments: (argument_list . (string) @name)
+      (#eq? @method "fetch"))`,
 };
 
 /**
@@ -162,6 +169,7 @@ export const STRING_QUERIES: Readonly<Record<Family, string>> = {
   csharp:
     "[(string_literal) (verbatim_string_literal) (raw_string_literal) (interpolated_string_expression)] @string",
   php: "[(string) (encapsed_string) (heredoc) (nowdoc)] @string",
+  ruby: "[(string) (heredoc_body)] @string",
 };
 
 /** Texto de `@object` que lee una variable de entorno, por familia. */
@@ -175,4 +183,6 @@ export const ENV_ACCESSORS: Readonly<Record<Family, ReadonlySet<string>>> = {
   csharp: new Set(["Environment"]),
   // `getenv("X")`, `env("X")` de Laravel y `$_ENV["X"]`, `$_SERVER["X"]`.
   php: new Set(["getenv", "env", "$_ENV", "$_SERVER"]),
+  // `ENV["X"]` y `ENV.fetch("X")`.
+  ruby: new Set(["ENV"]),
 };

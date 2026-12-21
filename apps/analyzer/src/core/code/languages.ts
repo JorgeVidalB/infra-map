@@ -14,10 +14,11 @@ export type CodeLanguage =
   | "go"
   | "java"
   | "csharp"
-  | "php";
+  | "php"
+  | "ruby";
 
 /** Familia de consultas: los lenguajes de una familia comparten las de cada lente. */
-export type Family = "js" | "python" | "go" | "java" | "csharp" | "php";
+export type Family = "js" | "python" | "go" | "java" | "csharp" | "php" | "ruby";
 
 export interface LanguageSpec {
   family: Family;
@@ -119,6 +120,15 @@ export const LANGUAGE_SPECS: Readonly<Record<CodeLanguage, LanguageSpec>> = {
     skippedNames: [/^\w+Test\.php$/, /\.blade\.php$/],
     // Dependencias de Composer, si se versionan.
     skippedDirs: [/^vendor$/],
+    generatedHeaders: [CODE_GENERATED],
+  },
+  ruby: {
+    family: "ruby",
+    grammar: "tree-sitter-ruby/tree-sitter-ruby.wasm",
+    extensions: [".rb"],
+    // Specs de RSpec y tests de Minitest.
+    skippedNames: [/_(?:spec|test)\.rb$/],
+    skippedDirs: [/^spec$/, /^vendor$/],
     generatedHeaders: [CODE_GENERATED],
   },
 };

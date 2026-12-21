@@ -22,6 +22,7 @@ allowBuilds:
   tree-sitter-javascript: false
   tree-sitter-php: false
   tree-sitter-python: false
+  tree-sitter-ruby: false
   tree-sitter-typescript: false
   # Llega con drizzle-kit (ADR-032). Su postinstall solo comprueba el binario, que ya viene como
   # dependencia opcional por plataforma.

@@ -455,4 +455,37 @@ describe("lente de comunicación (tarea 5.2, ADR-028)", () => {
       "URL base: https://api.stripe.com (Guzzle)",
     ]);
   });
+
+  it("Ruby: URI, HTTParty, rest-client y Faraday (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Gemfile": 'source "https://rubygems.org"\ngem "rails"\ngem "jwt"\ngem "faraday"\n',
+      "api/app/clients.rb": [
+        'require "net/http"',
+        "",
+        "class Clients",
+        "  def call",
+        '    Net::HTTP.get(URI("https://graph.facebook.com/v20.0/me"))',
+        "    URI.parse('https://hooks.slack.com/services/x')",
+        '    HTTParty.post("https://api.stripe.com/v1/charges")',
+        '    RestClient.get "https://api.twilio.com/2010-04-01"',
+        '    Faraday.new(url: "https://api.sendgrid.com")',
+        '    Faraday.new("https://api.github.com")',
+        '    other.get("https://other.example/x")',
+        "  end",
+        "end",
+        "",
+      ].join("\n"),
+      // Ni las specs ni los tests.
+      "api/spec/clients_spec.rb": 'HTTParty.get("https://spec.example/x")\n',
+      "api/app/clients_test.rb": 'HTTParty.get("https://test.example/x")\n',
+    });
+    expect(messages(graph, "app:api").toSorted()).toEqual([
+      "Llama a GET https://api.twilio.com/2010-04-01 (rest-client)",
+      "Llama a POST https://api.stripe.com/v1/charges (HTTParty)",
+      "Llama a https://graph.facebook.com/v20.0/me (URI)",
+      "Llama a https://hooks.slack.com/services/x (URI)",
+      "URL base: https://api.github.com (Faraday)",
+      "URL base: https://api.sendgrid.com (Faraday)",
+    ]);
+  });
 });
