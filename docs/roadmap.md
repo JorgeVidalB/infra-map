@@ -229,13 +229,13 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [x] 6A.3c Manifiestos de Java (`pom.xml`, `build.gradle`) y C# (`*.csproj`) con tablas propias ([ADR-045](decisiones/045-manifiestos-java-csharp.md)). _(2026-12-21)_
 - [x] 6A.4 Migraciones `.sql` en la lente de datos: herramienta (up/down, Flyway, goose, dbmate), tablas, relaciones y RLS de la parte Up ([ADR-042](decisiones/042-migraciones-sql.md)). _(2026-12-18)_
 - [x] 6A.5 Menos ruido: severidad `info` (contrato 0.6.0); secretos genéricos en plantillas, compose y workflows, y contraseñas de relleno, bajan a `info`; un `.env` ignorado por `.gitignore` no se abre ([ADR-041](decisiones/041-menos-ruido.md)). _(2026-12-18)_
-- [ ] 6A.6 Más lenguajes, uno por PR: Java, C#, PHP, Ruby, Rust y Kotlin, sobre un registro único de lenguajes ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)).
+- [x] 6A.6 Más lenguajes, uno por PR: Java, C#, PHP, Ruby, Rust y Kotlin, sobre un registro único de lenguajes ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). _(2026-12-21)_
   - [x] Java: registro de lenguajes, huellas, comunicación (java.net, RestTemplate, WebClient, OkHttp, Retrofit) y clave de JWT. _(2026-12-21)_
   - [x] C#: huellas, comunicación (HttpClient, Uri, RestSharp, Refit), clave de JWT y TLS sin verificar. _(2026-12-21)_
   - [x] PHP: huellas, comunicación (cURL, Guzzle, Laravel HTTP), clave de JWT y TLS sin verificar. _(2026-12-21)_
   - [x] Ruby: huellas, comunicación (URI, HTTParty, rest-client, Faraday), JWT y TLS sin verificar. _(2026-12-21)_
   - [x] Rust: huellas, comunicación (reqwest, ureq), clave de jsonwebtoken y TLS sin verificar. _(2026-12-21)_
-  - [ ] Kotlin
+  - [x] Kotlin: reglas de JVM compartidas con Java, Ktor, huellas y clave de JWT. _(2026-12-21)_
 
 ## Fase 6B — Reporte en lenguaje simple
 

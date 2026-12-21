@@ -114,6 +114,20 @@ Añadir Go ([ADR-039](039-soporte-go.md)) obligó a tocar a mano la lista de len
   y `danger_accept_invalid_certs/hostnames(true)`.
 - Se ignoran `tests/`, `benches/`, `target/` y los archivos con `// @generated`.
 
+### Kotlin (sexto PR)
+
+- Imports como en Java (`resolveJavaImports`), más el alias `import a.B as C`; un `import a.*`
+  (token suelto en esta gramática) no da nombres.
+- Java y Kotlin comparten reglas (`JVM`): java.net (`URI(…)` y `URL(…)` son la forma de Kotlin
+  de `new`), Spring, OkHttp, Retrofit y la clave de java-jwt. Propia de Kotlin: Ktor
+  (`client.get/post/…`, con `io.ktor.client.HttpClient` importado).
+- Huellas: `System.getenv("X")`; hosts en `"…"` y `"""…"""`.
+- Cadenas: la gramática da `$nombre` como un fragmento `$` suelto seguido del nombre; se lee como
+  parte calculada, igual que `${…}`.
+- Se ignoran `*Test.kt`, `*Tests.kt`, `*IT.kt`, `androidTest/` y `build/`. Los `.kts` siguen siendo
+  scripts de Gradle que lee el detector de manifiestos: la cobertura los llama "Kotlin (Gradle)".
+- Modelos de datos y reglas de Android (manifiesto, `Retrofit` con `BuildConfig`) quedan fuera.
+
 ### Carga perezosa (en el PR de PHP)
 
 Las lentes compilaban al empezar las consultas de todos los lenguajes, y con ello cargaban todas

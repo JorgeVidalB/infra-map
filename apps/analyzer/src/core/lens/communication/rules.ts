@@ -50,7 +50,10 @@ export interface CommunicationRule {
 const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
 const GO: readonly CodeLanguage[] = ["go"];
-const JAVA: readonly CodeLanguage[] = ["java"];
+/** Java y Kotlin comparten librerías (java.net, Spring, OkHttp, Retrofit). */
+const JVM: readonly CodeLanguage[] = ["java", "kotlin"];
+const KOTLIN: readonly CodeLanguage[] = ["kotlin"];
+const KTOR_CLIENT = "io.ktor.client.HttpClient";
 const CSHARP: readonly CodeLanguage[] = ["csharp"];
 
 /** Métodos de `HttpClient` (y sus extensiones JSON) cuyo primer argumento es la URL. */
@@ -220,8 +223,9 @@ export const RULES: readonly CommunicationRule[] = [
     role: "endpoint",
     shape: "first-arg",
     client: "java.net",
-    callees: ["java.net.URI.create"],
-    languages: JAVA,
+    // `URI(…)` y `URL(…)` son la forma de Kotlin de `new URI(…)`.
+    callees: ["java.net.URI.create", "java.net.URI", "java.net.URL"],
+    languages: JVM,
   },
   {
     id: "communication/java-net",
@@ -229,7 +233,7 @@ export const RULES: readonly CommunicationRule[] = [
     shape: "new-first-arg",
     client: "java.net",
     callees: ["java.net.URI", "java.net.URL"],
-    languages: JAVA,
+    languages: JVM,
   },
   {
     id: "communication/spring-rest-template",
@@ -237,7 +241,7 @@ export const RULES: readonly CommunicationRule[] = [
     shape: "method-first-arg",
     client: "RestTemplate",
     callees: REST_TEMPLATE_METHODS.map((method) => `${REST_TEMPLATE}.${method}`),
-    languages: JAVA,
+    languages: JVM,
   },
   {
     id: "communication/spring-base-url",
@@ -245,7 +249,7 @@ export const RULES: readonly CommunicationRule[] = [
     shape: "first-arg",
     client: "Spring",
     callees: [`${WEB_CLIENT}.create`, `${REST_CLIENT}.create`],
-    languages: JAVA,
+    languages: JVM,
   },
   {
     id: "communication/spring-base-url",
@@ -253,7 +257,7 @@ export const RULES: readonly CommunicationRule[] = [
     shape: "method-first-arg",
     client: "Spring",
     callees: [`${WEB_CLIENT}.baseUrl`, `${REST_CLIENT}.baseUrl`],
-    languages: JAVA,
+    languages: JVM,
   },
   {
     id: "communication/okhttp",
@@ -261,7 +265,7 @@ export const RULES: readonly CommunicationRule[] = [
     shape: "method-first-arg",
     client: "OkHttp",
     callees: ["okhttp3.Request.url"],
-    languages: JAVA,
+    languages: JVM,
   },
   {
     id: "communication/retrofit-base-url",
@@ -269,7 +273,15 @@ export const RULES: readonly CommunicationRule[] = [
     shape: "method-first-arg",
     client: "Retrofit",
     callees: ["retrofit2.Retrofit.baseUrl"],
-    languages: JAVA,
+    languages: JVM,
+  },
+  {
+    id: "communication/ktor",
+    role: "endpoint",
+    shape: "method-first-arg",
+    client: "Ktor",
+    callees: RUST_HTTP_METHODS.map((method) => `${KTOR_CLIENT}.${method}`),
+    languages: KOTLIN,
   },
   // C# (tarea 6A.6, ADR-046). Los nombres son clases de un `using` (`resolveCSharpImports`).
   {
@@ -453,6 +465,8 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "HTTParty",
   "RestClient",
   "URI",
+  // Kotlin: clases.
+  KTOR_CLIENT,
   // Rust: crates.
   "reqwest",
   "ureq",
@@ -460,6 +474,11 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
 
 /** Llamada que devuelve una instancia que se usa como el propio módulo (`axios.create()`). */
 export const INSTANCE_FACTORIES: ReadonlySet<string> = new Set(["axios.create"]);
+
+/** `import` de Kotlin, con alias (`resolveJavaImports`). */
+const KOTLIN_IMPORTS = `
+  (import (qualified_identifier) @module . (identifier) @local)
+  (import (qualified_identifier) @module .)`;
 
 /** `use` de Rust y raíces de las rutas del código (`resolveRustImports`). */
 const RUST_IMPORTS = `
@@ -633,5 +652,22 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "impor
       function: (field_expression field: (field_identifier) @method)
       arguments: (arguments . [(string_literal) (raw_string_literal)] @url))`,
     imports: RUST_IMPORTS,
+  },
+  kotlin: {
+    "first-arg": `
+      (call_expression
+        (navigation_expression (identifier) @object . (identifier) @property)
+        (value_arguments . (value_argument [(string_literal) (multiline_string_literal)] @url)))
+      (call_expression
+        (identifier) @callee
+        (value_arguments . (value_argument [(string_literal) (multiline_string_literal)] @url)))`,
+    "new-first-arg": "",
+    option: "",
+    "second-arg": "",
+    "third-arg": "",
+    "method-first-arg": `(call_expression
+      (navigation_expression (_) . (identifier) @method)
+      (value_arguments . (value_argument [(string_literal) (multiline_string_literal)] @url)))`,
+    imports: KOTLIN_IMPORTS,
   },
 };

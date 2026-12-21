@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.6: Kotlin (cierra la 6A)
+
+- PR #67 (Rust) fusionado en `develop` (`e550f2d`).
+- Kotlin: `@tree-sitter-grammars/tree-sitter-kotlin` 1.1.0 (MIT, sin scripts; el paquete
+  `tree-sitter-kotlin` no trae `.wasm`). Comparte con Java las reglas de JVM (java.net, Spring,
+  OkHttp, Retrofit, java-jwt) y suma Ktor; `$nombre` en cadenas cuenta como parte calculada
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). Cobertura: `.kt` pasa a `analyzed`;
+  `.kts` queda como "Kotlin (Gradle)", que lee el detector de manifiestos.
+- Tests del analizador: 533 (+4). Repos reales idénticos.
+- **Fase 6A completa en `develop`.** Pendiente: PR `develop → main` con merge commit y tag
+  (necesita permiso de Jorge); modelos de ORM de los lenguajes nuevos (JPA, EF Core, Eloquent,
+  ActiveRecord, Diesel) como tarea aparte de la lente de datos.
+- **Siguiente:** cierre de la 6A (`develop → main`) o 6B.1 (semáforo por proyecto).
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.6: Rust
 
 - PR #66 (Ruby) fusionado en `develop` (`e40b35e`).

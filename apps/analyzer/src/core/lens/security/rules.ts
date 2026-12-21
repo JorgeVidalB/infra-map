@@ -22,7 +22,7 @@ export type SecuritySeverity = "warn" | "error";
 
 const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
-const JAVA: readonly CodeLanguage[] = ["java"];
+const JVM: readonly CodeLanguage[] = ["java", "kotlin"];
 const PHP: readonly CodeLanguage[] = ["php"];
 const RUBY: readonly CodeLanguage[] = ["ruby"];
 
@@ -90,7 +90,7 @@ export const CALL_RULES: readonly CallRule[] = [
     message: MESSAGES.jwtSecret,
     callees: ["HMAC256", "HMAC384", "HMAC512"].map((m) => `${JAVA_JWT_ALGORITHM}.${m}`),
     check: { kind: "plain-string", arg: 0 },
-    languages: JAVA,
+    languages: JVM,
   },
   {
     id: "security/jwt-hardcoded-secret",
@@ -586,5 +586,17 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
         (#match? @_method "^danger_accept_invalid_(certs|hostnames)$")
         (#eq? @_value "true")) @tls`,
     imports: "",
+  },
+  kotlin: {
+    calls: `(call_expression
+      (navigation_expression (identifier) @object . (identifier) @method)
+      (value_arguments) @args)`,
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    patterns: "",
+    imports: `
+      (import (qualified_identifier) @module . (identifier) @local)
+      (import (qualified_identifier) @module .)`,
   },
 };

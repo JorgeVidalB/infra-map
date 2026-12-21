@@ -519,4 +519,43 @@ describe("lente de comunicación (tarea 5.2, ADR-028)", () => {
       "Llama a POST https://hooks.slack.com/services/x (ureq)",
     ]);
   });
+
+  it("Kotlin: Ktor, URI, OkHttp y Retrofit por sus imports, con alias (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/build.gradle.kts":
+        'plugins { kotlin("jvm") }\ndependencies {\n  implementation("io.ktor:ktor-client-core:3.0.0")\n  implementation("com.auth0:java-jwt:4.4.0")\n}\n',
+      "api/settings.gradle.kts": 'rootProject.name = "api"\n',
+      "api/src/main/kotlin/com/example/Clients.kt": [
+        "package com.example",
+        "",
+        "import io.ktor.client.HttpClient",
+        "import java.net.URI",
+        "import okhttp3.Request as Req",
+        "import retrofit2.Retrofit",
+        "",
+        "suspend fun call(client: HttpClient) {",
+        '    client.post("https://api.stripe.com/v1/charges")',
+        '    URI("https://graph.facebook.com/v20.0/me")',
+        '    Req.Builder().url("https://api.twilio.com/2010-04-01").build()',
+        '    Retrofit.Builder().baseUrl("https://api.github.com/").build()',
+        '    client.get("https://$host/x")',
+        "}",
+        "",
+      ].join("\n"),
+      // Ni los tests, ni androidTest, ni un import con `*`.
+      "api/src/main/kotlin/com/example/ClientsTest.kt":
+        'import java.net.URI\nfun t() { URI("https://test.example/x") }\n',
+      "api/src/androidTest/kotlin/A.kt":
+        'import java.net.URI\nfun t() { URI("https://android.example/x") }\n',
+      "api/src/main/kotlin/com/example/Other.kt":
+        'import java.net.*\nfun t() { URI("https://wild.example/x") }\n',
+    });
+    expect(messages(graph, "app:api").toSorted()).toEqual([
+      "Llama a GET /x (Ktor)",
+      "Llama a POST https://api.stripe.com/v1/charges (Ktor)",
+      "Llama a https://api.twilio.com/2010-04-01 (OkHttp)",
+      "Llama a https://graph.facebook.com/v20.0/me (java.net)",
+      "URL base: https://api.github.com/ (Retrofit)",
+    ]);
+  });
 });

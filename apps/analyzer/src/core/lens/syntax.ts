@@ -78,9 +78,9 @@ export function resolveGoImports(
 }
 
 /**
- * Imports de Java (tarea 6A.6, ADR-046): nombre local → clase (`RestTemplate` →
- * `org.springframework.web.client.RestTemplate`). El nombre local es el último segmento; un
- * `import static` lo da al miembro. `""` marca una clase que no se sigue. Un import con `*` no da
+ * Imports de Java y Kotlin (tarea 6A.6, ADR-046): nombre local → clase (`RestTemplate` →
+ * `org.springframework.web.client.RestTemplate`). El nombre local es el alias de Kotlin
+ * (`import a.B as C`) o el último segmento; un `import static` lo da al miembro. `""` marca una clase que no se sigue. Un import con `*` no da
  * nombres: no se sabe cuáles trae.
  */
 export function resolveJavaImports(
@@ -90,8 +90,10 @@ export function resolveJavaImports(
   const bindings = new Map<string, string>();
   for (const match of matches) {
     const node = captureNode(match, "module");
+    // El `*` es un nodo en Java y un token suelto en Kotlin.
     if (node === undefined || node.nextNamedSibling?.type === "asterisk") continue;
-    const local = node.text.split(".").at(-1);
+    if (node.parent?.text.trimEnd().endsWith("*")) continue;
+    const local = captureText(match, "local") ?? node.text.split(".").at(-1);
     if (local !== undefined) bindings.set(local, classes.has(node.text) ? node.text : "");
   }
   return bindings;
@@ -191,6 +193,7 @@ export function resolveFileImports(
     case "go":
       return resolveGoImports(matches, tracking.modules);
     case "java":
+    case "kotlin":
       return resolveJavaImports(matches, tracking.modules);
     case "csharp":
       return resolveCSharpImports(matches, tracking.modules);
@@ -284,7 +287,7 @@ export function literalText(node: SyntaxNode): string | undefined {
 
 /** `true` si el nodo es una cadena sin ninguna parte calculada (ni `${…}` ni f-string). */
 export function isPlainString(node: SyntaxNode): boolean {
-  if (FIXED_STRINGS.has(node.type)) return true;
+  if (FIXED_STRINGS.has(node.type)) return !node.namedChildren.some(isKotlinTemplate);
   if (INTERPOLATED_STRINGS.has(node.type)) {
     return node.namedChildren.every((c) => c === null || STRING_PARTS.has(c.type));
   }
@@ -295,15 +298,27 @@ export function isPlainString(node: SyntaxNode): boolean {
 }
 
 /**
- * Literales sin interpolación: toda cadena es fija. Go: `"…"` y `` `…` ``; Java: `"…"` y los
- * bloques `"""…"""`; C#: `"…"`, `@"…"` y `"""…"""` (las interpoladas `$"…"` son otro nodo).
+ * Literales cuyas partes son nodos de contenido. Go: `"…"` y `` `…` ``; Java: `"…"` y los
+ * bloques `"""…"""`; C#: `"…"`, `@"…"` y `"""…"""` (las interpoladas `$"…"` son otro nodo); Rust:
+ * `"…"` y `r#"…"#`. Solo Kotlin interpola dentro de ellos (`isKotlinTemplate`).
  */
 const FIXED_STRINGS: ReadonlySet<string> = new Set([
   "interpreted_string_literal",
+  "multiline_string_literal",
   "raw_string_literal",
   "string_literal",
   "verbatim_string_literal",
 ]);
+
+/**
+ * Parte calculada de una cadena de Kotlin: `${…}` es un nodo `interpolation`; `$nombre` llega
+ * como un fragmento `$` suelto seguido del nombre.
+ */
+function isKotlinTemplate(child: SyntaxNode | null): boolean {
+  return (
+    child?.type === "interpolation" || (child?.type === "string_content" && child.text === "$")
+  );
+}
 
 /** Cadenas con interpolación que no son las de JS ni Python: PHP `"…$x"` y C# `$"…{x}"`. */
 const INTERPOLATED_STRINGS: ReadonlySet<string> = new Set([
@@ -324,14 +339,28 @@ function interpolatedString(node: SyntaxNode): string {
   return out;
 }
 
-/** Texto de un literal fijo: sus fragmentos (con los escapes tal cual), sin las comillas. */
+/**
+ * Texto de un literal: sus fragmentos (con los escapes tal cual), sin las comillas, y `{}` por
+ * cada parte calculada de Kotlin.
+ */
 function joinedString(node: SyntaxNode): string {
   let out = "";
+  let dollar = false;
   for (const child of node.namedChildren) {
     // Las comillas de una cadena cruda de C# son nodos (`raw_string_start`, `raw_string_end`).
-    if (child && !/_(?:start|end)$/.test(child.type)) out += child.text;
+    if (!child || /_(?:start|end)$/.test(child.type)) continue;
+    if (child.type === "interpolation") {
+      out += DYNAMIC;
+    } else if (dollar) {
+      // `$nombre`: el nombre va al principio de este fragmento.
+      const name = /^[A-Za-z_]\w*/.exec(child.text)?.[0];
+      out += name === undefined ? `$${child.text}` : DYNAMIC + child.text.slice(name.length);
+    } else if (!isKotlinTemplate(child)) {
+      out += child.text;
+    }
+    dollar = child.type === "string_content" && child.text === "$";
   }
-  return out;
+  return dollar ? `${out}$` : out;
 }
 
 function pythonString(node: SyntaxNode): string {

@@ -323,4 +323,23 @@ describe("lente de huellas (tarea 6A.3, ADR-040)", () => {
       "app:api footprints/host@api/src/config.rs:7 · NeonDB: host del proveedor en la configuración o el código",
     ]);
   });
+
+  it("código Kotlin: System.getenv y hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/build.gradle.kts":
+        'plugins { kotlin("jvm") }\ndependencies {\n  implementation("io.ktor:ktor-client-core:3.0.0")\n  implementation("com.auth0:java-jwt:4.4.0")\n}\n',
+      "api/settings.gradle.kts": 'rootProject.name = "api"\n',
+      "api/src/main/kotlin/App.kt": [
+        'val key = System.getenv("OPENAI_API_KEY")',
+        'val other = Other.getenv("TWILIO_AUTH_TOKEN")',
+        "// ep-x.supabase.co en un comentario no cuenta",
+        'val db = "postgres://u@ep-x.eu.aws.neon.tech/$name"',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/src/main/kotlin/App.kt:1 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/host@api/src/main/kotlin/App.kt:4 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
 });
