@@ -474,9 +474,16 @@ function cookieFlagMissing(
 
 /** Argumentos por posición (sin comentarios ni argumentos con nombre de Python). */
 function positionalArgs(args: SyntaxNode): SyntaxNode[] {
-  return args.namedChildren.filter(
-    (c): c is SyntaxNode => c !== null && c.type !== "comment" && c.type !== "keyword_argument",
-  );
+  return args.namedChildren
+    .filter(
+      (c): c is SyntaxNode => c !== null && c.type !== "comment" && c.type !== "keyword_argument",
+    )
+    .map(unwrapArgument);
+}
+
+/** PHP y C# envuelven cada argumento en un nodo `argument`; se mira su valor. */
+function unwrapArgument(node: SyntaxNode): SyntaxNode {
+  return node.type === "argument" ? (node.firstNamedChild ?? node) : node;
 }
 
 /** Valor del argumento con nombre de Python (`verify=False`). */

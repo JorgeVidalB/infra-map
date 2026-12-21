@@ -258,4 +258,27 @@ describe("lente de huellas (tarea 6A.3, ADR-040)", () => {
       "app:api footprints/host@api/Program.cs:4 · NeonDB: host del proveedor en la configuración o el código",
     ]);
   });
+
+  it("código PHP: getenv, env, $_ENV y $_SERVER; hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/composer.json":
+        '{"name":"acme/api","require":{"guzzlehttp/guzzle":"^7.9","firebase/php-jwt":"^6.10"}}\n',
+      "api/src/config.php": [
+        "<?php",
+        "$a = getenv('OPENAI_API_KEY');",
+        "$b = $_ENV['TWILIO_AUTH_TOKEN'];",
+        '$c = env("SENDGRID_API_KEY");',
+        "$d = other('RESEND_API_KEY');",
+        "// ep-x.supabase.co en un comentario no cuenta",
+        '$db = "postgres://u@ep-x.eu.aws.neon.tech/$name";',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/src/config.php:2 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/code-env@api/src/config.php:3 · Twilio: el código lee la variable TWILIO_AUTH_TOKEN",
+      "app:api footprints/code-env@api/src/config.php:4 · Sendgrid: el código lee la variable SENDGRID_API_KEY",
+      "app:api footprints/host@api/src/config.php:7 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
 });

@@ -128,6 +128,24 @@ export function resolveCSharpImports(
   return bindings;
 }
 
+/**
+ * `use` de PHP (tarea 6A.6, ADR-046): nombre local → clase (`Client` → `GuzzleHttp\Client`). El
+ * nombre local es el alias o el último segmento. `""` marca una clase que no se sigue.
+ */
+export function resolvePhpImports(
+  matches: readonly Capture[][],
+  classes: ReadonlySet<string>,
+): Map<string, string> {
+  const bindings = new Map<string, string>();
+  for (const match of matches) {
+    const module = captureText(match, "module")?.replace(/^\\/, "");
+    if (module === undefined) continue;
+    const local = captureText(match, "local") ?? module.split("\\").at(-1);
+    if (local !== undefined) bindings.set(local, classes.has(module) ? module : "");
+  }
+  return bindings;
+}
+
 /** Imports del archivo con el resolvedor de su familia. */
 export function resolveFileImports(
   family: Family,
@@ -141,6 +159,8 @@ export function resolveFileImports(
       return resolveJavaImports(matches, tracking.modules);
     case "csharp":
       return resolveCSharpImports(matches, tracking.modules);
+    case "php":
+      return resolvePhpImports(matches, tracking.modules);
     case "js":
     case "python":
       return resolveImports(matches, tracking);
@@ -194,6 +214,7 @@ export function unquote(key: string): string {
  * (`${id}` de JS, `{id}` de las f-strings). `undefined` si el nodo no es una cadena.
  */
 export function literalText(node: SyntaxNode): string | undefined {
+  if (INTERPOLATED_STRINGS.has(node.type)) return interpolatedString(node);
   if (node.type === "string" && node.namedChildren.some((c) => c?.type === "string_start")) {
     return pythonString(node);
   }
@@ -211,6 +232,9 @@ export function literalText(node: SyntaxNode): string | undefined {
 /** `true` si el nodo es una cadena sin ninguna parte calculada (ni `${…}` ni f-string). */
 export function isPlainString(node: SyntaxNode): boolean {
   if (FIXED_STRINGS.has(node.type)) return true;
+  if (INTERPOLATED_STRINGS.has(node.type)) {
+    return node.namedChildren.every((c) => c === null || STRING_PARTS.has(c.type));
+  }
   if (node.type !== "string" && node.type !== "template_string") return false;
   return !node.namedChildren.some(
     (c) => c?.type === "template_substitution" || c?.type === "interpolation",
@@ -227,6 +251,25 @@ const FIXED_STRINGS: ReadonlySet<string> = new Set([
   "string_literal",
   "verbatim_string_literal",
 ]);
+
+/** Cadenas con interpolación que no son las de JS ni Python: PHP `"…$x"` y C# `$"…{x}"`. */
+const INTERPOLATED_STRINGS: ReadonlySet<string> = new Set([
+  "encapsed_string",
+  "interpolated_string_expression",
+]);
+
+/** Partes fijas de una cadena interpolada. */
+const STRING_PARTS: ReadonlySet<string> = new Set(["string_content", "escape_sequence"]);
+
+/** Texto de una cadena interpolada: partes fijas tal cual y `{}` por cada expresión. */
+function interpolatedString(node: SyntaxNode): string {
+  let out = "";
+  for (const child of node.namedChildren) {
+    if (!child || child.type === "interpolation_start") continue;
+    out += STRING_PARTS.has(child.type) ? child.text : DYNAMIC;
+  }
+  return out;
+}
 
 /** Texto de un literal fijo: sus fragmentos (con los escapes tal cual), sin las comillas. */
 function joinedString(node: SyntaxNode): string {

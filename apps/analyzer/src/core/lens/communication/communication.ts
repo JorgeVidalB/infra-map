@@ -177,7 +177,8 @@ function toHit(
 /**
  * Nombre resuelto de la llamada. En `method-first-arg` (ADR-039) es `<módulo>.<método>` con un
  * módulo que el archivo importa; si varios encajan, gana el que nombra el receptor de la llamada
- * (`new Retrofit.Builder().baseUrl(…)`, ADR-046). En el resto, el de `resolveCallee`.
+ * (`new Retrofit.Builder().baseUrl(…)`, ADR-046) y, si ninguno, el primero por el orden de las
+ * reglas. En el resto, el de `resolveCallee`.
  */
 function calleeOf(
   match: readonly Capture[],

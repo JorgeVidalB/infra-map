@@ -421,4 +421,38 @@ describe("lente de comunicación (tarea 5.2, ADR-028)", () => {
       "URL base: https://api.sendgrid.com (RestSharp)",
     ]);
   });
+
+  it("PHP: cURL, Guzzle y el cliente HTTP de Laravel por sus use (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/composer.json":
+        '{"name":"acme/api","require":{"guzzlehttp/guzzle":"^7.9","firebase/php-jwt":"^6.10"}}\n',
+      "api/src/Clients.php": [
+        "<?php",
+        "use GuzzleHttp\\Client;",
+        "use Illuminate\\Support\\Facades\\Http;",
+        "",
+        "$guzzle = new Client(['base_uri' => 'https://api.stripe.com']);",
+        '$guzzle->post("https://api.stripe.com/v1/charges");',
+        "Http::get('https://graph.facebook.com/v20.0/me');",
+        "Http::withToken($token)->post('https://hooks.slack.com/services/x');",
+        "curl_init('https://api.sendgrid.com/v3/mail/send');",
+        '$guzzle->get("https://$host/x");',
+        "",
+      ].join("\n"),
+      // Ni los tests, ni vendor, ni las vistas de Blade, ni un `Http` sin su use.
+      "api/tests/ClientsTest.php": "<?php\ncurl_init('https://test.example/x');\n",
+      "api/src/ClientTest.php": "<?php\ncurl_init('https://unit.example/x');\n",
+      "api/vendor/x/y.php": "<?php\ncurl_init('https://vendor.example/x');\n",
+      "api/resources/views/a.blade.php": "<?php\ncurl_init('https://blade.example/x');\n",
+      "api/src/Other.php": "<?php\nHttp::get('https://other.example/x');\n",
+    });
+    expect(messages(graph, "app:api").toSorted()).toEqual([
+      "Llama a GET /x (Guzzle)",
+      "Llama a GET https://graph.facebook.com/v20.0/me (Laravel HTTP)",
+      "Llama a POST https://api.stripe.com/v1/charges (Guzzle)",
+      "Llama a POST https://hooks.slack.com/services/x (Laravel HTTP)",
+      "Llama a https://api.sendgrid.com/v3/mail/send (cURL)",
+      "URL base: https://api.stripe.com (Guzzle)",
+    ]);
+  });
 });
