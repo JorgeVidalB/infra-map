@@ -155,6 +155,9 @@ export const ENV_QUERIES: Readonly<Record<Family, string>> = {
       method: (identifier) @method
       arguments: (argument_list . (string) @name)
       (#eq? @method "fetch"))`,
+  rust: `
+    (call_expression function: (scoped_identifier) @object arguments: (arguments . (string_literal) @name))
+    (macro_invocation macro: (identifier) @object (token_tree . (string_literal) @name))`,
 };
 
 /**
@@ -170,6 +173,7 @@ export const STRING_QUERIES: Readonly<Record<Family, string>> = {
     "[(string_literal) (verbatim_string_literal) (raw_string_literal) (interpolated_string_expression)] @string",
   php: "[(string) (encapsed_string) (heredoc) (nowdoc)] @string",
   ruby: "[(string) (heredoc_body)] @string",
+  rust: "[(string_literal) (raw_string_literal)] @string",
 };
 
 /** Texto de `@object` que lee una variable de entorno, por familia. */
@@ -185,4 +189,14 @@ export const ENV_ACCESSORS: Readonly<Record<Family, ReadonlySet<string>>> = {
   php: new Set(["getenv", "env", "$_ENV", "$_SERVER"]),
   // `ENV["X"]` y `ENV.fetch("X")`.
   ruby: new Set(["ENV"]),
+  // `env::var("X")` (con o sin `std::`), dotenvy y las macros `env!` y `option_env!`.
+  rust: new Set([
+    "env::var",
+    "env::var_os",
+    "std::env::var",
+    "std::env::var_os",
+    "dotenvy::var",
+    "env",
+    "option_env",
+  ]),
 };

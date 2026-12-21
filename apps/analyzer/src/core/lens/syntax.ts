@@ -146,6 +146,41 @@ export function resolvePhpImports(
   return bindings;
 }
 
+/** Raíz de una ruta de Rust que se sigue (`reqwest::Client` → `reqwest`), o `undefined`. */
+function trackedRustRoot(path: string, modules: ReadonlySet<string>): string | undefined {
+  for (const module of modules) {
+    if (path === module || path.startsWith(`${module}::`)) return module;
+  }
+  return undefined;
+}
+
+/**
+ * `use` de Rust (tarea 6A.6, ADR-046): nombre local → ruta (`env` → `std::env`, `Client` →
+ * `reqwest::Client`). Los crates son globales, así que una ruta que empieza por uno que se sigue
+ * (`reqwest::get`, en un `use` o en el código: `@crate`) lo deja también ligado a sí mismo.
+ */
+export function resolveRustImports(
+  matches: readonly Capture[][],
+  modules: ReadonlySet<string>,
+): Map<string, string> {
+  const bindings = new Map<string, string>();
+  for (const match of matches) {
+    const crate = captureText(match, "crate");
+    const prefix = captureText(match, "path");
+    const name = captureText(match, "name");
+    const module =
+      captureText(match, "module") ??
+      (prefix !== undefined && name !== undefined ? `${prefix}::${name}` : crate);
+    if (module === undefined) continue;
+    const root = trackedRustRoot(module, modules);
+    if (root !== undefined) bindings.set(root, root);
+    if (crate !== undefined) continue;
+    const local = captureText(match, "local") ?? module.split("::").at(-1);
+    if (local !== undefined && local !== "self") bindings.set(local, root ? module : "");
+  }
+  return bindings;
+}
+
 /** Imports del archivo con el resolvedor de su familia. */
 export function resolveFileImports(
   family: Family,
@@ -161,6 +196,8 @@ export function resolveFileImports(
       return resolveCSharpImports(matches, tracking.modules);
     case "php":
       return resolvePhpImports(matches, tracking.modules);
+    case "rust":
+      return resolveRustImports(matches, tracking.modules);
     case "ruby":
       // Las constantes de Ruby son globales (Bundler carga las gemas): se siguen sin import.
       return new Map([...tracking.modules].map((module) => [module, module]));
@@ -183,9 +220,21 @@ export function resolveCallee(
   if (callee !== undefined) {
     const bound = bindings.get(callee);
     if (bound === "") return undefined;
-    return bound ?? callee;
+    return bound ?? resolvePath(callee, bindings);
   }
   return resolveMember(captureText(match, "object"), captureText(match, "property"), bindings);
+}
+
+/**
+ * Ruta de Rust (`env::var`): la primera parte se cambia por lo que dice su `use` (`std::env::var`).
+ * Un nombre sin `::`, o cuya primera parte no se importó, se queda como está.
+ */
+function resolvePath(callee: string, bindings: ReadonlyMap<string, string>): string | undefined {
+  const sep = callee.indexOf("::");
+  if (sep <= 0) return callee;
+  const head = bindings.get(callee.slice(0, sep));
+  if (head === "") return undefined;
+  return head === undefined ? callee : `${head}${callee.slice(sep)}`;
 }
 
 /** `objeto.propiedad`, solo si el objeto viene de un import que se sigue. */

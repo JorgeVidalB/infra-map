@@ -437,4 +437,25 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
       "security/tls-verification-disabled@api/app/auth.rb:5 warn",
     ]);
   });
+
+  it("Rust: clave de jsonwebtoken escrita en el código y reqwest sin verificar TLS (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Cargo.toml":
+        '[package]\nname = "api"\nversion = "0.1.0"\n\n[dependencies]\nreqwest = "0.12"\njsonwebtoken = "9"\n',
+      "api/src/auth.rs": [
+        'let a = EncodingKey::from_secret(b"super-secret");',
+        'let b = DecodingKey::from_secret("super-secret".as_bytes());',
+        "let c = EncodingKey::from_secret(secret.as_bytes());",
+        "let d = reqwest::Client::builder().danger_accept_invalid_certs(true).build();",
+        "let e = reqwest::Client::builder().danger_accept_invalid_hostnames(false).build();",
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/src/auth.rs:1 error",
+      "security/jwt-hardcoded-secret@api/src/auth.rs:2 error",
+      "security/tls-verification-disabled@api/src/auth.rs:4 warn",
+    ]);
+  });
 });
