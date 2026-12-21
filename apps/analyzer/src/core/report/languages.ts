@@ -4,7 +4,8 @@
  *
  * El estado de cada lenguaje es fijo:
  * - `analyzed`: tiene gramática y reglas (`codeLanguage` en `code/files.ts`).
- * - `manifest-only`: solo se cuentan o leen sus archivos (Terraform, lente de despliegue).
+ * - `manifest-only`: solo se cuentan o leen sus archivos (Terraform, lente de despliegue), o se
+ *   lee su manifiesto de dependencias pero no su código (PHP, Ruby y Rust; 6A.3b, ADR-044).
  * - `unsupported`: no se lee.
  *
  * `gaps: false` marca lenguajes auxiliares (scripts de shell): salen en la lista de lenguajes,
@@ -27,6 +28,10 @@ const PYTHON: LanguageInfo = { name: "Python", status: "analyzed" };
 const unsupported = (name: string): LanguageInfo => ({ name, status: "unsupported" });
 const SHELL: LanguageInfo = { name: "Shell", status: "unsupported", gaps: false };
 const SQL_MIGRATIONS: LanguageInfo = { name: "SQL (migraciones)", status: "manifest-only" };
+/** Lenguajes cuyo manifiesto se lee (6A.3b, ADR-044); su código, todavía no (6A.6). */
+const PHP: LanguageInfo = { name: "PHP", status: "manifest-only" };
+const RUBY: LanguageInfo = { name: "Ruby", status: "manifest-only" };
+const RUST: LanguageInfo = { name: "Rust", status: "manifest-only" };
 const POWERSHELL: LanguageInfo = { name: "PowerShell", status: "unsupported", gaps: false };
 
 /** Extensión (en minúsculas) → lenguaje. Solo lenguajes de programación, no marcado ni datos. */
@@ -50,9 +55,9 @@ const BY_EXTENSION: ReadonlyMap<string, LanguageInfo> = new Map([
   [".cs", unsupported("C#")],
   [".fs", unsupported("F#")],
   [".vb", unsupported("Visual Basic")],
-  [".php", unsupported("PHP")],
-  [".rb", unsupported("Ruby")],
-  [".rs", unsupported("Rust")],
+  [".php", PHP],
+  [".rb", RUBY],
+  [".rs", RUST],
   [".swift", unsupported("Swift")],
   [".c", unsupported("C")],
   [".h", unsupported("C")],
@@ -93,15 +98,13 @@ export function languageOf(relPath: string): LanguageInfo | undefined {
 
 /**
  * Manifiestos conocidos que todavía no se leen (K5): nombre exacto o extensión → lenguaje. Al dar
- * soporte a uno, se quita de aquí (`go.mod` y `go.work` salieron con la 6A.2, ADR-039).
+ * soporte a uno, se quita de aquí (`go.mod` y `go.work` salieron con la 6A.2, ADR-039;
+ * `composer.json`, `Gemfile` y `Cargo.toml`, con la 6A.3b, ADR-044).
  */
 const UNREAD_MANIFESTS: ReadonlyMap<string, string> = new Map([
   ["pom.xml", "Java"],
   ["build.gradle", "Java"],
   ["build.gradle.kts", "Kotlin"],
-  ["Cargo.toml", "Rust"],
-  ["Gemfile", "Ruby"],
-  ["composer.json", "PHP"],
   ["Package.swift", "Swift"],
   ["mix.exs", "Elixir"],
   ["pubspec.yaml", "Dart"],

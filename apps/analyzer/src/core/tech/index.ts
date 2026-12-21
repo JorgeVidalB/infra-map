@@ -8,6 +8,7 @@ export {
   normalizePythonName,
   MAX_DEPENDENCY_NAMES,
   sanitizeDependencyNames,
+  type DependencyEcosystem,
   type Ecosystem,
   type TechCatalog,
   type TechInfo,

@@ -24,7 +24,20 @@ import {
   TERRAFORM_EXTRA_RESOURCES,
 } from "./footprints-extra.ts";
 import { GO_EXTRA_DEPENDENCIES, GO_EXTRA_TECHS } from "./go-extra.ts";
+import {
+  MANIFEST_EXTRA_DEPENDENCIES,
+  MANIFEST_EXTRA_TECHS,
+  type ManifestExtraEcosystem,
+} from "./manifest-extra.ts";
 import { PYTHON_EXTRA_DEPENDENCIES, PYTHON_EXTRA_TECHS } from "./python-extra.ts";
+
+/** Tablas propias de tecnologías, en orden de búsqueda tras el catálogo. */
+const EXTRA_TECH_TABLES: readonly Readonly<Record<string, Omit<TechInfo, "key">>>[] = [
+  PYTHON_EXTRA_TECHS,
+  GO_EXTRA_TECHS,
+  MANIFEST_EXTRA_TECHS,
+  CATALOG_EXTRA_TECHS,
+];
 
 let loading: Promise<TechCatalog> | undefined;
 
@@ -52,13 +65,8 @@ async function load(): Promise<TechCatalog> {
   const info = (key: string): TechInfo | undefined => {
     const item = Object.hasOwn(indexed, key) ? indexed[key] : undefined;
     if (item) return { key: item.key, name: item.name, type: item.type };
-    const extra = Object.hasOwn(PYTHON_EXTRA_TECHS, key)
-      ? PYTHON_EXTRA_TECHS[key]
-      : Object.hasOwn(GO_EXTRA_TECHS, key)
-        ? GO_EXTRA_TECHS[key]
-        : Object.hasOwn(CATALOG_EXTRA_TECHS, key)
-          ? CATALOG_EXTRA_TECHS[key]
-          : undefined;
+    const table = EXTRA_TECH_TABLES.find((t) => Object.hasOwn(t, key));
+    const extra = table?.[key];
     return extra ? { key, ...extra } : undefined;
   };
   const python = pythonIndex(dependencies.list.python);
@@ -78,7 +86,9 @@ async function load(): Promise<TechCatalog> {
                 ? terraformKeys(name, dependencies.detect([name], ecosystem).keys())
                 : ecosystem === "terraform.resource"
                   ? resourceKeys(name, dependencies.detect([name], ecosystem).keys())
-                  : dependencies.detect([name], ecosystem).keys();
+                  : isManifestExtra(ecosystem)
+                    ? manifestKeys(ecosystem, name, dependencies.detect([name], ecosystem).keys())
+                    : dependencies.detect([name], ecosystem).keys();
         for (const key of corrected(ecosystem, name, keys)) {
           if (byKey.has(key)) continue;
           const item = info(key);
@@ -123,6 +133,23 @@ function goKeys(name: string, fromCatalog: Iterable<string>): string[] {
   const extra = Object.hasOwn(GO_EXTRA_DEPENDENCIES, base)
     ? GO_EXTRA_DEPENDENCIES[base]
     : undefined;
+  if (extra !== undefined && !keys.includes(extra)) keys.push(extra);
+  return keys;
+}
+
+function isManifestExtra(ecosystem: Ecosystem): ecosystem is ManifestExtraEcosystem {
+  return Object.hasOwn(MANIFEST_EXTRA_DEPENDENCIES, ecosystem);
+}
+
+/** Claves de una dependencia de PHP, Ruby o Rust: las del catálogo más la de la tabla propia. */
+function manifestKeys(
+  ecosystem: ManifestExtraEcosystem,
+  name: string,
+  fromCatalog: Iterable<string>,
+): string[] {
+  const keys = [...fromCatalog];
+  const table = MANIFEST_EXTRA_DEPENDENCIES[ecosystem];
+  const extra = Object.hasOwn(table, name) ? table[name] : undefined;
   if (extra !== undefined && !keys.includes(extra)) keys.push(extra);
   return keys;
 }
