@@ -40,18 +40,21 @@ export const ORM_LIBRARIES: Readonly<
 };
 
 /** Familias de modelos que se convierten en tablas (E7) y la dependencia que las activa. */
-export type ModelFamily = "django" | "sqlalchemy" | "drizzle";
+/** `sql`: tablas leídas de migraciones `.sql` (6A.4, ADR-042); no depende de ninguna librería. */
+export type ModelFamily = "django" | "sqlalchemy" | "drizzle" | "sql";
 
 export const FAMILY_DEPENDENCIES: Readonly<Record<ModelFamily, readonly string[]>> = {
   django: ["django"],
   sqlalchemy: ["flask-sqlalchemy", "sqlalchemy", "sqlmodel"],
   drizzle: ["drizzle-orm"],
+  sql: [],
 };
 
 export const FAMILY_LABELS: Readonly<Record<ModelFamily, string>> = {
   django: "Django",
   sqlalchemy: "SQLAlchemy",
   drizzle: "Drizzle",
+  sql: "SQL",
 };
 
 /** Campos de Django que apuntan a otro modelo (también los de modelcluster y mptt). */
@@ -113,11 +116,25 @@ export const PRISMA_MIGRATION = /(?:^|\/)prisma\/migrations\/[^/]{1,200}\/migrat
 export const PRISMA_MODEL = /^\s*model\s+[A-Za-z_][A-Za-z0-9_]{0,99}\s*\{/;
 
 /** Herramientas de migraciones (E6). */
-export type MigrationTool = "django" | "alembic" | "prisma" | "drizzle";
+export type MigrationTool =
+  | "django"
+  | "alembic"
+  | "prisma"
+  | "drizzle"
+  | "sql-updown"
+  | "flyway"
+  | "goose"
+  | "dbmate"
+  | "sql";
 
 export const MIGRATION_LABELS: Readonly<Record<MigrationTool, string>> = {
   django: "Django",
   alembic: "Alembic",
   prisma: "Prisma",
   drizzle: "Drizzle",
+  "sql-updown": "SQL (up/down)",
+  flyway: "Flyway",
+  goose: "goose",
+  dbmate: "dbmate",
+  sql: "SQL",
 };

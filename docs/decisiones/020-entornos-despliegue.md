@@ -47,4 +47,4 @@ Se necesita un entorno `dev` estable donde ver lo último que se ha fusionado, s
 - Si algún día hacen falta varias personas o QA manual, se puede añadir un entorno `staging` entre `dev` y producción sin cambiar el flujo de ramas.
 
 > **Nota (2026-12-18):** `dev` ya no despliega `main` sino `develop`; `main` solo recibe fases
-> cerradas. Ver [ADR-042](042-rama-develop.md).
+> cerradas. Ver [ADR-043](043-rama-develop.md).

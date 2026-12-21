@@ -159,7 +159,7 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
 
 ## Git
 
-- Ramas (ADR-042): cada tarea sale de `develop` y vuelve a `develop` por PR con squash; `develop`
+- Ramas (ADR-043): cada tarea sale de `develop` y vuelve a `develop` por PR con squash; `develop`
   se despliega en `dev`. Al cerrar una fase o subfase (o una urgencia), PR `develop → main` con
   merge commit y tag `vX.Y.Z` en `main`. Urgencias: `fix/*` desde `main` y luego `main → develop`.
 - `main` y `develop` protegidas; `develop` es la rama por defecto.

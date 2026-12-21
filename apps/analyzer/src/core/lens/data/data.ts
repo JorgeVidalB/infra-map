@@ -12,6 +12,8 @@
  *   Nodo `table` dentro del contenedor y arista `fk` si la relación apunta a un modelo del mismo
  *   contenedor sin ambigüedad. Prisma (`schema.prisma`) solo se cuenta.
  * - Aviso por una app de Django con modelos y sin carpeta `migrations/`.
+ * - **Migraciones `.sql`** (6A.4, ADR-042): se cuentan por herramienta y, en un contenedor sin
+ *   tablas de un ORM, su parte Up aplicada en orden da tablas (`sql`), relaciones y RLS (`sql.ts`).
  *
  * Solo se parsean los archivos que pueden declarar modelos (`shouldParse`). Los nombres que llegan
  * al grafo pasan por `IDENTIFIER`; los mensajes son fijos, con etiquetas propias y números.
@@ -51,6 +53,19 @@ import {
   type MigrationTool,
   type ModelFamily,
 } from "./rules.ts";
+import {
+  applySql,
+  emptySchema,
+  isSqlMigrationPath,
+  migrationBase,
+  naturalCompare,
+  sqlDirection,
+  sqlMarker,
+  sqlTool,
+  upSection,
+  type SqlMarker,
+  type SqlSchema,
+} from "./sql.ts";
 
 export const DATA_LENS_ID = "data";
 
@@ -88,6 +103,15 @@ interface Table {
   family: ModelFamily;
   path: string;
   line: number;
+  /** Solo SQL: la tabla tiene RLS. */
+  rls?: boolean | undefined;
+}
+
+/** Migración `.sql` leída, con solo su parte Up. */
+interface SqlFile {
+  owner: string;
+  path: string;
+  text: string;
 }
 
 export function createDataLens(options: DataLensOptions = {}): Lens {
@@ -102,24 +126,36 @@ export function createDataLens(options: DataLensOptions = {}): Lens {
       const hits: Hit[] = orms(ctx.dependencies);
       const python: PyEntry[] = [];
       const drizzle: DrizzleEntry[] = [];
+      const sqlFiles: SqlFile[] = [];
+      const markers = new Map<string, SqlMarker>();
       const stopped = await scanCode(
         {
           ...ctx,
           limits,
           text: {
-            include: (file) => file.name === "schema.prisma",
+            include: (file) => file.name === "schema.prisma" || isSqlFile(file),
             fallbackOwner: system,
-            visit: ({ file, owner, text }) => hits.push(...textHits(file, owner, text)),
+            visit: ({ file, owner, text }) => {
+              if (!isSqlFile(file)) {
+                hits.push(...textHits(file, owner, text));
+                return;
+              }
+              const marker = sqlMarker(text);
+              if (marker !== undefined) markers.set(file.path, marker);
+              if (owner === system || sqlDirection(file.path) === "down") return;
+              sqlFiles.push({ owner, path: file.path, text: upSection(text, marker) });
+            },
           },
           shouldParse: (file, text) => mayDeclareModels(file, text),
         },
         (file, root) => collect(file, root, families, python, drizzle),
       );
-      hits.push(...migrations(ctx.repo, containers(ctx.nodes, ctx.source), system));
-      const tables = resolveTables(python, drizzle, families);
+      hits.push(...migrations(ctx.repo, containers(ctx.nodes, ctx.source), system, markers));
+      const sql = sqlSchemas(sqlFiles, ctx.diagnostics);
+      const tables = resolveTables(python, drizzle, families, sql.schemas);
       hits.push(...djangoWithoutMigrations(python, families, ctx.repo));
       const result = toResult(groupRunSql(hits), tables, ctx.source, limits, ctx.diagnostics);
-      return { ...result, truncated: stopped || result.truncated === true };
+      return { ...result, truncated: stopped || sql.truncated || result.truncated === true };
     },
   };
 }
@@ -266,37 +302,58 @@ function groupRunSql(hits: readonly Hit[]): Hit[] {
 /** Carpetas que no cuentan: ocultas, de pruebas y de ejemplos. */
 const SKIPPED_DIRS: ReadonlySet<string> = new Set([...TEST_DIRS, "example", "examples"]);
 
-function migrations(repo: RepoReader, owners: readonly Container[], system: string): Hit[] {
-  const counts = new Map<string, Map<MigrationTool, { files: number; apps: Set<string> }>>();
+interface MigrationCount {
+  files: number;
+  apps: Set<string>;
+  /** Migraciones distintas (un par `up`/`down` es una). */
+  bases: Set<string>;
+  down: number;
+}
+
+function migrations(
+  repo: RepoReader,
+  owners: readonly Container[],
+  system: string,
+  markers: ReadonlyMap<string, SqlMarker>,
+): Hit[] {
+  const counts = new Map<string, Map<MigrationTool, MigrationCount>>();
   for (const file of repo.files()) {
     const dirs = file.dir === "" ? [] : file.dir.split("/");
     if (dirs.some((d) => d.startsWith(".") || SKIPPED_DIRS.has(d))) continue;
-    const tool = migrationTool(file, repo);
+    const tool = migrationTool(file, repo, markers);
     if (tool === undefined) continue;
     const owner = ownerOf(file.path, owners) ?? system;
     const byTool = counts.get(owner) ?? new Map();
     counts.set(owner, byTool);
-    const entry = byTool.get(tool) ?? { files: 0, apps: new Set<string>() };
+    const entry = byTool.get(tool) ?? { files: 0, apps: new Set(), bases: new Set(), down: 0 };
     byTool.set(tool, entry);
     entry.files++;
     entry.apps.add(file.dir);
+    entry.bases.add(migrationBase(file.path));
+    if (sqlDirection(file.path) === "down") entry.down++;
   }
   const hits: Hit[] = [];
   for (const [owner, byTool] of [...counts].toSorted(([a], [b]) => compare(a, b))) {
-    for (const [tool, { files, apps }] of [...byTool].toSorted(([a], [b]) => compare(a, b))) {
-      const where = tool === "django" ? ` en ${plural(apps.size, "app", "apps")}` : "";
+    for (const [tool, count] of [...byTool].toSorted(([a], [b]) => compare(a, b))) {
+      const where = tool === "django" ? ` en ${plural(count.apps.size, "app", "apps")}` : "";
+      const total = tool === "sql-updown" ? count.bases.size : count.files;
+      const down = count.down > 0 ? ", con reversión" : "";
       hits.push({
         owner,
         ruleId: `data/migrations-${tool}`,
         severity: "ok",
-        message: `Migraciones de ${MIGRATION_LABELS[tool]}: ${files}${where}`,
+        message: `Migraciones de ${MIGRATION_LABELS[tool]}: ${total}${where}${down}`,
       });
     }
   }
   return hits;
 }
 
-function migrationTool(file: RepoFile, repo: RepoReader): MigrationTool | undefined {
+function migrationTool(
+  file: RepoFile,
+  repo: RepoReader,
+  markers: ReadonlyMap<string, SqlMarker>,
+): MigrationTool | undefined {
   if (DJANGO_MIGRATION.test(file.path)) return "django";
   if (PRISMA_MIGRATION.test(file.path)) return "prisma";
   // Alembic: `<carpeta>/versions/x.py` con `<carpeta>/env.py`.
@@ -311,7 +368,34 @@ function migrationTool(file: RepoFile, repo: RepoReader): MigrationTool | undefi
   ) {
     return "drizzle";
   }
+  if (isSqlMigrationPath(file.path)) return sqlTool(file.path, markers.get(file.path));
   return undefined;
+}
+
+/** Migración `.sql` fuera de carpetas de pruebas, de ejemplos u ocultas. */
+function isSqlFile(file: RepoFile): boolean {
+  const dirs = file.dir === "" ? [] : file.dir.split("/");
+  return (
+    isSqlMigrationPath(file.path) && !dirs.some((d) => d.startsWith(".") || SKIPPED_DIRS.has(d))
+  );
+}
+
+/** Esquema de cada contenedor: sus migraciones Up aplicadas en orden natural de ruta. */
+function sqlSchemas(
+  files: readonly SqlFile[],
+  diagnostics: Pick<Diagnostics, "warn">,
+): { schemas: Map<string, SqlSchema>; truncated: boolean } {
+  const schemas = new Map<string, SqlSchema>();
+  let truncated = false;
+  for (const file of files.toSorted((a, b) => naturalCompare(a.path, b.path))) {
+    const schema = schemas.get(file.owner) ?? emptySchema();
+    schemas.set(file.owner, schema);
+    if (applySql(schema, file.text, file.path)) {
+      diagnostics.warn("code-limit", `${file.path}: demasiadas sentencias SQL`);
+      truncated = true;
+    }
+  }
+  return { schemas, truncated };
 }
 
 // ---------------------------------------------------------------------------
@@ -327,6 +411,7 @@ function resolveTables(
   python: readonly PyEntry[],
   drizzle: readonly DrizzleEntry[],
   families: ReadonlyMap<string, ReadonlySet<ModelFamily>>,
+  sql: ReadonlyMap<string, SqlSchema>,
 ): Resolved {
   const out: Resolved = { tables: [], relations: [] };
   const byOwner = groupBy(python, (c) => c.owner);
@@ -336,7 +421,25 @@ function resolveTables(
     else if (active?.has("sqlalchemy")) sqlalchemy(classes, owner, out);
   }
   for (const [owner, tables] of groupBy(drizzle, (t) => t.owner)) drizzleOwner(tables, owner, out);
+  // S4: el SQL solo da tablas a un contenedor que no las tiene ya de un ORM.
+  const withTables = new Set(out.tables.map((t) => t.owner));
+  for (const [owner, schema] of sql) if (!withTables.has(owner)) sqlOwner(schema, owner, out);
   return out;
+}
+
+function sqlOwner(schema: SqlSchema, owner: string, out: Resolved): void {
+  const ids = new Map<string, string>();
+  for (const [key, table] of schema.tables) {
+    const id = makeId("table", owner, key);
+    ids.set(key, id);
+    out.tables.push({ id, owner, family: "sql", ...table });
+  }
+  for (const relation of schema.relations) {
+    const [from = "", to = ""] = relation.split("\0");
+    const a = ids.get(from);
+    const b = ids.get(to);
+    if (a !== undefined && b !== undefined && a !== b) out.relations.push({ from: a, to: b });
+  }
 }
 
 /** Modelos de Django: heredan de `models.Model` o de otro modelo del contenedor. */
@@ -549,6 +652,15 @@ function toResult(
         message: `${FAMILY_LABELS[family]}: ${plural(count, noun[0] ?? "", noun[1] ?? "")}`,
       });
     }
+    const rls = sorted.filter((t) => t.rls === true).length;
+    if (rls > 0) {
+      hits.push({
+        owner,
+        ruleId: "data/sql-rls",
+        severity: "ok",
+        message: `RLS: ${plural(rls, "tabla", "tablas")}`,
+      });
+    }
     for (const table of sorted.slice(0, MAX_TABLES_PER_NODE)) {
       kept.add(table.id);
       nodes.push({
@@ -569,6 +681,14 @@ function toResult(
         path: table.path,
         line: table.line,
       });
+      if (table.rls === true) {
+        hits.push({
+          owner: table.id,
+          ruleId: "data/table-rls",
+          severity: "ok",
+          message: "RLS activado",
+        });
+      }
     }
   }
   const edges: Edge[] = [];

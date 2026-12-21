@@ -1,4 +1,4 @@
-# ADR-042: Rama `develop` con entorno de pruebas
+# ADR-043: Rama `develop` con entorno de pruebas
 
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-18

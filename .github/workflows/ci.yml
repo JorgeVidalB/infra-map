@@ -1,5 +1,5 @@
 # CI principal (ADR-008, ADR-009). En PRs solo corre lo afectado (turbo --affected).
-# Deploy del visor (tarea 4.6, ADR-020, ADR-026, ADR-042): tras la CI en verde, `develop` → dev,
+# Deploy del visor (tarea 4.6, ADR-020, ADR-026, ADR-043): tras la CI en verde, `develop` → dev,
 # tag `v*` → producción con aprobación, y cada PR de una rama de este repo → preview. `main` solo
 # pasa la CI: recibe `develop` al cerrar una fase y de ahí sale el tag.
 # Deploy de la API (tarea 6.5, ADR-035): imagen construida y escaneada en cada PR; en `develop` y

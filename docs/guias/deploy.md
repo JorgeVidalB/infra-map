@@ -28,7 +28,7 @@ El visor se publica en Cloudflare Workers desde la CI ([ADR-026](../decisiones/0
 ## Publicar una versión
 
 1. Comprueba que `dev` funciona.
-2. PR `develop → main` y fusiónalo con **merge commit** (no squash; [ADR-042](../decisiones/042-rama-develop.md)).
+2. PR `develop → main` y fusiónalo con **merge commit** (no squash; [ADR-043](../decisiones/043-rama-develop.md)).
 3. En `main` actualizado, crea el tag y súbelo: `git tag vX.Y.Z && git push origin vX.Y.Z` (sube la versión menor con funciones nuevas).
 4. Aprueba el deploy en _Actions_ (el Environment `production` lo pide).
 5. Crea la release: `gh release create vX.Y.Z --generate-notes`.
