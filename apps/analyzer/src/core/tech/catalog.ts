@@ -9,10 +9,18 @@ import { compare } from "../repo/reader.ts";
 
 /**
  * Ecosistemas de los manifiestos de dependencias de una app: npm, PyPI (tarea 3.5), Go (tarea
- * 6A.2, ADR-039) y Composer, RubyGems y crates.io (tarea 6A.3b, ADR-044). Las tablas de las
+ * 6A.2, ADR-039) y Composer, RubyGems y crates.io (tarea 6A.3b, ADR-044) y Maven y NuGet (tarea 6A.3c, ADR-045). Las tablas de las
  * lentes (ORM, autenticación) se indexan por este tipo: uno nuevo obliga a completarlas.
  */
-export type DependencyEcosystem = "npm" | "python" | "golang" | "php" | "ruby" | "rust";
+export type DependencyEcosystem =
+  | "npm"
+  | "python"
+  | "golang"
+  | "php"
+  | "ruby"
+  | "rust"
+  | "maven"
+  | "nuget";
 
 /**
  * Ecosistemas soportados: los de dependencias, imágenes Docker y proveedores y recursos de
@@ -124,6 +132,7 @@ export function goModuleBase(name: string): string {
 export function tableKey(ecosystem: Ecosystem, name: string): string {
   if (ecosystem === "python") return normalizePythonName(name);
   if (ecosystem === "golang") return goModuleBase(name);
+  if (ecosystem === "nuget") return name.toLowerCase();
   return name;
 }
 
@@ -165,6 +174,28 @@ export function isComposerName(name: string): boolean {
   return name.length <= COMPOSER_NAME_MAX_LENGTH && COMPOSER_NAME.test(name);
 }
 
+/**
+ * Coordenada de Maven `groupId:artifactId` (también la usa Gradle): segmentos con letras,
+ * números y `._-`, sin versión.
+ */
+const MAVEN_COORDINATE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}:[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
+
+/** `true` si `name` es una coordenada de Maven válida (`org.postgresql:postgresql`). */
+export function isMavenCoordinate(name: string): boolean {
+  return MAVEN_COORDINATE.test(name);
+}
+
+/** Id de un paquete de NuGet: segmentos alfanuméricos separados por `.`, `_` o `-`. */
+const NUGET_ID = /^[A-Za-z0-9_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$/;
+
+/** Longitud máxima de un id de NuGet (la de nuget.org). */
+export const NUGET_ID_MAX_LENGTH = 100;
+
+/** `true` si `name` es un id de NuGet válido (`Npgsql.EntityFrameworkCore.PostgreSQL`). */
+export function isNugetId(name: string): boolean {
+  return name.length <= NUGET_ID_MAX_LENGTH && NUGET_ID.test(name);
+}
+
 /** Nombre de una gema de Ruby: letras, números y `._-`, empieza por alfanumérico. */
 const GEM_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
@@ -191,6 +222,8 @@ function isValidName(ecosystem: Ecosystem, name: string): boolean {
   if (ecosystem === "php") return isComposerName(name);
   if (ecosystem === "ruby") return isGemName(name);
   if (ecosystem === "rust") return isCrateName(name);
+  if (ecosystem === "maven") return isMavenCoordinate(name);
+  if (ecosystem === "nuget") return isNugetId(name);
   return isPythonName(name);
 }
 

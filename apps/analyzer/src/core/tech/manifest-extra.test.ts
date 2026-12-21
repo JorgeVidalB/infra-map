@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { isComposerName, isCrateName, isGemName, sanitizeDependencyNames } from "./catalog.ts";
+import {
+  isComposerName,
+  isCrateName,
+  isGemName,
+  isMavenCoordinate,
+  isNugetId,
+  sanitizeDependencyNames,
+  tableKey,
+} from "./catalog.ts";
 import { BACKEND_KEYS } from "./kind.ts";
 import { MANIFEST_EXTRA_DEPENDENCIES, MANIFEST_EXTRA_TECHS } from "./manifest-extra.ts";
 import { loadStackAnalyserCatalog } from "./stack-analyser.ts";
 
-const keysOf = async (ecosystem: "php" | "ruby" | "rust", names: string[]) => {
+const keysOf = async (ecosystem: "php" | "ruby" | "rust" | "maven" | "nuget", names: string[]) => {
   const catalog = await loadStackAnalyserCatalog();
   return catalog.fromDependencies(ecosystem, names).map((m) => [m.key, m.dependency]);
 };
@@ -56,8 +64,13 @@ describe("catálogo de PHP, Ruby y Rust (tarea 6A.3b, ADR-044, M3)", () => {
     const { dependencies, tech } = await import("@specfy/stack-analyser");
     const catalog = await loadStackAnalyserCatalog();
     for (const [ecosystem, table] of Object.entries(MANIFEST_EXTRA_DEPENDENCIES)) {
+      // Maven y NuGet no tienen reglas en el catálogo (ADR-045): no hay nada que duplicar.
+      const inCatalog = ecosystem !== "maven" && ecosystem !== "nuget";
       for (const [name, key] of Object.entries(table)) {
-        expect([...dependencies.detect([name], ecosystem as "php").keys()]).not.toContain(key);
+        const fromCatalog = inCatalog
+          ? [...dependencies.detect([name], ecosystem as "php").keys()]
+          : [];
+        expect(fromCatalog).not.toContain(key);
         expect(catalog.byKey(key)).toBeDefined();
       }
     }
@@ -108,5 +121,51 @@ describe("nombres de paquete (ADR-044, M2)", () => {
       "Serde_json",
       "serde",
     ]);
+  });
+});
+
+describe("catálogo de Maven y NuGet (tarea 6A.3c, ADR-045, C7)", () => {
+  it("Maven: solo la tabla propia, por coordenada exacta", async () => {
+    expect(
+      await keysOf("maven", [
+        "org.springframework.boot:spring-boot-starter-web",
+        "org.postgresql:postgresql",
+        "io.quarkus:quarkus-core",
+        "com.google.guava:guava",
+        "no-coordinate",
+      ]),
+    ).toEqual([
+      ["postgresql", "org.postgresql:postgresql"],
+      ["quarkus", "io.quarkus:quarkus-core"],
+      ["spring-boot", "org.springframework.boot:spring-boot-starter-web"],
+    ]);
+  });
+
+  it("NuGet: sin distinguir mayúsculas y con el id tal cual", async () => {
+    expect(
+      await keysOf("nuget", ["Microsoft.AspNetCore.App", "StackExchange.Redis", "../x"]),
+    ).toEqual([
+      ["aspnetcore", "Microsoft.AspNetCore.App"],
+      ["redis", "StackExchange.Redis"],
+    ]);
+    expect(tableKey("nuget", "Dapper")).toBe("dapper");
+  });
+
+  it("los frameworks web de Java, Kotlin y .NET cuentan como backend", () => {
+    for (const key of ["spring-boot", "quarkus", "micronaut", "ktor", "javalin", "aspnetcore"]) {
+      expect(BACKEND_KEYS.has(key)).toBe(true);
+    }
+  });
+
+  it("isMavenCoordinate e isNugetId", () => {
+    expect(isMavenCoordinate("org.springframework.boot:spring-boot")).toBe(true);
+    expect(isMavenCoordinate("org.x:a:1.0.0")).toBe(false);
+    expect(isMavenCoordinate(":a")).toBe(false);
+    expect(isMavenCoordinate("../x:y")).toBe(false);
+    expect(isNugetId("Npgsql.EntityFrameworkCore.PostgreSQL")).toBe(true);
+    expect(isNugetId("bcrypt.net-next")).toBe(true);
+    expect(isNugetId("a..b")).toBe(false);
+    expect(isNugetId("../x")).toBe(false);
+    expect(isNugetId("a".repeat(101))).toBe(false);
   });
 });

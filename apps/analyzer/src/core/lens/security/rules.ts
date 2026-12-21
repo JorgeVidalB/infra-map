@@ -104,7 +104,11 @@ export const CALL_RULES: readonly CallRule[] = [
     severity: "error",
     message: MESSAGES.jwtUnverified,
     callees: PY_JWT_DECODE,
-    check: { kind: "keyword-dict-false", keyword: "options", key: "verify_signature" },
+    check: {
+      kind: "keyword-dict-false",
+      keyword: "options",
+      key: "verify_signature",
+    },
     languages: PY,
   },
   {
@@ -340,6 +344,26 @@ export const AUTH_LIBRARIES: Readonly<Record<DependencyEcosystem, ReadonlyMap<st
     ["jsonwebtoken", "jsonwebtoken (JWT)"],
     ["oauth2", "oauth2"],
     ["openidconnect", "openidconnect"],
+  ]),
+  maven: new Map([
+    ["com.auth0:java-jwt", "java-jwt (JWT)"],
+    ["com.nimbusds:nimbus-jose-jwt", "Nimbus JOSE + JWT"],
+    ["io.jsonwebtoken:jjwt-api", "jjwt (JWT)"],
+    ["io.quarkus:quarkus-oidc", "Quarkus OIDC"],
+    [
+      "org.springframework.boot:spring-boot-starter-oauth2-resource-server",
+      "Spring Security OAuth2",
+    ],
+    ["org.springframework.boot:spring-boot-starter-security", "Spring Security"],
+    ["org.springframework.security:spring-security-core", "Spring Security"],
+  ]),
+  nuget: new Map([
+    ["bcrypt.net-next", "BCrypt.Net"],
+    ["duende.identityserver", "Duende IdentityServer"],
+    ["microsoft.aspnetcore.authentication.jwtbearer", "JWT Bearer de ASP.NET Core"],
+    ["microsoft.aspnetcore.identity.entityframeworkcore", "ASP.NET Core Identity"],
+    ["microsoft.identity.web", "Microsoft Identity Web"],
+    ["system.identitymodel.tokens.jwt", "System.IdentityModel (JWT)"],
   ]),
 };
 
