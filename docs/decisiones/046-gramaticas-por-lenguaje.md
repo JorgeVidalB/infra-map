@@ -101,6 +101,19 @@ Añadir Go ([ADR-039](039-soporte-go.md)) obligó a tocar a mano la lista de len
   verificar), `OpenSSL::SSL::VERIFY_NONE` y `ssl: { verify: false }`.
 - Se ignoran `*_spec.rb`, `*_test.rb`, `spec/` y `vendor/`.
 
+### Rust (quinto PR)
+
+- `use`: nombre local → ruta (`env` → `std::env`, `Client` → `reqwest::Client`, listas y `as`).
+  Los crates son globales: una ruta que empieza por uno que se sigue (`reqwest::get`), en un
+  `use` o en el código, lo deja ligado. `resolveCallee` resuelve la primera parte de una ruta
+  con `::` (`env::var` → `std::env::var`).
+- Huellas: `env::var`, `std::env::var(_os)`, `dotenvy::var` y las macros `env!` y `option_env!`;
+  hosts en cadenas normales y crudas.
+- Comunicación: `reqwest::get`, métodos de un cliente de reqwest y `ureq::get/post/…`.
+- Seguridad: clave escrita en `EncodingKey/DecodingKey::from_secret` (`b"…"` o `"…".as_bytes()`)
+  y `danger_accept_invalid_certs/hostnames(true)`.
+- Se ignoran `tests/`, `benches/`, `target/` y los archivos con `// @generated`.
+
 ### Carga perezosa (en el PR de PHP)
 
 Las lentes compilaban al empezar las consultas de todos los lenguajes, y con ello cargaban todas
