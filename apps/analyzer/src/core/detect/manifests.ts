@@ -53,6 +53,15 @@ export const DOTNET_SPEC: ManifestSpec = {
   languageKey: "dotnet",
 };
 
+/** Todas las especificaciones, en el orden de sus detectores. */
+export const MANIFEST_SPECS: readonly ManifestSpec[] = [
+  PHP_SPEC,
+  RUBY_SPEC,
+  RUST_SPEC,
+  JVM_SPEC,
+  DOTNET_SPEC,
+];
+
 export const phpDetector: Detector = createManifestDetector(PHP_SPEC);
 export const rubyDetector: Detector = createManifestDetector(RUBY_SPEC);
 export const rustDetector: Detector = createManifestDetector(RUST_SPEC);
