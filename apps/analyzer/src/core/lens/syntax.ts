@@ -161,6 +161,9 @@ export function resolveFileImports(
       return resolveCSharpImports(matches, tracking.modules);
     case "php":
       return resolvePhpImports(matches, tracking.modules);
+    case "ruby":
+      // Las constantes de Ruby son globales (Bundler carga las gemas): se siguen sin import.
+      return new Map([...tracking.modules].map((module) => [module, module]));
     case "js":
     case "python":
       return resolveImports(matches, tracking);
@@ -223,7 +226,8 @@ export function literalText(node: SyntaxNode): string | undefined {
   let out = "";
   for (const child of node.namedChildren) {
     if (!child) continue;
-    if (child.type === "template_substitution") out += DYNAMIC;
+    // `${…}` de JS e `#{…}` de Ruby.
+    if (child.type === "template_substitution" || child.type === "interpolation") out += DYNAMIC;
     else out += child.text;
   }
   return out;

@@ -119,4 +119,12 @@ describe("Go (tarea 6A.2, ADR-039)", () => {
     expect(codeLanguage("api/vendor/guzzle/Client.php")).toBeUndefined();
     expect(codeLanguage("api/resources/views/home.blade.php")).toBeUndefined();
   });
+
+  it("Ruby: sin specs, tests ni vendor (ADR-046)", () => {
+    expect(codeLanguage("api/app/models/user.rb")).toBe("ruby");
+    expect(codeLanguage("api/app/models/user_spec.rb")).toBeUndefined();
+    expect(codeLanguage("api/app/models/user_test.rb")).toBeUndefined();
+    expect(codeLanguage("api/spec/support/helpers.rb")).toBeUndefined();
+    expect(codeLanguage("api/vendor/bundle/x.rb")).toBeUndefined();
+  });
 });

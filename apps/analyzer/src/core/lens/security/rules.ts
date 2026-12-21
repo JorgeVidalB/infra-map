@@ -24,6 +24,7 @@ const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
 const JAVA: readonly CodeLanguage[] = ["java"];
 const PHP: readonly CodeLanguage[] = ["php"];
+const RUBY: readonly CodeLanguage[] = ["ruby"];
 
 /** Qué se mira en los argumentos de una llamada. Los índices cuentan desde 0. */
 export type CallCheck =
@@ -98,6 +99,14 @@ export const CALL_RULES: readonly CallRule[] = [
     callees: [`${PHP_JWT}.encode`],
     check: { kind: "plain-string", arg: 1 },
     languages: PHP,
+  },
+  {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+    callees: ["JWT.encode", "JWT.decode"],
+    check: { kind: "plain-string", arg: 1 },
+    languages: RUBY,
   },
   {
     id: "security/token-in-web-storage",
@@ -254,6 +263,11 @@ export const PATTERN_RULES: Readonly<
     message: MESSAGES.jwtSecret,
   },
   tls: { id: "security/tls-verification-disabled", severity: "warn", message: MESSAGES.tls },
+  jwt_unverified: {
+    id: "security/jwt-verification-disabled",
+    severity: "error",
+    message: MESSAGES.jwtUnverified,
+  },
 };
 
 /** Ajustes de Django que quitan una protección de las cookies si valen `False` (en un módulo). */
@@ -309,6 +323,8 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "requests",
   JAVA_JWT_ALGORITHM,
   PHP_JWT,
+  // Ruby: la constante de ruby-jwt.
+  "JWT",
 ]);
 
 /**
@@ -524,5 +540,25 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     imports: `
       (namespace_use_clause [(qualified_name) (name)] @module alias: (name) @local)
       (namespace_use_clause [(qualified_name) (name)] @module !alias)`,
+  },
+  ruby: {
+    calls: `(call
+      receiver: (constant) @object
+      method: (identifier) @method
+      arguments: (argument_list) @args)`,
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    // `JWT.decode(token, key, false)`, `OpenSSL::SSL::VERIFY_NONE` y `ssl: { verify: false }`.
+    patterns: `
+      (call
+        receiver: (constant) @_receiver
+        method: (identifier) @_method
+        arguments: (argument_list . (_) . (_) . (false) @jwt_unverified)
+        (#eq? @_receiver "JWT")
+        (#eq? @_method "decode"))
+      (scope_resolution name: (constant) @_name (#eq? @_name "VERIFY_NONE")) @tls
+      (pair key: (hash_key_symbol) @_key value: (false) (#eq? @_key "verify")) @tls`,
+    imports: "",
   },
 };

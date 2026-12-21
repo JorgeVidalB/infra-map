@@ -281,4 +281,23 @@ describe("lente de huellas (tarea 6A.3, ADR-040)", () => {
       "app:api footprints/host@api/src/config.php:7 · NeonDB: host del proveedor en la configuración o el código",
     ]);
   });
+
+  it("código Ruby: ENV[] y ENV.fetch; hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Gemfile": 'source "https://rubygems.org"\ngem "rails"\ngem "jwt"\ngem "faraday"\n',
+      "api/config/initializers/clients.rb": [
+        'OPENAI = ENV["OPENAI_API_KEY"]',
+        "TWILIO = ENV.fetch('TWILIO_AUTH_TOKEN')",
+        'OTHER = Settings.fetch("SENDGRID_API_KEY")',
+        "# ep-x.supabase.co en un comentario no cuenta",
+        'DB = "postgres://u@ep-x.eu.aws.neon.tech/#{name}"',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/config/initializers/clients.rb:1 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/code-env@api/config/initializers/clients.rb:2 · Twilio: el código lee la variable TWILIO_AUTH_TOKEN",
+      "app:api footprints/host@api/config/initializers/clients.rb:5 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
 });

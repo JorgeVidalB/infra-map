@@ -416,4 +416,25 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
       "security/tls-verification-disabled@api/src/Auth.php:7 warn",
     ]);
   });
+
+  it("Ruby: JWT con clave escrita o sin verificar y TLS sin verificar (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Gemfile": 'source "https://rubygems.org"\ngem "rails"\ngem "jwt"\ngem "faraday"\n',
+      "api/app/auth.rb": [
+        'TOKEN = JWT.encode(payload, "super-secret", "HS256")',
+        'SAFE = JWT.encode(payload, ENV["JWT_SECRET"], "HS256")',
+        "RAW = JWT.decode(token, nil, false)",
+        "http.verify_mode = OpenSSL::SSL::VERIFY_NONE",
+        'conn = Faraday.new(url: "https://x.example", ssl: { verify: false })',
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/app/auth.rb:1 error",
+      "security/jwt-verification-disabled@api/app/auth.rb:3 error",
+      "security/tls-verification-disabled@api/app/auth.rb:4 warn",
+      "security/tls-verification-disabled@api/app/auth.rb:5 warn",
+    ]);
+  });
 });
