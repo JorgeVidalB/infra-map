@@ -39,7 +39,9 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
 - `apps/analyzer`: CLI `infra-map analyze`, `validate` y `push` (sube el grafo a la API; token
   solo desde `INFRA_MAP_TOKEN`, sin redirecciones; `analyze` nunca usa la red).
   - Detectores: package.json (catálogo de stack-analyser), monorepo, docker-compose, Python,
-    Django y Go (`go.mod`, ADR-039). Un detector nuevo va en `DEFAULT_DETECTORS`.
+    Django, Go (`go.mod`, ADR-039) y PHP, Ruby y Rust (ADR-044). Un detector nuevo va en
+    `DEFAULT_DETECTORS`; un lenguaje con manifiesto de dependencias, como `ManifestSpec` en
+    `detect/manifests.ts` con su lector en `manifest/` y su ecosistema en `DependencyEcosystem`.
   - Lentes (`src/core/lens/`, ADR-028): corren tras los detectores con los nodos ensamblados; una
     nueva va en `DEFAULT_LENSES`. La de huellas (ADR-040) crea los nodos de servicio del nivel 1;
     de las variables de entorno solo lee el nombre y nunca abre un `.env` con valores. Código con tree-sitter en WASM: `src/core/code/parser.ts` es el

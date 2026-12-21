@@ -53,3 +53,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [041](041-menos-ruido.md)                | Menos ruido: severidad `info` (contrato 0.6.0), secretos de ejemplo o de relleno a `info`, `.env` ignorado sin abrir           | Aceptada  |
 | [042](042-migraciones-sql.md)            | Migraciones `.sql` en la lente de datos: lector propio por sentencias, tablas, relaciones y RLS de la parte Up                 | Aceptada  |
 | [043](043-rama-develop.md)               | Rama `develop` con entorno de pruebas: `develop` → `dev`, `main` solo al cerrar fase, tag `v*` → producción                    | Aceptada  |
+| [044](044-manifiestos-php-ruby-rust.md)  | Manifiestos de PHP, Ruby y Rust con un detector genérico: lector por lenguaje, catálogo y tablas de lentes por ecosistema      | Aceptada  |

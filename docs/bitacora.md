@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.3b: PHP, Ruby y Rust
+
+- **Diseño B1–B6 aprobado** ([ADR-044](decisiones/044-manifiestos-php-ruby-rust.md)): detector
+  genérico de manifiestos (`ManifestSpec` + lector por lenguaje) para `composer.json`, `Gemfile` y
+  `Cargo.toml`, sin dependencias nuevas ni ejecutar nada; tipo `DependencyEcosystem` que obliga a
+  completar las tablas de ORM y autenticación; `manifest-extra.ts` (Rails, Symfony, Axum…).
+- Cobertura: esos manifiestos ya se leen y `.php`, `.rb` y `.rs` pasan a `manifest-only`.
+- Tests del analizador: 483 (+26). Repos reales idénticos; ejemplo web: solo cambia el recuento
+  de archivos TypeScript.
+- **Siguiente:** 6A.3c (Java y C#), reutilizando el detector genérico.
+
 ## 2026-12-21 · Flujo de ramas: ajustes de GitHub
 
 - PR #59 fusionado (`342dd11`) y rama `develop` creada desde `main`.
