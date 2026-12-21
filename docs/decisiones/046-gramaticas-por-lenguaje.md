@@ -90,6 +90,24 @@ Añadir Go ([ADR-039](039-soporte-go.md)) obligó a tocar a mano la lista de len
 - Las cadenas interpoladas de PHP y C# comparten lectura (`{}` por cada expresión); los
   argumentos envueltos en `argument` (PHP, C#) se desenvuelven en la lente de seguridad.
 
+### Ruby (cuarto PR)
+
+- Sin imports: las constantes de Ruby son globales (Bundler carga las gemas), así que las que se
+  siguen (`HTTParty`, `Faraday`, `JWT`…) cuentan sin `require`.
+- Huellas: `ENV["X"]` y `ENV.fetch("X")`; hosts en cadenas y heredocs.
+- Comunicación: `URI("…")`/`URI.parse` (Net::HTTP), HTTParty, rest-client y Faraday
+  (`Faraday.new("…")` y `url:`).
+- Seguridad: clave escrita en `JWT.encode/decode`, `JWT.decode(token, clave, false)` (firma sin
+  verificar), `OpenSSL::SSL::VERIFY_NONE` y `ssl: { verify: false }`.
+- Se ignoran `*_spec.rb`, `*_test.rb`, `spec/` y `vendor/`.
+
+### Carga perezosa (en el PR de PHP)
+
+Las lentes compilaban al empezar las consultas de todos los lenguajes, y con ello cargaban todas
+las gramáticas aunque el repo no tuviera ese lenguaje. Con PHP, el test de determinismo pasó de su
+plazo en CI. `scanCode` llama ahora a `prepare(language)` una vez por lenguaje, antes de parsear
+su primer archivo: solo se cargan las gramáticas que el repo usa.
+
 ## Consecuencias
 
 - Añadir un lenguaje es, sobre todo, datos: su entrada en el registro, sus consultas por lente y

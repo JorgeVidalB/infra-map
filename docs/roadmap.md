@@ -233,7 +233,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Java: registro de lenguajes, huellas, comunicación (java.net, RestTemplate, WebClient, OkHttp, Retrofit) y clave de JWT. _(2026-12-21)_
   - [x] C#: huellas, comunicación (HttpClient, Uri, RestSharp, Refit), clave de JWT y TLS sin verificar. _(2026-12-21)_
   - [x] PHP: huellas, comunicación (cURL, Guzzle, Laravel HTTP), clave de JWT y TLS sin verificar. _(2026-12-21)_
-  - [ ] Ruby
+  - [x] Ruby: huellas, comunicación (URI, HTTParty, rest-client, Faraday), JWT y TLS sin verificar. _(2026-12-21)_
   - [ ] Rust
   - [ ] Kotlin
 
