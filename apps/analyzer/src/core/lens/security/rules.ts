@@ -14,6 +14,7 @@
  * Los mensajes son fijos: nunca citan el código ni un valor del repo.
  */
 import type { CodeLanguage } from "../../code/files.ts";
+import type { DependencyEcosystem } from "../../tech/catalog.ts";
 
 export type SecuritySeverity = "warn" | "error";
 
@@ -273,9 +274,7 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
  * nombre visible. En Python, nombres normalizados (PEP 503). Las del catálogo (Auth0, Clerk,
  * Better Auth, Cognito…) salen de él.
  */
-export const AUTH_LIBRARIES: Readonly<
-  Record<"npm" | "python" | "golang", ReadonlyMap<string, string>>
-> = {
+export const AUTH_LIBRARIES: Readonly<Record<DependencyEcosystem, ReadonlyMap<string, string>>> = {
   npm: new Map([
     ["@auth/core", "Auth.js"],
     ["@fastify/jwt", "JWT de Fastify"],
@@ -314,6 +313,33 @@ export const AUTH_LIBRARIES: Readonly<
     ["github.com/lestrrat-go/jwx", "jwx (JWT)"],
     ["golang.org/x/crypto", "golang.org/x/crypto"],
     ["golang.org/x/oauth2", "golang.org/x/oauth2"],
+  ]),
+  // PHP, Ruby y Rust (tarea 6A.3b, ADR-044, M4).
+  php: new Map([
+    ["firebase/php-jwt", "php-jwt (JWT)"],
+    ["laravel/fortify", "Laravel Fortify"],
+    ["laravel/passport", "Laravel Passport"],
+    ["laravel/sanctum", "Laravel Sanctum"],
+    ["lcobucci/jwt", "lcobucci/jwt (JWT)"],
+    ["league/oauth2-server", "OAuth 2.0 Server (League)"],
+    ["symfony/security-bundle", "Symfony Security"],
+    ["tymon/jwt-auth", "jwt-auth (JWT)"],
+  ]),
+  ruby: new Map([
+    ["bcrypt", "bcrypt"],
+    ["devise", "Devise"],
+    ["doorkeeper", "Doorkeeper"],
+    ["jwt", "ruby-jwt (JWT)"],
+    ["omniauth", "OmniAuth"],
+    ["rodauth", "Rodauth"],
+  ]),
+  rust: new Map([
+    ["argon2", "Argon2"],
+    ["axum-login", "axum-login"],
+    ["bcrypt", "bcrypt"],
+    ["jsonwebtoken", "jsonwebtoken (JWT)"],
+    ["oauth2", "oauth2"],
+    ["openidconnect", "openidconnect"],
   ]),
 };
 

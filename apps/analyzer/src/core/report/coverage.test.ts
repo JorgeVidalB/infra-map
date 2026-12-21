@@ -91,22 +91,22 @@ describe("computeCoverage", () => {
   });
 
   it("fuera de los contenedores agrupa por carpeta de primer nivel, o de segundo en apps/", () => {
-    const coverage = coverageOf(["api/main.go", "api/x/y.go", "services/pay/main.rs", "tool.py"]);
+    const coverage = coverageOf(["api/main.go", "api/x/y.go", "services/pay/Main.java", "tool.py"]);
     expect(coverage.gaps.map((g) => [g.path, g.reason, g.language, g.files])).toEqual([
       ["./", "no-owner", "Python", 1],
       ["api/", "no-owner", "Go", 2],
-      ["services/pay/", "unsupported-language", "Rust", 1],
+      ["services/pay/", "unsupported-language", "Java", 1],
     ]);
   });
 
   it("en un contenedor en la raíz agrupa por carpeta y conserva el nodo", () => {
-    const coverage = coverageOf(["api/main.rs"], [container("app", "./")]);
+    const coverage = coverageOf(["api/Main.java"], [container("app", "./")]);
     expect(coverage.gaps).toEqual([
       {
         repo: "r",
         path: "api/",
         reason: "unsupported-language",
-        language: "Rust",
+        language: "Java",
         files: 1,
         nodeId: "app",
       },
@@ -195,11 +195,21 @@ describe("tabla de lenguajes", () => {
   });
 
   it("reconoce manifiestos sin soporte por nombre y por extensión", () => {
-    expect(unreadManifest("Cargo.toml")).toBe("Rust");
-    // Desde la 6A.2 (ADR-039), `go.mod` se lee.
+    expect(unreadManifest("pom.xml")).toBe("Java");
+    // Desde la 6A.2 (ADR-039), `go.mod` se lee; desde la 6A.3b (ADR-044), los de PHP, Ruby y Rust.
     expect(unreadManifest("go.mod")).toBeUndefined();
+    for (const name of ["composer.json", "Gemfile", "Cargo.toml"]) {
+      expect(unreadManifest(name)).toBeUndefined();
+    }
     expect(unreadManifest("Api.csproj")).toBe("C#");
     expect(unreadManifest("package.json")).toBeUndefined();
+  });
+
+  it("PHP, Ruby y Rust: se lee el manifiesto, no el código (6A.3b, ADR-044)", () => {
+    for (const ext of [".php", ".rb", ".rs"]) {
+      expect(languageOf(`src/a${ext}`)?.status).toBe("manifest-only");
+    }
+    expect(coverageOf(["api/main.rs"]).gaps).toEqual([]);
   });
 
   it("countsForCoverage acepta archivos de la raíz", () => {
@@ -215,10 +225,10 @@ describe("coverageSummary", () => {
   });
 
   it("lista los huecos de más a menos archivos", () => {
-    const coverage = coverageOf(["api/a.rs", "api/b.rs", "svc/pom.xml"]);
+    const coverage = coverageOf(["api/A.java", "api/B.java", "svc/pom.xml"]);
     expect(coverageSummary(coverage)).toEqual([
       "cobertura: 2 partes sin entender",
-      "  api/: lenguaje sin soporte (Rust, 2 archivos)",
+      "  api/: lenguaje sin soporte (Java, 2 archivos)",
       "  svc/pom.xml: manifiesto que no se lee (Java, 1 archivos)",
     ]);
   });

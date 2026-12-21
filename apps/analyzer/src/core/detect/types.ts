@@ -7,6 +7,7 @@
  */
 import type { Edge, Finding, Node } from "@infra-map/graph-schema";
 import type { RepoReader } from "../repo/reader.ts";
+import type { DependencyEcosystem } from "../tech/catalog.ts";
 
 /** Nodo tal como lo emite un detector: sin `level` (lo calcula el ensamblador). */
 export type NodeDraft = Omit<Node, "level">;
@@ -48,7 +49,7 @@ export interface DetectorResult {
 
 export interface NodeDependencies {
   nodeId: string;
-  ecosystem: "npm" | "python" | "golang";
+  ecosystem: DependencyEcosystem;
   /** Nombres tal como los dejó el parser del manifiesto (en Python, ya normalizados). */
   names: string[];
 }
