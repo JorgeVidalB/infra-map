@@ -17,6 +17,7 @@ allowBuilds:
   lefthook: false
   # Gramáticas de tree-sitter (ADR-027): solo se usa su .wasm; el módulo nativo (node-gyp) no se compila.
   tree-sitter-c-sharp: false
+  "@tree-sitter-grammars/tree-sitter-kotlin": false
   tree-sitter-go: false
   tree-sitter-java: false
   tree-sitter-javascript: false
