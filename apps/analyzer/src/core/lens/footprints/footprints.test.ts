@@ -151,6 +151,31 @@ describe("lente de huellas (tarea 6A.3, ADR-040)", () => {
     ]);
   });
 
+  it("código Java: System.getenv y hosts en literales y bloques de texto (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/pom.xml":
+        "<project><groupId>com.example</groupId><artifactId>api</artifactId><dependencies>" +
+        "<dependency><groupId>com.auth0</groupId><artifactId>java-jwt</artifactId></dependency>" +
+        "</dependencies></project>\n",
+      "api/src/main/java/com/example/App.java": [
+        "package com.example;",
+        "class App {",
+        '  String key = System.getenv("OPENAI_API_KEY");',
+        '  String other = Other.getenv("TWILIO_AUTH_TOKEN");',
+        "  // ep-x.supabase.co en un comentario no cuenta",
+        '  String db = """',
+        "    postgres://u@ep-x.eu.aws.neon.tech/x",
+        '    """;',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/src/main/java/com/example/App.java:3 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/host@api/src/main/java/com/example/App.java:6 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
+
   it("motores que se instalan en casa no son servicios; una nube de despliegue es el mismo nodo", async () => {
     const { graph } = await run({
       "web/package.json": JSON.stringify({

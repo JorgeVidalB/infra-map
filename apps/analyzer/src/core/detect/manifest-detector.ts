@@ -121,6 +121,11 @@ export function manifestsByDir(
     .map(({ file, kind }) => ({ file, kind }));
 }
 
+/** `true` si el nombre de archivo es uno de los manifiestos de `spec`. */
+export function isManifestName(spec: ManifestSpec, name: string): boolean {
+  return rankOf(spec, name) !== -1;
+}
+
 /** Posición del primer tipo de manifiesto que encaja con el nombre, o `-1`. */
 function rankOf(spec: ManifestSpec, name: string): number {
   const lower = name.toLowerCase();

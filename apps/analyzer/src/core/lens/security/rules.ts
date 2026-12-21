@@ -13,13 +13,14 @@
  *
  * Los mensajes son fijos: nunca citan el código ni un valor del repo.
  */
-import type { CodeLanguage } from "../../code/files.ts";
+import type { CodeLanguage, Family } from "../../code/languages.ts";
 import type { DependencyEcosystem } from "../../tech/catalog.ts";
 
 export type SecuritySeverity = "warn" | "error";
 
 const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
+const JAVA: readonly CodeLanguage[] = ["java"];
 
 /** Qué se mira en los argumentos de una llamada. Los índices cuentan desde 0. */
 export type CallCheck =
@@ -62,6 +63,8 @@ const PY_HTTP_CALLS = [
   "httpx.AsyncClient",
 ];
 const PY_JWT_DECODE = ["jwt.decode", "jose.jwt.decode"];
+/** `Algorithm` de java-jwt (Auth0): sus HMAC reciben la clave. */
+const JAVA_JWT_ALGORITHM = "com.auth0.jwt.algorithms.Algorithm";
 
 const MESSAGES = {
   webStorage: "Token en localStorage o sessionStorage: lo puede leer cualquier script de la página",
@@ -75,6 +78,14 @@ const MESSAGES = {
 } as const;
 
 export const CALL_RULES: readonly CallRule[] = [
+  {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+    callees: ["HMAC256", "HMAC384", "HMAC512"].map((m) => `${JAVA_JWT_ALGORITHM}.${m}`),
+    check: { kind: "plain-string", arg: 0 },
+    languages: JAVA,
+  },
   {
     id: "security/token-in-web-storage",
     severity: "warn",
@@ -271,6 +282,7 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "jsonwebtoken",
   "jwt",
   "requests",
+  JAVA_JWT_ALGORITHM,
 ]);
 
 /**
@@ -367,17 +379,11 @@ export const AUTH_LIBRARIES: Readonly<Record<DependencyEcosystem, ReadonlyMap<st
   ]),
 };
 
-type Family = "js" | "python" | "go";
-
-export function family(language: CodeLanguage): Family {
-  if (language === "python" || language === "go") return language;
-  return "js";
-}
-
 export type QueryName = "calls" | "assignments" | "false-options" | "true-fields" | "imports";
 
 /**
- * Consultas de tree-sitter por familia. Capturas: `@function` y `@args` (llamadas), `@left` y
+ * Consultas de tree-sitter por familia. Capturas: `@function` (o `@object` + `@method` en Java)
+ * y `@args` (llamadas), `@left` y
  * `@value` (asignaciones), `@key` y `@value` (opciones a `false`), y las de imports de
  * `syntax.ts` (`@module`, `@local`, `@name`).
  */
@@ -426,5 +432,15 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
       key: (literal_element (identifier) @key)
       value: (literal_element (true) @value))`,
     imports: "",
+  },
+  java: {
+    calls: `(method_invocation
+      object: (identifier) @object
+      name: (identifier) @method
+      arguments: (argument_list) @args)`,
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    imports: "(import_declaration (scoped_identifier) @module)",
   },
 };

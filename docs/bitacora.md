@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.6: gramáticas por lenguaje (Java)
+
+- **Diseño L1–L7 aprobado** ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)): un PR por
+  lenguaje (Java → C# → PHP → Ruby → Rust → Kotlin) sobre un registro único
+  (`code/languages.ts`) con gramática, extensiones, familia, tests y cabeceras de generado; las
+  lentes declaran sus consultas como `Record<Family, …>`.
+- Java: `tree-sitter-java` 0.23.5 (MIT, sin scripts). Huellas (`System.getenv`, hosts),
+  comunicación (java.net, RestTemplate, WebClient/RestClient, OkHttp, Retrofit) y clave de JWT de
+  java-jwt. Cobertura: `.java` pasa a `analyzed`.
+- Arreglo: el generador de fixtures de repos reales copia ya los manifiestos del detector
+  genérico; `example-voting-app` gana el stack .NET de su worker en la instantánea.
+- Tests del analizador: 513 (+5). Ejemplo web: solo cambia el recuento de archivos.
+- **Siguiente:** 6A.6 C# (`tree-sitter-c-sharp` 0.25.0).
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.3c: Java, Kotlin y C#
 
 - **Diseño C1–C8 aprobado** ([ADR-045](decisiones/045-manifiestos-java-csharp.md)): `pom.xml`,

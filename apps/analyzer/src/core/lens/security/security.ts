@@ -15,7 +15,8 @@
  * listas propias (catálogo, ajustes de Django, formas de secreto).
  */
 import type { Finding, Severity } from "@infra-map/graph-schema";
-import { codeLanguage, type CodeLanguage } from "../../code/files.ts";
+import { codeLanguage } from "../../code/files.ts";
+import { CODE_LANGUAGES, family, type CodeLanguage } from "../../code/languages.ts";
 import type { Capture, CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
 import {
   containers,
@@ -38,7 +39,7 @@ import {
   dottedName,
   isPlainString,
   literalText,
-  resolveImports,
+  resolveFileImports,
   unquote,
 } from "../syntax.ts";
 import type { Lens, LensResult } from "../types.ts";
@@ -57,7 +58,6 @@ import {
   DJANGO_INSECURE_SETTINGS,
   DJANGO_RULE,
   FALSE_OPTION_RULES,
-  family,
   isTokenName,
   QUERIES,
   TRACKED_MODULES,
@@ -273,11 +273,9 @@ function secretVerdict(
 
 type Compiled = Map<CodeLanguage, Map<QueryName, CodeQuery>>;
 
-const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python", "go"];
-
 async function compileQueries(code: CodeParser): Promise<Compiled> {
   const compiled: Compiled = new Map();
-  for (const language of LANGUAGES) {
+  for (const language of CODE_LANGUAGES) {
     const byName = new Map<QueryName, CodeQuery>();
     for (const [name, source] of Object.entries(QUERIES[family(language)])) {
       if (source === "") continue;
@@ -291,7 +289,7 @@ async function compileQueries(code: CodeParser): Promise<Compiled> {
 
 /** Reglas de llamadas por lenguaje y nombre resuelto. */
 const CALLS_BY_LANGUAGE: ReadonlyMap<CodeLanguage, ReadonlyMap<string, CallRule[]>> = new Map(
-  LANGUAGES.map((language) => {
+  CODE_LANGUAGES.map((language) => {
     const byCallee = new Map<string, CallRule[]>();
     for (const rule of CALL_RULES.filter((r) => r.languages.includes(language))) {
       for (const callee of rule.callees)
@@ -308,7 +306,9 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const query = byName.get(name);
     return query ? code.matches(query, root, file.deadline) : [];
   };
-  const bindings = resolveImports(run("imports"), { modules: TRACKED_MODULES });
+  const bindings = resolveFileImports(family(file.language), run("imports"), {
+    modules: TRACKED_MODULES,
+  });
   const python = family(file.language) === "python";
   const hits: Hit[] = [];
   const hit = (rule: Pick<CallRule, "id" | "severity" | "message">, node: SyntaxNode) =>
@@ -323,10 +323,10 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
 
   const callRules = CALLS_BY_LANGUAGE.get(file.language);
   for (const match of run("calls")) {
-    const fn = captureNode(match, "function");
+    const fn = captureNode(match, "function") ?? captureNode(match, "method");
     const args = captureNode(match, "args");
     if (!fn || !args || !callRules) continue;
-    const callee = resolveName(dottedName(fn), bindings);
+    const callee = resolveName(calledName(match), bindings);
     if (callee === undefined) continue;
     for (const rule of callRules.get(callee) ?? []) {
       if (checkCall(rule.check, args, python)) hit(rule, fn);
@@ -368,6 +368,15 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
   }
 
   return hits.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));
+}
+
+/** `a.b.c` de la llamada: `@function`, o `@object.@method` (Java, donde no es un solo nodo). */
+function calledName(match: readonly Capture[]): string | undefined {
+  const fn = captureNode(match, "function");
+  if (fn) return dottedName(fn);
+  const object = captureText(match, "object");
+  const method = captureText(match, "method");
+  return object === undefined || method === undefined ? undefined : `${object}.${method}`;
 }
 
 /**

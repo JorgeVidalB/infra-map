@@ -3,10 +3,11 @@
  * tomando como referencia `languages.yml` de GitHub Linguist (MIT); no se copia código.
  *
  * El estado de cada lenguaje es fijo:
- * - `analyzed`: tiene gramática y reglas (`codeLanguage` en `code/files.ts`).
+ * - `analyzed`: tiene gramática y reglas (registro de `code/languages.ts`; Java desde la 6A.6,
+ *   ADR-046).
  * - `manifest-only`: solo se cuentan o leen sus archivos (Terraform, lente de despliegue), o se
  *   lee su manifiesto de dependencias pero no su código (PHP, Ruby y Rust, 6A.3b, ADR-044;
- *   Java, Kotlin y C#, 6A.3c, ADR-045).
+ *   Kotlin y C#, 6A.3c, ADR-045).
  * - `unsupported`: no se lee.
  *
  * `gaps: false` marca lenguajes auxiliares (scripts de shell): salen en la lista de lenguajes,
@@ -43,7 +44,7 @@ const SQL_MIGRATIONS: LanguageInfo = {
 const PHP: LanguageInfo = { name: "PHP", status: "manifest-only" };
 const RUBY: LanguageInfo = { name: "Ruby", status: "manifest-only" };
 const RUST: LanguageInfo = { name: "Rust", status: "manifest-only" };
-const JAVA: LanguageInfo = { name: "Java", status: "manifest-only" };
+const JAVA: LanguageInfo = { name: "Java", status: "analyzed" };
 const KOTLIN: LanguageInfo = { name: "Kotlin", status: "manifest-only" };
 const CSHARP: LanguageInfo = { name: "C#", status: "manifest-only" };
 const POWERSHELL: LanguageInfo = {

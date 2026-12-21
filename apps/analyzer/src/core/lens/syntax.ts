@@ -4,6 +4,7 @@
  * capturas de las consultas de cada lente: `@module`, `@local` y `@name` (imports), `@callee` u
  * `@object` + `@property` (llamadas).
  */
+import type { Family } from "../code/languages.ts";
 import type { Capture, SyntaxNode } from "../code/parser.ts";
 import { goModuleBase } from "../tech/catalog.ts";
 
@@ -77,6 +78,43 @@ export function resolveGoImports(
 }
 
 /**
+ * Imports de Java (tarea 6A.6, ADR-046): nombre local → clase (`RestTemplate` →
+ * `org.springframework.web.client.RestTemplate`). El nombre local es el último segmento; un
+ * `import static` lo da al miembro. `""` marca una clase que no se sigue. Un import con `*` no da
+ * nombres: no se sabe cuáles trae.
+ */
+export function resolveJavaImports(
+  matches: readonly Capture[][],
+  classes: ReadonlySet<string>,
+): Map<string, string> {
+  const bindings = new Map<string, string>();
+  for (const match of matches) {
+    const node = captureNode(match, "module");
+    if (node === undefined || node.nextNamedSibling?.type === "asterisk") continue;
+    const local = node.text.split(".").at(-1);
+    if (local !== undefined) bindings.set(local, classes.has(node.text) ? node.text : "");
+  }
+  return bindings;
+}
+
+/** Imports del archivo con el resolvedor de su familia. */
+export function resolveFileImports(
+  family: Family,
+  matches: readonly Capture[][],
+  tracking: ImportTracking,
+): Map<string, string> {
+  switch (family) {
+    case "go":
+      return resolveGoImports(matches, tracking.modules);
+    case "java":
+      return resolveJavaImports(matches, tracking.modules);
+    case "js":
+    case "python":
+      return resolveImports(matches, tracking);
+  }
+}
+
+/**
  * Nombre resuelto de la llamada de una coincidencia: `@callee` (un nombre suelto, que se queda
  * como está si no se importó: así cuentan los globales) o `@object.@property` (solo si el objeto
  * viene de un import que se sigue).
@@ -126,9 +164,7 @@ export function literalText(node: SyntaxNode): string | undefined {
   if (node.type === "string" && node.namedChildren.some((c) => c?.type === "string_start")) {
     return pythonString(node);
   }
-  if (node.type === "interpreted_string_literal" || node.type === "raw_string_literal") {
-    return goString(node);
-  }
+  if (FIXED_STRINGS.has(node.type)) return joinedString(node);
   if (node.type !== "string" && node.type !== "template_string") return undefined;
   let out = "";
   for (const child of node.namedChildren) {
@@ -141,16 +177,25 @@ export function literalText(node: SyntaxNode): string | undefined {
 
 /** `true` si el nodo es una cadena sin ninguna parte calculada (ni `${…}` ni f-string). */
 export function isPlainString(node: SyntaxNode): boolean {
-  // Go no tiene interpolación: toda cadena literal es fija.
-  if (node.type === "interpreted_string_literal" || node.type === "raw_string_literal") return true;
+  if (FIXED_STRINGS.has(node.type)) return true;
   if (node.type !== "string" && node.type !== "template_string") return false;
   return !node.namedChildren.some(
     (c) => c?.type === "template_substitution" || c?.type === "interpolation",
   );
 }
 
-/** Cadena de Go: `"…"` (con escapes tal cual) o `` `…` `` (cruda). */
-function goString(node: SyntaxNode): string {
+/**
+ * Literales sin interpolación: toda cadena es fija. Go: `"…"` y `` `…` ``; Java: `"…"` y los
+ * bloques `"""…"""` (`string_literal`).
+ */
+const FIXED_STRINGS: ReadonlySet<string> = new Set([
+  "interpreted_string_literal",
+  "raw_string_literal",
+  "string_literal",
+]);
+
+/** Texto de un literal fijo: sus fragmentos (con los escapes tal cual), sin las comillas. */
+function joinedString(node: SyntaxNode): string {
   let out = "";
   for (const child of node.namedChildren) if (child) out += child.text;
   return out;

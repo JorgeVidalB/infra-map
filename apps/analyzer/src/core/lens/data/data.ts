@@ -21,6 +21,7 @@
 import path from "node:path";
 import type { Edge, Finding, Severity } from "@infra-map/graph-schema";
 import { TEST_DIRS } from "../../code/files.ts";
+import { family as languageFamily } from "../../code/languages.ts";
 import { containers, ownerOf, scanCode, type CodeFile, type Container } from "../../code/scan.ts";
 import type { NodeDependencies, NodeDraft } from "../../detect/types.ts";
 import type { Diagnostics } from "../../diagnostics.ts";
@@ -233,8 +234,9 @@ function collect(
     }
     return;
   }
-  // Los modelos de Go (GORM, ent) aún no se leen (ADR-039, G6).
-  if (file.language === "go" || !active.has("drizzle")) return;
+  // Drizzle es de JS. Los modelos de Go (GORM, ent; ADR-039, G6) y de Java (JPA; ADR-046) aún no
+  // se leen.
+  if (languageFamily(file.language) !== "js" || !active.has("drizzle")) return;
   for (const table of drizzleTables(root, file.deadline)) {
     drizzle.push({ ...table, owner: file.owner, path: filePath });
   }

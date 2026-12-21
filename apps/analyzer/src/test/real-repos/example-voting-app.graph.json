@@ -91,6 +91,18 @@
       "level": 2,
       "kind": "backend",
       "name": "worker",
+      "tech": [
+        {
+          "name": ".NET",
+          "version": "7.0"
+        },
+        {
+          "name": "Postgres"
+        },
+        {
+          "name": "Redis"
+        }
+      ],
       "location": {
         "repo": "example-voting-app",
         "path": "worker/"
