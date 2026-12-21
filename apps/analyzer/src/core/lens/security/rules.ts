@@ -23,6 +23,7 @@ export type SecuritySeverity = "warn" | "error";
 const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
 const JAVA: readonly CodeLanguage[] = ["java"];
+const PHP: readonly CodeLanguage[] = ["php"];
 
 /** Qué se mira en los argumentos de una llamada. Los índices cuentan desde 0. */
 export type CallCheck =
@@ -67,6 +68,8 @@ const PY_HTTP_CALLS = [
 const PY_JWT_DECODE = ["jwt.decode", "jose.jwt.decode"];
 /** `Algorithm` de java-jwt (Auth0): sus HMAC reciben la clave. */
 const JAVA_JWT_ALGORITHM = "com.auth0.jwt.algorithms.Algorithm";
+/** `JWT` de firebase/php-jwt. */
+const PHP_JWT = "Firebase\\JWT\\JWT";
 
 const MESSAGES = {
   webStorage: "Token en localStorage o sessionStorage: lo puede leer cualquier script de la página",
@@ -87,6 +90,14 @@ export const CALL_RULES: readonly CallRule[] = [
     callees: ["HMAC256", "HMAC384", "HMAC512"].map((m) => `${JAVA_JWT_ALGORITHM}.${m}`),
     check: { kind: "plain-string", arg: 0 },
     languages: JAVA,
+  },
+  {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+    callees: [`${PHP_JWT}.encode`],
+    check: { kind: "plain-string", arg: 1 },
+    languages: PHP,
   },
   {
     id: "security/token-in-web-storage",
@@ -297,6 +308,7 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "jwt",
   "requests",
   JAVA_JWT_ALGORITHM,
+  PHP_JWT,
 ]);
 
 /**
@@ -487,5 +499,30 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
         (#match? @_left "^ServerCertificate(Custom)?ValidationCallback$")
         (#match? @_value "^(true|DangerousAcceptAnyServerCertificateValidator)$"))`,
     imports: "",
+  },
+  php: {
+    calls: `(scoped_call_expression
+      scope: (name) @object
+      name: (name) @method
+      arguments: (arguments) @args)`,
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    // cURL sin verificar el certificado o el host, y la opción `verify => false` de Guzzle.
+    patterns: `
+      (function_call_expression
+        function: (name) @_function
+        arguments: (arguments . (argument) . (argument (name) @_option) . (argument [(boolean) (integer)] @_value))
+        (#eq? @_function "curl_setopt")
+        (#match? @_option "^CURLOPT_SSL_VERIFY(PEER|HOST)$")
+        (#match? @_value "^([Ff][Aa][Ll][Ss][Ee]|0)$")) @tls
+      (array_element_initializer
+        [(string) (encapsed_string)] @_key
+        (boolean) @_value
+        (#match? @_key "^.verify.$")
+        (#match? @_value "^[Ff][Aa][Ll][Ss][Ee]$")) @tls`,
+    imports: `
+      (namespace_use_clause [(qualified_name) (name)] @module alias: (name) @local)
+      (namespace_use_clause [(qualified_name) (name)] @module !alias)`,
   },
 };

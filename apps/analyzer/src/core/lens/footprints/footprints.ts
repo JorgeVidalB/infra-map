@@ -15,7 +15,7 @@
  * y un hallazgo que dice por qué (H8).
  */
 import type { Edge, Finding, Tech } from "@infra-map/graph-schema";
-import { CODE_LANGUAGES, family, type CodeLanguage } from "../../code/languages.ts";
+import { family, type CodeLanguage } from "../../code/languages.ts";
 import type { CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
 import { scanCode, type CodeFile, type TextFile } from "../../code/scan.ts";
 import type { NodeDraft } from "../../detect/types.ts";
@@ -74,7 +74,7 @@ export function createFootprintsLens(options: FootprintsLensOptions = {}): Lens 
     priority: 1,
     async analyze(ctx) {
       const catalog = await loadCatalog();
-      const queries = await compileQueries(ctx.code);
+      const queries: Compiled = { env: new Map(), strings: new Map() };
       const system =
         ctx.nodes.find((n) => n.kind === "system" && n.parentId === undefined)?.id ?? ROOT_ID;
       const found: Footprint[] = [];
@@ -87,6 +87,7 @@ export function createFootprintsLens(options: FootprintsLensOptions = {}): Lens 
         {
           ...ctx,
           limits,
+          prepare: (language) => compileQueries(ctx.code, language, queries),
           text: {
             include: (file) => footprintFile(file) !== undefined,
             fallbackOwner: system,
@@ -169,15 +170,14 @@ interface Compiled {
   strings: Map<CodeLanguage, CodeQuery>;
 }
 
-async function compileQueries(code: CodeParser): Promise<Compiled> {
-  const compiled: Compiled = { env: new Map(), strings: new Map() };
-  for (const language of CODE_LANGUAGES) {
-    // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
-    compiled.env.set(language, await code.query(language, ENV_QUERIES[family(language)]));
-    // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
-    compiled.strings.set(language, await code.query(language, STRING_QUERIES[family(language)]));
-  }
-  return compiled;
+/** Compila las consultas de un lenguaje (una vez, al ver su primer archivo). */
+async function compileQueries(
+  code: CodeParser,
+  language: CodeLanguage,
+  compiled: Compiled,
+): Promise<void> {
+  compiled.env.set(language, await code.query(language, ENV_QUERIES[family(language)]));
+  compiled.strings.set(language, await code.query(language, STRING_QUERIES[family(language)]));
 }
 
 /**

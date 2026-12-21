@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.6: PHP
+
+- PR #64 (C#) fusionado en `develop` (`6f0f264`).
+- PHP: `tree-sitter-php` 0.24.2 (MIT, sin scripts). Huellas (`getenv`, `env`, `$_ENV`, `$_SERVER`,
+  hosts), comunicación (cURL, Guzzle, Laravel HTTP) y seguridad (`JWT::encode` con clave escrita,
+  cURL y Guzzle sin verificar TLS) ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)).
+  Cobertura: `.php` pasa a `analyzed`.
+- Tests del analizador: 521 (+4). Repos reales idénticos.
+- **Siguiente:** 6A.6 Ruby (`tree-sitter-ruby` 0.23.1).
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.6: C#
 
 - PR #63 (Java y registro de lenguajes) fusionado en `develop` (`e955c1e`).

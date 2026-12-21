@@ -70,6 +70,11 @@ const HTTP_CLIENT_METHODS = [
   "PutAsync",
 ];
 const HTTP_CLIENT = "System.Net.Http.HttpClient";
+const PHP: readonly CodeLanguage[] = ["php"];
+const GUZZLE = "GuzzleHttp\\Client";
+const LARAVEL_HTTP = "Illuminate\\Support\\Facades\\Http";
+/** Métodos de Guzzle y del cliente HTTP de Laravel cuyo primer argumento es la URL. */
+const PHP_HTTP_METHODS = ["delete", "get", "head", "patch", "post", "put"];
 
 /** Métodos de `RestTemplate` de Spring cuyo primer argumento es la URL. */
 const REST_TEMPLATE_METHODS = [
@@ -295,6 +300,54 @@ export const RULES: readonly CommunicationRule[] = [
     callees: ["Refit.RestService.For"],
     languages: CSHARP,
   },
+  // PHP (tarea 6A.6, ADR-046). Los nombres son clases de un `use` (`resolvePhpImports`).
+  {
+    id: "communication/curl",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "cURL",
+    callees: ["curl_init"],
+    languages: PHP,
+  },
+  {
+    id: "communication/laravel-http",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "Laravel HTTP",
+    callees: PHP_HTTP_METHODS.map((method) => `${LARAVEL_HTTP}.${method}`),
+    languages: PHP,
+  },
+  // Guzzle antes que Laravel: si el receptor no nombra la clase (`$client->post(…)`), gana la
+  // primera regla, y las cadenas de Laravel empiezan siempre por `Http::`.
+  {
+    id: "communication/guzzle",
+    role: "endpoint",
+    shape: "method-first-arg",
+    client: "Guzzle",
+    callees: PHP_HTTP_METHODS.flatMap((method) => [
+      `${GUZZLE}.${method}`,
+      `${GUZZLE}.${method}Async`,
+    ]),
+    languages: PHP,
+  },
+  {
+    id: "communication/laravel-http",
+    role: "endpoint",
+    shape: "method-first-arg",
+    client: "Laravel HTTP",
+    callees: PHP_HTTP_METHODS.map((method) => `${LARAVEL_HTTP}.${method}`),
+    languages: PHP,
+  },
+  {
+    id: "communication/guzzle-base-url",
+    role: "base-url",
+    shape: "option",
+    client: "Guzzle",
+    // Con la ruta completa (`new \GuzzleHttp\Client`) no hace falta el `use`.
+    callees: [GUZZLE, `\\${GUZZLE}`],
+    option: "base_uri",
+    languages: PHP,
+  },
 ];
 
 /** Módulos cuyos imports se siguen; el resto no cambia el nombre de nada. */
@@ -321,6 +374,9 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "Refit.RestService",
   "RestSharp.RestClient",
   "System.Uri",
+  // PHP: clases.
+  GUZZLE,
+  LARAVEL_HTTP,
 ]);
 
 /** Llamada que devuelve una instancia que se usa como el propio módulo (`axios.create()`). */
@@ -435,5 +491,28 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "impor
     imports: `
       (using_directive name: (identifier) @local [(qualified_name) (identifier)] @module)
       (using_directive !name [(qualified_name) (identifier)] @module)`,
+  },
+  php: {
+    "first-arg": `
+      (function_call_expression
+        function: (name) @callee
+        arguments: (arguments . (argument [(string) (encapsed_string)] @url)))
+      (scoped_call_expression
+        scope: (name) @object
+        name: (name) @property
+        arguments: (arguments . (argument [(string) (encapsed_string)] @url)))`,
+    "new-first-arg": "",
+    option: `(object_creation_expression
+      [(name) (qualified_name)] @callee
+      (arguments . (argument (array_creation_expression
+        (array_element_initializer [(string) (encapsed_string)] @key [(string) (encapsed_string)] @url)))))`,
+    "second-arg": "",
+    "third-arg": "",
+    "method-first-arg": `(member_call_expression
+      name: (name) @method
+      arguments: (arguments . (argument [(string) (encapsed_string)] @url)))`,
+    imports: `
+      (namespace_use_clause [(qualified_name) (name)] @module alias: (name) @local)
+      (namespace_use_clause [(qualified_name) (name)] @module !alias)`,
   },
 };

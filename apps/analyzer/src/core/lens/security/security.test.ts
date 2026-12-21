@@ -393,4 +393,27 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
       "security/tls-verification-disabled@api/Auth.cs:8 warn",
     ]);
   });
+
+  it("PHP: clave de JWT en el código y TLS sin verificar en cURL y Guzzle (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/composer.json":
+        '{"name":"acme/api","require":{"guzzlehttp/guzzle":"^7.9","firebase/php-jwt":"^6.10"}}\n',
+      "api/src/Auth.php": [
+        "<?php",
+        "use Firebase\\JWT\\JWT;",
+        "$a = JWT::encode($payload, 'super-secret', 'HS256');",
+        "$b = JWT::encode($payload, getenv('JWT_SECRET'), 'HS256');",
+        "curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);",
+        "curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);",
+        "$c = new GuzzleHttp\\Client(['verify' => false]);",
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/src/Auth.php:3 error",
+      "security/tls-verification-disabled@api/src/Auth.php:5 warn",
+      "security/tls-verification-disabled@api/src/Auth.php:7 warn",
+    ]);
+  });
 });
