@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.6: Rust
+
+- PR #66 (Ruby) fusionado en `develop` (`e40b35e`).
+- Rust: `tree-sitter-rust` 0.24.0 (MIT, sin scripts). `use` y crates globales; huellas
+  (`env::var`, `env!`, dotenvy, hosts), comunicación (reqwest, ureq) y seguridad (clave de
+  jsonwebtoken escrita, `danger_accept_invalid_*`)
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). Cobertura: `.rs` pasa a `analyzed`.
+- Tests del analizador: 529 (+4). Repos reales idénticos.
+- **Siguiente:** 6A.6 Kotlin (`@tree-sitter-grammars/tree-sitter-kotlin` 1.1.0), la última.
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.6: Ruby
 
 - PR #65 (PHP) fusionado en `develop` (`e6650aa`), con la carga perezosa de gramáticas.

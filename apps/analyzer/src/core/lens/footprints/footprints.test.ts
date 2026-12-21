@@ -300,4 +300,27 @@ describe("lente de huellas (tarea 6A.3, ADR-040)", () => {
       "app:api footprints/host@api/config/initializers/clients.rb:5 · NeonDB: host del proveedor en la configuración o el código",
     ]);
   });
+
+  it("código Rust: env::var, std::env::var y env!; hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Cargo.toml":
+        '[package]\nname = "api"\nversion = "0.1.0"\n\n[dependencies]\nreqwest = "0.12"\njsonwebtoken = "9"\n',
+      "api/src/config.rs": [
+        "use std::env;",
+        'let a = env::var("OPENAI_API_KEY");',
+        'let b = std::env::var("TWILIO_AUTH_TOKEN");',
+        'let c = env!("SENDGRID_API_KEY");',
+        'let d = other::var("RESEND_API_KEY");',
+        "// ep-x.supabase.co en un comentario no cuenta",
+        'let db = r#"postgres://u@ep-x.eu.aws.neon.tech/x"#;',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/src/config.rs:2 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/code-env@api/src/config.rs:3 · Twilio: el código lee la variable TWILIO_AUTH_TOKEN",
+      "app:api footprints/code-env@api/src/config.rs:4 · Sendgrid: el código lee la variable SENDGRID_API_KEY",
+      "app:api footprints/host@api/src/config.rs:7 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
 });

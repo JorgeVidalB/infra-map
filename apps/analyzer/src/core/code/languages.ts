@@ -15,10 +15,11 @@ export type CodeLanguage =
   | "java"
   | "csharp"
   | "php"
-  | "ruby";
+  | "ruby"
+  | "rust";
 
 /** Familia de consultas: los lenguajes de una familia comparten las de cada lente. */
-export type Family = "js" | "python" | "go" | "java" | "csharp" | "php" | "ruby";
+export type Family = "js" | "python" | "go" | "java" | "csharp" | "php" | "ruby" | "rust";
 
 export interface LanguageSpec {
   family: Family;
@@ -130,6 +131,16 @@ export const LANGUAGE_SPECS: Readonly<Record<CodeLanguage, LanguageSpec>> = {
     skippedNames: [/_(?:spec|test)\.rb$/],
     skippedDirs: [/^spec$/, /^vendor$/],
     generatedHeaders: [CODE_GENERATED],
+  },
+  rust: {
+    family: "rust",
+    grammar: "tree-sitter-rust/tree-sitter-rust.wasm",
+    extensions: [".rs"],
+    skippedNames: [],
+    // Benchmarks y salida de compilación (`tests/` ya cae en `TEST_DIRS`).
+    skippedDirs: [/^benches$/, /^target$/],
+    // `// @generated`: la marca de prost, tonic, sea-orm y otros generadores.
+    generatedHeaders: [CODE_GENERATED, /^\/\/ @generated\b/m],
   },
 };
 

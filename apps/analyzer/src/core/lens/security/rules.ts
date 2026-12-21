@@ -561,4 +561,30 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
       (pair key: (hash_key_symbol) @_key value: (false) (#eq? @_key "verify")) @tls`,
     imports: "",
   },
+  rust: {
+    calls: "",
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    // Clave de jsonwebtoken escrita en el código y reqwest sin verificar certificados o hosts.
+    patterns: `
+      (call_expression
+        function: (scoped_identifier path: (identifier) @_type name: (identifier) @_function)
+        arguments: (arguments . (string_literal) @jwt_secret)
+        (#match? @_type "^(Encoding|Decoding)Key$")
+        (#eq? @_function "from_secret"))
+      (call_expression
+        function: (scoped_identifier path: (identifier) @_type name: (identifier) @_function)
+        arguments: (arguments . (call_expression
+          function: (field_expression value: (string_literal) @jwt_secret field: (field_identifier) @_bytes)))
+        (#match? @_type "^(Encoding|Decoding)Key$")
+        (#eq? @_function "from_secret")
+        (#eq? @_bytes "as_bytes"))
+      (call_expression
+        function: (field_expression field: (field_identifier) @_method)
+        arguments: (arguments . (boolean_literal) @_value)
+        (#match? @_method "^danger_accept_invalid_(certs|hostnames)$")
+        (#eq? @_value "true")) @tls`,
+    imports: "",
+  },
 };

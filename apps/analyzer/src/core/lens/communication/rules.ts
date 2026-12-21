@@ -76,6 +76,9 @@ const LARAVEL_HTTP = "Illuminate\\Support\\Facades\\Http";
 /** Métodos de Guzzle y del cliente HTTP de Laravel cuyo primer argumento es la URL. */
 const PHP_HTTP_METHODS = ["delete", "get", "head", "patch", "post", "put"];
 const RUBY: readonly CodeLanguage[] = ["ruby"];
+const RUST: readonly CodeLanguage[] = ["rust"];
+/** Métodos HTTP de reqwest y ureq en minúscula, como en sus funciones (`reqwest::get`). */
+const RUST_HTTP_METHODS = ["delete", "get", "head", "patch", "post", "put"];
 
 /** Métodos de `RestTemplate` de Spring cuyo primer argumento es la URL. */
 const REST_TEMPLATE_METHODS = [
@@ -391,6 +394,31 @@ export const RULES: readonly CommunicationRule[] = [
     option: "url",
     languages: RUBY,
   },
+  // Rust (tarea 6A.6, ADR-046): rutas de los crates, con su `use` o completas.
+  {
+    id: "communication/reqwest",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "reqwest",
+    callees: ["reqwest::get", "reqwest::blocking::get"],
+    languages: RUST,
+  },
+  {
+    id: "communication/reqwest",
+    role: "endpoint",
+    shape: "method-first-arg",
+    client: "reqwest",
+    callees: RUST_HTTP_METHODS.map((method) => `reqwest.${method}`),
+    languages: RUST,
+  },
+  {
+    id: "communication/ureq",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "ureq",
+    callees: RUST_HTTP_METHODS.map((method) => `ureq::${method}`),
+    languages: RUST,
+  },
 ];
 
 /** Módulos cuyos imports se siguen; el resto no cambia el nombre de nada. */
@@ -425,10 +453,20 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "HTTParty",
   "RestClient",
   "URI",
+  // Rust: crates.
+  "reqwest",
+  "ureq",
 ]);
 
 /** Llamada que devuelve una instancia que se usa como el propio módulo (`axios.create()`). */
 export const INSTANCE_FACTORIES: ReadonlySet<string> = new Set(["axios.create"]);
+
+/** `use` de Rust y raíces de las rutas del código (`resolveRustImports`). */
+const RUST_IMPORTS = `
+  (use_declaration argument: (scoped_identifier) @module)
+  (use_declaration argument: (use_as_clause path: (scoped_identifier) @module alias: (identifier) @local))
+  (use_declaration argument: (scoped_use_list path: (_) @path list: (use_list (identifier) @name)))
+  (scoped_identifier path: (identifier) @crate)`;
 
 /**
  * Consultas de tree-sitter por familia de gramáticas. Capturas: `@callee` (nombre suelto) u
@@ -582,5 +620,18 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "impor
     "third-arg": "",
     "method-first-arg": "",
     imports: "",
+  },
+  rust: {
+    "first-arg": `(call_expression
+      function: [(identifier) (scoped_identifier)] @callee
+      arguments: (arguments . [(string_literal) (raw_string_literal)] @url))`,
+    "new-first-arg": "",
+    option: "",
+    "second-arg": "",
+    "third-arg": "",
+    "method-first-arg": `(call_expression
+      function: (field_expression field: (field_identifier) @method)
+      arguments: (arguments . [(string_literal) (raw_string_literal)] @url))`,
+    imports: RUST_IMPORTS,
   },
 };

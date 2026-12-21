@@ -165,7 +165,8 @@ function toHit(
   const literal = literalText(url);
   const target = literal === undefined ? undefined : normalizeTarget(literal);
   if (target === undefined) return undefined;
-  const last = callee.slice(callee.lastIndexOf(".") + 1);
+  // Último segmento: `axios.get`, `reqwest::get`.
+  const last = callee.split(/\.|::/).at(-1) ?? callee;
   return {
     owner: file.owner,
     rule,

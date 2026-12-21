@@ -234,7 +234,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] C#: huellas, comunicación (HttpClient, Uri, RestSharp, Refit), clave de JWT y TLS sin verificar. _(2026-12-21)_
   - [x] PHP: huellas, comunicación (cURL, Guzzle, Laravel HTTP), clave de JWT y TLS sin verificar. _(2026-12-21)_
   - [x] Ruby: huellas, comunicación (URI, HTTParty, rest-client, Faraday), JWT y TLS sin verificar. _(2026-12-21)_
-  - [ ] Rust
+  - [x] Rust: huellas, comunicación (reqwest, ureq), clave de jsonwebtoken y TLS sin verificar. _(2026-12-21)_
   - [ ] Kotlin
 
 ## Fase 6B — Reporte en lenguaje simple
