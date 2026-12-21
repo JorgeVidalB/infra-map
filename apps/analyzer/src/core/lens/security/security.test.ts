@@ -336,4 +336,29 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
       "golang-jwt",
     );
   });
+
+  it("Java: clave de JWT escrita en el código con java-jwt (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/pom.xml":
+        "<project><groupId>com.example</groupId><artifactId>api</artifactId><dependencies>" +
+        "<dependency><groupId>com.auth0</groupId><artifactId>java-jwt</artifactId></dependency>" +
+        "</dependencies></project>\n",
+      "api/src/main/java/com/example/Auth.java": [
+        "package com.example;",
+        "import com.auth0.jwt.algorithms.Algorithm;",
+        "class Auth {",
+        '  Algorithm a = Algorithm.HMAC256("super-secret");',
+        '  Algorithm b = Algorithm.HMAC256(System.getenv("JWT_SECRET"));',
+        "}",
+        "",
+      ].join("\n"),
+      // Sin el import, `Algorithm` es otra clase.
+      "api/src/main/java/com/example/Other.java":
+        'class Other { Object a = Algorithm.HMAC256("x"); }\n',
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/src/main/java/com/example/Auth.java:4 error",
+    ]);
+  });
 });

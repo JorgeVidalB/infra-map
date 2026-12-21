@@ -15,7 +15,7 @@
  * y un hallazgo que dice por qué (H8).
  */
 import type { Edge, Finding, Tech } from "@infra-map/graph-schema";
-import type { CodeLanguage } from "../../code/files.ts";
+import { CODE_LANGUAGES, family, type CodeLanguage } from "../../code/languages.ts";
 import type { CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
 import { scanCode, type CodeFile, type TextFile } from "../../code/scan.ts";
 import type { NodeDraft } from "../../detect/types.ts";
@@ -33,7 +33,6 @@ import {
   CLOUD_TYPES,
   ENV_ACCESSORS,
   ENV_QUERIES,
-  family,
   LOCAL_ENGINES,
   MAX_ENV_NAMES_PER_FILE,
   MAX_SERVICE_NODES,
@@ -170,11 +169,9 @@ interface Compiled {
   strings: Map<CodeLanguage, CodeQuery>;
 }
 
-const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python", "go"];
-
 async function compileQueries(code: CodeParser): Promise<Compiled> {
   const compiled: Compiled = { env: new Map(), strings: new Map() };
-  for (const language of LANGUAGES) {
+  for (const language of CODE_LANGUAGES) {
     // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
     compiled.env.set(language, await code.query(language, ENV_QUERIES[family(language)]));
     // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo

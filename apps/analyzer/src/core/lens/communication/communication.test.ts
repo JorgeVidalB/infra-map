@@ -43,6 +43,22 @@ const GO_API = {
     "",
   ].join("\n"),
 };
+const JAVA_API = {
+  "api/pom.xml": [
+    "<project>",
+    "  <groupId>com.example</groupId>",
+    "  <artifactId>api</artifactId>",
+    "  <dependencies>",
+    "    <dependency>",
+    "      <groupId>org.springframework.boot</groupId>",
+    "      <artifactId>spring-boot-starter-web</artifactId>",
+    "    </dependency>",
+    "  </dependencies>",
+    "</project>",
+    "",
+  ].join("\n"),
+};
+
 const WEB = { "web/package.json": '{"name":"web","dependencies":{"react":"19.0.0"}}' };
 const API = { "api/pyproject.toml": '[project]\nname = "api"\ndependencies = ["fastapi"]\n' };
 
@@ -317,6 +333,52 @@ describe("lente de comunicación (tarea 5.2, ADR-028)", () => {
       "external:api.stripe.com",
       "external:graph.facebook.com",
       "external:storage.googleapis.com",
+    ]);
+  });
+
+  it("Java: java.net, RestTemplate, WebClient, OkHttp y Retrofit por sus imports (ADR-046)", async () => {
+    const { graph } = await run({
+      ...JAVA_API,
+      "api/src/main/java/com/example/Clients.java": [
+        "package com.example;",
+        "",
+        "import java.net.URI;",
+        "import java.net.URL;",
+        "import okhttp3.Request;",
+        "import org.springframework.web.client.RestTemplate;",
+        "import org.springframework.web.reactive.function.client.WebClient;",
+        "import retrofit2.Retrofit;",
+        "",
+        "class Clients {",
+        "  private final RestTemplate rest = new RestTemplate();",
+        "  void call() throws Exception {",
+        '    HttpRequest.newBuilder(URI.create("https://graph.facebook.com/v20.0/me")).build();',
+        '    new URL("https://hooks.slack.com/services/x");',
+        '    rest.getForObject("https://api.stripe.com/v1/charges", String.class);',
+        '    WebClient.builder().baseUrl("https://api.sendgrid.com").build();',
+        '    new Request.Builder().url("https://api.twilio.com/2010-04-01").build();',
+        '    new Retrofit.Builder().baseUrl("https://api.github.com/").build();',
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+      // Ni los tests, ni el código generado, ni un `getForObject` sin importar RestTemplate.
+      "api/src/test/java/com/example/ClientsTest.java":
+        'import java.net.URI;\nclass ClientsTest { void t() { URI.create("https://test.example/x"); } }\n',
+      "api/src/main/java/com/example/ApiIT.java":
+        'import java.net.URI;\nclass ApiIT { void t() { URI.create("https://it.example/x"); } }\n',
+      "api/src/main/java/com/example/Gen.java":
+        'import java.net.URI;\n@Generated("openapi")\nclass Gen { void t() { URI.create("https://gen.example/x"); } }\n',
+      "api/src/main/java/com/example/Other.java":
+        'import java.net.*;\nclass Other { void t() { other.getForObject("https://other.example/x"); URI.create("https://wild.example/x"); } }\n',
+    });
+    expect(messages(graph, "app:api").toSorted()).toEqual([
+      "Llama a https://api.stripe.com/v1/charges (RestTemplate)",
+      "Llama a https://api.twilio.com/2010-04-01 (OkHttp)",
+      "Llama a https://graph.facebook.com/v20.0/me (java.net)",
+      "Llama a https://hooks.slack.com/services/x (java.net)",
+      "URL base: https://api.github.com/ (Retrofit)",
+      "URL base: https://api.sendgrid.com (Spring)",
     ]);
   });
 });

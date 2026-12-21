@@ -15,7 +15,8 @@ import type { Node } from "@infra-map/graph-schema";
 import type { Diagnostics } from "../diagnostics.ts";
 import type { CodeLimits } from "../limits.ts";
 import { compare, type RepoFile, type RepoReader } from "../repo/reader.ts";
-import { codeLanguage, hasLongLine, isGeneratedCode, type CodeLanguage } from "./files.ts";
+import { codeLanguage, hasLongLine, isGeneratedCode } from "./files.ts";
+import type { CodeLanguage } from "./languages.ts";
 import { CodeTimeoutError, type CodeParser, type SyntaxNode } from "./parser.ts";
 
 export interface CodeFile {
@@ -107,7 +108,7 @@ export async function scanCode(
       continue;
     }
     // Generado con la cabecera estándar (ej. `.pb.go`): se salta sin aviso (ADR-039, G7).
-    if (language !== undefined && isGeneratedCode(read.text)) continue;
+    if (language !== undefined && isGeneratedCode(read.text, language)) continue;
     text?.visit({ file, owner, text: read.text });
     if (!parse || language === undefined) continue;
     if (input.shouldParse && !input.shouldParse(file, read.text)) continue;

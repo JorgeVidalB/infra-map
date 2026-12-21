@@ -224,11 +224,15 @@ describe("tabla de lenguajes", () => {
     expect(unreadManifest("package.json")).toBeUndefined();
   });
 
-  it("PHP, Ruby, Rust, Java, Kotlin y C#: se lee el manifiesto, no el código (ADR-044/045)", () => {
-    for (const ext of [".php", ".rb", ".rs", ".java", ".kt", ".kts", ".cs"]) {
+  it("PHP, Ruby, Rust, Kotlin y C#: se lee el manifiesto, no el código (ADR-044/045)", () => {
+    for (const ext of [".php", ".rb", ".rs", ".kt", ".kts", ".cs"]) {
       expect(languageOf(`src/a${ext}`)?.status).toBe("manifest-only");
     }
     expect(coverageOf(["api/main.rs"]).gaps).toEqual([]);
+  });
+
+  it("Java: se lee el código (ADR-046)", () => {
+    expect(languageOf("src/A.java")?.status).toBe("analyzed");
   });
 
   it("countsForCoverage acepta archivos de la raíz", () => {

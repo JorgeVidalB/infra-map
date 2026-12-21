@@ -13,7 +13,7 @@
  * - Un nombre suelto que no se importó se queda como está: así cuentan los globales `fetch` y
  *   `WebSocket`.
  */
-import type { CodeLanguage } from "../../code/files.ts";
+import type { CodeLanguage, Family } from "../../code/languages.ts";
 
 export type RuleRole = "endpoint" | "base-url" | "websocket";
 
@@ -50,6 +50,25 @@ export interface CommunicationRule {
 const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
 const GO: readonly CodeLanguage[] = ["go"];
+const JAVA: readonly CodeLanguage[] = ["java"];
+
+/** Métodos de `RestTemplate` de Spring cuyo primer argumento es la URL. */
+const REST_TEMPLATE_METHODS = [
+  "delete",
+  "exchange",
+  "getForEntity",
+  "getForObject",
+  "headForHeaders",
+  "optionsForAllow",
+  "patchForObject",
+  "postForEntity",
+  "postForLocation",
+  "postForObject",
+  "put",
+];
+const REST_TEMPLATE = "org.springframework.web.client.RestTemplate";
+const REST_CLIENT = "org.springframework.web.client.RestClient";
+const WEB_CLIENT = "org.springframework.web.reactive.function.client.WebClient";
 
 /** Métodos HTTP que se ven en el nombre de la llamada (`axios.get`, `requests.post`). */
 export const HTTP_METHODS: ReadonlySet<string> = new Set([
@@ -167,6 +186,63 @@ export const RULES: readonly CommunicationRule[] = [
     callees: ["github.com/go-resty/resty.SetBaseURL"],
     languages: GO,
   },
+  // Java (tarea 6A.6, ADR-046). Los nombres son clases importadas (`resolveJavaImports`).
+  {
+    id: "communication/java-net",
+    role: "endpoint",
+    shape: "first-arg",
+    client: "java.net",
+    callees: ["java.net.URI.create"],
+    languages: JAVA,
+  },
+  {
+    id: "communication/java-net",
+    role: "endpoint",
+    shape: "new-first-arg",
+    client: "java.net",
+    callees: ["java.net.URI", "java.net.URL"],
+    languages: JAVA,
+  },
+  {
+    id: "communication/spring-rest-template",
+    role: "endpoint",
+    shape: "method-first-arg",
+    client: "RestTemplate",
+    callees: REST_TEMPLATE_METHODS.map((method) => `${REST_TEMPLATE}.${method}`),
+    languages: JAVA,
+  },
+  {
+    id: "communication/spring-base-url",
+    role: "base-url",
+    shape: "first-arg",
+    client: "Spring",
+    callees: [`${WEB_CLIENT}.create`, `${REST_CLIENT}.create`],
+    languages: JAVA,
+  },
+  {
+    id: "communication/spring-base-url",
+    role: "base-url",
+    shape: "method-first-arg",
+    client: "Spring",
+    callees: [`${WEB_CLIENT}.baseUrl`, `${REST_CLIENT}.baseUrl`],
+    languages: JAVA,
+  },
+  {
+    id: "communication/okhttp",
+    role: "endpoint",
+    shape: "method-first-arg",
+    client: "OkHttp",
+    callees: ["okhttp3.Request.url"],
+    languages: JAVA,
+  },
+  {
+    id: "communication/retrofit-base-url",
+    role: "base-url",
+    shape: "method-first-arg",
+    client: "Retrofit",
+    callees: ["retrofit2.Retrofit.baseUrl"],
+    languages: JAVA,
+  },
 ];
 
 /** Módulos cuyos imports se siguen; el resto no cambia el nombre de nada. */
@@ -180,17 +256,18 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   // Go: rutas de módulo sin versión mayor.
   "net/http",
   "github.com/go-resty/resty",
+  // Java: clases.
+  "java.net.URI",
+  "java.net.URL",
+  "okhttp3.Request",
+  "retrofit2.Retrofit",
+  REST_CLIENT,
+  REST_TEMPLATE,
+  WEB_CLIENT,
 ]);
 
 /** Llamada que devuelve una instancia que se usa como el propio módulo (`axios.create()`). */
 export const INSTANCE_FACTORIES: ReadonlySet<string> = new Set(["axios.create"]);
-
-export type Family = "js" | "python" | "go";
-
-export function family(language: CodeLanguage): Family {
-  if (language === "python" || language === "go") return language;
-  return "js";
-}
 
 /**
  * Consultas de tree-sitter por familia de gramáticas. Capturas: `@callee` (nombre suelto) u
@@ -269,5 +346,21 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "impor
                    path: (interpreted_string_literal (interpreted_string_literal_content) @module))
       (import_spec !name
                    path: (interpreted_string_literal (interpreted_string_literal_content) @module))`,
+  },
+  java: {
+    "first-arg": `(method_invocation
+      object: (identifier) @object
+      name: (identifier) @property
+      arguments: (argument_list . (string_literal) @url))`,
+    "new-first-arg": `(object_creation_expression
+      type: (type_identifier) @callee
+      arguments: (argument_list . (string_literal) @url))`,
+    option: "",
+    "second-arg": "",
+    "third-arg": "",
+    "method-first-arg": `(method_invocation
+      name: (identifier) @method
+      arguments: (argument_list . (string_literal) @url))`,
+    imports: "(import_declaration (scoped_identifier) @module)",
   },
 };

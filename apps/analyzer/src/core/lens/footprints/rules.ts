@@ -3,7 +3,7 @@
  * del catálogo o de estas listas: nombres de servicio, claves y prefijos. Nada del repo se copia,
  * salvo nombres de variables y tipos de recurso que pasan un formato estricto.
  */
-import type { CodeLanguage } from "../../code/files.ts";
+import type { Family } from "../../code/languages.ts";
 
 /**
  * Categorías del catálogo que son un servicio remoto y se dibujan como un nodo del nivel 1 (H6 y
@@ -116,15 +116,6 @@ export const MAX_SERVICE_NODES = 30;
 /** Máximo de nombres de variable por archivo: acota el trabajo con un archivo hostil. */
 export const MAX_ENV_NAMES_PER_FILE = 500;
 
-/** Familia de gramáticas para las consultas: las tres de JS comparten consultas. */
-export type Family = "js" | "python" | "go";
-
-export function family(language: CodeLanguage): Family {
-  if (language === "python") return "python";
-  if (language === "go") return "go";
-  return "js";
-}
-
 /**
  * Lectura de variables de entorno en el código (H2). Las consultas solo buscan la forma; el
  * objeto o la función (`@object`) se compara después con `ENV_ACCESSORS`, y `@name` es el literal
@@ -141,6 +132,12 @@ export const ENV_QUERIES: Readonly<Record<Family, string>> = {
     (call_expression
       function: (selector_expression) @object
       arguments: (argument_list . (interpreted_string_literal) @name))`,
+  java: `
+    (method_invocation
+      object: (identifier) @object
+      name: (identifier) @method
+      arguments: (argument_list . (string_literal) @name)
+      (#eq? @method "getenv"))`,
 };
 
 /**
@@ -151,6 +148,7 @@ export const STRING_QUERIES: Readonly<Record<Family, string>> = {
   js: "[(string) (template_string)] @string",
   python: "(string) @string",
   go: "[(interpreted_string_literal) (raw_string_literal)] @string",
+  java: "(string_literal) @string",
 };
 
 /** Texto de `@object` que lee una variable de entorno, por familia. */
@@ -158,4 +156,6 @@ export const ENV_ACCESSORS: Readonly<Record<Family, ReadonlySet<string>>> = {
   js: new Set(["process.env", "import.meta.env"]),
   python: new Set(["os.getenv", "getenv", "os.environ.get", "environ.get", "os.environ"]),
   go: new Set(["os.Getenv", "os.LookupEnv"]),
+  // `System.getenv("X")`: la consulta ya exige el método.
+  java: new Set(["System"]),
 };
