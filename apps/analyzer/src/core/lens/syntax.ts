@@ -97,6 +97,37 @@ export function resolveJavaImports(
   return bindings;
 }
 
+/** Espacios de nombres que el SDK de .NET importa sin `using` (`ImplicitUsings`). */
+const CSHARP_IMPLICIT_USINGS: readonly string[] = ["System", "System.Net.Http"];
+
+/**
+ * `using` de C# (tarea 6A.6, ADR-046): nombre local → clase. Un `using` da un espacio de nombres,
+ * así que cada clase que se sigue y vive en uno importado (o implícito) queda con su nombre
+ * corto. `using Alias = Clase;` da el alias. `""` marca un alias de algo que no se sigue.
+ */
+export function resolveCSharpImports(
+  matches: readonly Capture[][],
+  classes: ReadonlySet<string>,
+): Map<string, string> {
+  const bindings = new Map<string, string>();
+  const namespaces = new Set(CSHARP_IMPLICIT_USINGS);
+  for (const match of matches) {
+    const module = captureText(match, "module");
+    if (module === undefined) continue;
+    const alias = captureText(match, "local");
+    if (alias === undefined) namespaces.add(module);
+    else bindings.set(alias, classes.has(module) ? module : "");
+  }
+  for (const name of classes) {
+    const dot = name.lastIndexOf(".");
+    const short = name.slice(dot + 1);
+    if (dot > 0 && namespaces.has(name.slice(0, dot)) && !bindings.has(short)) {
+      bindings.set(short, name);
+    }
+  }
+  return bindings;
+}
+
 /** Imports del archivo con el resolvedor de su familia. */
 export function resolveFileImports(
   family: Family,
@@ -108,6 +139,8 @@ export function resolveFileImports(
       return resolveGoImports(matches, tracking.modules);
     case "java":
       return resolveJavaImports(matches, tracking.modules);
+    case "csharp":
+      return resolveCSharpImports(matches, tracking.modules);
     case "js":
     case "python":
       return resolveImports(matches, tracking);
@@ -186,18 +219,22 @@ export function isPlainString(node: SyntaxNode): boolean {
 
 /**
  * Literales sin interpolación: toda cadena es fija. Go: `"…"` y `` `…` ``; Java: `"…"` y los
- * bloques `"""…"""` (`string_literal`).
+ * bloques `"""…"""`; C#: `"…"`, `@"…"` y `"""…"""` (las interpoladas `$"…"` son otro nodo).
  */
 const FIXED_STRINGS: ReadonlySet<string> = new Set([
   "interpreted_string_literal",
   "raw_string_literal",
   "string_literal",
+  "verbatim_string_literal",
 ]);
 
 /** Texto de un literal fijo: sus fragmentos (con los escapes tal cual), sin las comillas. */
 function joinedString(node: SyntaxNode): string {
   let out = "";
-  for (const child of node.namedChildren) if (child) out += child.text;
+  for (const child of node.namedChildren) {
+    // Las comillas de una cadena cruda de C# son nodos (`raw_string_start`, `raw_string_end`).
+    if (child && !/_(?:start|end)$/.test(child.type)) out += child.text;
+  }
   return out;
 }
 

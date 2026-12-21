@@ -51,6 +51,25 @@ const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
 const GO: readonly CodeLanguage[] = ["go"];
 const JAVA: readonly CodeLanguage[] = ["java"];
+const CSHARP: readonly CodeLanguage[] = ["csharp"];
+
+/** Métodos de `HttpClient` (y sus extensiones JSON) cuyo primer argumento es la URL. */
+const HTTP_CLIENT_METHODS = [
+  "DeleteAsync",
+  "DeleteFromJsonAsync",
+  "GetAsync",
+  "GetByteArrayAsync",
+  "GetFromJsonAsync",
+  "GetStreamAsync",
+  "GetStringAsync",
+  "PatchAsJsonAsync",
+  "PatchAsync",
+  "PostAsJsonAsync",
+  "PostAsync",
+  "PutAsJsonAsync",
+  "PutAsync",
+];
+const HTTP_CLIENT = "System.Net.Http.HttpClient";
 
 /** Métodos de `RestTemplate` de Spring cuyo primer argumento es la URL. */
 const REST_TEMPLATE_METHODS = [
@@ -243,6 +262,39 @@ export const RULES: readonly CommunicationRule[] = [
     callees: ["retrofit2.Retrofit.baseUrl"],
     languages: JAVA,
   },
+  // C# (tarea 6A.6, ADR-046). Los nombres son clases de un `using` (`resolveCSharpImports`).
+  {
+    id: "communication/dotnet-uri",
+    role: "endpoint",
+    shape: "new-first-arg",
+    client: "System.Uri",
+    callees: ["System.Uri"],
+    languages: CSHARP,
+  },
+  {
+    id: "communication/dotnet-http-client",
+    role: "endpoint",
+    shape: "method-first-arg",
+    client: "HttpClient",
+    callees: HTTP_CLIENT_METHODS.map((method) => `${HTTP_CLIENT}.${method}`),
+    languages: CSHARP,
+  },
+  {
+    id: "communication/restsharp-base-url",
+    role: "base-url",
+    shape: "new-first-arg",
+    client: "RestSharp",
+    callees: ["RestSharp.RestClient"],
+    languages: CSHARP,
+  },
+  {
+    id: "communication/refit-base-url",
+    role: "base-url",
+    shape: "method-first-arg",
+    client: "Refit",
+    callees: ["Refit.RestService.For"],
+    languages: CSHARP,
+  },
 ];
 
 /** Módulos cuyos imports se siguen; el resto no cambia el nombre de nada. */
@@ -264,6 +316,11 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   REST_CLIENT,
   REST_TEMPLATE,
   WEB_CLIENT,
+  // C#: clases.
+  HTTP_CLIENT,
+  "Refit.RestService",
+  "RestSharp.RestClient",
+  "System.Uri",
 ]);
 
 /** Llamada que devuelve una instancia que se usa como el propio módulo (`axios.create()`). */
@@ -362,5 +419,21 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<RuleShape | "impor
       name: (identifier) @method
       arguments: (argument_list . (string_literal) @url))`,
     imports: "(import_declaration (scoped_identifier) @module)",
+  },
+  csharp: {
+    "first-arg": "",
+    "new-first-arg": `(object_creation_expression
+      type: (identifier) @callee
+      arguments: (argument_list . (argument [(string_literal) (verbatim_string_literal) (raw_string_literal)] @url)))`,
+    option: "",
+    "second-arg": "",
+    "third-arg": "",
+    "method-first-arg": `(invocation_expression
+      function: (member_access_expression
+        name: [(identifier) @method (generic_name (identifier) @method)])
+      arguments: (argument_list . (argument [(string_literal) (verbatim_string_literal) (raw_string_literal)] @url)))`,
+    imports: `
+      (using_directive name: (identifier) @local [(qualified_name) (identifier)] @module)
+      (using_directive !name [(qualified_name) (identifier)] @module)`,
   },
 };

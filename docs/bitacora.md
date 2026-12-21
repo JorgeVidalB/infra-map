@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.6: C#
+
+- PR #63 (Java y registro de lenguajes) fusionado en `develop` (`e955c1e`).
+- C#: `tree-sitter-c-sharp` 0.25.0 (MIT, sin scripts). Huellas (`Environment.GetEnvironmentVariable`,
+  hosts), comunicación (Uri, HttpClient, RestSharp, Refit) y, con la consulta nueva `patterns`,
+  clave de JWT en `SymmetricSecurityKey` y TLS sin verificar
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). Cobertura: `.cs` pasa a `analyzed`.
+- Tests del analizador: 517 (+4). Repos reales idénticos.
+- **Siguiente:** 6A.6 PHP (`tree-sitter-php` 0.24.2).
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.6: gramáticas por lenguaje (Java)
 
 - **Diseño L1–L7 aprobado** ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)): un PR por

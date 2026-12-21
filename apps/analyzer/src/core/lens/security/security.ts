@@ -59,6 +59,7 @@ import {
   DJANGO_RULE,
   FALSE_OPTION_RULES,
   isTokenName,
+  PATTERN_RULES,
   QUERIES,
   TRACKED_MODULES,
   TRUE_FIELD_RULES,
@@ -365,6 +366,13 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const node = captureNode(match, "key");
     if (key === undefined || !node) continue;
     for (const rule of TRUE_FIELD_RULES.filter((r) => r.key === key)) hit(rule, node);
+  }
+
+  for (const match of run("patterns")) {
+    for (const { name, node } of match) {
+      const rule = Object.hasOwn(PATTERN_RULES, name) ? PATTERN_RULES[name] : undefined;
+      if (rule) hit(rule, node);
+    }
   }
 
   return hits.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));

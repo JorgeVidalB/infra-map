@@ -28,7 +28,9 @@ export function codeLanguage(relPath: string): CodeLanguage | undefined {
   const folder = path.posix.dirname(relPath);
   const dirs = folder === "." ? [] : folder.split("/");
   const skipped = (dir: string) =>
-    TEST_DIRS.has(dir) || spec.skippedDirs.includes(dir) || dir.startsWith(".");
+    TEST_DIRS.has(dir) ||
+    spec.skippedDirs.some((pattern) => pattern.test(dir)) ||
+    dir.startsWith(".");
   if (dirs.some(skipped)) return undefined;
   return language;
 }
