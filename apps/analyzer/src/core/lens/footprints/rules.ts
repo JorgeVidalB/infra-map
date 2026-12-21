@@ -158,6 +158,11 @@ export const ENV_QUERIES: Readonly<Record<Family, string>> = {
   rust: `
     (call_expression function: (scoped_identifier) @object arguments: (arguments . (string_literal) @name))
     (macro_invocation macro: (identifier) @object (token_tree . (string_literal) @name))`,
+  kotlin: `
+    (call_expression
+      (navigation_expression (identifier) @object . (identifier) @method)
+      (value_arguments . (value_argument (string_literal) @name))
+      (#eq? @method "getenv"))`,
 };
 
 /**
@@ -174,6 +179,7 @@ export const STRING_QUERIES: Readonly<Record<Family, string>> = {
   php: "[(string) (encapsed_string) (heredoc) (nowdoc)] @string",
   ruby: "[(string) (heredoc_body)] @string",
   rust: "[(string_literal) (raw_string_literal)] @string",
+  kotlin: "[(string_literal) (multiline_string_literal)] @string",
 };
 
 /** Texto de `@object` que lee una variable de entorno, por familia. */
@@ -199,4 +205,6 @@ export const ENV_ACCESSORS: Readonly<Record<Family, ReadonlySet<string>>> = {
     "env",
     "option_env",
   ]),
+  // `System.getenv("X")`, como en Java: la consulta ya exige el método.
+  kotlin: new Set(["System"]),
 };

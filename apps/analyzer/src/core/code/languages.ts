@@ -16,10 +16,20 @@ export type CodeLanguage =
   | "csharp"
   | "php"
   | "ruby"
-  | "rust";
+  | "rust"
+  | "kotlin";
 
 /** Familia de consultas: los lenguajes de una familia comparten las de cada lente. */
-export type Family = "js" | "python" | "go" | "java" | "csharp" | "php" | "ruby" | "rust";
+export type Family =
+  | "js"
+  | "python"
+  | "go"
+  | "java"
+  | "csharp"
+  | "php"
+  | "ruby"
+  | "rust"
+  | "kotlin";
 
 export interface LanguageSpec {
   family: Family;
@@ -141,6 +151,16 @@ export const LANGUAGE_SPECS: Readonly<Record<CodeLanguage, LanguageSpec>> = {
     skippedDirs: [/^benches$/, /^target$/],
     // `// @generated`: la marca de prost, tonic, sea-orm y otros generadores.
     generatedHeaders: [CODE_GENERATED, /^\/\/ @generated\b/m],
+  },
+  kotlin: {
+    family: "kotlin",
+    grammar: "@tree-sitter-grammars/tree-sitter-kotlin/tree-sitter-kotlin.wasm",
+    // `.kts` son scripts de Gradle: los lee el detector de manifiestos (ADR-045).
+    extensions: [".kt"],
+    skippedNames: [/^[A-Z]\w*(?:Test|Tests|IT)\.kt$/],
+    // `src/test/` ya cae en `TEST_DIRS`; `androidTest/` es la de Android; `build/`, la salida.
+    skippedDirs: [/^androidTest$/, /^build$/],
+    generatedHeaders: [CODE_GENERATED],
   },
 };
 

@@ -3,8 +3,8 @@
  * tomando como referencia `languages.yml` de GitHub Linguist (MIT); no se copia código.
  *
  * El estado de cada lenguaje es fijo:
- * - `analyzed`: tiene gramática y reglas (registro de `code/languages.ts`; Java, C#, PHP, Ruby y
- *   Rust desde la 6A.6, ADR-046).
+ * - `analyzed`: tiene gramática y reglas (registro de `code/languages.ts`; los seis lenguajes de
+ *   la 6A.6, ADR-046).
  * - `manifest-only`: solo se cuentan o leen sus archivos (Terraform, lente de despliegue), o se
  *   lee su manifiesto de dependencias pero no su código (6A.3b, ADR-044;
  *   Kotlin, 6A.3c, ADR-045).
@@ -45,7 +45,9 @@ const PHP: LanguageInfo = { name: "PHP", status: "analyzed" };
 const RUBY: LanguageInfo = { name: "Ruby", status: "analyzed" };
 const RUST: LanguageInfo = { name: "Rust", status: "analyzed" };
 const JAVA: LanguageInfo = { name: "Java", status: "analyzed" };
-const KOTLIN: LanguageInfo = { name: "Kotlin", status: "manifest-only" };
+const KOTLIN: LanguageInfo = { name: "Kotlin", status: "analyzed" };
+/** Scripts de Gradle: los lee el detector de manifiestos, no las lentes (ADR-045, ADR-046). */
+const KOTLIN_SCRIPT: LanguageInfo = { name: "Kotlin (Gradle)", status: "manifest-only" };
 const CSHARP: LanguageInfo = { name: "C#", status: "analyzed" };
 const POWERSHELL: LanguageInfo = {
   name: "PowerShell",
@@ -68,7 +70,7 @@ const BY_EXTENSION: ReadonlyMap<string, LanguageInfo> = new Map([
   [".tf", { name: "Terraform", status: "manifest-only" }],
   [".java", JAVA],
   [".kt", KOTLIN],
-  [".kts", KOTLIN],
+  [".kts", KOTLIN_SCRIPT],
   [".scala", unsupported("Scala")],
   [".groovy", unsupported("Groovy")],
   [".cs", CSHARP],

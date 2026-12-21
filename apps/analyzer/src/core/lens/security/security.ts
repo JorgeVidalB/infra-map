@@ -483,9 +483,11 @@ function positionalArgs(args: SyntaxNode): SyntaxNode[] {
     .map(unwrapArgument);
 }
 
-/** PHP y C# envuelven cada argumento en un nodo `argument`; se mira su valor. */
+/** PHP, C# (`argument`) y Kotlin (`value_argument`) envuelven cada argumento; se mira su valor. */
 function unwrapArgument(node: SyntaxNode): SyntaxNode {
-  return node.type === "argument" ? (node.firstNamedChild ?? node) : node;
+  return node.type === "argument" || node.type === "value_argument"
+    ? (node.firstNamedChild ?? node)
+    : node;
 }
 
 /** Valor del argumento con nombre de Python (`verify=False`). */

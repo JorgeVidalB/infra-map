@@ -224,15 +224,13 @@ describe("tabla de lenguajes", () => {
     expect(unreadManifest("package.json")).toBeUndefined();
   });
 
-  it("Kotlin: se lee el manifiesto, no el código (ADR-045)", () => {
-    for (const ext of [".kt", ".kts"]) {
-      expect(languageOf(`src/a${ext}`)?.status).toBe("manifest-only");
-    }
-    expect(coverageOf(["api/main.kt"]).gaps).toEqual([]);
+  it("Scripts de Gradle (.kts): se leen como manifiesto, no como código (ADR-045)", () => {
+    expect(languageOf("api/build.gradle.kts")?.status).toBe("manifest-only");
+    expect(coverageOf(["api/build.gradle.kts"]).gaps).toEqual([]);
   });
 
-  it("Java, C#, PHP, Ruby y Rust: se lee el código (ADR-046)", () => {
-    for (const ext of [".java", ".cs", ".php", ".rb", ".rs"]) {
+  it("Java, Kotlin, C#, PHP, Ruby y Rust: se lee el código (ADR-046)", () => {
+    for (const ext of [".java", ".kt", ".cs", ".php", ".rb", ".rs"]) {
       expect(languageOf(`src/a${ext}`)?.status).toBe("analyzed");
     }
   });

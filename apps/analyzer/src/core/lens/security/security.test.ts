@@ -458,4 +458,23 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
       "security/tls-verification-disabled@api/src/auth.rs:4 warn",
     ]);
   });
+
+  it("Kotlin: clave de JWT escrita en el código con java-jwt (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/build.gradle.kts":
+        'plugins { kotlin("jvm") }\ndependencies {\n  implementation("io.ktor:ktor-client-core:3.0.0")\n  implementation("com.auth0:java-jwt:4.4.0")\n}\n',
+      "api/settings.gradle.kts": 'rootProject.name = "api"\n',
+      "api/src/main/kotlin/Auth.kt": [
+        "import com.auth0.jwt.algorithms.Algorithm",
+        'val a = Algorithm.HMAC256("super-secret")',
+        'val b = Algorithm.HMAC256(System.getenv("JWT_SECRET"))',
+        'val c = Algorithm.HMAC256("secret-$suffix")',
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/src/main/kotlin/Auth.kt:2 error",
+    ]);
+  });
 });
