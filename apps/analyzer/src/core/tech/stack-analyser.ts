@@ -10,6 +10,7 @@ import {
   MAX_DEPENDENCY_NAMES,
   normalizePythonName,
   sanitizeDependencyNames,
+  tableKey,
   type Ecosystem,
   type TechCatalog,
   type TechInfo,
@@ -86,9 +87,12 @@ async function load(): Promise<TechCatalog> {
                 ? terraformKeys(name, dependencies.detect([name], ecosystem).keys())
                 : ecosystem === "terraform.resource"
                   ? resourceKeys(name, dependencies.detect([name], ecosystem).keys())
-                  : isManifestExtra(ecosystem)
-                    ? manifestKeys(ecosystem, name, dependencies.detect([name], ecosystem).keys())
-                    : dependencies.detect([name], ecosystem).keys();
+                  : ecosystem === "maven" || ecosystem === "nuget"
+                    ? // Sin reglas en el catálogo: solo cuenta la tabla propia (ADR-045).
+                      manifestKeys(ecosystem, name, [])
+                    : isManifestExtra(ecosystem)
+                      ? manifestKeys(ecosystem, name, dependencies.detect([name], ecosystem).keys())
+                      : dependencies.detect([name], ecosystem).keys();
         for (const key of corrected(ecosystem, name, keys)) {
           if (byKey.has(key)) continue;
           const item = info(key);
@@ -141,7 +145,7 @@ function isManifestExtra(ecosystem: Ecosystem): ecosystem is ManifestExtraEcosys
   return Object.hasOwn(MANIFEST_EXTRA_DEPENDENCIES, ecosystem);
 }
 
-/** Claves de una dependencia de PHP, Ruby o Rust: las del catálogo más la de la tabla propia. */
+/** Claves de una dependencia de PHP, Ruby, Rust, Maven o NuGet: las del catálogo más la de la tabla propia. */
 function manifestKeys(
   ecosystem: ManifestExtraEcosystem,
   name: string,
@@ -149,7 +153,8 @@ function manifestKeys(
 ): string[] {
   const keys = [...fromCatalog];
   const table = MANIFEST_EXTRA_DEPENDENCIES[ecosystem];
-  const extra = Object.hasOwn(table, name) ? table[name] : undefined;
+  const key = tableKey(ecosystem, name);
+  const extra = Object.hasOwn(table, key) ? table[key] : undefined;
   if (extra !== undefined && !keys.includes(extra)) keys.push(extra);
   return keys;
 }

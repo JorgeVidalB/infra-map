@@ -53,6 +53,22 @@ export const ORM_LIBRARIES: Readonly<Record<DependencyEcosystem, ReadonlyMap<str
     ["sea-orm", "SeaORM"],
     ["sqlx", "SQLx"],
   ]),
+  maven: new Map([
+    ["jakarta.persistence:jakarta.persistence-api", "JPA"],
+    ["org.hibernate.orm:hibernate-core", "Hibernate"],
+    ["org.hibernate:hibernate-core", "Hibernate"],
+    ["org.jetbrains.exposed:exposed-core", "Exposed"],
+    ["org.jooq:jooq", "jOOQ"],
+    ["org.mybatis:mybatis", "MyBatis"],
+    ["org.mybatis.spring.boot:mybatis-spring-boot-starter", "MyBatis"],
+    ["org.springframework.boot:spring-boot-starter-data-jpa", "Spring Data JPA"],
+  ]),
+  nuget: new Map([
+    ["dapper", "Dapper"],
+    ["linq2db", "LINQ to DB"],
+    ["microsoft.entityframeworkcore", "Entity Framework Core"],
+    ["nhibernate", "NHibernate"],
+  ]),
 };
 
 /** Familias de modelos que se convierten en tablas (E7) y la dependencia que las activa. */

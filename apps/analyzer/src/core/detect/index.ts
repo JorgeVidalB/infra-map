@@ -1,12 +1,18 @@
 /**
  * Detectores que usa `analyze` por defecto. Se agregan a partir de la tarea 3.2; el override del
  * usuario (`infra-map-yaml`, 3.6) también es uno más. Go, desde la 6A.2 (ADR-039); PHP, Ruby y
- * Rust, desde la 6A.3b (ADR-044).
+ * Rust, desde la 6A.3b (ADR-044); Java/Kotlin y .NET, desde la 6A.3c (ADR-045).
  */
 import { dockerComposeDetector } from "./docker-compose.ts";
 import { goDetector } from "./go.ts";
 import { infraMapYamlDetector } from "./infra-map-yaml.ts";
-import { phpDetector, rubyDetector, rustDetector } from "./manifests.ts";
+import {
+  dotnetDetector,
+  jvmDetector,
+  phpDetector,
+  rubyDetector,
+  rustDetector,
+} from "./manifests.ts";
 import { packageJsonDetector } from "./package-json.ts";
 import { pythonDetector } from "./python.ts";
 import type { Detector } from "./types.ts";
@@ -29,6 +35,10 @@ export {
   type ManifestSpec,
 } from "./manifest-detector.ts";
 export {
+  DOTNET_SPEC,
+  dotnetDetector,
+  JVM_SPEC,
+  jvmDetector,
   PHP_SPEC,
   phpDetector,
   RUBY_SPEC,
@@ -54,8 +64,10 @@ export type {
 
 export const DEFAULT_DETECTORS: readonly Detector[] = [
   dockerComposeDetector,
+  dotnetDetector,
   goDetector,
   infraMapYamlDetector,
+  jvmDetector,
   packageJsonDetector,
   phpDetector,
   pythonDetector,

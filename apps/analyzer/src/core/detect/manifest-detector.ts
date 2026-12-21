@@ -15,7 +15,7 @@
 import type { Tech } from "@infra-map/graph-schema";
 import { makeId } from "../ids.ts";
 import type { AppManifest } from "../manifest/app-manifest.ts";
-import { compare } from "../repo/reader.ts";
+import { compare, type RepoFile } from "../repo/reader.ts";
 import { isSafeName } from "../secrets.ts";
 import type { DependencyEcosystem, TechCatalog, TechInfo, TechMatch } from "../tech/catalog.ts";
 import { inferContainerKind, versionDescribesTech } from "../tech/kind.ts";
@@ -23,18 +23,27 @@ import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";
 import { isLikelyApp } from "../workspace/workspace.ts";
 import type { Detector, NodeDependencies, NodeDraft } from "./types.ts";
 
+/** Un tipo de manifiesto: por nombre exacto o por extensión, con su lector. */
+export interface ManifestFile {
+  /** Nombre exacto (`composer.json`) o extensión con punto, en minúsculas (`.csproj`). */
+  match: string;
+  /** Lector del manifiesto: `undefined` si no se pudo leer. Nunca lanza. */
+  parse: (text: string) => AppManifest | undefined;
+}
+
 /** Lo que distingue a cada lenguaje. */
 export interface ManifestSpec {
   /** Id del detector (`php`, `ruby`, `rust`). */
   id: string;
-  /** Nombre exacto del manifiesto (`composer.json`). */
-  fileName: string;
+  /**
+   * Manifiestos por prioridad (ADR-045, C2): en cada carpeta se lee solo el primero que exista
+   * (`pom.xml` antes que `build.gradle`); entre varios de la misma extensión, el primero por orden.
+   */
+  files: readonly ManifestFile[];
   /** Ecosistema de sus dependencias en el catálogo. */
   ecosystem: DependencyEcosystem;
   /** Clave del lenguaje en el catálogo (`php`). */
   languageKey: string;
-  /** Lector del manifiesto: `undefined` si no se pudo leer. Nunca lanza. */
-  parse: (text: string) => AppManifest | undefined;
 }
 
 /** Prioridad de los detectores de manifiestos: como Go y Python. */
@@ -52,19 +61,16 @@ export function createManifestDetector(
     id: spec.id,
     priority: MANIFEST_DETECTOR_PRIORITY,
     async detect({ repo, source, signal }) {
-      const files = repo
-        .filesNamed(spec.fileName)
-        .filter((file) => isLikelyApp(file.dir))
-        .toSorted((a, b) => compare(a.path, b.path));
+      const files = manifestsByDir(spec, repo.files());
       if (files.length === 0) return {};
 
       const apps: { dir: string; manifest: AppManifest }[] = [];
-      for (const file of files) {
+      for (const { file, kind } of files) {
         signal.throwIfAborted();
         // oxlint-disable-next-line no-await-in-loop -- lectura en serie (presupuesto determinista)
         const read = await repo.readText(file.path);
         if (!read.ok) continue;
-        const manifest = spec.parse(read.text);
+        const manifest = kind.parse(read.text);
         if (manifest?.isApp) apps.push({ dir: file.dir, manifest });
       }
       if (apps.length === 0) return {};
@@ -86,6 +92,45 @@ export function createManifestDetector(
   };
 }
 
+/**
+ * El manifiesto de mayor prioridad de cada carpeta que pasa `isLikelyApp`, ordenados por ruta.
+ * Los nombres exactos distinguen mayúsculas; las extensiones, no (`Api.CSPROJ`).
+ */
+export function manifestsByDir(
+  spec: ManifestSpec,
+  files: readonly RepoFile[],
+): { file: RepoFile; kind: ManifestFile }[] {
+  const best = new Map<string, { file: RepoFile; kind: ManifestFile; rank: number }>();
+  for (const file of files) {
+    const rank = rankOf(spec, file.name);
+    if (rank < 0 || !isLikelyApp(file.dir)) continue;
+    const current = best.get(file.dir);
+    const better =
+      current === undefined ||
+      rank < current.rank ||
+      (rank === current.rank && compare(file.path, current.file.path) < 0);
+    if (better)
+      best.set(file.dir, {
+        file,
+        kind: spec.files[rank] as ManifestFile,
+        rank,
+      });
+  }
+  return [...best.values()]
+    .toSorted((a, b) => compare(a.file.path, b.file.path))
+    .map(({ file, kind }) => ({ file, kind }));
+}
+
+/** Posición del primer tipo de manifiesto que encaja con el nombre, o `-1`. */
+function rankOf(spec: ManifestSpec, name: string): number {
+  const lower = name.toLowerCase();
+  return spec.files.findIndex((f) =>
+    f.match.startsWith(".")
+      ? lower.endsWith(f.match) && lower.length > f.match.length
+      : name === f.match,
+  );
+}
+
 /** Nombre visible del proyecto: el último segmento (`acme/shop` → `shop`), si es seguro. */
 export function displayName(name: string | undefined): string | undefined {
   const last = name?.split("/").at(-1);
@@ -94,11 +139,11 @@ export function displayName(name: string | undefined): string | undefined {
 
 /**
  * Versión de la dependencia que activó la tecnología, solo si la dependencia es la propia
- * tecnología (su último segmento se llama como ella). La de un driver o un SDK no es la de su
+ * tecnología (su último segmento, tras `/` o `:`, se llama como ella). La de un driver o un SDK no es la de su
  * servicio.
  */
 function versionOf(manifest: AppManifest, match: TechMatch): string | undefined {
-  const last = match.dependency.split("/").at(-1)?.toLowerCase();
+  const last = match.dependency.split(/[/:]/).at(-1)?.toLowerCase();
   const sameName = last === match.key || last === match.name.toLowerCase();
   return sameName && versionDescribesTech(match)
     ? manifest.dependencies.get(match.dependency)
