@@ -226,7 +226,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [x] 6A.3 Catálogo de huellas independiente del lenguaje: variables de entorno, hosts conocidos, recursos y proveedores de Terraform y SDKs; cada servicio remoto es un nodo del nivel 1 ([ADR-040](decisiones/040-catalogo-huellas.md)). _(2026-12-17)_
 - [x] 6A.3a Arreglos tras la prueba con Cloki: las librerías npm de Amplify ya no cuentan como Amplify Hosting (correcciones del catálogo) y cada destino de despliegue anota su servicio (Cloud Run, Cloudflare Pages…) ([ADR-040](decisiones/040-catalogo-huellas.md), [ADR-031](decisiones/031-lentes-datos-despliegue.md)). _(2026-12-17)_
 - [x] 6A.3b Manifiestos de PHP (`composer.json`), Ruby (`Gemfile`) y Rust (`Cargo.toml`) con el catálogo de `stack-analyser`, sobre un detector genérico de manifiestos ([ADR-044](decisiones/044-manifiestos-php-ruby-rust.md)). _(2026-12-21)_
-- [ ] 6A.3c Manifiestos de Java (`pom.xml`, `build.gradle`) y C# (`*.csproj`) con tablas propias.
+- [x] 6A.3c Manifiestos de Java (`pom.xml`, `build.gradle`) y C# (`*.csproj`) con tablas propias ([ADR-045](decisiones/045-manifiestos-java-csharp.md)). _(2026-12-21)_
 - [x] 6A.4 Migraciones `.sql` en la lente de datos: herramienta (up/down, Flyway, goose, dbmate), tablas, relaciones y RLS de la parte Up ([ADR-042](decisiones/042-migraciones-sql.md)). _(2026-12-18)_
 - [x] 6A.5 Menos ruido: severidad `info` (contrato 0.6.0); secretos genéricos en plantillas, compose y workflows, y contraseñas de relleno, bajan a `info`; un `.env` ignorado por `.gitignore` no se abre ([ADR-041](decisiones/041-menos-ruido.md)). _(2026-12-18)_
 - [ ] 6A.6 Más lenguajes, uno por PR: Java, C#, PHP, Ruby, Rust y Kotlin.

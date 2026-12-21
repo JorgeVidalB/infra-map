@@ -54,3 +54,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [042](042-migraciones-sql.md)            | Migraciones `.sql` en la lente de datos: lector propio por sentencias, tablas, relaciones y RLS de la parte Up                 | Aceptada  |
 | [043](043-rama-develop.md)               | Rama `develop` con entorno de pruebas: `develop` → `dev`, `main` solo al cerrar fase, tag `v*` → producción                    | Aceptada  |
 | [044](044-manifiestos-php-ruby-rust.md)  | Manifiestos de PHP, Ruby y Rust con un detector genérico: lector por lenguaje, catálogo y tablas de lentes por ecosistema      | Aceptada  |
+| [045](045-manifiestos-java-csharp.md)    | Manifiestos de Java, Kotlin y C#: lector XML propio sin DTD, Gradle sin ejecutar y tablas propias de Maven y NuGet             | Aceptada  |

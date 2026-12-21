@@ -5,6 +5,19 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.3c: Java, Kotlin y C#
+
+- **Diseño C1–C8 aprobado** ([ADR-045](decisiones/045-manifiestos-java-csharp.md)): `pom.xml`,
+  `build.gradle(.kts)` y `.csproj` sobre el detector genérico, que ahora admite varios manifiestos
+  por prioridad y extensiones. Lector XML propio sin DTD ni entidades (sin XXE), Gradle leído sin
+  ejecutar, ecosistemas `maven` y `nuget` con tablas propias (Spring Boot, Quarkus, Ktor, ASP.NET
+  Core, Hibernate, EF Core…) y sus ORM y autenticación.
+- Cobertura: esos manifiestos ya se leen y `.java`, `.kt`, `.kts` y `.cs` pasan a `manifest-only`.
+- Tests del analizador: 508 (+25). Repos reales idénticos; ejemplo web: solo cambia el recuento
+  de archivos TypeScript.
+- **Siguiente:** 6A.6 (gramáticas de tree-sitter por lenguaje, una por PR; la última de la 6A) o
+  6B.1 (semáforo por proyecto).
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.3b: PHP, Ruby y Rust
 
 - **Diseño B1–B6 aprobado** ([ADR-044](decisiones/044-manifiestos-php-ruby-rust.md)): detector
