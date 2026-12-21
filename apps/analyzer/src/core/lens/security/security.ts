@@ -97,7 +97,7 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
     priority: 1,
     async analyze(ctx) {
       const hits = authLibraries(ctx.dependencies, await loadCatalog());
-      const queries = await compileQueries(ctx.code);
+      const queries: Compiled = new Map();
       const system = ctx.nodes.find((n) => n.kind === "system" && n.parentId === undefined);
       // R5: un `.env` local que git ignora ni se abre; solo queda un hallazgo `info`.
       const files = ctx.repo.files();
@@ -110,6 +110,7 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
         {
           ...ctx,
           limits,
+          prepare: (language) => compileQueries(ctx.code, language, queries),
           text: {
             include: (file) => isConfigFile(file) && !ignored.has(file.path),
             fallbackOwner: system?.id,
@@ -274,18 +275,19 @@ function secretVerdict(
 
 type Compiled = Map<CodeLanguage, Map<QueryName, CodeQuery>>;
 
-async function compileQueries(code: CodeParser): Promise<Compiled> {
-  const compiled: Compiled = new Map();
-  for (const language of CODE_LANGUAGES) {
-    const byName = new Map<QueryName, CodeQuery>();
-    for (const [name, source] of Object.entries(QUERIES[family(language)])) {
-      if (source === "") continue;
-      // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
-      byName.set(name as QueryName, await code.query(language, source));
-    }
-    compiled.set(language, byName);
+/** Compila las consultas de un lenguaje (una vez, al ver su primer archivo). */
+async function compileQueries(
+  code: CodeParser,
+  language: CodeLanguage,
+  compiled: Compiled,
+): Promise<void> {
+  const byName = new Map<QueryName, CodeQuery>();
+  for (const [name, source] of Object.entries(QUERIES[family(language)])) {
+    if (source === "") continue;
+    // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
+    byName.set(name as QueryName, await code.query(language, source));
   }
-  return compiled;
+  compiled.set(language, byName);
 }
 
 /** Reglas de llamadas por lenguaje y nombre resuelto. */

@@ -14,7 +14,7 @@
  *   `maxExternalNodes`). Tipo por esquema: `https`, `http` (sin TLS) o `websocket`.
  */
 import type { Edge, EdgeKind, Finding } from "@infra-map/graph-schema";
-import { CODE_LANGUAGES, family, type CodeLanguage } from "../../code/languages.ts";
+import { family, type CodeLanguage } from "../../code/languages.ts";
 import type { Capture, CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
 import { scanCode, type CodeFile } from "../../code/scan.ts";
 import type { NodeDraft } from "../../detect/types.ts";
@@ -67,10 +67,11 @@ export function createCommunicationLens(options: CommunicationLensOptions = {}):
     id: COMMUNICATION_LENS_ID,
     priority: 1,
     async analyze(ctx) {
-      const queries = await compileQueries(ctx.code);
+      const queries: Compiled = new Map();
       const hits: Hit[] = [];
       let truncated = false;
-      const stopped = await scanCode({ ...ctx, limits }, (file, root) => {
+      const prepare = (language: CodeLanguage) => compileQueries(ctx.code, language, queries);
+      const stopped = await scanCode({ ...ctx, limits, prepare }, (file, root) => {
         const found = fileHits(file, root, queries, ctx.code);
         if (found.length > limits.maxMatchesPerFile) {
           ctx.diagnostics.warn(
@@ -96,18 +97,19 @@ export const communicationLens: Lens = createCommunicationLens();
 
 type Compiled = Map<CodeLanguage, Map<RuleShape | "imports", CodeQuery>>;
 
-async function compileQueries(code: CodeParser): Promise<Compiled> {
-  const compiled: Compiled = new Map();
-  for (const language of CODE_LANGUAGES) {
-    const byShape = new Map<RuleShape | "imports", CodeQuery>();
-    for (const [shape, source] of Object.entries(QUERIES[family(language)])) {
-      if (source === "") continue;
-      // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
-      byShape.set(shape as RuleShape | "imports", await code.query(language, source));
-    }
-    compiled.set(language, byShape);
+/** Compila las consultas de un lenguaje (una vez, al ver su primer archivo). */
+async function compileQueries(
+  code: CodeParser,
+  language: CodeLanguage,
+  compiled: Compiled,
+): Promise<void> {
+  const byShape = new Map<RuleShape | "imports", CodeQuery>();
+  for (const [shape, source] of Object.entries(QUERIES[family(language)])) {
+    if (source === "") continue;
+    // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
+    byShape.set(shape as RuleShape | "imports", await code.query(language, source));
   }
-  return compiled;
+  compiled.set(language, byShape);
 }
 
 // ---------------------------------------------------------------------------
