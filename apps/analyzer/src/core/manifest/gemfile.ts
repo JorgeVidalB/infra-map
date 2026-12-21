@@ -29,9 +29,10 @@ const RUBY_LINE = /^ruby\s{0,10}\(?\s{0,10}["']([0-9.]{1,20})["']/;
 const GROUP_BLOCK = /^group\s{0,10}\(?(.*?)\)?\s{0,10}do\s{0,10}(?:\|[^|]{0,100}\|)?$/;
 const GROUP_OPTION =
   /(?:\bgroups?:|:groups?\s{0,10}=>)\s{0,10}(\[[^\]]{0,500}\]|:[a-z_]{1,50}|["'][a-z_]{1,50}["'])/;
-/** Una línea que abre un bloque que se cierra con `end`. */
-const OPENS_BLOCK =
-  /(?:^(?:if|unless|case|begin|while|until|def|class|module)\b)|\bdo\s{0,10}(?:\|[^|]{0,100}\|)?$/;
+/** Palabras clave que abren un bloque que se cierra con `end` (al principio de la línea). */
+const KEYWORD_BLOCK = /^(?:if|unless|case|begin|while|until|def|class|module)\b/;
+/** Un bloque `do … end` (al final de la línea, con parámetros opcionales). */
+const DO_BLOCK = /\bdo\s{0,10}(?:\|[^|]{0,100}\|)?$/;
 const SYMBOL = /[a-z_]{1,50}/g;
 
 export function parseGemfile(text: string): AppManifest {
@@ -62,7 +63,7 @@ export function parseGemfile(text: string): AppManifest {
         dependencies.set(name, undefined);
       }
       // `gem "x" do … end` es raro, pero también abre un bloque.
-      if (OPENS_BLOCK.test(line)) blocks.push([]);
+      if (opensBlock(line)) blocks.push([]);
       continue;
     }
     const ruby = RUBY_LINE.exec(line);
@@ -71,9 +72,14 @@ export function parseGemfile(text: string): AppManifest {
       if (LANGUAGE_VERSION.test(version)) languageVersion = version;
       continue;
     }
-    if (OPENS_BLOCK.test(line)) blocks.push([]);
+    if (opensBlock(line)) blocks.push([]);
   }
   return { isApp: true, languageVersion, dependencies };
+}
+
+/** `true` si la línea abre un bloque que se cierra con `end`. */
+function opensBlock(line: string): boolean {
+  return KEYWORD_BLOCK.test(line) || DO_BLOCK.test(line);
 }
 
 /** Símbolos o cadenas de una lista de grupos (`:development, :test` → `development`, `test`). */
