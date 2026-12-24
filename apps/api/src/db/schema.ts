@@ -1,18 +1,21 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   check,
   foreignKey,
   index,
   integer,
   jsonb,
+  pgPolicy,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
 
-// Modelo de datos de la fase 6 (ADR-005 y ADR-032, A7–A10).
+// Modelo de datos (ADR-005 y ADR-032, A7–A10; personas, roles y RLS, ADR-053).
 //
 // - Todas las tablas de un workspace llevan `workspace_id`, y sus índices empiezan por él.
 // - Las tablas hijas apuntan a su proyecto con una clave compuesta (workspace_id, project_id): un
@@ -20,6 +23,9 @@ import {
 // - Cada análisis guarda su graph.json entero e inmutable en JSONB. Las tablas node, edge y finding
 //   se derivarán cuando haya consultas que las necesiten.
 // - Los ids son UUID v4 generados por Postgres (`gen_random_uuid()`).
+// - Todas las tablas tienen RLS: el rol de la API solo ve las filas del ámbito que fija `withScope`
+//   (scope.ts). Una tabla nueva necesita su política, o la API no verá ninguna fila (un test exige
+//   que todas tengan RLS). El dueño del esquema no está sujeto: solo migra y administra.
 
 // Nombres visibles: de 1 a 100 caracteres. El formato fino lo valida la API.
 const NAME_MAX = 100;
@@ -28,32 +34,188 @@ export const REPOSITORY_NAME_MAX = 200;
 // El mismo máximo que acepta el validador del contrato (DEFAULT_MAX_BYTES en graph-schema).
 export const GRAPH_MAX_BYTES = 50 * 1024 * 1024;
 
+const SHA256_HEX = sql.raw("'^[0-9a-f]{64}$'");
+
+// Correo ya en minúsculas; el formato fino lo valida la API.
+const PERSON_NAME_MAX = 200;
+function emailCheck(column: AnyPgColumn) {
+  return sql`char_length(${column}) <= 254 and ${column} = lower(${column}) and ${column} ~ '^[^[:space:]@]+@[^[:space:]@]+$'`;
+}
+
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
-// Solo un identificador: la autenticación (diferida a la 7.1) añadirá sus columnas o una tabla de
-// identidades que apunte aquí. Así `owner_id` tiene una clave foránea real desde el inicio.
-export const appUser = pgTable("app_user", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  createdAt: createdAt(),
-});
+// Ámbito de la transacción (scope.ts). Sin fijar, o vacío, vale NULL y ninguna fila coincide.
+const scopeWorkspace = sql.raw("nullif(current_setting('app.workspace_id', true), '')::uuid");
+const scopeUser = sql.raw("nullif(current_setting('app.user_id', true), '')::uuid");
+const scopeSecret = sql.raw("nullif(current_setting('app.secret_hash', true), '')");
+const scopeSubject = sql.raw("nullif(current_setting('app.identity_subject', true), '')");
+
+// Leer y escribir solo filas del workspace en curso (sin `withCheck`, `using` vale para las dos).
+function inWorkspace(name: string, column: AnyPgColumn) {
+  return pgPolicy(name, { using: sql`${column} = ${scopeWorkspace}` });
+}
+
+// Personas que han iniciado sesión. El correo lo verifica el proveedor y se guarda en minúsculas;
+// no es único: dos cuentas no se unen porque coincida (ADR-049, U4).
+export const appUser = pgTable(
+  "app_user",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    name: text("name"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("app_user_email_format", emailCheck(t.email)),
+    check(
+      "app_user_name_length",
+      sql`char_length(${t.name}) between 1 and ${sql.raw(String(PERSON_NAME_MAX))}`,
+    ),
+    pgPolicy("app_user_self", { using: sql`${t.id} = ${scopeUser}` }),
+    // La lista de miembros: las personas del workspace en curso, solo lectura.
+    pgPolicy("app_user_members", {
+      for: "select",
+      using: sql`exists (select 1 from "membership" m where m.user_id = ${t.id} and m.workspace_id = ${scopeWorkspace})`,
+    }),
+  ],
+);
+
+// Cuenta del proveedor de login unida a una persona (ADR-049, U4).
+export const IDENTITY_PROVIDERS = ["workos"] as const;
+export type IdentityProvider = (typeof IDENTITY_PROVIDERS)[number];
+
+export const userIdentity = pgTable(
+  "user_identity",
+  {
+    provider: text("provider").notNull().$type<IdentityProvider>(),
+    subject: text("subject").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "user_identity_pkey", columns: [t.provider, t.subject] }),
+    index("user_identity_user_id_idx").on(t.userId),
+    check("user_identity_provider_valid", sql`${t.provider} in ('workos')`),
+    check("user_identity_subject_format", sql`${t.subject} ~ '^[A-Za-z0-9_-]{1,100}$'`),
+    pgPolicy("user_identity_self", { using: sql`${t.userId} = ${scopeUser}` }),
+    // Al volver del login solo se conoce la cuenta del proveedor.
+    pgPolicy("user_identity_lookup", {
+      for: "select",
+      using: sql`${t.subject} = ${scopeSubject}`,
+    }),
+  ],
+);
+
+// Sesión de la web (ADR-049, U3). Solo el SHA-256 del identificador que va en la cookie. Cerrar
+// sesión borra la fila. `expires_at` es el límite absoluto; la inactividad se mide con
+// `last_used_at`.
+export const userSession = pgTable(
+  "user_session",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    sessionHash: text("session_hash").notNull().unique("user_session_session_hash_key"),
+    // Sesión en el proveedor, para cerrarla también allí.
+    providerSessionId: text("provider_session_id"),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("user_session_user_id_idx").on(t.userId),
+    check("user_session_session_hash_format", sql`${t.sessionHash} ~ ${SHA256_HEX}`),
+    check(
+      "user_session_provider_session_id_format",
+      sql`${t.providerSessionId} ~ '^[A-Za-z0-9_-]{1,100}$'`,
+    ),
+    check("user_session_expires_after_created", sql`${t.expiresAt} > ${t.createdAt}`),
+    pgPolicy("user_session_self", { using: sql`${t.userId} = ${scopeUser}` }),
+    pgPolicy("user_session_lookup", {
+      for: "select",
+      using: sql`${t.sessionHash} = ${scopeSecret}`,
+    }),
+  ],
+);
 
 export const workspace = pgTable(
   "workspace",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    // Borrar un usuario no borra en cascada sus workspaces: es una decisión explícita.
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => appUser.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
     createdAt: createdAt(),
   },
   (t) => [
-    index("workspace_owner_id_idx").on(t.ownerId),
     check(
       "workspace_name_length",
       sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,
     ),
+    inWorkspace("workspace_current", t.id),
+    pgPolicy("workspace_member", {
+      for: "select",
+      using: sql`exists (select 1 from "membership" m where m.workspace_id = ${t.id} and m.user_id = ${scopeUser})`,
+    }),
+  ],
+);
+
+// Miembros y su rol (ADR-049, U5). Es la única fuente de quién es dueño.
+export const ROLES = ["owner", "editor", "viewer"] as const;
+export type Role = (typeof ROLES)[number];
+const ROLE_LIST = sql.raw("('owner', 'editor', 'viewer')");
+
+export const membership = pgTable(
+  "membership",
+  {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    // Borrar a una persona exige sacarla antes de sus workspaces: podría ser la única dueña.
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "restrict" }),
+    role: text("role").notNull().$type<Role>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "membership_pkey", columns: [t.workspaceId, t.userId] }),
+    index("membership_user_id_idx").on(t.userId),
+    check("membership_role_valid", sql`${t.role} in ${ROLE_LIST}`),
+    inWorkspace("membership_workspace", t.workspaceId),
+    // Mis workspaces: cada persona ve sus propias filas, sin poder cambiarlas.
+    pgPolicy("membership_self", { for: "select", using: sql`${t.userId} = ${scopeUser}` }),
+  ],
+);
+
+// Invitación de un solo uso ligada a un correo. Solo se guarda el SHA-256 del enlace; revocarla es
+// borrar la fila.
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: text("role").notNull().$type<Role>(),
+    tokenHash: text("token_hash").notNull().unique("invitation_token_hash_key"),
+    // Vacío si la creó el comando `admin`.
+    invitedBy: uuid("invited_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("invitation_workspace_id_idx").on(t.workspaceId),
+    index("invitation_invited_by_idx").on(t.invitedBy),
+    check("invitation_email_format", emailCheck(t.email)),
+    check("invitation_role_valid", sql`${t.role} in ${ROLE_LIST}`),
+    check("invitation_token_hash_format", sql`${t.tokenHash} ~ ${SHA256_HEX}`),
+    check("invitation_expires_after_created", sql`${t.expiresAt} > ${t.createdAt}`),
+    inWorkspace("invitation_workspace", t.workspaceId),
+    pgPolicy("invitation_lookup", { for: "select", using: sql`${t.tokenHash} = ${scopeSecret}` }),
   ],
 );
 
@@ -71,6 +233,7 @@ export const project = pgTable(
     // Destino de las claves compuestas de las tablas hijas.
     unique("project_workspace_id_id_key").on(t.workspaceId, t.id),
     unique("project_workspace_id_name_key").on(t.workspaceId, t.name),
+    inWorkspace("project_workspace", t.workspaceId),
     check(
       "project_name_length",
       sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,
@@ -94,6 +257,7 @@ export const repository = pgTable(
       foreignColumns: [project.workspaceId, project.id],
     }).onDelete("cascade"),
     unique("repository_workspace_id_project_id_name_key").on(t.workspaceId, t.projectId, t.name),
+    inWorkspace("repository_workspace", t.workspaceId),
     check(
       "repository_name_length",
       sql`char_length(${t.name}) between 1 and ${sql.raw(String(REPOSITORY_NAME_MAX))}`,
@@ -136,6 +300,7 @@ export const analysisRun = pgTable(
       sql`${t.sizeBytes} between 1 and ${sql.raw(String(GRAPH_MAX_BYTES))}`,
     ),
     check("analysis_run_sha256_format", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    inWorkspace("analysis_run_workspace", t.workspaceId),
     check("analysis_run_graph_object", sql`jsonb_typeof(${t.graph}) = 'object'`),
   ],
 );
@@ -161,6 +326,8 @@ export const apiToken = pgTable(
   },
   (t) => [
     index("api_token_workspace_id_idx").on(t.workspaceId),
+    inWorkspace("api_token_workspace", t.workspaceId),
+    pgPolicy("api_token_lookup", { for: "select", using: sql`${t.tokenHash} = ${scopeSecret}` }),
     check(
       "api_token_name_length",
       sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,

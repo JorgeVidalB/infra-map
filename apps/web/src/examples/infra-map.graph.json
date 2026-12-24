@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-24T18:09:27.669Z",
+    "generatedAt": "2026-12-24T19:10:08.747Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -193,7 +193,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 104
+        "line": 268
       }
     },
     {
@@ -205,7 +205,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 148
+        "line": 313
       }
     },
     {
@@ -217,7 +217,31 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 35
+        "line": 60
+      }
+    },
+    {
+      "id": "table:app:apps/api:invitation",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "invitation",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 194
+      }
+    },
+    {
+      "id": "table:app:apps/api:membership",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "membership",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 169
       }
     },
     {
@@ -229,7 +253,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 60
+        "line": 222
       }
     },
     {
@@ -241,7 +265,31 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 81
+        "line": 244
+      }
+    },
+    {
+      "id": "table:app:apps/api:user_identity",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "user_identity",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 87
+      }
+    },
+    {
+      "id": "table:app:apps/api:user_session",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "user_session",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 114
       }
     },
     {
@@ -253,7 +301,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 40
+        "line": 144
       }
     }
   ],
@@ -291,12 +339,37 @@
       "kind": "fk"
     },
     {
+      "from": "table:app:apps/api:invitation",
+      "to": "table:app:apps/api:app_user",
+      "kind": "fk"
+    },
+    {
+      "from": "table:app:apps/api:invitation",
+      "to": "table:app:apps/api:workspace",
+      "kind": "fk"
+    },
+    {
+      "from": "table:app:apps/api:membership",
+      "to": "table:app:apps/api:app_user",
+      "kind": "fk"
+    },
+    {
+      "from": "table:app:apps/api:membership",
+      "to": "table:app:apps/api:workspace",
+      "kind": "fk"
+    },
+    {
       "from": "table:app:apps/api:project",
       "to": "table:app:apps/api:workspace",
       "kind": "fk"
     },
     {
-      "from": "table:app:apps/api:workspace",
+      "from": "table:app:apps/api:user_identity",
+      "to": "table:app:apps/api:app_user",
+      "kind": "fk"
+    },
+    {
+      "from": "table:app:apps/api:user_session",
       "to": "table:app:apps/api:app_user",
       "kind": "fk"
     }
@@ -342,7 +415,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 3",
+      "message": "Migraciones de Drizzle: 4",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -356,7 +429,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Drizzle: 6 tablas",
+      "message": "Drizzle: 10 tablas",
       "ruleId": "data/tables-drizzle"
     },
     {
@@ -434,7 +507,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 104
+        "line": 268
       }
     },
     {
@@ -446,7 +519,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 148
+        "line": 313
       }
     },
     {
@@ -458,7 +531,31 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 35
+        "line": 60
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:invitation",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 194
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:membership",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 169
       }
     },
     {
@@ -470,7 +567,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 60
+        "line": 222
       }
     },
     {
@@ -482,7 +579,31 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 81
+        "line": 244
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:user_identity",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 87
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:user_session",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 114
       }
     },
     {
@@ -494,7 +615,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 40
+        "line": 144
       }
     }
   ],
@@ -503,12 +624,12 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 164,
+        "files": 165,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
-        "files": 3,
+        "files": 4,
         "status": "manifest-only"
       },
       {

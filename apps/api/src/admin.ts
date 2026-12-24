@@ -5,7 +5,7 @@ import { ConfigError, loadDatabaseUrl } from "./config.ts";
 import { createDatabase } from "./db/client.ts";
 import type { Db } from "./db/database.ts";
 import { revokeToken } from "./db/tokens.ts";
-import { createUserAndWorkspace } from "./db/workspaces.ts";
+import { createWorkspace } from "./db/workspaces.ts";
 import { createToken, parseDays, parseScopes, TokenRequestError } from "./domain/tokens.ts";
 
 // Comandos de administración (ADR-033, B2). Corren donde está `DATABASE_URL`, nunca por HTTP:
@@ -50,10 +50,7 @@ async function run(db: Db, command: string | undefined, args: string[]): Promise
     },
   });
   if (command === "bootstrap") {
-    const workspaceId = await createUserAndWorkspace(
-      db,
-      required(values.workspace, "--workspace", NAME),
-    );
+    const workspaceId = await createWorkspace(db, required(values.workspace, "--workspace", NAME));
     console.log(`workspace id: ${workspaceId}`);
     const days = parseDays(values.days);
     printToken(

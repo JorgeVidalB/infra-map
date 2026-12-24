@@ -1,0 +1,293 @@
+import { randomUUID } from "node:crypto";
+
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { testDatabase, type TestDatabase } from "../test/db.ts";
+import type { Db } from "./database.ts";
+import * as schema from "./schema.ts";
+import { assertRlsApplies, RlsError, type Scope, withScope } from "./scope.ts";
+
+// RLS (ADR-053) con el rol de la API. Las consultas de aquí no filtran a propósito: simulan el
+// descuido del que protege esta barrera.
+
+const TABLES = {
+  workspace: schema.workspace,
+  membership: schema.membership,
+  invitation: schema.invitation,
+  project: schema.project,
+  repository: schema.repository,
+  analysis_run: schema.analysisRun,
+  api_token: schema.apiToken,
+  app_user: schema.appUser,
+  user_identity: schema.userIdentity,
+  user_session: schema.userSession,
+} as const;
+type TableName = keyof typeof TABLES;
+const NAMES = Object.keys(TABLES) as TableName[];
+const WORKSPACE_TABLES = [
+  "membership",
+  "invitation",
+  "project",
+  "repository",
+  "analysis_run",
+  "api_token",
+] as const;
+
+interface Tenant {
+  readonly workspaceId: string;
+  readonly userId: string;
+  readonly subject: string;
+  readonly tokenHash: string;
+  readonly invitationHash: string;
+  readonly sessionHash: string;
+}
+
+let database: TestDatabase;
+let a: Tenant;
+let b: Tenant;
+
+const TOMORROW = new Date(Date.now() + 86_400_000);
+
+function hash(): string {
+  return (randomUUID() + randomUUID()).replaceAll("-", "");
+}
+
+// Un workspace con una fila en cada tabla, creado como dueño del esquema.
+async function seed(owner: Db, email: string): Promise<Tenant> {
+  const tenant: Tenant = {
+    workspaceId: randomUUID(),
+    userId: randomUUID(),
+    subject: `user_${hash()}`,
+    tokenHash: hash(),
+    invitationHash: hash(),
+    sessionHash: hash(),
+  };
+  const { workspaceId, userId } = tenant;
+  await owner.insert(schema.workspace).values({ id: workspaceId, name: "Workspace" });
+  await owner.insert(schema.appUser).values({ id: userId, email });
+  await owner.insert(schema.membership).values({ workspaceId, userId, role: "owner" });
+  await owner
+    .insert(schema.userIdentity)
+    .values({ provider: "workos", subject: tenant.subject, userId });
+  await owner
+    .insert(schema.userSession)
+    .values({ userId, sessionHash: tenant.sessionHash, expiresAt: TOMORROW });
+  await owner.insert(schema.invitation).values({
+    workspaceId,
+    email: "invitada@example.com",
+    role: "viewer",
+    tokenHash: tenant.invitationHash,
+    expiresAt: TOMORROW,
+  });
+  await owner.insert(schema.apiToken).values({
+    workspaceId,
+    name: "ci",
+    tokenHash: tenant.tokenHash,
+    scopes: ["read"],
+    expiresAt: TOMORROW,
+  });
+  const [project] = await owner
+    .insert(schema.project)
+    .values({ workspaceId, name: "Nova Store" })
+    .returning();
+  await owner
+    .insert(schema.repository)
+    .values({ workspaceId, projectId: project!.id, name: "nova-web" });
+  await owner.insert(schema.analysisRun).values({
+    workspaceId,
+    projectId: project!.id,
+    schemaVersion: "0.4.0",
+    graph: {},
+    sizeBytes: 2,
+    sha256: "a".repeat(64),
+  });
+  return tenant;
+}
+
+function countRows(db: Db, name: TableName): Promise<number> {
+  return db.$count(TABLES[name]);
+}
+
+// Filas visibles por tabla en un ámbito; solo las tablas con alguna.
+async function visible(scope: Scope): Promise<Partial<Record<TableName, number>>> {
+  return withScope(database.db, scope, async (tx) => {
+    const seen: Partial<Record<TableName, number>> = {};
+    for (const name of NAMES) {
+      // oxlint-disable-next-line no-await-in-loop -- una transacción es una sola conexión
+      const rows = await countRows(tx, name);
+      if (rows > 0) seen[name] = rows;
+    }
+    return seen;
+  });
+}
+
+async function errorCode(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    return String((cause as { code?: unknown } | undefined)?.code);
+  }
+  return "sin error";
+}
+
+const RLS_VIOLATION = "42501";
+
+beforeAll(async () => {
+  database = await testDatabase();
+  a = await database.asOwner((owner) => seed(owner, "ana@example.com"));
+  b = await database.asOwner((owner) => seed(owner, "bea@example.com"));
+});
+
+afterAll(async () => {
+  await database.close();
+});
+
+describe("cobertura", () => {
+  it("todas las tablas de la base tienen RLS y están en estos tests", async () => {
+    const result = (await database.db.execute(sql`
+      select relname, relrowsecurity from pg_class
+      where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')`)) as unknown as {
+      rows: { relname: string; relrowsecurity: boolean }[];
+    };
+    expect(result.rows.map((row) => row.relname).toSorted()).toStrictEqual(NAMES.toSorted());
+    expect(result.rows.filter((row) => !row.relrowsecurity)).toStrictEqual([]);
+  });
+});
+
+describe("lectura", () => {
+  it.each(NAMES)("fuera de withScope no se ve ninguna fila de %s", async (name) => {
+    expect(await countRows(database.db, name)).toBe(0);
+  });
+
+  it("un ámbito vacío no ve nada", async () => {
+    expect(await visible({})).toStrictEqual({});
+  });
+
+  it("con un workspace se ven solo sus filas y sus miembros", async () => {
+    expect(await visible({ workspaceId: a.workspaceId })).toStrictEqual({
+      workspace: 1,
+      membership: 1,
+      invitation: 1,
+      project: 1,
+      repository: 1,
+      analysis_run: 1,
+      api_token: 1,
+      app_user: 1,
+    });
+    const ids = await withScope(database.db, { workspaceId: a.workspaceId }, (tx) =>
+      tx.select({ id: schema.project.workspaceId }).from(schema.project),
+    );
+    expect(ids).toStrictEqual([{ id: a.workspaceId }]);
+  });
+
+  it("con una persona se ven su cuenta, sus sesiones y sus workspaces, no los proyectos", async () => {
+    expect(await visible({ userId: a.userId })).toStrictEqual({
+      workspace: 1,
+      membership: 1,
+      app_user: 1,
+      user_identity: 1,
+      user_session: 1,
+    });
+  });
+
+  it("un secreto deja ver solo la fila que lo tiene", async () => {
+    expect(await visible({ secretHash: a.tokenHash })).toStrictEqual({ api_token: 1 });
+    expect(await visible({ secretHash: a.invitationHash })).toStrictEqual({ invitation: 1 });
+    expect(await visible({ secretHash: a.sessionHash })).toStrictEqual({ user_session: 1 });
+    expect(await visible({ secretHash: hash() })).toStrictEqual({});
+  });
+
+  it("la cuenta del proveedor deja ver solo su identidad", async () => {
+    expect(await visible({ identitySubject: a.subject })).toStrictEqual({ user_identity: 1 });
+  });
+
+  it("el ámbito termina con la transacción, también si falla", async () => {
+    await visible({ workspaceId: a.workspaceId, userId: a.userId });
+    const failed = withScope(database.db, { workspaceId: a.workspaceId }, () =>
+      Promise.reject(new Error("fallo")),
+    );
+    await expect(failed).rejects.toThrow("fallo");
+    expect(await countRows(database.db, "project")).toBe(0);
+  });
+});
+
+describe("escritura", () => {
+  it.each(WORKSPACE_TABLES)("no cambia ni borra filas de %s de otro workspace", async (name) => {
+    const table = TABLES[name];
+    const touched = await withScope(database.db, { workspaceId: a.workspaceId }, async (tx) => {
+      const updated = await tx
+        .update(table)
+        .set({ createdAt: new Date("2025-01-01T00:00:00Z") })
+        .where(eq(table.workspaceId, b.workspaceId))
+        .returning({ id: table.workspaceId });
+      const deleted = await tx
+        .delete(table)
+        .where(eq(table.workspaceId, b.workspaceId))
+        .returning({ id: table.workspaceId });
+      return updated.length + deleted.length;
+    });
+    expect(touched).toBe(0);
+  });
+
+  it("no crea filas en otro workspace", async () => {
+    const insert = withScope(database.db, { workspaceId: a.workspaceId }, (tx) =>
+      tx.insert(schema.project).values({ workspaceId: b.workspaceId, name: "Ajeno" }),
+    );
+    expect(await errorCode(insert)).toBe(RLS_VIOLATION);
+  });
+
+  it("no mueve una fila propia a otro workspace", async () => {
+    const move = withScope(database.db, { workspaceId: a.workspaceId }, (tx) =>
+      tx.update(schema.apiToken).set({ workspaceId: b.workspaceId }),
+    );
+    expect(await errorCode(move)).toBe(RLS_VIOLATION);
+  });
+
+  it("una persona no puede darse acceso ni subirse el rol", async () => {
+    const join = withScope(database.db, { userId: a.userId }, (tx) =>
+      tx
+        .insert(schema.membership)
+        .values({ workspaceId: b.workspaceId, userId: a.userId, role: "owner" }),
+    );
+    expect(await errorCode(join)).toBe(RLS_VIOLATION);
+    const promoted = await withScope(database.db, { userId: a.userId }, (tx) =>
+      tx.update(schema.membership).set({ role: "owner" }).returning(),
+    );
+    expect(promoted).toStrictEqual([]);
+  });
+
+  it("un workspace no puede cambiar los datos de sus miembros", async () => {
+    const renamed = await withScope(database.db, { workspaceId: a.workspaceId }, (tx) =>
+      tx.update(schema.appUser).set({ name: "Otra" }).returning(),
+    );
+    expect(renamed).toStrictEqual([]);
+  });
+
+  it("conocer un secreto no permite cambiar su fila", async () => {
+    const extended = await withScope(database.db, { secretHash: a.tokenHash }, (tx) =>
+      tx.update(schema.apiToken).set({ revokedAt: null }).returning(),
+    );
+    expect(extended).toStrictEqual([]);
+  });
+});
+
+describe("comprobación al arrancar", () => {
+  it("acepta el rol de la API", async () => {
+    await expect(assertRlsApplies(database.db)).resolves.toBeUndefined();
+  });
+
+  it("rechaza al dueño del esquema", async () => {
+    await expect(database.asOwner(assertRlsApplies)).rejects.toThrow(RlsError);
+  });
+
+  it("rechaza una tabla sin RLS", async () => {
+    await database.asOwner((owner) => owner.execute(sql`create table sin_rls (id int)`));
+    try {
+      await expect(assertRlsApplies(database.db)).rejects.toThrow("hay tablas sin RLS");
+    } finally {
+      await database.asOwner((owner) => owner.execute(sql`drop table sin_rls`));
+    }
+  });
+});

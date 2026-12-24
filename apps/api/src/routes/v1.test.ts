@@ -7,7 +7,7 @@ import { buildApp } from "../app.ts";
 import { hashToken } from "../auth/token.ts";
 import { analysisRun, apiToken, repository } from "../db/schema.ts";
 import { revokeToken } from "../db/tokens.ts";
-import { createUserAndWorkspace } from "../db/workspaces.ts";
+import { createWorkspace } from "../db/workspaces.ts";
 import {
   MAX_ANALYSES_PER_PROJECT,
   MAX_PROJECTS_PER_WORKSPACE,
@@ -36,7 +36,7 @@ interface Tenant {
 }
 
 async function newTenant(scopes: ("read" | "write")[] = ["read", "write"]): Promise<Tenant> {
-  const workspaceId = await createUserAndWorkspace(database.db, "Workspace");
+  const workspaceId = await createWorkspace(database.db, "Workspace");
   const { token, tokenId } = await createToken(database.db, {
     workspaceId,
     name: "test",
@@ -134,14 +134,16 @@ describe("autenticación", () => {
   it("rechaza un token caducado", async () => {
     const tenant = await newTenant();
     const token = `im_${"c".repeat(43)}`;
-    await database.db.insert(apiToken).values({
-      workspaceId: tenant.workspaceId,
-      name: "viejo",
-      tokenHash: hashToken(token),
-      scopes: ["read"],
-      createdAt: new Date("2025-01-01T00:00:00Z"),
-      expiresAt: new Date("2025-02-01T00:00:00Z"),
-    });
+    await database.asOwner((owner) =>
+      owner.insert(apiToken).values({
+        workspaceId: tenant.workspaceId,
+        name: "viejo",
+        tokenHash: hashToken(token),
+        scopes: ["read"],
+        createdAt: new Date("2025-01-01T00:00:00Z"),
+        expiresAt: new Date("2025-02-01T00:00:00Z"),
+      }),
+    );
     const response = await app.inject({
       method: "GET",
       url: `${tenant.base}/projects`,
@@ -283,12 +285,14 @@ describe("análisis", () => {
     const again = await upload(tenant, projectId, example);
     expect(again.statusCode).toBe(200);
     expect(again.json()).toStrictEqual({ ...body, duplicate: true });
-    const repos = await database.db
-      .select({ name: repository.name })
-      .from(repository)
-      .where(
-        and(eq(repository.workspaceId, tenant.workspaceId), eq(repository.projectId, projectId)),
-      );
+    const repos = await database.asOwner((owner) =>
+      owner
+        .select({ name: repository.name })
+        .from(repository)
+        .where(
+          and(eq(repository.workspaceId, tenant.workspaceId), eq(repository.projectId, projectId)),
+        ),
+    );
     const sources = (JSON.parse(example) as { analysis: { sources: { name: string }[] } }).analysis
       .sources;
     expect(repos.map((r) => r.name).toSorted()).toStrictEqual(
@@ -417,7 +421,7 @@ describe("análisis", () => {
       sizeBytes: 2,
       sha256: i.toString(16).padStart(64, "0"),
     }));
-    await database.db.insert(analysisRun).values(filler);
+    await database.asOwner((owner) => owner.insert(analysisRun).values(filler));
     const response = await upload(tenant, projectId, example);
     expect(response.json()).toStrictEqual({ error: "quota_exceeded" });
   });

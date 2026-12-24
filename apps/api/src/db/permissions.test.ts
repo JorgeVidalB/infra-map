@@ -4,17 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatabase, type TestDatabase } from "../test/db.ts";
 
 // Rol de la API (ADR-035, E6): lee y escribe datos, pero no cambia el esquema. La migración
-// 0002 le da los permisos si existe; aquí se crea antes de migrar.
+// 0002 le da los permisos, también sobre las tablas de las migraciones siguientes.
 let database: TestDatabase;
-
-function createAppRole(db: TestDatabase["db"]) {
-  // En Postgres real el rol es del clúster y puede venir de otro archivo de tests.
-  return db.execute(sql`
-    do $$ begin
-      create role infra_map_app nologin;
-    exception when duplicate_object then null;
-    end $$`);
-}
 
 async function privilege(query: ReturnType<typeof sql>): Promise<unknown> {
   // node-postgres y PGlite devuelven `{ rows }`.
@@ -24,7 +15,7 @@ async function privilege(query: ReturnType<typeof sql>): Promise<unknown> {
 }
 
 beforeAll(async () => {
-  database = await testDatabase({ beforeMigrate: createAppRole });
+  database = await testDatabase();
 });
 
 afterAll(async () => {
@@ -32,17 +23,25 @@ afterAll(async () => {
 });
 
 describe("permisos de infra_map_app (migración 0002)", () => {
-  it.each(["app_user", "workspace", "project", "repository", "analysis_run", "api_token"])(
-    "lee y escribe en %s",
-    async (table) => {
-      const name = `public.${table}`;
-      expect(
-        await privilege(
-          sql`select has_table_privilege('infra_map_app', ${name}, 'SELECT, INSERT, UPDATE, DELETE') as ok`,
-        ),
-      ).toBe(true);
-    },
-  );
+  it.each([
+    "app_user",
+    "user_identity",
+    "user_session",
+    "workspace",
+    "membership",
+    "invitation",
+    "project",
+    "repository",
+    "analysis_run",
+    "api_token",
+  ])("lee y escribe en %s", async (table) => {
+    const name = `public.${table}`;
+    expect(
+      await privilege(
+        sql`select has_table_privilege('infra_map_app', ${name}, 'SELECT, INSERT, UPDATE, DELETE') as ok`,
+      ),
+    ).toBe(true);
+  });
 
   it("no puede crear tablas ni borrar las existentes", async () => {
     expect(
