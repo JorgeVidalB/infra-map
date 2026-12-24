@@ -1,6 +1,6 @@
 # ADR-053: Login, sesiones, roles y RLS
 
-- **Estado:** Aceptada (hechos L1–L3, los roles de L4 y L7; el resto, en los PR siguientes de la 7.2)
+- **Estado:** Aceptada (hechos L1–L7 en la API; L8 y L9, en el último PR de la 7.2)
 - **Fecha:** 2026-12-24
 
 ## Contexto
@@ -67,6 +67,12 @@ Diseño L1–L10 aprobado por Jorge el 2026-12-24, con registro **solo con invit
   haya invitado. Entrar de nuevo cierra la sesión anterior de ese navegador.
 - **L3:** con cabecera `Authorization` la cookie no cuenta. El registro ya no guarda la query de las
   URLs, porque la vuelta del login lleva el código.
+- **L4:** gestionar miembros, invitaciones y tokens exige la sesión de un dueño. Ningún token `im_…`
+  puede hacerlo, así que un token filtrado no puede crear otros ni invitar.
+- **L6:** el secreto del enlace va tras `#`, que el navegador no manda a ningún servidor. La web lo
+  pasa una vez a la API, que lo guarda una hora en una cookie `HttpOnly` mientras la persona entra.
+  Invitar otra vez al mismo correo anula el enlace anterior. Quien ya es miembro conserva su rol.
+- **Cuotas:** 50 invitaciones pendientes y 50 tokens activos por workspace.
 - Sin `WEB_ORIGIN`, `WORKOS_CLIENT_ID` y `WORKOS_API_KEY`, las rutas `/v1/auth` no existen y la API
   solo acepta tokens.
 
@@ -79,6 +85,8 @@ Diseño L1–L10 aprobado por Jorge el 2026-12-24, con registro **solo con invit
   sin consultarla.
 - La migración `0003` borra los usuarios que creó `admin bootstrap`: eran filas vacías con las que
   nadie podía entrar. Los workspaces se conservan, sin miembros hasta que se invite a su dueño.
+- Los tokens son del workspace, no de quien los crea: al quitar a un dueño hay que revocar los que
+  conozca.
 - Bloquear a alguien en WorkOS no cierra su sesión aquí: dura hasta 30 días o hasta que se borre. Se
   revisa antes de publicar el login.
 - Fuera de la 7.2: publicar el login, dominio, SSO de empresa y registro de auditoría.

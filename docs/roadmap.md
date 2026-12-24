@@ -250,7 +250,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [ ] 7.2 Registro / login y workspaces ([ADR-053](decisiones/053-login-sesiones-roles.md)).
   - [x] Tablas de personas, roles e invitaciones, y RLS. _(2026-12-24)_
   - [x] Login con WorkOS y sesiones en la API. _(2026-12-24)_
-  - [ ] Miembros, invitaciones y tokens.
+  - [x] Miembros, invitaciones y tokens en la API. _(2026-12-24)_
   - [ ] Web: entrar, workspaces y miembros.
 - [ ] 7.3 GitHub App: conectar repos.
 - [ ] 7.4 Worker que clona y analiza en segundo plano.

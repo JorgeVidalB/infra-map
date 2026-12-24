@@ -80,7 +80,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `infra_map_app`, nunca como dueño.
   - Login (ADR-053): `src/auth/` (proveedor tras `LoginProvider`, cookies `__Host-`) y
     `src/routes/auth.ts`; un cambio con cookie exige `requireSameOrigin`.
-  - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados con `admin`; un recurso de
+    Permisos por rol en `src/routes/identity.ts`; lo que solo hace un dueño, en `manage.ts`.
+  - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
     otro workspace responde 404.
   - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`
     aparte, nunca al arrancar). Tras cambiar rutas, `openapi` (un test lo comprueba).
@@ -229,7 +230,7 @@ toca.
 
 ## Decisiones de la fase 7
 
-Login con WorkOS AuthKit y sesión propia (ADR-049 y ADR-053; en curso, hechas las tablas, RLS y las sesiones de la API), cola en Postgres con un contenedor por análisis
+Login con WorkOS AuthKit y sesión propia (ADR-049 y ADR-053; en curso, hecha la API, falta la web), cola en Postgres con un contenedor por análisis
 (ADR-050), GitHub App de solo lectura (ADR-051) y Cloud Run, Neon y Cloudflare (ADR-052). Se
 programan y prueban en local; contratar o activar cualquier servicio pide permiso.
 
