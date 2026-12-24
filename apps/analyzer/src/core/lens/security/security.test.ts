@@ -336,4 +336,145 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
       "golang-jwt",
     );
   });
+
+  it("Java: clave de JWT escrita en el código con java-jwt (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/pom.xml":
+        "<project><groupId>com.example</groupId><artifactId>api</artifactId><dependencies>" +
+        "<dependency><groupId>com.auth0</groupId><artifactId>java-jwt</artifactId></dependency>" +
+        "</dependencies></project>\n",
+      "api/src/main/java/com/example/Auth.java": [
+        "package com.example;",
+        "import com.auth0.jwt.algorithms.Algorithm;",
+        "class Auth {",
+        '  Algorithm a = Algorithm.HMAC256("super-secret");',
+        '  Algorithm b = Algorithm.HMAC256(System.getenv("JWT_SECRET"));',
+        "}",
+        "",
+      ].join("\n"),
+      // Sin el import, `Algorithm` es otra clase.
+      "api/src/main/java/com/example/Other.java":
+        'class Other { Object a = Algorithm.HMAC256("x"); }\n',
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/src/main/java/com/example/Auth.java:4 error",
+    ]);
+  });
+
+  it("C#: clave de JWT en SymmetricSecurityKey y TLS sin verificar (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Api.csproj":
+        '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net8.0</TargetFramework>' +
+        '</PropertyGroup><ItemGroup><PackageReference Include="RestSharp" Version="112.0.0" />' +
+        "</ItemGroup></Project>\n",
+      "api/Auth.cs": [
+        "public static class Auth",
+        "{",
+        '    static readonly SymmetricSecurityKey Key = new(Encoding.UTF8.GetBytes("x"));',
+        '    static readonly SymmetricSecurityKey Hard = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("super-secret"));',
+        '    static readonly SymmetricSecurityKey Safe = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]));',
+        "    static HttpClientHandler Handler() => new HttpClientHandler",
+        "    {",
+        "        ServerCertificateCustomValidationCallback = (m, c, ch, e) => true,",
+        "    };",
+        "    static void Legacy()",
+        "    {",
+        "        ServicePointManager.ServerCertificateValidationCallback = (s, c, ch, e) => false;",
+        "        handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;",
+        "    }",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/jwt-hardcoded-secret@api/Auth.cs:4 error",
+      "security/tls-verification-disabled@api/Auth.cs:13 warn",
+      "security/tls-verification-disabled@api/Auth.cs:8 warn",
+    ]);
+  });
+
+  it("PHP: clave de JWT en el código y TLS sin verificar en cURL y Guzzle (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/composer.json":
+        '{"name":"acme/api","require":{"guzzlehttp/guzzle":"^7.9","firebase/php-jwt":"^6.10"}}\n',
+      "api/src/Auth.php": [
+        "<?php",
+        "use Firebase\\JWT\\JWT;",
+        "$a = JWT::encode($payload, 'super-secret', 'HS256');",
+        "$b = JWT::encode($payload, getenv('JWT_SECRET'), 'HS256');",
+        "curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);",
+        "curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);",
+        "$c = new GuzzleHttp\\Client(['verify' => false]);",
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/src/Auth.php:3 error",
+      "security/tls-verification-disabled@api/src/Auth.php:5 warn",
+      "security/tls-verification-disabled@api/src/Auth.php:7 warn",
+    ]);
+  });
+
+  it("Ruby: JWT con clave escrita o sin verificar y TLS sin verificar (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Gemfile": 'source "https://rubygems.org"\ngem "rails"\ngem "jwt"\ngem "faraday"\n',
+      "api/app/auth.rb": [
+        'TOKEN = JWT.encode(payload, "super-secret", "HS256")',
+        'SAFE = JWT.encode(payload, ENV["JWT_SECRET"], "HS256")',
+        "RAW = JWT.decode(token, nil, false)",
+        "http.verify_mode = OpenSSL::SSL::VERIFY_NONE",
+        'conn = Faraday.new(url: "https://x.example", ssl: { verify: false })',
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/app/auth.rb:1 error",
+      "security/jwt-verification-disabled@api/app/auth.rb:3 error",
+      "security/tls-verification-disabled@api/app/auth.rb:4 warn",
+      "security/tls-verification-disabled@api/app/auth.rb:5 warn",
+    ]);
+  });
+
+  it("Rust: clave de jsonwebtoken escrita en el código y reqwest sin verificar TLS (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Cargo.toml":
+        '[package]\nname = "api"\nversion = "0.1.0"\n\n[dependencies]\nreqwest = "0.12"\njsonwebtoken = "9"\n',
+      "api/src/auth.rs": [
+        'let a = EncodingKey::from_secret(b"super-secret");',
+        'let b = DecodingKey::from_secret("super-secret".as_bytes());',
+        "let c = EncodingKey::from_secret(secret.as_bytes());",
+        "let d = reqwest::Client::builder().danger_accept_invalid_certs(true).build();",
+        "let e = reqwest::Client::builder().danger_accept_invalid_hostnames(false).build();",
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/src/auth.rs:1 error",
+      "security/jwt-hardcoded-secret@api/src/auth.rs:2 error",
+      "security/tls-verification-disabled@api/src/auth.rs:4 warn",
+    ]);
+  });
+
+  it("Kotlin: clave de JWT escrita en el código con java-jwt (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/build.gradle.kts":
+        'plugins { kotlin("jvm") }\ndependencies {\n  implementation("io.ktor:ktor-client-core:3.0.0")\n  implementation("com.auth0:java-jwt:4.4.0")\n}\n',
+      "api/settings.gradle.kts": 'rootProject.name = "api"\n',
+      "api/src/main/kotlin/Auth.kt": [
+        "import com.auth0.jwt.algorithms.Algorithm",
+        'val a = Algorithm.HMAC256("super-secret")',
+        'val b = Algorithm.HMAC256(System.getenv("JWT_SECRET"))',
+        'val c = Algorithm.HMAC256("secret-$suffix")',
+        "",
+      ].join("\n"),
+    });
+    expect(summary(graph)).toEqual([
+      "security/auth-library ok",
+      "security/jwt-hardcoded-secret@api/src/main/kotlin/Auth.kt:2 error",
+    ]);
+  });
 });

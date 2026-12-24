@@ -5,6 +5,108 @@
 
 ---
 
+## 2026-12-21 · Fase 6A · Tarea 6A.6: Kotlin (cierra la 6A)
+
+- PR #67 (Rust) fusionado en `develop` (`e550f2d`).
+- Kotlin: `@tree-sitter-grammars/tree-sitter-kotlin` 1.1.0 (MIT, sin scripts; el paquete
+  `tree-sitter-kotlin` no trae `.wasm`). Comparte con Java las reglas de JVM (java.net, Spring,
+  OkHttp, Retrofit, java-jwt) y suma Ktor; `$nombre` en cadenas cuenta como parte calculada
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). Cobertura: `.kt` pasa a `analyzed`;
+  `.kts` queda como "Kotlin (Gradle)", que lee el detector de manifiestos.
+- Tests del analizador: 533 (+4). Repos reales idénticos.
+- **Fase 6A completa en `develop`.** Pendiente: PR `develop → main` con merge commit y tag
+  (necesita permiso de Jorge); modelos de ORM de los lenguajes nuevos (JPA, EF Core, Eloquent,
+  ActiveRecord, Diesel) como tarea aparte de la lente de datos.
+- **Siguiente:** cierre de la 6A (`develop → main`) o 6B.1 (semáforo por proyecto).
+
+## 2026-12-21 · Fase 6A · Tarea 6A.6: Rust
+
+- PR #66 (Ruby) fusionado en `develop` (`e40b35e`).
+- Rust: `tree-sitter-rust` 0.24.0 (MIT, sin scripts). `use` y crates globales; huellas
+  (`env::var`, `env!`, dotenvy, hosts), comunicación (reqwest, ureq) y seguridad (clave de
+  jsonwebtoken escrita, `danger_accept_invalid_*`)
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). Cobertura: `.rs` pasa a `analyzed`.
+- Tests del analizador: 529 (+4). Repos reales idénticos.
+- **Siguiente:** 6A.6 Kotlin (`@tree-sitter-grammars/tree-sitter-kotlin` 1.1.0), la última.
+
+## 2026-12-21 · Fase 6A · Tarea 6A.6: Ruby
+
+- PR #65 (PHP) fusionado en `develop` (`e6650aa`), con la carga perezosa de gramáticas.
+- Ruby: `tree-sitter-ruby` 0.23.1 (MIT, sin scripts). Constantes globales sin imports; huellas
+  (`ENV[]`, `ENV.fetch`, hosts), comunicación (URI, HTTParty, rest-client, Faraday) y seguridad
+  (JWT con clave escrita o sin verificar, `VERIFY_NONE`, `verify: false`)
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). Cobertura: `.rb` pasa a `analyzed`.
+- Tests del analizador: 525 (+4). Repos reales idénticos.
+- **Siguiente:** 6A.6 Rust (`tree-sitter-rust` 0.24.0).
+
+## 2026-12-21 · Fase 6A · Tarea 6A.6: PHP
+
+- PR #64 (C#) fusionado en `develop` (`6f0f264`).
+- PHP: `tree-sitter-php` 0.24.2 (MIT, sin scripts). Huellas (`getenv`, `env`, `$_ENV`, `$_SERVER`,
+  hosts), comunicación (cURL, Guzzle, Laravel HTTP) y seguridad (`JWT::encode` con clave escrita,
+  cURL y Guzzle sin verificar TLS) ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)).
+  Cobertura: `.php` pasa a `analyzed`.
+- Tests del analizador: 521 (+4). Repos reales idénticos.
+- **Siguiente:** 6A.6 Ruby (`tree-sitter-ruby` 0.23.1).
+
+## 2026-12-21 · Fase 6A · Tarea 6A.6: C#
+
+- PR #63 (Java y registro de lenguajes) fusionado en `develop` (`e955c1e`).
+- C#: `tree-sitter-c-sharp` 0.25.0 (MIT, sin scripts). Huellas (`Environment.GetEnvironmentVariable`,
+  hosts), comunicación (Uri, HttpClient, RestSharp, Refit) y, con la consulta nueva `patterns`,
+  clave de JWT en `SymmetricSecurityKey` y TLS sin verificar
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)). Cobertura: `.cs` pasa a `analyzed`.
+- Tests del analizador: 517 (+4). Repos reales idénticos.
+- **Siguiente:** 6A.6 PHP (`tree-sitter-php` 0.24.2).
+
+## 2026-12-21 · Fase 6A · Tarea 6A.6: gramáticas por lenguaje (Java)
+
+- **Diseño L1–L7 aprobado** ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md)): un PR por
+  lenguaje (Java → C# → PHP → Ruby → Rust → Kotlin) sobre un registro único
+  (`code/languages.ts`) con gramática, extensiones, familia, tests y cabeceras de generado; las
+  lentes declaran sus consultas como `Record<Family, …>`.
+- Java: `tree-sitter-java` 0.23.5 (MIT, sin scripts). Huellas (`System.getenv`, hosts),
+  comunicación (java.net, RestTemplate, WebClient/RestClient, OkHttp, Retrofit) y clave de JWT de
+  java-jwt. Cobertura: `.java` pasa a `analyzed`.
+- Arreglo: el generador de fixtures de repos reales copia ya los manifiestos del detector
+  genérico; `example-voting-app` gana el stack .NET de su worker en la instantánea.
+- Tests del analizador: 513 (+5). Ejemplo web: solo cambia el recuento de archivos.
+- **Siguiente:** 6A.6 C# (`tree-sitter-c-sharp` 0.25.0).
+
+## 2026-12-21 · Fase 6A · Tarea 6A.3c: Java, Kotlin y C#
+
+- **Diseño C1–C8 aprobado** ([ADR-045](decisiones/045-manifiestos-java-csharp.md)): `pom.xml`,
+  `build.gradle(.kts)` y `.csproj` sobre el detector genérico, que ahora admite varios manifiestos
+  por prioridad y extensiones. Lector XML propio sin DTD ni entidades (sin XXE), Gradle leído sin
+  ejecutar, ecosistemas `maven` y `nuget` con tablas propias (Spring Boot, Quarkus, Ktor, ASP.NET
+  Core, Hibernate, EF Core…) y sus ORM y autenticación.
+- Cobertura: esos manifiestos ya se leen y `.java`, `.kt`, `.kts` y `.cs` pasan a `manifest-only`.
+- Tests del analizador: 508 (+25). Repos reales idénticos; ejemplo web: solo cambia el recuento
+  de archivos TypeScript.
+- **Siguiente:** 6A.6 (gramáticas de tree-sitter por lenguaje, una por PR; la última de la 6A) o
+  6B.1 (semáforo por proyecto).
+
+## 2026-12-21 · Fase 6A · Tarea 6A.3b: PHP, Ruby y Rust
+
+- **Diseño B1–B6 aprobado** ([ADR-044](decisiones/044-manifiestos-php-ruby-rust.md)): detector
+  genérico de manifiestos (`ManifestSpec` + lector por lenguaje) para `composer.json`, `Gemfile` y
+  `Cargo.toml`, sin dependencias nuevas ni ejecutar nada; tipo `DependencyEcosystem` que obliga a
+  completar las tablas de ORM y autenticación; `manifest-extra.ts` (Rails, Symfony, Axum…).
+- Cobertura: esos manifiestos ya se leen y `.php`, `.rb` y `.rs` pasan a `manifest-only`.
+- Tests del analizador: 483 (+26). Repos reales idénticos; ejemplo web: solo cambia el recuento
+  de archivos TypeScript.
+- **Siguiente:** 6A.3c (Java y C#), reutilizando el detector genérico.
+
+## 2026-12-21 · Flujo de ramas: ajustes de GitHub
+
+- PR #59 fusionado (`342dd11`) y rama `develop` creada desde `main`.
+- Ajustes aplicados por el Claude con navegador (detalle en la nota del
+  [ADR-043](decisiones/043-rama-develop.md)): «Proteger main» con objetivo explícito y sin
+  historial lineal, «Proteger develop» nuevo (solo squash), rama por defecto `develop`, merge
+  commits permitidos y el Environment `dev` acepta `develop`.
+- Primer deploy de `develop` rechazado por el Environment; relanzado tras el ajuste.
+- **Pendiente:** condición de WIF en GCP cuando se retome (en pausa, sin facturación).
+
 ## 2026-12-21 · Flujo de ramas: `develop` con entorno de pruebas
 
 - [ADR-043](decisiones/043-rama-develop.md): `develop` → `dev`, `main` solo al cerrar fase o

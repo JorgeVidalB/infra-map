@@ -22,9 +22,17 @@ export const FRONTEND_KEYS: ReadonlySet<string> = new Set([
 /** Categorías que indican un servicio con estado o acceso a datos. */
 const BACKEND_TYPES: ReadonlySet<string> = new Set(["db", "orm", "queue"]);
 
-/** Frameworks de servidor HTTP: Node (ADR-014), Python (tarea 3.5, ADR-017) y Go (ADR-039). */
+/**
+ * Frameworks de servidor HTTP: Node (ADR-014), Python (tarea 3.5, ADR-017), Go (ADR-039) y PHP,
+ * Ruby y Rust (tarea 6A.3b, ADR-044) y Java, Kotlin y .NET (tarea 6A.3c, ADR-045).
+ */
 export const BACKEND_KEYS: ReadonlySet<string> = new Set([
+  "actix",
   "adonisjs",
+  "aspnetcore",
+  "axum",
+  "cakephp",
+  "codeigniter",
   "chi",
   "django",
   "echo",
@@ -35,10 +43,24 @@ export const BACKEND_KEYS: ReadonlySet<string> = new Set([
   "fiber",
   "flask",
   "gin",
+  "grape",
   "grpc",
+  "hanami",
   "honojs",
+  "javalin",
   "koa",
+  "ktor",
+  "laravel",
+  "micronaut",
   "nestjs",
+  "quarkus",
+  "rails",
+  "rocket",
+  "sinatra",
+  "slim",
+  "spring-boot",
+  "symfony",
+  "warp",
 ]);
 
 /**

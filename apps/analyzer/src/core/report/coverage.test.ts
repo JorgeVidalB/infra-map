@@ -27,7 +27,13 @@ function file(filePath: string): RepoFile {
 }
 
 function container(id: string, dir: string): Node {
-  return { id, level: 2, kind: "backend", name: id, location: { repo: "r", path: dir } };
+  return {
+    id,
+    level: 2,
+    kind: "backend",
+    name: id,
+    location: { repo: "r", path: dir },
+  };
 }
 
 function coverageOf(
@@ -55,9 +61,15 @@ const MULTI_STACK: Record<string, string> = {
   "api/internal/users/handler_test.go": "package users\n",
   "api/migrations/0001_init.sql": "create table users (id int);\n",
   "api/queries/informe.sql": "select 1;\n",
-  "web/package.json": JSON.stringify({ name: "web", dependencies: { react: "19.0.0" } }),
+  "web/package.json": JSON.stringify({
+    name: "web",
+    dependencies: { react: "19.0.0" },
+  }),
   "web/src/main.tsx": "export const App = () => null;\n",
-  "landing/package.json": JSON.stringify({ name: "landing", dependencies: { astro: "5.0.0" } }),
+  "landing/package.json": JSON.stringify({
+    name: "landing",
+    dependencies: { astro: "5.0.0" },
+  }),
   "landing/src/pages/index.astro": "---\n---\n<h1>Hola</h1>\n",
   "infra/main.tf": 'resource "aws_s3_bucket" "fotos" {}\n',
   "scripts/deploy.sh": "#!/bin/sh\necho ok\n",
@@ -91,22 +103,27 @@ describe("computeCoverage", () => {
   });
 
   it("fuera de los contenedores agrupa por carpeta de primer nivel, o de segundo en apps/", () => {
-    const coverage = coverageOf(["api/main.go", "api/x/y.go", "services/pay/main.rs", "tool.py"]);
+    const coverage = coverageOf([
+      "api/main.go",
+      "api/x/y.go",
+      "services/pay/Main.swift",
+      "tool.py",
+    ]);
     expect(coverage.gaps.map((g) => [g.path, g.reason, g.language, g.files])).toEqual([
       ["./", "no-owner", "Python", 1],
       ["api/", "no-owner", "Go", 2],
-      ["services/pay/", "unsupported-language", "Rust", 1],
+      ["services/pay/", "unsupported-language", "Swift", 1],
     ]);
   });
 
   it("en un contenedor en la raíz agrupa por carpeta y conserva el nodo", () => {
-    const coverage = coverageOf(["api/main.rs"], [container("app", "./")]);
+    const coverage = coverageOf(["api/Main.swift"], [container("app", "./")]);
     expect(coverage.gaps).toEqual([
       {
         repo: "r",
         path: "api/",
         reason: "unsupported-language",
-        language: "Rust",
+        language: "Swift",
         files: 1,
         nodeId: "app",
       },
@@ -119,10 +136,10 @@ describe("computeCoverage", () => {
   });
 
   it("marca los manifiestos conocidos que no se leen, con su ruta exacta", () => {
-    const coverage = coverageOf(["svc/pom.xml", "svc/app.csproj"]);
+    const coverage = coverageOf(["svc/app.fsproj", "svc/pubspec.yaml"]);
     expect(coverage.gaps.map((g) => [g.path, g.reason, g.language])).toEqual([
-      ["svc/app.csproj", "unsupported-manifest", "C#"],
-      ["svc/pom.xml", "unsupported-manifest", "Java"],
+      ["svc/app.fsproj", "unsupported-manifest", "F#"],
+      ["svc/pubspec.yaml", "unsupported-manifest", "Dart"],
     ]);
   });
 
@@ -195,11 +212,27 @@ describe("tabla de lenguajes", () => {
   });
 
   it("reconoce manifiestos sin soporte por nombre y por extensión", () => {
-    expect(unreadManifest("Cargo.toml")).toBe("Rust");
-    // Desde la 6A.2 (ADR-039), `go.mod` se lee.
+    expect(unreadManifest("Package.swift")).toBe("Swift");
+    // Desde la 6A.2 (ADR-039), `go.mod` se lee; desde la 6A.3b (ADR-044), los de PHP, Ruby y Rust;
+    // desde la 6A.3c (ADR-045), los de Java, Kotlin y C#.
     expect(unreadManifest("go.mod")).toBeUndefined();
-    expect(unreadManifest("Api.csproj")).toBe("C#");
+    const read = ["composer.json", "Gemfile", "Cargo.toml", "pom.xml", "build.gradle"];
+    for (const name of [...read, "build.gradle.kts", "Api.csproj"]) {
+      expect(unreadManifest(name)).toBeUndefined();
+    }
+    expect(unreadManifest("Api.fsproj")).toBe("F#");
     expect(unreadManifest("package.json")).toBeUndefined();
+  });
+
+  it("Scripts de Gradle (.kts): se leen como manifiesto, no como código (ADR-045)", () => {
+    expect(languageOf("api/build.gradle.kts")?.status).toBe("manifest-only");
+    expect(coverageOf(["api/build.gradle.kts"]).gaps).toEqual([]);
+  });
+
+  it("Java, Kotlin, C#, PHP, Ruby y Rust: se lee el código (ADR-046)", () => {
+    for (const ext of [".java", ".kt", ".cs", ".php", ".rb", ".rs"]) {
+      expect(languageOf(`src/a${ext}`)?.status).toBe("analyzed");
+    }
   });
 
   it("countsForCoverage acepta archivos de la raíz", () => {
@@ -215,11 +248,11 @@ describe("coverageSummary", () => {
   });
 
   it("lista los huecos de más a menos archivos", () => {
-    const coverage = coverageOf(["api/a.rs", "api/b.rs", "svc/pom.xml"]);
+    const coverage = coverageOf(["api/A.swift", "api/B.swift", "svc/app.fsproj"]);
     expect(coverageSummary(coverage)).toEqual([
       "cobertura: 2 partes sin entender",
-      "  api/: lenguaje sin soporte (Rust, 2 archivos)",
-      "  svc/pom.xml: manifiesto que no se lee (Java, 1 archivos)",
+      "  api/: lenguaje sin soporte (Swift, 2 archivos)",
+      "  svc/app.fsproj: manifiesto que no se lee (F#, 1 archivos)",
     ]);
   });
 });

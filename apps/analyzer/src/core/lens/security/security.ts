@@ -15,7 +15,8 @@
  * listas propias (catálogo, ajustes de Django, formas de secreto).
  */
 import type { Finding, Severity } from "@infra-map/graph-schema";
-import { codeLanguage, type CodeLanguage } from "../../code/files.ts";
+import { codeLanguage } from "../../code/files.ts";
+import { CODE_LANGUAGES, family, type CodeLanguage } from "../../code/languages.ts";
 import type { Capture, CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
 import {
   containers,
@@ -38,7 +39,7 @@ import {
   dottedName,
   isPlainString,
   literalText,
-  resolveImports,
+  resolveFileImports,
   unquote,
 } from "../syntax.ts";
 import type { Lens, LensResult } from "../types.ts";
@@ -57,8 +58,8 @@ import {
   DJANGO_INSECURE_SETTINGS,
   DJANGO_RULE,
   FALSE_OPTION_RULES,
-  family,
   isTokenName,
+  PATTERN_RULES,
   QUERIES,
   TRACKED_MODULES,
   TRUE_FIELD_RULES,
@@ -96,7 +97,7 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
     priority: 1,
     async analyze(ctx) {
       const hits = authLibraries(ctx.dependencies, await loadCatalog());
-      const queries = await compileQueries(ctx.code);
+      const queries: Compiled = new Map();
       const system = ctx.nodes.find((n) => n.kind === "system" && n.parentId === undefined);
       // R5: un `.env` local que git ignora ni se abre; solo queda un hallazgo `info`.
       const files = ctx.repo.files();
@@ -109,6 +110,7 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
         {
           ...ctx,
           limits,
+          prepare: (language) => compileQueries(ctx.code, language, queries),
           text: {
             include: (file) => isConfigFile(file) && !ignored.has(file.path),
             fallbackOwner: system?.id,
@@ -273,25 +275,24 @@ function secretVerdict(
 
 type Compiled = Map<CodeLanguage, Map<QueryName, CodeQuery>>;
 
-const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python", "go"];
-
-async function compileQueries(code: CodeParser): Promise<Compiled> {
-  const compiled: Compiled = new Map();
-  for (const language of LANGUAGES) {
-    const byName = new Map<QueryName, CodeQuery>();
-    for (const [name, source] of Object.entries(QUERIES[family(language)])) {
-      if (source === "") continue;
-      // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
-      byName.set(name as QueryName, await code.query(language, source));
-    }
-    compiled.set(language, byName);
+/** Compila las consultas de un lenguaje (una vez, al ver su primer archivo). */
+async function compileQueries(
+  code: CodeParser,
+  language: CodeLanguage,
+  compiled: Compiled,
+): Promise<void> {
+  const byName = new Map<QueryName, CodeQuery>();
+  for (const [name, source] of Object.entries(QUERIES[family(language)])) {
+    if (source === "") continue;
+    // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
+    byName.set(name as QueryName, await code.query(language, source));
   }
-  return compiled;
+  compiled.set(language, byName);
 }
 
 /** Reglas de llamadas por lenguaje y nombre resuelto. */
 const CALLS_BY_LANGUAGE: ReadonlyMap<CodeLanguage, ReadonlyMap<string, CallRule[]>> = new Map(
-  LANGUAGES.map((language) => {
+  CODE_LANGUAGES.map((language) => {
     const byCallee = new Map<string, CallRule[]>();
     for (const rule of CALL_RULES.filter((r) => r.languages.includes(language))) {
       for (const callee of rule.callees)
@@ -308,7 +309,9 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const query = byName.get(name);
     return query ? code.matches(query, root, file.deadline) : [];
   };
-  const bindings = resolveImports(run("imports"), { modules: TRACKED_MODULES });
+  const bindings = resolveFileImports(family(file.language), run("imports"), {
+    modules: TRACKED_MODULES,
+  });
   const python = family(file.language) === "python";
   const hits: Hit[] = [];
   const hit = (rule: Pick<CallRule, "id" | "severity" | "message">, node: SyntaxNode) =>
@@ -323,10 +326,10 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
 
   const callRules = CALLS_BY_LANGUAGE.get(file.language);
   for (const match of run("calls")) {
-    const fn = captureNode(match, "function");
+    const fn = captureNode(match, "function") ?? captureNode(match, "method");
     const args = captureNode(match, "args");
     if (!fn || !args || !callRules) continue;
-    const callee = resolveName(dottedName(fn), bindings);
+    const callee = resolveName(calledName(match), bindings);
     if (callee === undefined) continue;
     for (const rule of callRules.get(callee) ?? []) {
       if (checkCall(rule.check, args, python)) hit(rule, fn);
@@ -367,7 +370,23 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     for (const rule of TRUE_FIELD_RULES.filter((r) => r.key === key)) hit(rule, node);
   }
 
+  for (const match of run("patterns")) {
+    for (const { name, node } of match) {
+      const rule = Object.hasOwn(PATTERN_RULES, name) ? PATTERN_RULES[name] : undefined;
+      if (rule) hit(rule, node);
+    }
+  }
+
   return hits.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));
+}
+
+/** `a.b.c` de la llamada: `@function`, o `@object.@method` (Java, donde no es un solo nodo). */
+function calledName(match: readonly Capture[]): string | undefined {
+  const fn = captureNode(match, "function");
+  if (fn) return dottedName(fn);
+  const object = captureText(match, "object");
+  const method = captureText(match, "method");
+  return object === undefined || method === undefined ? undefined : `${object}.${method}`;
 }
 
 /**
@@ -457,9 +476,18 @@ function cookieFlagMissing(
 
 /** Argumentos por posición (sin comentarios ni argumentos con nombre de Python). */
 function positionalArgs(args: SyntaxNode): SyntaxNode[] {
-  return args.namedChildren.filter(
-    (c): c is SyntaxNode => c !== null && c.type !== "comment" && c.type !== "keyword_argument",
-  );
+  return args.namedChildren
+    .filter(
+      (c): c is SyntaxNode => c !== null && c.type !== "comment" && c.type !== "keyword_argument",
+    )
+    .map(unwrapArgument);
+}
+
+/** PHP, C# (`argument`) y Kotlin (`value_argument`) envuelven cada argumento; se mira su valor. */
+function unwrapArgument(node: SyntaxNode): SyntaxNode {
+  return node.type === "argument" || node.type === "value_argument"
+    ? (node.firstNamedChild ?? node)
+    : node;
 }
 
 /** Valor del argumento con nombre de Python (`verify=False`). */

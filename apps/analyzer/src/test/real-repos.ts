@@ -14,6 +14,8 @@ import path from "node:path";
 import { codeLanguage } from "../core/code/files.ts";
 import { isComposeFile } from "../core/detect/docker-compose.ts";
 import { OVERRIDE_FILE } from "../core/detect/infra-map-yaml.ts";
+import { isManifestName } from "../core/detect/manifest-detector.ts";
+import { MANIFEST_SPECS } from "../core/detect/manifests.ts";
 import { detectDjangoSettings } from "../core/manifest/django.ts";
 import type { PythonClass, RawRelation } from "../core/lens/data/models.ts";
 import {
@@ -135,7 +137,12 @@ export function fixtureKind(relPath: string): FixtureKind | undefined {
   // Los mismos predicados que los detectores: un compose de pruebas no se lee ni se guarda.
   // El override del usuario solo se lee en la raíz (ADR-019, H1).
   if (relPath === OVERRIDE_FILE) return "copy";
-  if (COPY_NAMES.has(name) || isComposeFile(name) || isRequirementsFile(name)) {
+  if (
+    COPY_NAMES.has(name) ||
+    isComposeFile(name) ||
+    isRequirementsFile(name) ||
+    MANIFEST_SPECS.some((spec) => isManifestName(spec, name))
+  ) {
     return "copy";
   }
   if (dir === "requirements" && name.endsWith(".txt")) return "copy";

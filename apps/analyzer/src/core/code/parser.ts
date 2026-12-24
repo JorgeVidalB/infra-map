@@ -1,7 +1,7 @@
 /**
  * Adaptador de tree-sitter (ADR-027, C1): el único módulo que importa `web-tree-sitter`.
  *
- * - Las gramáticas se cargan desde el `.wasm` de su paquete. Su módulo nativo no se compila
+ * - Las gramáticas se cargan desde el `.wasm` de su paquete (`languages.ts`). Su módulo nativo no se compila
  *   (`allowBuilds: false`), así que nunca corre código de instalación.
  * - El parser y los árboles viven en la memoria del WASM: un archivo hostil no puede corromper la
  *   del proceso. Cada árbol se libera al terminar con él (`withTree`).
@@ -10,18 +10,9 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { Language, Parser, Query, type Node, type Tree } from "web-tree-sitter";
-import type { CodeLanguage } from "./files.ts";
+import { LANGUAGE_SPECS, type CodeLanguage } from "./languages.ts";
 
 export type { Node as SyntaxNode, Query as CodeQuery } from "web-tree-sitter";
-
-/** `.wasm` de cada gramática, dentro de su paquete. */
-const GRAMMARS: Readonly<Record<CodeLanguage, string>> = {
-  javascript: "tree-sitter-javascript/tree-sitter-javascript.wasm",
-  typescript: "tree-sitter-typescript/tree-sitter-typescript.wasm",
-  tsx: "tree-sitter-typescript/tree-sitter-tsx.wasm",
-  python: "tree-sitter-python/tree-sitter-python.wasm",
-  go: "tree-sitter-go/tree-sitter-go.wasm",
-};
 
 /** Máximo de coincidencias en curso de una consulta (protege de consultas que explotan). */
 const MATCH_LIMIT = 1024;
@@ -113,7 +104,7 @@ export class CodeParser {
   async #language(language: CodeLanguage): Promise<Language> {
     const cached = this.#languages.get(language);
     if (cached) return cached;
-    const bytes = await readFile(require.resolve(GRAMMARS[language]));
+    const bytes = await readFile(require.resolve(LANGUAGE_SPECS[language].grammar));
     const loaded = await Language.load(new Uint8Array(bytes));
     this.#languages.set(language, loaded);
     return loaded;

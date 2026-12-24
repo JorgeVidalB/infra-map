@@ -15,7 +15,8 @@ import type { Node } from "@infra-map/graph-schema";
 import type { Diagnostics } from "../diagnostics.ts";
 import type { CodeLimits } from "../limits.ts";
 import { compare, type RepoFile, type RepoReader } from "../repo/reader.ts";
-import { codeLanguage, hasLongLine, isGeneratedCode, type CodeLanguage } from "./files.ts";
+import { codeLanguage, hasLongLine, isGeneratedCode } from "./files.ts";
+import type { CodeLanguage } from "./languages.ts";
 import { CodeTimeoutError, type CodeParser, type SyntaxNode } from "./parser.ts";
 
 export interface CodeFile {
@@ -61,6 +62,11 @@ export interface ScanInput {
    * código se parsea. Por defecto, todos. Así una lente no parsea miles de archivos que no mira.
    */
   shouldParse?: ((file: RepoFile, text: string) => boolean) | undefined;
+  /**
+   * Se llama una vez por lenguaje, antes de parsear su primer archivo (ADR-046): las lentes
+   * compilan ahí sus consultas, así que solo se cargan las gramáticas que el repo usa.
+   */
+  prepare?: ((language: CodeLanguage) => Promise<void>) | undefined;
 }
 
 /**
@@ -72,6 +78,7 @@ export async function scanCode(
   input: ScanInput,
   visit: (file: CodeFile, root: SyntaxNode) => void,
 ): Promise<boolean> {
+  const prepared = new Set<CodeLanguage>();
   const { repo, signal, code, diagnostics, limits, text } = input;
   const owners = containers(input.nodes, input.source);
   let files = 0;
@@ -107,10 +114,15 @@ export async function scanCode(
       continue;
     }
     // Generado con la cabecera estándar (ej. `.pb.go`): se salta sin aviso (ADR-039, G7).
-    if (language !== undefined && isGeneratedCode(read.text)) continue;
+    if (language !== undefined && isGeneratedCode(read.text, language)) continue;
     text?.visit({ file, owner, text: read.text });
     if (!parse || language === undefined) continue;
     if (input.shouldParse && !input.shouldParse(file, read.text)) continue;
+    if (input.prepare && !prepared.has(language)) {
+      prepared.add(language);
+      // oxlint-disable-next-line no-await-in-loop -- una vez por lenguaje, antes de su plazo
+      await input.prepare(language);
+    }
     const deadline = performance.now() + limits.fileTimeoutMs;
     try {
       // oxlint-disable-next-line no-await-in-loop -- en serie a propósito (un parser compartido)

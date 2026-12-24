@@ -151,6 +151,31 @@ describe("lente de huellas (tarea 6A.3, ADR-040)", () => {
     ]);
   });
 
+  it("código Java: System.getenv y hosts en literales y bloques de texto (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/pom.xml":
+        "<project><groupId>com.example</groupId><artifactId>api</artifactId><dependencies>" +
+        "<dependency><groupId>com.auth0</groupId><artifactId>java-jwt</artifactId></dependency>" +
+        "</dependencies></project>\n",
+      "api/src/main/java/com/example/App.java": [
+        "package com.example;",
+        "class App {",
+        '  String key = System.getenv("OPENAI_API_KEY");',
+        '  String other = Other.getenv("TWILIO_AUTH_TOKEN");',
+        "  // ep-x.supabase.co en un comentario no cuenta",
+        '  String db = """',
+        "    postgres://u@ep-x.eu.aws.neon.tech/x",
+        '    """;',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/src/main/java/com/example/App.java:3 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/host@api/src/main/java/com/example/App.java:6 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
+
   it("motores que se instalan en casa no son servicios; una nube de despliegue es el mismo nodo", async () => {
     const { graph } = await run({
       "web/package.json": JSON.stringify({
@@ -212,5 +237,109 @@ describe("lente de huellas (tarea 6A.3, ADR-040)", () => {
       expect(catalog.byKey(key)?.key).toBe(key);
       expect(slugs.has(slug)).toBe(true);
     }
+  });
+
+  it("código C#: Environment.GetEnvironmentVariable y hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Api.csproj":
+        '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net8.0</TargetFramework>' +
+        '</PropertyGroup><ItemGroup><PackageReference Include="RestSharp" Version="112.0.0" />' +
+        "</ItemGroup></Project>\n",
+      "api/Program.cs": [
+        'var key = Environment.GetEnvironmentVariable("OPENAI_API_KEY");',
+        'var other = Other.GetEnvironmentVariable("TWILIO_AUTH_TOKEN");',
+        "// ep-x.supabase.co en un comentario no cuenta",
+        'var db = $"postgres://u@ep-x.eu.aws.neon.tech/{name}";',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/Program.cs:1 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/host@api/Program.cs:4 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
+
+  it("código PHP: getenv, env, $_ENV y $_SERVER; hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/composer.json":
+        '{"name":"acme/api","require":{"guzzlehttp/guzzle":"^7.9","firebase/php-jwt":"^6.10"}}\n',
+      "api/src/config.php": [
+        "<?php",
+        "$a = getenv('OPENAI_API_KEY');",
+        "$b = $_ENV['TWILIO_AUTH_TOKEN'];",
+        '$c = env("SENDGRID_API_KEY");',
+        "$d = other('RESEND_API_KEY');",
+        "// ep-x.supabase.co en un comentario no cuenta",
+        '$db = "postgres://u@ep-x.eu.aws.neon.tech/$name";',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/src/config.php:2 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/code-env@api/src/config.php:3 · Twilio: el código lee la variable TWILIO_AUTH_TOKEN",
+      "app:api footprints/code-env@api/src/config.php:4 · Sendgrid: el código lee la variable SENDGRID_API_KEY",
+      "app:api footprints/host@api/src/config.php:7 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
+
+  it("código Ruby: ENV[] y ENV.fetch; hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Gemfile": 'source "https://rubygems.org"\ngem "rails"\ngem "jwt"\ngem "faraday"\n',
+      "api/config/initializers/clients.rb": [
+        'OPENAI = ENV["OPENAI_API_KEY"]',
+        "TWILIO = ENV.fetch('TWILIO_AUTH_TOKEN')",
+        'OTHER = Settings.fetch("SENDGRID_API_KEY")',
+        "# ep-x.supabase.co en un comentario no cuenta",
+        'DB = "postgres://u@ep-x.eu.aws.neon.tech/#{name}"',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/config/initializers/clients.rb:1 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/code-env@api/config/initializers/clients.rb:2 · Twilio: el código lee la variable TWILIO_AUTH_TOKEN",
+      "app:api footprints/host@api/config/initializers/clients.rb:5 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
+
+  it("código Rust: env::var, std::env::var y env!; hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/Cargo.toml":
+        '[package]\nname = "api"\nversion = "0.1.0"\n\n[dependencies]\nreqwest = "0.12"\njsonwebtoken = "9"\n',
+      "api/src/config.rs": [
+        "use std::env;",
+        'let a = env::var("OPENAI_API_KEY");',
+        'let b = std::env::var("TWILIO_AUTH_TOKEN");',
+        'let c = env!("SENDGRID_API_KEY");',
+        'let d = other::var("RESEND_API_KEY");',
+        "// ep-x.supabase.co en un comentario no cuenta",
+        'let db = r#"postgres://u@ep-x.eu.aws.neon.tech/x"#;',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/src/config.rs:2 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/code-env@api/src/config.rs:3 · Twilio: el código lee la variable TWILIO_AUTH_TOKEN",
+      "app:api footprints/code-env@api/src/config.rs:4 · Sendgrid: el código lee la variable SENDGRID_API_KEY",
+      "app:api footprints/host@api/src/config.rs:7 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
+  });
+
+  it("código Kotlin: System.getenv y hosts en literales (ADR-046)", async () => {
+    const { graph } = await run({
+      "api/build.gradle.kts":
+        'plugins { kotlin("jvm") }\ndependencies {\n  implementation("io.ktor:ktor-client-core:3.0.0")\n  implementation("com.auth0:java-jwt:4.4.0")\n}\n',
+      "api/settings.gradle.kts": 'rootProject.name = "api"\n',
+      "api/src/main/kotlin/App.kt": [
+        'val key = System.getenv("OPENAI_API_KEY")',
+        'val other = Other.getenv("TWILIO_AUTH_TOKEN")',
+        "// ep-x.supabase.co en un comentario no cuenta",
+        'val db = "postgres://u@ep-x.eu.aws.neon.tech/$name"',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(graph)).toEqual([
+      "app:api footprints/code-env@api/src/main/kotlin/App.kt:1 · Openai: el código lee la variable OPENAI_API_KEY",
+      "app:api footprints/host@api/src/main/kotlin/App.kt:4 · NeonDB: host del proveedor en la configuración o el código",
+    ]);
   });
 });

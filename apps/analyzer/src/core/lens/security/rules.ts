@@ -5,6 +5,8 @@
  *   sus argumentos.
  * - `ASSIGNMENT_RULES` y `FALSE_OPTION_RULES`: asignaciones y opciones `clave: false` de JS.
  * - `TRUE_FIELD_RULES`: campos `Clave: true` de un literal compuesto de Go (ADR-039, G5).
+ * - `PATTERN_RULES`: patrones completos en la consulta `patterns`, una regla por captura
+ *   (ADR-046).
  * - `DJANGO_INSECURE_SETTINGS`: ajustes de Django que, a `False`, quitan una protección.
  * - `AUTH_LIBRARIES`: librerías de autenticación que no están en el catálogo de stack-analyser.
  *
@@ -13,12 +15,16 @@
  *
  * Los mensajes son fijos: nunca citan el código ni un valor del repo.
  */
-import type { CodeLanguage } from "../../code/files.ts";
+import type { CodeLanguage, Family } from "../../code/languages.ts";
+import type { DependencyEcosystem } from "../../tech/catalog.ts";
 
 export type SecuritySeverity = "warn" | "error";
 
 const JS: readonly CodeLanguage[] = ["javascript", "typescript", "tsx"];
 const PY: readonly CodeLanguage[] = ["python"];
+const JVM: readonly CodeLanguage[] = ["java", "kotlin"];
+const PHP: readonly CodeLanguage[] = ["php"];
+const RUBY: readonly CodeLanguage[] = ["ruby"];
 
 /** Qué se mira en los argumentos de una llamada. Los índices cuentan desde 0. */
 export type CallCheck =
@@ -61,6 +67,10 @@ const PY_HTTP_CALLS = [
   "httpx.AsyncClient",
 ];
 const PY_JWT_DECODE = ["jwt.decode", "jose.jwt.decode"];
+/** `Algorithm` de java-jwt (Auth0): sus HMAC reciben la clave. */
+const JAVA_JWT_ALGORITHM = "com.auth0.jwt.algorithms.Algorithm";
+/** `JWT` de firebase/php-jwt. */
+const PHP_JWT = "Firebase\\JWT\\JWT";
 
 const MESSAGES = {
   webStorage: "Token en localStorage o sessionStorage: lo puede leer cualquier script de la página",
@@ -74,6 +84,30 @@ const MESSAGES = {
 } as const;
 
 export const CALL_RULES: readonly CallRule[] = [
+  {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+    callees: ["HMAC256", "HMAC384", "HMAC512"].map((m) => `${JAVA_JWT_ALGORITHM}.${m}`),
+    check: { kind: "plain-string", arg: 0 },
+    languages: JVM,
+  },
+  {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+    callees: [`${PHP_JWT}.encode`],
+    check: { kind: "plain-string", arg: 1 },
+    languages: PHP,
+  },
+  {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+    callees: ["JWT.encode", "JWT.decode"],
+    check: { kind: "plain-string", arg: 1 },
+    languages: RUBY,
+  },
   {
     id: "security/token-in-web-storage",
     severity: "warn",
@@ -103,7 +137,11 @@ export const CALL_RULES: readonly CallRule[] = [
     severity: "error",
     message: MESSAGES.jwtUnverified,
     callees: PY_JWT_DECODE,
-    check: { kind: "keyword-dict-false", keyword: "options", key: "verify_signature" },
+    check: {
+      kind: "keyword-dict-false",
+      keyword: "options",
+      key: "verify_signature",
+    },
     languages: PY,
   },
   {
@@ -215,6 +253,23 @@ export const TRUE_FIELD_RULES: readonly FalseOptionRule[] = [
   },
 ];
 
+/** Reglas de la consulta `patterns`, por nombre de captura (las que empiezan por `_` no cuentan). */
+export const PATTERN_RULES: Readonly<
+  Record<string, { id: string; severity: SecuritySeverity; message: string }>
+> = {
+  jwt_secret: {
+    id: "security/jwt-hardcoded-secret",
+    severity: "error",
+    message: MESSAGES.jwtSecret,
+  },
+  tls: { id: "security/tls-verification-disabled", severity: "warn", message: MESSAGES.tls },
+  jwt_unverified: {
+    id: "security/jwt-verification-disabled",
+    severity: "error",
+    message: MESSAGES.jwtUnverified,
+  },
+};
+
 /** Ajustes de Django que quitan una protección de las cookies si valen `False` (en un módulo). */
 export const DJANGO_INSECURE_SETTINGS: ReadonlySet<string> = new Set([
   "CSRF_COOKIE_SECURE",
@@ -266,6 +321,10 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "jsonwebtoken",
   "jwt",
   "requests",
+  JAVA_JWT_ALGORITHM,
+  PHP_JWT,
+  // Ruby: la constante de ruby-jwt.
+  "JWT",
 ]);
 
 /**
@@ -273,9 +332,7 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
  * nombre visible. En Python, nombres normalizados (PEP 503). Las del catálogo (Auth0, Clerk,
  * Better Auth, Cognito…) salen de él.
  */
-export const AUTH_LIBRARIES: Readonly<
-  Record<"npm" | "python" | "golang", ReadonlyMap<string, string>>
-> = {
+export const AUTH_LIBRARIES: Readonly<Record<DependencyEcosystem, ReadonlyMap<string, string>>> = {
   npm: new Map([
     ["@auth/core", "Auth.js"],
     ["@fastify/jwt", "JWT de Fastify"],
@@ -315,19 +372,66 @@ export const AUTH_LIBRARIES: Readonly<
     ["golang.org/x/crypto", "golang.org/x/crypto"],
     ["golang.org/x/oauth2", "golang.org/x/oauth2"],
   ]),
+  // PHP, Ruby y Rust (tarea 6A.3b, ADR-044, M4).
+  php: new Map([
+    ["firebase/php-jwt", "php-jwt (JWT)"],
+    ["laravel/fortify", "Laravel Fortify"],
+    ["laravel/passport", "Laravel Passport"],
+    ["laravel/sanctum", "Laravel Sanctum"],
+    ["lcobucci/jwt", "lcobucci/jwt (JWT)"],
+    ["league/oauth2-server", "OAuth 2.0 Server (League)"],
+    ["symfony/security-bundle", "Symfony Security"],
+    ["tymon/jwt-auth", "jwt-auth (JWT)"],
+  ]),
+  ruby: new Map([
+    ["bcrypt", "bcrypt"],
+    ["devise", "Devise"],
+    ["doorkeeper", "Doorkeeper"],
+    ["jwt", "ruby-jwt (JWT)"],
+    ["omniauth", "OmniAuth"],
+    ["rodauth", "Rodauth"],
+  ]),
+  rust: new Map([
+    ["argon2", "Argon2"],
+    ["axum-login", "axum-login"],
+    ["bcrypt", "bcrypt"],
+    ["jsonwebtoken", "jsonwebtoken (JWT)"],
+    ["oauth2", "oauth2"],
+    ["openidconnect", "openidconnect"],
+  ]),
+  maven: new Map([
+    ["com.auth0:java-jwt", "java-jwt (JWT)"],
+    ["com.nimbusds:nimbus-jose-jwt", "Nimbus JOSE + JWT"],
+    ["io.jsonwebtoken:jjwt-api", "jjwt (JWT)"],
+    ["io.quarkus:quarkus-oidc", "Quarkus OIDC"],
+    [
+      "org.springframework.boot:spring-boot-starter-oauth2-resource-server",
+      "Spring Security OAuth2",
+    ],
+    ["org.springframework.boot:spring-boot-starter-security", "Spring Security"],
+    ["org.springframework.security:spring-security-core", "Spring Security"],
+  ]),
+  nuget: new Map([
+    ["bcrypt.net-next", "BCrypt.Net"],
+    ["duende.identityserver", "Duende IdentityServer"],
+    ["microsoft.aspnetcore.authentication.jwtbearer", "JWT Bearer de ASP.NET Core"],
+    ["microsoft.aspnetcore.identity.entityframeworkcore", "ASP.NET Core Identity"],
+    ["microsoft.identity.web", "Microsoft Identity Web"],
+    ["system.identitymodel.tokens.jwt", "System.IdentityModel (JWT)"],
+  ]),
 };
 
-type Family = "js" | "python" | "go";
-
-export function family(language: CodeLanguage): Family {
-  if (language === "python" || language === "go") return language;
-  return "js";
-}
-
-export type QueryName = "calls" | "assignments" | "false-options" | "true-fields" | "imports";
+export type QueryName =
+  | "calls"
+  | "assignments"
+  | "false-options"
+  | "true-fields"
+  | "patterns"
+  | "imports";
 
 /**
- * Consultas de tree-sitter por familia. Capturas: `@function` y `@args` (llamadas), `@left` y
+ * Consultas de tree-sitter por familia. Capturas: `@function` (o `@object` + `@method` en Java)
+ * y `@args` (llamadas), `@left` y
  * `@value` (asignaciones), `@key` y `@value` (opciones a `false`), y las de imports de
  * `syntax.ts` (`@module`, `@local`, `@name`).
  */
@@ -341,6 +445,7 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
       right: [(string) (template_string) (number)] @value)`,
     "false-options": `(pair key: [(property_identifier) (string)] @key value: (false) @value)`,
     "true-fields": "",
+    patterns: "",
     imports: `
       (import_statement (import_clause (identifier) @local) source: (string (string_fragment) @module))
       (import_statement (import_clause (namespace_import (identifier) @local))
@@ -361,6 +466,7 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     assignments: `(module (expression_statement (assignment left: (identifier) @left right: (false) @value)))`,
     "false-options": "",
     "true-fields": "",
+    patterns: "",
     imports: `
       (import_statement name: (dotted_name) @module)
       (import_statement name: (aliased_import name: (dotted_name) @module alias: (identifier) @local))
@@ -375,6 +481,122 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     "true-fields": `(keyed_element
       key: (literal_element (identifier) @key)
       value: (literal_element (true) @value))`,
+    patterns: "",
     imports: "",
+  },
+  java: {
+    calls: `(method_invocation
+      object: (identifier) @object
+      name: (identifier) @method
+      arguments: (argument_list) @args)`,
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    patterns: "",
+    imports: "(import_declaration (scoped_identifier) @module)",
+  },
+  csharp: {
+    calls: "",
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    patterns: `
+      (object_creation_expression
+        type: (identifier) @_type
+        arguments: (argument_list . (argument (invocation_expression
+          function: (member_access_expression name: (identifier) @_method)
+          arguments: (argument_list . (argument [(string_literal) (verbatim_string_literal) (raw_string_literal)] @jwt_secret)))))
+        (#eq? @_type "SymmetricSecurityKey")
+        (#eq? @_method "GetBytes"))
+      (assignment_expression
+        left: [(identifier) @_left (member_access_expression name: (identifier) @_left)]
+        right: [(lambda_expression body: (boolean_literal) @_value)
+                (member_access_expression name: (identifier) @_value)] @tls
+        (#match? @_left "^ServerCertificate(Custom)?ValidationCallback$")
+        (#match? @_value "^(true|DangerousAcceptAnyServerCertificateValidator)$"))`,
+    imports: "",
+  },
+  php: {
+    calls: `(scoped_call_expression
+      scope: (name) @object
+      name: (name) @method
+      arguments: (arguments) @args)`,
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    // cURL sin verificar el certificado o el host, y la opción `verify => false` de Guzzle.
+    patterns: `
+      (function_call_expression
+        function: (name) @_function
+        arguments: (arguments . (argument) . (argument (name) @_option) . (argument [(boolean) (integer)] @_value))
+        (#eq? @_function "curl_setopt")
+        (#match? @_option "^CURLOPT_SSL_VERIFY(PEER|HOST)$")
+        (#match? @_value "^([Ff][Aa][Ll][Ss][Ee]|0)$")) @tls
+      (array_element_initializer
+        [(string) (encapsed_string)] @_key
+        (boolean) @_value
+        (#match? @_key "^.verify.$")
+        (#match? @_value "^[Ff][Aa][Ll][Ss][Ee]$")) @tls`,
+    imports: `
+      (namespace_use_clause [(qualified_name) (name)] @module alias: (name) @local)
+      (namespace_use_clause [(qualified_name) (name)] @module !alias)`,
+  },
+  ruby: {
+    calls: `(call
+      receiver: (constant) @object
+      method: (identifier) @method
+      arguments: (argument_list) @args)`,
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    // `JWT.decode(token, key, false)`, `OpenSSL::SSL::VERIFY_NONE` y `ssl: { verify: false }`.
+    patterns: `
+      (call
+        receiver: (constant) @_receiver
+        method: (identifier) @_method
+        arguments: (argument_list . (_) . (_) . (false) @jwt_unverified)
+        (#eq? @_receiver "JWT")
+        (#eq? @_method "decode"))
+      (scope_resolution name: (constant) @_name (#eq? @_name "VERIFY_NONE")) @tls
+      (pair key: (hash_key_symbol) @_key value: (false) (#eq? @_key "verify")) @tls`,
+    imports: "",
+  },
+  rust: {
+    calls: "",
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    // Clave de jsonwebtoken escrita en el código y reqwest sin verificar certificados o hosts.
+    patterns: `
+      (call_expression
+        function: (scoped_identifier path: (identifier) @_type name: (identifier) @_function)
+        arguments: (arguments . (string_literal) @jwt_secret)
+        (#match? @_type "^(Encoding|Decoding)Key$")
+        (#eq? @_function "from_secret"))
+      (call_expression
+        function: (scoped_identifier path: (identifier) @_type name: (identifier) @_function)
+        arguments: (arguments . (call_expression
+          function: (field_expression value: (string_literal) @jwt_secret field: (field_identifier) @_bytes)))
+        (#match? @_type "^(Encoding|Decoding)Key$")
+        (#eq? @_function "from_secret")
+        (#eq? @_bytes "as_bytes"))
+      (call_expression
+        function: (field_expression field: (field_identifier) @_method)
+        arguments: (arguments . (boolean_literal) @_value)
+        (#match? @_method "^danger_accept_invalid_(certs|hostnames)$")
+        (#eq? @_value "true")) @tls`,
+    imports: "",
+  },
+  kotlin: {
+    calls: `(call_expression
+      (navigation_expression (identifier) @object . (identifier) @method)
+      (value_arguments) @args)`,
+    assignments: "",
+    "false-options": "",
+    "true-fields": "",
+    patterns: "",
+    imports: `
+      (import (qualified_identifier) @module . (identifier) @local)
+      (import (qualified_identifier) @module .)`,
   },
 };

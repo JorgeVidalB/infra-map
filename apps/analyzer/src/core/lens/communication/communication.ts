@@ -14,7 +14,7 @@
  *   `maxExternalNodes`). Tipo por esquema: `https`, `http` (sin TLS) o `websocket`.
  */
 import type { Edge, EdgeKind, Finding } from "@infra-map/graph-schema";
-import type { CodeLanguage } from "../../code/files.ts";
+import { family, type CodeLanguage } from "../../code/languages.ts";
 import type { Capture, CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
 import { scanCode, type CodeFile } from "../../code/scan.ts";
 import type { NodeDraft } from "../../detect/types.ts";
@@ -24,7 +24,6 @@ import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
 import { compare } from "../../repo/reader.ts";
 import type { Lens, LensResult } from "../types.ts";
 import {
-  family,
   HTTP_METHODS,
   INSTANCE_FACTORIES,
   QUERIES,
@@ -34,11 +33,11 @@ import {
   type RuleShape,
 } from "./rules.ts";
 import {
+  captureNode,
   captureText,
   literalText,
   resolveCallee,
-  resolveGoImports,
-  resolveImports,
+  resolveFileImports,
   unquote,
   type ImportTracking,
 } from "../syntax.ts";
@@ -68,10 +67,11 @@ export function createCommunicationLens(options: CommunicationLensOptions = {}):
     id: COMMUNICATION_LENS_ID,
     priority: 1,
     async analyze(ctx) {
-      const queries = await compileQueries(ctx.code);
+      const queries: Compiled = new Map();
       const hits: Hit[] = [];
       let truncated = false;
-      const stopped = await scanCode({ ...ctx, limits }, (file, root) => {
+      const prepare = (language: CodeLanguage) => compileQueries(ctx.code, language, queries);
+      const stopped = await scanCode({ ...ctx, limits, prepare }, (file, root) => {
         const found = fileHits(file, root, queries, ctx.code);
         if (found.length > limits.maxMatchesPerFile) {
           ctx.diagnostics.warn(
@@ -97,20 +97,19 @@ export const communicationLens: Lens = createCommunicationLens();
 
 type Compiled = Map<CodeLanguage, Map<RuleShape | "imports", CodeQuery>>;
 
-const LANGUAGES: readonly CodeLanguage[] = ["javascript", "typescript", "tsx", "python", "go"];
-
-async function compileQueries(code: CodeParser): Promise<Compiled> {
-  const compiled: Compiled = new Map();
-  for (const language of LANGUAGES) {
-    const byShape = new Map<RuleShape | "imports", CodeQuery>();
-    for (const [shape, source] of Object.entries(QUERIES[family(language)])) {
-      if (source === "") continue;
-      // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
-      byShape.set(shape as RuleShape | "imports", await code.query(language, source));
-    }
-    compiled.set(language, byShape);
+/** Compila las consultas de un lenguaje (una vez, al ver su primer archivo). */
+async function compileQueries(
+  code: CodeParser,
+  language: CodeLanguage,
+  compiled: Compiled,
+): Promise<void> {
+  const byShape = new Map<RuleShape | "imports", CodeQuery>();
+  for (const [shape, source] of Object.entries(QUERIES[family(language)])) {
+    if (source === "") continue;
+    // oxlint-disable-next-line no-await-in-loop -- se compilan una vez, en orden fijo
+    byShape.set(shape as RuleShape | "imports", await code.query(language, source));
   }
-  return compiled;
+  compiled.set(language, byShape);
 }
 
 // ---------------------------------------------------------------------------
@@ -124,10 +123,7 @@ function fileHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const query = byShape.get(shape);
     return query ? code.matches(query, root, file.deadline) : [];
   };
-  const bindings =
-    family(file.language) === "go"
-      ? resolveGoImports(run("imports"), TRACKED_MODULES)
-      : resolveImports(run("imports"), TRACKING);
+  const bindings = resolveFileImports(family(file.language), run("imports"), TRACKING);
   const rules = RULES.filter((rule) => rule.languages.includes(file.language));
 
   const hits: Hit[] = [];
@@ -169,7 +165,8 @@ function toHit(
   const literal = literalText(url);
   const target = literal === undefined ? undefined : normalizeTarget(literal);
   if (target === undefined) return undefined;
-  const last = callee.slice(callee.lastIndexOf(".") + 1);
+  // Último segmento: `axios.get`, `reqwest::get`.
+  const last = callee.split(/\.|::/).at(-1) ?? callee;
   return {
     owner: file.owner,
     rule,
@@ -182,7 +179,9 @@ function toHit(
 
 /**
  * Nombre resuelto de la llamada. En `method-first-arg` (ADR-039) es `<módulo>.<método>` con un
- * módulo que el archivo importa; en el resto, el de `resolveCallee`.
+ * módulo que el archivo importa; si varios encajan, gana el que nombra el receptor de la llamada
+ * (`new Retrofit.Builder().baseUrl(…)`, ADR-046) y, si ninguno, el primero por el orden de las
+ * reglas. En el resto, el de `resolveCallee`.
  */
 function calleeOf(
   match: readonly Capture[],
@@ -190,15 +189,35 @@ function calleeOf(
   bindings: ReadonlyMap<string, string>,
 ): string | undefined {
   if (rules[0]?.shape !== "method-first-arg") return resolveCallee(match, bindings);
-  const method = captureText(match, "method");
+  const method = captureNode(match, "method");
   if (method === undefined) return undefined;
-  const imported = new Set(bindings.values());
-  return rules
+  const suffix = `.${method.text}`;
+  const imported = new Map<string, string>();
+  for (const [local, module] of bindings) if (module !== "") imported.set(module, local);
+  const candidates = rules
     .flatMap((rule) => rule.callees)
-    .find(
-      (callee) =>
-        callee.endsWith(`.${method}`) && imported.has(callee.slice(0, -method.length - 1)),
-    );
+    .filter((callee) => callee.endsWith(suffix) && imported.has(callee.slice(0, -suffix.length)));
+  if (candidates.length <= 1) return candidates[0];
+  const named = receiverNames(method);
+  return (
+    candidates.find((callee) => named.has(imported.get(callee.slice(0, -suffix.length)) ?? "")) ??
+    candidates[0]
+  );
+}
+
+/** Máximo de caracteres del receptor en los que se buscan nombres. */
+const MAX_RECEIVER_CHARS = 512;
+
+/** Nombres que aparecen en el receptor de un método (`a.b().c` en `a.b().c.m(…)`). */
+function receiverNames(method: SyntaxNode): Set<string> {
+  // En C#, `For<IApi>` es un `generic_name` dentro del acceso.
+  const call = method.parent?.type === "generic_name" ? method.parent.parent : method.parent;
+  const receiver =
+    call?.childForFieldName("object") ??
+    call?.childForFieldName("operand") ??
+    call?.childForFieldName("expression");
+  const text = receiver?.text.slice(0, MAX_RECEIVER_CHARS) ?? "";
+  return new Set(text.match(/[A-Za-z_]\w*/g));
 }
 
 // ---------------------------------------------------------------------------

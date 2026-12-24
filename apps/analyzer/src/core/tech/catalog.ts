@@ -8,10 +8,25 @@
 import { compare } from "../repo/reader.ts";
 
 /**
- * Ecosistemas soportados: paquetes npm, imágenes Docker, paquetes de PyPI (tarea 3.5), módulos de
- * Go (tarea 6A.2, ADR-039) y proveedores y recursos de Terraform (tarea 6A.3, ADR-040).
+ * Ecosistemas de los manifiestos de dependencias de una app: npm, PyPI (tarea 3.5), Go (tarea
+ * 6A.2, ADR-039) y Composer, RubyGems y crates.io (tarea 6A.3b, ADR-044) y Maven y NuGet (tarea 6A.3c, ADR-045). Las tablas de las
+ * lentes (ORM, autenticación) se indexan por este tipo: uno nuevo obliga a completarlas.
  */
-export type Ecosystem = "npm" | "docker" | "python" | "golang" | "terraform" | "terraform.resource";
+export type DependencyEcosystem =
+  | "npm"
+  | "python"
+  | "golang"
+  | "php"
+  | "ruby"
+  | "rust"
+  | "maven"
+  | "nuget";
+
+/**
+ * Ecosistemas soportados: los de dependencias, imágenes Docker y proveedores y recursos de
+ * Terraform (tarea 6A.3, ADR-040).
+ */
+export type Ecosystem = DependencyEcosystem | "docker" | "terraform" | "terraform.resource";
 
 /** Tecnología del catálogo. `key` es estable; `name` es el nombre visible. */
 export interface TechInfo {
@@ -117,6 +132,7 @@ export function goModuleBase(name: string): string {
 export function tableKey(ecosystem: Ecosystem, name: string): string {
   if (ecosystem === "python") return normalizePythonName(name);
   if (ecosystem === "golang") return goModuleBase(name);
+  if (ecosystem === "nuget") return name.toLowerCase();
   return name;
 }
 
@@ -143,6 +159,59 @@ export function isTerraformResource(name: string): boolean {
   return TERRAFORM_RESOURCE.test(name);
 }
 
+/**
+ * Paquete de Composer `vendor/paquete`: la expresión oficial de su esquema, reescrita sin
+ * alternativas ambiguas (sin retroceso exponencial). Los paquetes de plataforma (`php`, `ext-*`,
+ * `lib-*`) no tienen `/` y no pasan.
+ */
+const COMPOSER_NAME = /^[a-z0-9]+(?:[_.-][a-z0-9]+)*\/[a-z0-9]+(?:(?:[_.]|--?)[a-z0-9]+)*$/;
+
+/** Longitud máxima de un nombre de paquete de Composer (Packagist no fija una; se acota aquí). */
+export const COMPOSER_NAME_MAX_LENGTH = 200;
+
+/** `true` si `name` es un paquete de Composer válido (`laravel/framework`). */
+export function isComposerName(name: string): boolean {
+  return name.length <= COMPOSER_NAME_MAX_LENGTH && COMPOSER_NAME.test(name);
+}
+
+/**
+ * Coordenada de Maven `groupId:artifactId` (también la usa Gradle): segmentos con letras,
+ * números y `._-`, sin versión.
+ */
+const MAVEN_COORDINATE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}:[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
+
+/** `true` si `name` es una coordenada de Maven válida (`org.postgresql:postgresql`). */
+export function isMavenCoordinate(name: string): boolean {
+  return MAVEN_COORDINATE.test(name);
+}
+
+/** Id de un paquete de NuGet: segmentos alfanuméricos separados por `.`, `_` o `-`. */
+const NUGET_ID = /^[A-Za-z0-9_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$/;
+
+/** Longitud máxima de un id de NuGet (la de nuget.org). */
+export const NUGET_ID_MAX_LENGTH = 100;
+
+/** `true` si `name` es un id de NuGet válido (`Npgsql.EntityFrameworkCore.PostgreSQL`). */
+export function isNugetId(name: string): boolean {
+  return name.length <= NUGET_ID_MAX_LENGTH && NUGET_ID.test(name);
+}
+
+/** Nombre de una gema de Ruby: letras, números y `._-`, empieza por alfanumérico. */
+const GEM_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+
+/** `true` si `name` es un nombre de gema válido (`rails`, `aws-sdk-s3`). */
+export function isGemName(name: string): boolean {
+  return GEM_NAME.test(name);
+}
+
+/** Nombre de un crate de crates.io: empieza por letra, como mucho 64 caracteres. */
+const CRATE_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+
+/** `true` si `name` es un nombre de crate válido (`tokio`, `aws-sdk-s3`). */
+export function isCrateName(name: string): boolean {
+  return CRATE_NAME.test(name);
+}
+
 /** `true` si `name` es válido en el ecosistema. */
 function isValidName(ecosystem: Ecosystem, name: string): boolean {
   if (ecosystem === "npm") return isNpmName(name);
@@ -150,6 +219,11 @@ function isValidName(ecosystem: Ecosystem, name: string): boolean {
   if (ecosystem === "golang") return isGoModulePath(name);
   if (ecosystem === "terraform") return TERRAFORM_PROVIDER.test(name);
   if (ecosystem === "terraform.resource") return isTerraformResource(name);
+  if (ecosystem === "php") return isComposerName(name);
+  if (ecosystem === "ruby") return isGemName(name);
+  if (ecosystem === "rust") return isCrateName(name);
+  if (ecosystem === "maven") return isMavenCoordinate(name);
+  if (ecosystem === "nuget") return isNugetId(name);
   return isPythonName(name);
 }
 

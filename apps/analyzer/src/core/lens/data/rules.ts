@@ -2,11 +2,10 @@
  * Reglas de la lente de datos como datos (ADR-031, E6 y E7). Lo que llega al grafo sale de estas
  * listas o pasa por `IDENTIFIER`: nada del repo se copia sin un formato estricto.
  */
+import type { DependencyEcosystem } from "../../tech/catalog.ts";
 
 /** ORM y bibliotecas de acceso a datos por ecosistema (nombre normalizado → etiqueta). */
-export const ORM_LIBRARIES: Readonly<
-  Record<"npm" | "python" | "golang", ReadonlyMap<string, string>>
-> = {
+export const ORM_LIBRARIES: Readonly<Record<DependencyEcosystem, ReadonlyMap<string, string>>> = {
   npm: new Map([
     ["@mikro-orm/core", "MikroORM"],
     ["@prisma/client", "Prisma"],
@@ -36,6 +35,39 @@ export const ORM_LIBRARIES: Readonly<
     ["github.com/jmoiron/sqlx", "sqlx"],
     ["github.com/uptrace/bun", "Bun"],
     ["gorm.io/gorm", "GORM"],
+  ]),
+  // PHP, Ruby y Rust (tarea 6A.3b, ADR-044, M4): Laravel y Rails traen su ORM consigo.
+  php: new Map([
+    ["doctrine/orm", "Doctrine"],
+    ["illuminate/database", "Eloquent"],
+    ["laravel/framework", "Eloquent"],
+  ]),
+  ruby: new Map([
+    ["activerecord", "Active Record"],
+    ["mongoid", "Mongoid"],
+    ["rails", "Active Record"],
+    ["sequel", "Sequel"],
+  ]),
+  rust: new Map([
+    ["diesel", "Diesel"],
+    ["sea-orm", "SeaORM"],
+    ["sqlx", "SQLx"],
+  ]),
+  maven: new Map([
+    ["jakarta.persistence:jakarta.persistence-api", "JPA"],
+    ["org.hibernate.orm:hibernate-core", "Hibernate"],
+    ["org.hibernate:hibernate-core", "Hibernate"],
+    ["org.jetbrains.exposed:exposed-core", "Exposed"],
+    ["org.jooq:jooq", "jOOQ"],
+    ["org.mybatis:mybatis", "MyBatis"],
+    ["org.mybatis.spring.boot:mybatis-spring-boot-starter", "MyBatis"],
+    ["org.springframework.boot:spring-boot-starter-data-jpa", "Spring Data JPA"],
+  ]),
+  nuget: new Map([
+    ["dapper", "Dapper"],
+    ["linq2db", "LINQ to DB"],
+    ["microsoft.entityframeworkcore", "Entity Framework Core"],
+    ["nhibernate", "NHibernate"],
   ]),
 };
 
