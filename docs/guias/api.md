@@ -30,7 +30,6 @@ de secretos.
 | `HOST`, `PORT`     | `127.0.0.1`, `3000` | Dónde escucha                                            |
 | `LOG_LEVEL`        | `info`              | `fatal` … `trace` o `silent`                             |
 | `GRAPH_MAX_BYTES`  | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
-| `CORS_ORIGINS`     | —                   | Orígenes exactos de la web, separados por comas (≤ 10)   |
 | `TRUST_PROXY_HOPS` | `0`                 | Proxies de confianza delante (1 en Cloud Run)            |
 | `WEB_ORIGIN`       | —                   | Login: origen exacto de la web, con dominio              |
 
@@ -41,7 +40,14 @@ La API no arranca con el dueño de las tablas ni con un superusuario, porque se 
 
 Con llaves de acceso ([ADR-054](../decisiones/054-llaves-de-acceso.md)). Basta
 `WEB_ORIGIN=http://localhost:5173` (con `localhost`, no con `127.0.0.1`); sin ella, la API solo acepta
-tokens. La web tiene que reenviar `/api` a la API (llega con la parte web de la 7.2).
+tokens. La web de desarrollo reenvía `/api` a la API en `127.0.0.1:3000`:
+
+```sh
+WEB_ORIGIN=http://localhost:5173 pnpm --filter @infra-map/api dev
+pnpm --filter @infra-map/web dev              # http://localhost:5173
+```
+
+Con `vite preview` (que usa la CSP de producción), el origen es `http://localhost:4173`.
 
 | Ruta bajo `/v1/auth`                   | Qué hace                                                      |
 | -------------------------------------- | ------------------------------------------------------------- |
@@ -127,23 +133,18 @@ En la CI, el token va en un secreto del repositorio y se pasa solo como variable
     INFRA_MAP_TOKEN: ${{ secrets.INFRA_MAP_TOKEN }}
 ```
 
-## Leer desde la web
+## Pantallas de la web
 
-La web lee el último grafo de cada proyecto con un token de **lectura** ([ADR-034](../decisiones/034-web-lee-api.md)):
+| Ruta                                     | Qué es                                                      |
+| ---------------------------------------- | ----------------------------------------------------------- |
+| `/invitacion#…`                          | Crear la cuenta o aceptar con la que ya se tiene            |
+| `/recuperar`                             | Entrar con un código                                        |
+| `/cuenta`                                | Llaves, códigos y sesiones                                  |
+| `/w`, `/w/<id>` y `/w/<id>/p/<proyecto>` | Mis workspaces, sus proyectos y el último grafo de cada uno |
+| `/w/<id>/equipo`                         | Miembros, invitaciones y tokens (solo dueños)               |
 
-```sh
-# API: deja leer a la web de vite preview.
-CORS_ORIGINS=http://localhost:4173 pnpm --filter @infra-map/api dev
-# Web: el origen de la API entra en el build y en connect-src de la CSP.
-VITE_API_ORIGIN=http://127.0.0.1:3000 pnpm --filter @infra-map/web build
-pnpm --filter @infra-map/web preview
-```
-
-- Rutas: `/w/<workspace-id>` (pegar el token y ver los proyectos) y
-  `/w/<workspace-id>/p/<project-id>` (el último grafo, con `?vista=&nodo=&lente=`).
-- El token solo vive en la memoria de la pestaña: al recargar se vuelve a pedir. Usa un token
-  `read` de caducidad corta (`admin token … --scopes read --days 7`).
-- Sin `VITE_API_ORIGIN`, la web no ofrece la API y su CSP es la de siempre.
+La web pregunta al abrirse si hay API en su mismo origen. Si no la hay, como en el visor publicado, no
+ofrece entrar.
 
 ## Tokens
 

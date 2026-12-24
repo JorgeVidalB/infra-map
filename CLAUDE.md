@@ -61,17 +61,15 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     resumen, informe). El informe (ADR-047) toma los textos de `report-cards.ts`; una regla nueva
     que avise va en `graph-schema/src/alert-rules.ts` y necesita su ficha, o no compila.
   - `src/graph-view/`: el único sitio donde se usa React Flow.
-  - `src/api/`: el worker de la API (ADR-034), que guarda el token de lectura solo en memoria y
-    pasa el grafo al worker del grafo por un `MessagePort`; `VITE_API_ORIGIN` fija su origen en
-    el build.
-  - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`, `ConnectForm`,
-    `ProjectList`.
-  - `src/router.tsx`: TanStack Router con rutas en código (`/`, `/w/$workspaceId`,
-    `/w/$workspaceId/p/$projectId`); solo elige la pantalla.
+  - `src/api/`: la API en el mismo origen, `/api` (ADR-053, L8): `http.ts` (peticiones con la
+    cookie), `parse.ts` (toda respuesta se comprueba), `client.ts` (sesión y acciones) y
+    `passkeys.ts` (llaves con la API del navegador). Sin API detrás, la web es solo el visor.
+  - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`; piezas
+    comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta y equipo.
+  - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
-- `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033); CORS solo para `CORS_ORIGINS`
-  (ADR-034); `/health` sin base y `/ready` con ella; `Dockerfile` desde la raíz (ADR-035).
+- `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033), sin CORS; `/health` sin base y `/ready` con ella; `Dockerfile` desde la raíz (ADR-035).
   - `buildApp` en `src/app.ts` (tests con `app.inject`); rutas en `src/routes/v1.ts` bajo
     `/v1/workspaces/:workspaceId`; dominio sin Fastify en `src/domain/`; repositorios en `src/db/`,
     que exigen `workspaceId`.
@@ -134,16 +132,14 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
   ningún valor libre llega al grafo sin un formato estricto; los errores del parser no se propagan.
 - **Web:** el texto del grafo se pinta siempre como texto (nunca `dangerouslySetInnerHTML`); los
   enlaces pasan por `safeUrl` (solo http y https); los errores no citan el contenido; la CSP
-  (`apps/web/public/_headers`) es estricta y solo se amplía con el origen exacto de la API en
-  `connect-src` (`VITE_API_ORIGIN`, ADR-034); los workers validan el origen y la forma de cada
-  mensaje; la URL y `history.state` son entrada no confiable; el token nunca va a la URL ni al
-  almacenamiento del navegador.
+  (`apps/web/public/_headers`) es estricta; los workers validan el origen y la forma de cada
+  mensaje; la URL y `history.state` son entrada no confiable; la sesión va solo en su cookie `HttpOnly`, y ningún
+  secreto va a la query ni al almacenamiento del navegador (los enlaces lo llevan tras `#`).
 
 ## Arquitectura web (ADR-022)
 
 - El worker es el dueño del grafo; al hilo principal solo llegan `GraphInfo` y `LaidOutView` (más
-  `NodeDetail` cuando se pide). Un grafo de la API llega del worker de la API por un
-  `MessagePort`, sin pasar por el hilo principal (ADR-034).
+  `NodeDetail` cuando se pide). Un grafo de la API lo descarga ese mismo worker (ADR-053, L8).
 - El hilo principal solo importa valores de `@infra-map/graph-schema/constants`.
 - Aristas rectas y nodos de tamaño fijo.
 
@@ -232,7 +228,7 @@ toca.
 
 ## Decisiones de la fase 7
 
-Login propio con llaves de acceso, sin terceros (ADR-053 y ADR-054; en curso, hecha la API, falta la web), cola en Postgres con un contenedor por análisis
+Login propio con llaves de acceso, sin terceros (ADR-053 y ADR-054; hecho en local, sin publicar), cola en Postgres con un contenedor por análisis
 (ADR-050), GitHub App de solo lectura (ADR-051) y Cloud Run, Neon y Cloudflare (ADR-052). Se
 programan y prueban en local; contratar o activar cualquier servicio pide permiso.
 

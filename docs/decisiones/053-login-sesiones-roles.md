@@ -1,6 +1,6 @@
 # ADR-053: Login, sesiones, roles y RLS
 
-- **Estado:** Aceptada (hechos L1–L7 en la API; L8 y L9, en el último PR de la 7.2). WorkOS y el
+- **Estado:** Aceptada e implementada. WorkOS y el
   correo verificado, sustituidos por llaves de acceso en el [ADR-054](054-llaves-de-acceso.md)
 - **Fecha:** 2026-12-24
 
@@ -73,6 +73,12 @@ Diseño L1–L10 aprobado por Jorge el 2026-12-24, con registro **solo con invit
 - **L6:** el secreto del enlace va tras `#`, que el navegador no manda a ningún servidor. La web lo
   pasa una vez a la API, que lo guarda una hora en una cookie `HttpOnly` mientras la persona entra.
   Invitar otra vez al mismo correo anula el enlace anterior. Quien ya es miembro conserva su rol.
+- **L8:** la web pregunta por `/api/v1/auth/session` al abrirse. Si no contesta la API, como en el
+  visor publicado hoy, no ofrece entrar: el mismo build sirve con y sin API.
+- **L8:** desaparecen el worker de la API y su puerto, que solo existían para guardar el token. El
+  worker del grafo descarga el grafo con la cookie, así que sigue sin pasar por el hilo principal. Se
+  pierde la caché con ETag: el grafo se descarga cada vez, para no dejarlo en el disco del navegador.
+- **L8:** lo que exige sesión pide entrar en la misma dirección, sin redirecciones que validar.
 - **Cuotas:** 50 invitaciones pendientes y 50 tokens activos por workspace.
 - Sin `WEB_ORIGIN`, `WORKOS_CLIENT_ID` y `WORKOS_API_KEY`, las rutas `/v1/auth` no existen y la API
   solo acepta tokens.
