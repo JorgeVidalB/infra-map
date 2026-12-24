@@ -1,0 +1,34 @@
+/**
+ * Errores de la API y de las llaves de acceso, con mensaje fijo (ADR-034, D8): nunca se cita la
+ * respuesta.
+ */
+export const ERROR_MESSAGES = {
+  unauthorized: "tienes que volver a entrar",
+  forbidden: "no tienes permiso para hacer esto",
+  not_found: "no existe o no tienes acceso",
+  rate_limited: "demasiadas peticiones; prueba de nuevo en un minuto",
+  server: "la API ha fallado; prueba más tarde",
+  network: "no se pudo conectar con la API",
+  timeout: "la API tardó demasiado en responder",
+  too_large: "la respuesta de la API es demasiado grande",
+  bad_response: "la API respondió algo inesperado",
+  unavailable: "esta web no tiene API",
+  // Del dominio de la API.
+  already_exists: "ya existe",
+  quota_exceeded: "has llegado al máximo permitido",
+  last_owner: "tiene que quedar al menos un dueño",
+  last_passkey: "es tu única llave: añade otra antes de borrarla",
+  recent_login_required: "confirma antes que eres tú",
+  // Del navegador, al usar una llave.
+  cancelled: "no se completó; puedes intentarlo otra vez",
+  unsupported: "este navegador no admite llaves de acceso; actualízalo o usa otro",
+  already_here: "este dispositivo ya tiene una llave de tu cuenta",
+} as const;
+
+export type ApiErrorCode = keyof typeof ERROR_MESSAGES;
+
+export type ApiResult<T> = { ok: true; value: T } | { ok: false; error: ApiErrorCode };
+
+export function failed(error: ApiErrorCode): { ok: false; error: ApiErrorCode } {
+  return { ok: false, error };
+}

@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-24 · Fase 7 · Tarea 7.2: la web del login (cierra la 7.2)
+
+- PR #77 (llaves de acceso en la API) fusionado en `develop` (`3274a18`).
+- Pantallas de entrar, invitación, recuperación, cuenta, workspaces y equipo. La web usa `/api` en su
+  mismo origen con la cookie; desaparecen el formulario del token, el worker de la API, CORS y
+  `VITE_API_ORIGIN` ([ADR-053](decisiones/053-login-sesiones-roles.md), L8 y L9).
+- Sale la dependencia `@fastify/cors`; no entra ninguna.
+- Probado con la API y Postgres reales en Chromium, con la CSP de producción, en claro, oscuro, 800 y
+  390 px, y un dispositivo virtual.
+- El visor publicado no cambia: sin API detrás, no ofrece entrar.
+- **Pendiente:** probar con un móvil y un lector de huellas reales; para publicar el login, el Worker
+  que reenvía `/api` (ADR-052, N3) y el dominio; tag `v0.4.0` en `main`.
+- **Siguiente:** 7.3, GitHub App para conectar repos.
+
 ## 2026-12-24 · Fase 7 · Tarea 7.2: login propio con llaves de acceso
 
 - PR #76 (miembros, invitaciones y tokens) fusionado en `develop` (`96a4c0b`).

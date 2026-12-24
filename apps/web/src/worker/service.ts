@@ -9,7 +9,8 @@
 import { parseGraphJson, type Graph, type ValidationResult } from "@infra-map/graph-schema";
 import { LENSES } from "@infra-map/graph-schema/constants";
 import { isUuid } from "../api/ids.ts";
-import { API_ERROR_MESSAGES } from "../api/protocol.ts";
+import { ERROR_MESSAGES } from "../api/errors.ts";
+import { fetchGraph } from "../api/http.ts";
 import { buildDetail } from "../graph/detail.ts";
 import { EXAMPLES } from "../graph/examples.ts";
 import { layoutView, type LaidOutView } from "../graph/layout.ts";
@@ -30,7 +31,6 @@ import {
   type WorkerRequest,
   type WorkerResponse,
 } from "./protocol.ts";
-import { requestGraph } from "./api-source.ts";
 
 export { isTrustedOrigin } from "./origin.ts";
 
@@ -61,14 +61,9 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
   if (source.type === "example" && typeof source.id === "string") {
     return { id, type: "load", source: { type: "example", id: source.id } };
   }
-  if (
-    source.type === "api" &&
-    isUuid(source.workspaceId) &&
-    isUuid(source.projectId) &&
-    source.port instanceof MessagePort
-  ) {
-    const { workspaceId, projectId, port } = source;
-    return { id, type: "load", source: { type: "api", workspaceId, projectId, port } };
+  if (source.type === "api" && isUuid(source.workspaceId) && isUuid(source.projectId)) {
+    const { workspaceId, projectId } = source;
+    return { id, type: "load", source: { type: "api", workspaceId, projectId } };
   }
   return undefined;
 }
@@ -76,10 +71,8 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
 async function read(source: LoadSource): Promise<ValidationResult | LoadResult> {
   if (source.type === "file") return readGraphFile(source.file);
   if (source.type === "api") {
-    const response = await requestGraph(source.port, source.workspaceId, source.projectId);
-    return response.ok
-      ? parseGraphJson(response.value)
-      : failure(API_ERROR_MESSAGES[response.error]);
+    const response = await fetchGraph(source.workspaceId, source.projectId);
+    return response.ok ? parseGraphJson(response.value) : failure(ERROR_MESSAGES[response.error]);
   }
   // Solo ejemplos de la lista: el id no se usa para construir ninguna ruta.
   const example = EXAMPLES.find((candidate) => candidate.id === source.id);

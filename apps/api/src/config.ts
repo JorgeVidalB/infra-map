@@ -13,8 +13,6 @@ export interface Config {
   readonly logLevel: LogLevel;
   readonly databaseUrl: string;
   readonly graphMaxBytes: number;
-  /** Orígenes de la web que pueden leer la API desde el navegador (ADR-034, D4). */
-  readonly corsOrigins: readonly string[];
   /** Proxies de confianza delante de la API (ADR-035, E10): 1 en Cloud Run. */
   readonly trustProxyHops: number;
   /** Login de personas (ADR-053); sin configurar, la API solo acepta tokens. */
@@ -75,10 +73,8 @@ function parseGraphMaxBytes(value: string | undefined): number {
   return bytes;
 }
 
-// Orígenes exactos para CORS (ADR-034, D4), separados por comas. Vacío por defecto: sin CORS.
-// Cada uno es un origen tal cual (`https://host[:puerto]`), sin ruta ni barra final; http solo en
-// localhost. Nada de comodines: un `*` o un patrón abriría la API a cualquier web.
-const MAX_CORS_ORIGINS = 10;
+// Un origen exacto (`https://host[:puerto]`), sin ruta, barra final ni comodines; http solo en
+// localhost.
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function isWebOrigin(value: string): boolean {
@@ -87,18 +83,6 @@ function isWebOrigin(value: string): boolean {
   // `URL` admite hosts como `*.example.com`: solo letras, dígitos, puntos y guiones (o IPv6).
   if (url.origin !== value || !/^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])$/.test(url.hostname)) return false;
   return url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname));
-}
-
-function parseCorsOrigins(value: string | undefined): readonly string[] {
-  if (value === undefined || value.trim() === "") return [];
-  const origins = value.split(",").map((origin) => origin.trim());
-  if (origins.length > MAX_CORS_ORIGINS || !origins.every(isWebOrigin)) {
-    throw new ConfigError(
-      `CORS_ORIGINS debe ser una lista de hasta ${MAX_CORS_ORIGINS} orígenes exactos ` +
-        "(https://host[:puerto]; http solo en localhost), separados por comas",
-    );
-  }
-  return [...new Set(origins)];
 }
 
 // Saltos de proxy de confianza (ADR-035, E10). 0 por defecto: no se lee `X-Forwarded-For`. En
@@ -142,7 +126,6 @@ export function loadConfig(env: Env): Config {
     logLevel: parseLogLevel(env["LOG_LEVEL"]),
     databaseUrl: loadDatabaseUrl(env),
     graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
-    corsOrigins: parseCorsOrigins(env["CORS_ORIGINS"]),
     trustProxyHops: parseTrustProxyHops(env["TRUST_PROXY_HOPS"]),
     login: parseLogin(env),
   };

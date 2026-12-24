@@ -1,7 +1,6 @@
 import { STATUS_CODES } from "node:http";
 
 import cookie from "@fastify/cookie";
-import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
@@ -51,18 +50,12 @@ function loggedRequest(request: FastifyRequest) {
   };
 }
 
-// CORS para la web (ADR-034, D4): solo lectura, sin cookies. La web manda el token en
-// `Authorization` y `If-None-Match` para el ETag del grafo.
-const CORS_MAX_AGE_SECONDS = 600;
-
 export interface AppOptions {
   // Peticiones por minuto y por IP (ADR-033, B7). Los tests suben el límite.
   readonly rateLimit?: { readonly write: number; readonly read: number } | undefined;
   // Se llama antes de registrar las rutas, en el contexto raíz (por ejemplo, el generador de
   // OpenAPI, que tiene que ver todas las rutas).
   readonly beforeRoutes?: ((app: FastifyInstance) => void) | undefined;
-  // Orígenes exactos que pueden leer la API desde un navegador; vacío, sin CORS (ADR-034, D4).
-  readonly corsOrigins?: readonly string[] | undefined;
   // Proxies de confianza (ADR-035, E10); 0, no se lee `X-Forwarded-For`.
   readonly trustProxyHops?: number | undefined;
   // Login de personas (ADR-054); sin él no hay rutas /v1/auth y las cookies no se leen.
@@ -79,7 +72,6 @@ export function buildApp(
   {
     beforeRoutes,
     rateLimit: rate = DEFAULT_RATE_LIMIT,
-    corsOrigins = [],
     trustProxyHops = 0,
     readyTimeoutMs,
     login,
@@ -120,19 +112,6 @@ export function buildApp(
   });
 
   beforeRoutes?.(app);
-
-  if (corsOrigins.length > 0) {
-    app.register(cors, {
-      // Comparación exacta con la lista; un origen que no está no recibe cabeceras CORS.
-      origin: [...corsOrigins],
-      methods: ["GET"],
-      allowedHeaders: ["Authorization", "If-None-Match"],
-      exposedHeaders: ["ETag"],
-      credentials: false,
-      maxAge: CORS_MAX_AGE_SECONDS,
-      strictPreflight: true,
-    });
-  }
 
   // Límite de peticiones por IP (ADR-033, B7), en memoria: solo en las rutas que lo configuran.
   app.register(rateLimit, { global: false, errorResponseBuilder: rateLimited });

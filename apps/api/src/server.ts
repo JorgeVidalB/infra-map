@@ -21,7 +21,6 @@ async function main(): Promise<void> {
   const database = createDatabase(config.databaseUrl);
   await assertRlsApplies(database.db);
   const app = buildApp(config, database.db, {
-    corsOrigins: config.corsOrigins,
     trustProxyHops: config.trustProxyHops,
     login: config.login,
   });

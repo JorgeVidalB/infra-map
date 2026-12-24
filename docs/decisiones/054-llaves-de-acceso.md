@@ -1,6 +1,6 @@
 # ADR-054: Login propio con llaves de acceso, sin contraseñas ni terceros
 
-- **Estado:** Aceptada (hecha la API; la web, en el último PR de la 7.2)
+- **Estado:** Aceptada e implementada
 - **Fecha:** 2026-12-24
 - **Sustituye:** la parte de WorkOS del [ADR-049](049-autenticacion.md) (U1, U2 y U4) y L1 y L2 del
   [ADR-053](053-login-sesiones-roles.md) en lo que toca al proveedor. Sesiones, roles y RLS siguen.

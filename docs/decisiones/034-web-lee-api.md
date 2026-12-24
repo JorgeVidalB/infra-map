@@ -1,6 +1,9 @@
 # ADR-034: La web lee los grafos de la API
 
-- **Estado:** Aceptada (D1 = a, D2–D12 aprobadas el 2026-12-17; implementada el 2026-12-17)
+- **Estado:** Aceptada (D1 = a, D2–D12 aprobadas el 2026-12-17; implementada el 2026-12-17). El 2026-12-24,
+  el [ADR-053](053-login-sesiones-roles.md) (L8) sustituye el token (D1), el worker de la API y su
+  puerto (D2 y D7), `VITE_API_ORIGIN` (D3), CORS (D4) y la caché con ETag (D9); siguen las rutas (D5),
+  los errores fijos (D8) y que el grafo no pase por el hilo principal
 - **Fecha:** 2026-12-17
 
 ## Contexto

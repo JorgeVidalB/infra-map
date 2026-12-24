@@ -23,7 +23,6 @@ describe("loadConfig", () => {
       logLevel: "info",
       databaseUrl: SECRET_URL,
       graphMaxBytes: 5 * 1024 * 1024,
-      corsOrigins: [],
       trustProxyHops: 0,
       login: undefined,
     });
@@ -52,18 +51,6 @@ describe("loadConfig", () => {
     }
   });
 
-  it("lee CORS_ORIGINS como orígenes exactos sin repetir", () => {
-    const env = {
-      ...DB,
-      CORS_ORIGINS:
-        "https://infra-map.example.com, http://localhost:4173,https://infra-map.example.com",
-    };
-    expect(loadConfig(env).corsOrigins).toStrictEqual([
-      "https://infra-map.example.com",
-      "http://localhost:4173",
-    ]);
-  });
-
   it.each([
     "*",
     "https://*.example.com",
@@ -73,10 +60,9 @@ describe("loadConfig", () => {
     "ftp://example.com",
     "https://usuario:clave@example.com",
     "null",
-    Array.from({ length: 11 }, (_, i) => `https://w${i}.example.com`).join(","),
-  ])("rechaza CORS_ORIGINS=%s sin citarlo", (value) => {
-    const message = configError(() => loadConfig({ ...DB, CORS_ORIGINS: value }));
-    expect(message).toContain("CORS_ORIGINS");
+  ])("rechaza WEB_ORIGIN=%s sin citarlo", (value) => {
+    const message = configError(() => loadConfig({ ...DB, WEB_ORIGIN: value }));
+    expect(message).toContain("WEB_ORIGIN");
     expect(message).not.toContain(value);
   });
 
