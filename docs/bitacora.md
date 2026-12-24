@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-24 · Fase 6B · Tarea 6B.2: falsos positivos de "posible secreto"
+
+- PR #70 (6B.1) fusionado en `develop` (`a6d464d`).
+- **Diseño S1–S6 aprobado** ([ADR-048](decisiones/048-falsos-positivos-secretos.md)): bajan a
+  `info` las contraseñas de relleno, los hosts locales y las claves de proveedor cuyo texto descarta
+  que sean reales (cambia R2 del ADR-041).
+- Este repo y los 5 reales: de 5 avisos de "posible secreto" (todos falsos) a 0.
+- **Pendiente:** fusionar el PR de esta tarea en `develop`; tag `v0.4.0` en `main`.
+- **Siguiente:** los ADRs de la 7.1.
+
 ## 2026-12-24 · Mantenimiento · Alerta de `npm-check-updates`
 
 - Alerta moderada de Dependabot (GHSA-xm8c-hvjf-c5q9): la gramática de Kotlin arrastraba

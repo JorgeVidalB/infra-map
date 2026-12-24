@@ -57,3 +57,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [045](045-manifiestos-java-csharp.md)    | Manifiestos de Java, Kotlin y C#: lector XML propio sin DTD, Gradle sin ejecutar y tablas propias de Maven y NuGet             | Aceptada  |
 | [046](046-gramaticas-por-lenguaje.md)    | Gramáticas por lenguaje con un registro único: un PR por lenguaje, `.wasm` sin scripts y consultas `Record<Family, …>`         | Aceptada  |
 | [047](047-informe-semaforo.md)           | Informe en lenguaje simple: semáforo calculado en el worker, catálogo fijo de fichas por regla, pestañas "Informe" y "Mapa"    | Aceptada  |
+| [048](048-falsos-positivos-secretos.md)  | Menos falsos positivos de "posible secreto": relleno, hosts locales y claves de proveedor que no pueden ser reales a `info`    | Aceptada  |
