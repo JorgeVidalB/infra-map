@@ -83,7 +83,8 @@ Diseño A1–A14 aprobado el 2026-12-16.
     otro workspace;
   - índices que empiezan por `workspace_id` (`analysis_run` por proyecto y fecha descendente);
   - desde la 6.2, cada función de repositorio exige `workspaceId`;
-  - RLS con el ADR de autenticación.
+  - RLS con el ADR de autenticación. _Nota (2026-12-24): hecho en el
+    [ADR-053](053-login-sesiones-roles.md), que también cambia `owner_id` por un rol._
 - **A10 Ids:** UUID v4 con `gen_random_uuid()`.
 - **A11 Migraciones:** SQL generado con `drizzle-kit generate` y versionado en `apps/api/drizzle/`.
   Se aplican con `pnpm --filter @infra-map/api db:migrate`, nunca al arrancar. En la 6.5, un rol para

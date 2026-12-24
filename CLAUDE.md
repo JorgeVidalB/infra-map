@@ -75,6 +75,9 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `buildApp` en `src/app.ts` (tests con `app.inject`); rutas en `src/routes/v1.ts` bajo
     `/v1/workspaces/:workspaceId`; dominio sin Fastify en `src/domain/`; repositorios en `src/db/`,
     que exigen `workspaceId`.
+  - RLS en todas las tablas (ADR-053): toda consulta pasa por `withScope` (`src/db/scope.ts`); una
+    tabla nueva necesita su política y su fila en `rls.test.ts`. La API se conecta como
+    `infra_map_app`, nunca como dueño.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados con `admin`; un recurso de
     otro workspace responde 404.
   - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`
@@ -222,9 +225,9 @@ toca.
 - **`CONTEXTO.local.md`:** al cerrar cada sesión, actualiza su Estado, su Siguiente paso y una
   línea del Registro. Nunca lo añadas a git.
 
-## Decisiones de la fase 7 (sin implementar)
+## Decisiones de la fase 7
 
-Login con WorkOS AuthKit y sesión propia (ADR-049), cola en Postgres con un contenedor por análisis
+Login con WorkOS AuthKit y sesión propia (ADR-049 y ADR-053; en curso, hechas las tablas y RLS), cola en Postgres con un contenedor por análisis
 (ADR-050), GitHub App de solo lectura (ADR-051) y Cloud Run, Neon y Cloudflare (ADR-052). Se
 programan y prueban en local; contratar o activar cualquier servicio pide permiso.
 

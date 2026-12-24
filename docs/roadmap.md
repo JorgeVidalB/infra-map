@@ -247,7 +247,11 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 ## Fase 7 — SaaS
 
 - [x] 7.1 ADRs diferidos: autenticación ([ADR-049](decisiones/049-autenticacion.md)), cola y worker ([ADR-050](decisiones/050-cola-worker.md)), GitHub App ([ADR-051](decisiones/051-github-app.md)) y nube definitiva ([ADR-052](decisiones/052-nube-definitiva.md)). El uso de un LLM sigue diferido a su propio ADR. _(2026-12-24)_
-- [ ] 7.2 Registro / login y workspaces.
+- [ ] 7.2 Registro / login y workspaces ([ADR-053](decisiones/053-login-sesiones-roles.md)).
+  - [x] Tablas de personas, roles e invitaciones, y RLS. _(2026-12-24)_
+  - [ ] Login con WorkOS y sesiones.
+  - [ ] Miembros, invitaciones y tokens.
+  - [ ] Web: entrar, workspaces y miembros.
 - [ ] 7.3 GitHub App: conectar repos.
 - [ ] 7.4 Worker que clona y analiza en segundo plano.
 - [ ] 7.5 Webhook de push → re-análisis automático.
