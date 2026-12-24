@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-24T19:34:23.260Z",
+    "generatedAt": "2026-12-24T19:51:23.683Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -193,7 +193,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 268
+        "line": 329
       }
     },
     {
@@ -205,7 +205,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 313
+        "line": 374
       }
     },
     {
@@ -217,7 +217,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 60
+        "line": 63
       }
     },
     {
@@ -229,7 +229,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 194
+        "line": 255
       }
     },
     {
@@ -241,7 +241,31 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 169
+        "line": 230
+      }
+    },
+    {
+      "id": "table:app:apps/api:passkey",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "passkey",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 87
+      }
+    },
+    {
+      "id": "table:app:apps/api:passkey_challenge",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "passkey_challenge",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 130
       }
     },
     {
@@ -253,7 +277,19 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 222
+        "line": 283
+      }
+    },
+    {
+      "id": "table:app:apps/api:recovery_code",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "recovery_code",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 156
       }
     },
     {
@@ -265,19 +301,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 244
-      }
-    },
-    {
-      "id": "table:app:apps/api:user_identity",
-      "parentId": "app:apps/api",
-      "level": 3,
-      "kind": "table",
-      "name": "user_identity",
-      "location": {
-        "repo": "infra-map",
-        "path": "apps/api/src/db/schema.ts",
-        "line": 87
+        "line": 305
       }
     },
     {
@@ -289,7 +313,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 114
+        "line": 181
       }
     },
     {
@@ -301,7 +325,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 144
+        "line": 205
       }
     }
   ],
@@ -359,12 +383,17 @@
       "kind": "fk"
     },
     {
+      "from": "table:app:apps/api:passkey",
+      "to": "table:app:apps/api:app_user",
+      "kind": "fk"
+    },
+    {
       "from": "table:app:apps/api:project",
       "to": "table:app:apps/api:workspace",
       "kind": "fk"
     },
     {
-      "from": "table:app:apps/api:user_identity",
+      "from": "table:app:apps/api:recovery_code",
       "to": "table:app:apps/api:app_user",
       "kind": "fk"
     },
@@ -415,7 +444,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 4",
+      "message": "Migraciones de Drizzle: 5",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -429,7 +458,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Drizzle: 10 tablas",
+      "message": "Drizzle: 12 tablas",
       "ruleId": "data/tables-drizzle"
     },
     {
@@ -507,7 +536,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 268
+        "line": 329
       }
     },
     {
@@ -519,7 +548,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 313
+        "line": 374
       }
     },
     {
@@ -531,7 +560,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 60
+        "line": 63
       }
     },
     {
@@ -543,7 +572,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 194
+        "line": 255
       }
     },
     {
@@ -555,35 +584,11 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 169
+        "line": 230
       }
     },
     {
-      "nodeId": "table:app:apps/api:project",
-      "lens": "data",
-      "severity": "ok",
-      "message": "Tabla de Drizzle",
-      "ruleId": "data/table-drizzle",
-      "location": {
-        "repo": "infra-map",
-        "path": "apps/api/src/db/schema.ts",
-        "line": 222
-      }
-    },
-    {
-      "nodeId": "table:app:apps/api:repository",
-      "lens": "data",
-      "severity": "ok",
-      "message": "Tabla de Drizzle",
-      "ruleId": "data/table-drizzle",
-      "location": {
-        "repo": "infra-map",
-        "path": "apps/api/src/db/schema.ts",
-        "line": 244
-      }
-    },
-    {
-      "nodeId": "table:app:apps/api:user_identity",
+      "nodeId": "table:app:apps/api:passkey",
       "lens": "data",
       "severity": "ok",
       "message": "Tabla de Drizzle",
@@ -595,6 +600,54 @@
       }
     },
     {
+      "nodeId": "table:app:apps/api:passkey_challenge",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 130
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:project",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 283
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:recovery_code",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 156
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:repository",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 305
+      }
+    },
+    {
       "nodeId": "table:app:apps/api:user_session",
       "lens": "data",
       "severity": "ok",
@@ -603,7 +656,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 114
+        "line": 181
       }
     },
     {
@@ -615,7 +668,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 144
+        "line": 205
       }
     }
   ],
@@ -624,12 +677,12 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 179,
+        "files": 185,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
-        "files": 4,
+        "files": 5,
         "status": "manifest-only"
       },
       {

@@ -22,10 +22,8 @@ export interface Config {
 }
 
 export interface LoginConfig {
-  /** Origen de la web: destino de las redirecciones y `Origin` exigido en los cambios. */
+  /** Origen de la web: su dominio es el de las llaves, y es el `Origin` exigido en los cambios. */
   readonly webOrigin: string;
-  readonly workosClientId: string;
-  readonly workosApiKey: string;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -125,19 +123,16 @@ export function loadWebOrigin(env: Env): string {
   return value;
 }
 
-// Login (ADR-053): las tres variables juntas o ninguna.
+// Login (ADR-054): basta el origen de la web. Las llaves de acceso quedan ligadas a su dominio, y
+// WebAuthn no admite una IP: en local, `localhost`.
 function parseLogin(env: Env): LoginConfig | undefined {
-  const webOrigin = env["WEB_ORIGIN"] ?? "";
-  const workosClientId = env["WORKOS_CLIENT_ID"] ?? "";
-  const workosApiKey = env["WORKOS_API_KEY"] ?? "";
-  if (webOrigin === "" && workosClientId === "" && workosApiKey === "") return undefined;
-  if (!/^client_[A-Za-z0-9]{1,100}$/.test(workosClientId)) {
-    throw new ConfigError("WORKOS_CLIENT_ID falta o no es válido");
+  if ((env["WEB_ORIGIN"] ?? "") === "") return undefined;
+  const webOrigin = loadWebOrigin(env);
+  const { hostname } = new URL(webOrigin);
+  if (hostname.startsWith("[") || /^[0-9.]+$/.test(hostname)) {
+    throw new ConfigError("WEB_ORIGIN debe usar un dominio o localhost, no una IP");
   }
-  if (!/^sk_[A-Za-z0-9_]{1,200}$/.test(workosApiKey)) {
-    throw new ConfigError("WORKOS_API_KEY falta o no es válida");
-  }
-  return { webOrigin: loadWebOrigin(env), workosClientId, workosApiKey };
+  return { webOrigin };
 }
 
 export function loadConfig(env: Env): Config {

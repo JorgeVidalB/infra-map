@@ -5,11 +5,14 @@ import { ConfigError, loadDatabaseUrl, loadWebOrigin } from "./config.ts";
 import { createDatabase } from "./db/client.ts";
 import type { Db } from "./db/database.ts";
 import { createInvitation } from "./db/invitations.ts";
+import { issueCode, membersByEmail } from "./db/recovery.ts";
 import { type Role, ROLES } from "./db/schema.ts";
 import { revokeToken } from "./db/tokens.ts";
 import { createWorkspace } from "./db/workspaces.ts";
 import { DomainError } from "./domain/errors.ts";
 import { invitationUrl } from "./domain/invitations.ts";
+import { ADMIN_RECOVERY_HOURS } from "./domain/limits.ts";
+import { recoveryUrl } from "./domain/recovery.ts";
 import { createToken, parseDays, parseScopes, TokenRequestError } from "./domain/tokens.ts";
 import { EMAIL_PATTERN } from "./routes/schemas.ts";
 
@@ -17,11 +20,13 @@ import { EMAIL_PATTERN } from "./routes/schemas.ts";
 //
 //   admin bootstrap --workspace <nombre> [--days 90]
 //   admin invite --workspace-id <uuid> --email <correo> [--role owner]   (con `WEB_ORIGIN`)
+//   admin recover --workspace-id <uuid> --email <correo> | --user-id <uuid>   (con `WEB_ORIGIN`)
 //   admin token --workspace-id <uuid> --name <nombre> [--scopes read,write] [--days 90]
 //   admin revoke --workspace-id <uuid> --token-id <uuid>
 //
 // El token y el enlace se muestran una sola vez; en la base solo queda su hash. `invite` da el
-// primer dueño a un workspace: los demás los invita él desde la web (ADR-053, L6).
+// primer dueño a un workspace: los demás los invita él desde la web (ADR-053, L6). `recover` deja
+// entrar a quien perdió sus llaves y sus códigos (ADR-054, P4).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Como el nombre de un proyecto: sin caracteres de control ni espacios en los extremos.
@@ -44,6 +49,16 @@ function parseRole(value: string): Role {
   return role;
 }
 
+async function onlyMember(db: Db, workspaceId: string, email: string): Promise<string> {
+  const [userId, ...others] = await membersByEmail(db, workspaceId, email);
+  if (userId === undefined) throw new DomainError("not_found");
+  if (others.length > 0) {
+    const ids = [userId, ...others].join(", ");
+    throw new UsageError(`hay varias personas con ese correo; elige una con --user-id: ${ids}`);
+  }
+  return userId;
+}
+
 function printToken(result: { tokenId: string; token: string; expiresAt: Date }): void {
   console.log(`token id: ${result.tokenId}`);
   console.log(`caduca:   ${result.expiresAt.toISOString()}`);
@@ -64,6 +79,7 @@ async function run(db: Db, command: string | undefined, args: string[]): Promise
       "token-id": { type: "string" },
       email: { type: "string" },
       role: { type: "string" },
+      "user-id": { type: "string" },
     },
   });
   if (command === "bootstrap") {
@@ -88,6 +104,22 @@ async function run(db: Db, command: string | undefined, args: string[]): Promise
     console.log("Envíalo solo a esa persona: no se vuelve a mostrar.");
     return;
   }
+  if (command === "recover") {
+    const webOrigin = loadWebOrigin(process.env);
+    const userId =
+      values["user-id"] === undefined
+        ? await onlyMember(
+            db,
+            required(values["workspace-id"], "--workspace-id", UUID),
+            required(values.email, "--email", EMAIL),
+          )
+        : required(values["user-id"], "--user-id", UUID);
+    const code = await issueCode(db, userId);
+    console.log(`caduca en: ${ADMIN_RECOVERY_HOURS} horas`);
+    console.log(`enlace:    ${recoveryUrl(webOrigin, code)}`);
+    console.log("Da acceso a todos sus workspaces: comprueba quién es antes de enviarlo.");
+    return;
+  }
   if (command === "token") {
     printToken(
       await createToken(db, {
@@ -108,7 +140,7 @@ async function run(db: Db, command: string | undefined, args: string[]): Promise
     console.log(revoked ? "token revocado" : "no hay un token activo con ese id en ese workspace");
     return;
   }
-  throw new UsageError("comando desconocido (bootstrap, invite, token o revoke)");
+  throw new UsageError("comando desconocido (bootstrap, invite, recover, token o revoke)");
 }
 
 function failure(error: unknown): string {

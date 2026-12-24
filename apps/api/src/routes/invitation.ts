@@ -2,7 +2,6 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { clearInvitation, readInvitationCookie, setInvitation } from "../auth/cookies.ts";
-import { requireSameOrigin } from "../auth/same-origin.ts";
 import type { Db } from "../db/database.ts";
 import { acceptInvitation, readInvitation } from "../db/invitations.ts";
 import type { Session } from "../db/sessions.ts";
@@ -14,12 +13,12 @@ import {
   ReceivedInvitation,
 } from "./schemas.ts";
 
-// Aceptar una invitación (ADR-053, L6), bajo /v1/auth/invitation. La web manda el secreto del
-// enlace una vez; se queda en una cookie `HttpOnly` mientras la persona entra, y la web no lo guarda.
+// Ver y aceptar una invitación (ADR-053, L6), bajo /v1/auth/invitation; el alta está en auth.ts. La web manda el secreto del
+// enlace una vez; se queda en una cookie `HttpOnly` y la web no lo guarda. El `Origin` ya lo
+// comprueba auth.ts.
 
 export interface InvitationOptions {
   readonly db: Db;
-  readonly webOrigin: string;
   readonly requireSession: (request: FastifyRequest, reply: FastifyReply) => Promise<Session>;
   readonly read: object;
   readonly write: object;
@@ -35,7 +34,7 @@ function secretOf(request: FastifyRequest): string {
 
 export const invitationRoutes: FastifyPluginAsyncTypebox<InvitationOptions> = async (
   app,
-  { db, webOrigin, requireSession, read, write },
+  { db, requireSession, read, write },
 ) => {
   app.put(
     "/",
@@ -48,8 +47,6 @@ export const invitationRoutes: FastifyPluginAsyncTypebox<InvitationOptions> = as
       },
     },
     async (request, reply) => {
-      requireSameOrigin(request, webOrigin);
-      // No dice si es válida: eso solo lo sabe, después de entrar, la persona invitada.
       setInvitation(reply, request.body.secret);
       return reply.status(204).send(null);
     },
@@ -60,15 +57,13 @@ export const invitationRoutes: FastifyPluginAsyncTypebox<InvitationOptions> = as
     {
       config: read,
       schema: {
-        summary: "La invitación guardada (403 `other_email` si es para otro correo)",
-        security: SECURITY,
+        summary: "La invitación guardada, sin necesidad de sesión (404 si no vale)",
         response: { 200: ReceivedInvitation },
       },
     },
-    async (request, reply) => {
-      const { userId } = await requireSession(request, reply);
-      const { workspace, role } = await readInvitation(db, userId, secretOf(request));
-      return { workspace: { name: workspace.name }, role };
+    async (request) => {
+      const { email, workspace, role } = await readInvitation(db, secretOf(request));
+      return { email, workspace: { name: workspace.name }, role };
     },
   );
 
@@ -77,13 +72,13 @@ export const invitationRoutes: FastifyPluginAsyncTypebox<InvitationOptions> = as
     {
       config: write,
       schema: {
-        summary: "Acepta la invitación (409 `already_exists` si ya es miembro)",
+        summary:
+          "Una persona con cuenta acepta la invitación (409 `already_exists` si ya es miembro)",
         security: SECURITY,
         response: { 200: AcceptedInvitation },
       },
     },
     async (request, reply) => {
-      requireSameOrigin(request, webOrigin);
       const { userId } = await requireSession(request, reply);
       const workspaceId = await acceptInvitation(db, userId, secretOf(request));
       clearInvitation(reply);

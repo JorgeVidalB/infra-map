@@ -25,7 +25,9 @@ afterAll(async () => {
 describe("permisos de infra_map_app (migración 0002)", () => {
   it.each([
     "app_user",
-    "user_identity",
+    "passkey",
+    "passkey_challenge",
+    "recovery_code",
     "user_session",
     "workspace",
     "membership",

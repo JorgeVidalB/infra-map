@@ -5,6 +5,19 @@
 
 ---
 
+## 2026-12-24 · Fase 7 · Tarea 7.2: login propio con llaves de acceso
+
+- PR #76 (miembros, invitaciones y tokens) fusionado en `develop` (`96a4c0b`).
+- **Cambio de rumbo:** Jorge no quiere depender de terceros. Sale WorkOS y entran las llaves de
+  acceso, sin contraseñas ([ADR-054](decisiones/054-llaves-de-acceso.md)).
+- La API permite darse de alta con la invitación, entrar, gestionar llaves y códigos, y recuperar el
+  acceso (`admin recover`). Migración `0004_llaves_de_acceso`.
+- Dependencia nueva: `@simplewebauthn/server` 14.2.1.
+- Tests de la API: 231 en verde con PGlite y con Postgres 16. Probado además el servidor compilado
+  con Chromium y su dispositivo virtual: alta, entrada, pérdida de la llave y recuperación.
+- **Pendiente:** elegir el dominio antes de registrar clientes; tag `v0.4.0` en `main`.
+- **Siguiente:** la web: entrar, workspaces, miembros, llaves e invitaciones.
+
 ## 2026-12-24 · Fase 7 · Tarea 7.2, PR 3 de 4: miembros, invitaciones y tokens
 
 - PR #75 (login y sesiones) fusionado en `develop` (`e455dca`).

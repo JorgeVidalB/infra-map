@@ -6,8 +6,7 @@ import rateLimit from "@fastify/rate-limit";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 
-import type { LoginProvider } from "./auth/provider.ts";
-import type { Config } from "./config.ts";
+import type { Config, LoginConfig } from "./config.ts";
 import type { Db } from "./db/database.ts";
 import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
@@ -42,7 +41,7 @@ function rateLimited(): HttpError {
   return new HttpError(429);
 }
 
-// Lo que se registra de cada petición. Sin la query: la vuelta del login lleva un código.
+// Lo que se registra de cada petición. Sin la query, por si algún día lleva datos.
 function loggedRequest(request: FastifyRequest) {
   return {
     method: request.method,
@@ -66,8 +65,8 @@ export interface AppOptions {
   readonly corsOrigins?: readonly string[] | undefined;
   // Proxies de confianza (ADR-035, E10); 0, no se lee `X-Forwarded-For`.
   readonly trustProxyHops?: number | undefined;
-  // Login de personas (ADR-053); sin él no hay rutas /v1/auth y las cookies no se leen.
-  readonly login?: { readonly provider: LoginProvider; readonly webOrigin: string } | undefined;
+  // Login de personas (ADR-054); sin él no hay rutas /v1/auth y las cookies no se leen.
+  readonly login?: LoginConfig | undefined;
   // Destino del registro; la salida estándar por defecto (los tests lo leen).
   readonly logStream?: NodeJS.WritableStream | undefined;
   // Plazo de la comprobación de la base en `/ready` (los tests lo bajan).

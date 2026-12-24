@@ -28,6 +28,17 @@ async function newUser(email = "ana@example.com"): Promise<string> {
   return user!.id;
 }
 
+function passkeyRow(credentialId: string) {
+  return {
+    name: "Llave",
+    credentialId,
+    publicKey: "clave",
+    counter: 0,
+    transports: [],
+    backedUp: false,
+  };
+}
+
 function run(
   workspaceId: string,
   projectId: string,
@@ -73,9 +84,11 @@ describe("migraciones", () => {
       "app_user",
       "invitation",
       "membership",
+      "passkey",
+      "passkey_challenge",
       "project",
+      "recovery_code",
       "repository",
-      "user_identity",
       "user_session",
       "workspace",
     ]);
@@ -177,12 +190,12 @@ describe("personas", () => {
     },
   );
 
-  it("dos personas pueden tener el mismo correo, pero no la misma cuenta", async () => {
+  it("dos personas pueden tener el mismo correo, pero no la misma llave", async () => {
     const [a, b] = [await newUser(), await newUser()];
-    const identity = { provider: "workos", subject: "user_1" } as const;
-    await db.insert(schema.userIdentity).values({ ...identity, userId: a });
-    const again = db.insert(schema.userIdentity).values({ ...identity, userId: b });
-    expect(await constraintOf(again)).toBe("user_identity_pkey");
+    const key = passkeyRow("llave_1");
+    await db.insert(schema.passkey).values({ ...key, userId: a });
+    const again = db.insert(schema.passkey).values({ ...key, userId: b });
+    expect(await constraintOf(again)).toBe("passkey_credential_id_key");
   });
 
   it("rechaza un rol desconocido", async () => {
@@ -193,11 +206,10 @@ describe("personas", () => {
     expect(await constraintOf(insert)).toBe("membership_role_valid");
   });
 
-  it("borrar a una persona borra sus sesiones y sus cuentas", async () => {
+  it("borrar a una persona borra sus sesiones, llaves y códigos", async () => {
     const userId = await newUser();
-    await db
-      .insert(schema.userIdentity)
-      .values({ provider: "workos", subject: "user_borrar", userId });
+    await db.insert(schema.passkey).values({ ...passkeyRow("llave_borrar"), userId });
+    await db.insert(schema.recoveryCode).values({ userId, codeHash: "d".repeat(64) });
     await db.insert(schema.userSession).values({
       userId,
       sessionHash: "c".repeat(64),
@@ -208,11 +220,12 @@ describe("personas", () => {
       .select()
       .from(schema.userSession)
       .where(eq(schema.userSession.userId, userId));
-    const identities = await db
+    const keys = await db.select().from(schema.passkey).where(eq(schema.passkey.userId, userId));
+    const codes = await db
       .select()
-      .from(schema.userIdentity)
-      .where(eq(schema.userIdentity.userId, userId));
-    expect([sessions.length, identities.length]).toStrictEqual([0, 0]);
+      .from(schema.recoveryCode)
+      .where(eq(schema.recoveryCode.userId, userId));
+    expect([sessions.length, keys.length, codes.length]).toStrictEqual([0, 0, 0]);
   });
 });
 

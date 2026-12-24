@@ -1,7 +1,7 @@
-import { and, eq, gt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, lte, ne, or, sql } from "drizzle-orm";
 
 import { randomSecret, sha256Hex } from "../auth/secret.ts";
-import { SESSION_IDLE_DAYS, SESSION_MAX_DAYS } from "../domain/limits.ts";
+import { RECENT_LOGIN_MINUTES, SESSION_IDLE_DAYS, SESSION_MAX_DAYS } from "../domain/limits.ts";
 import type { Db } from "./database.ts";
 import { userSession } from "./schema.ts";
 import { withScope } from "./scope.ts";
@@ -12,17 +12,14 @@ import { withScope } from "./scope.ts";
 export interface Session {
   readonly id: string;
   readonly userId: string;
-  readonly providerSessionId: string | null;
+  /** Abierta hace poco: puede cambiar llaves y códigos. */
+  readonly recent: boolean;
 }
 
 const idleLimit = sql`now() - make_interval(days => ${SESSION_IDLE_DAYS})`;
 
 /** Abre una sesión y devuelve el secreto de la cookie; la base solo guarda su hash. */
-export async function createSession(
-  db: Db,
-  userId: string,
-  providerSessionId: string | undefined,
-): Promise<string> {
+export async function createSession(db: Db, userId: string): Promise<string> {
   const secret = randomSecret();
   await withScope(db, { userId }, async (tx) => {
     await tx
@@ -36,7 +33,6 @@ export async function createSession(
     await tx.insert(userSession).values({
       userId,
       sessionHash: sha256Hex(secret),
-      providerSessionId: providerSessionId ?? null,
       expiresAt: sql`now() + make_interval(days => ${SESSION_MAX_DAYS})`,
     });
   });
@@ -51,7 +47,7 @@ export async function resumeSession(db: Db, secret: string): Promise<Session | u
       .select({
         id: userSession.id,
         userId: userSession.userId,
-        providerSessionId: userSession.providerSessionId,
+        recent: sql<boolean>`${userSession.createdAt} > now() - make_interval(mins => ${RECENT_LOGIN_MINUTES})`,
         stale: sql<boolean>`${userSession.lastUsedAt} < now() - interval '1 hour'`,
       })
       .from(userSession)
@@ -79,6 +75,15 @@ export async function resumeSession(db: Db, secret: string): Promise<Session | u
 export async function deleteSession(db: Db, session: Session): Promise<void> {
   await withScope(db, { userId: session.userId }, (tx) =>
     tx.delete(userSession).where(eq(userSession.id, session.id)),
+  );
+}
+
+/** Cierra las demás sesiones de la persona. */
+export async function deleteOtherSessions(db: Db, session: Session): Promise<void> {
+  await withScope(db, { userId: session.userId }, (tx) =>
+    tx
+      .delete(userSession)
+      .where(and(eq(userSession.userId, session.userId), ne(userSession.id, session.id))),
   );
 }
 

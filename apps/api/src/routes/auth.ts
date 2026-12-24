@@ -1,19 +1,29 @@
+import { randomUUID } from "node:crypto";
+
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { Type } from "typebox";
 
 import {
+  clearInvitation,
   clearSession,
+  readInvitationCookie,
   readSession,
-  RETURN_PATTERN,
+  setChallenge,
   setSession,
-  startAttempt,
-  takeAttempt,
+  takeChallenge,
 } from "../auth/cookies.ts";
-import { LoginError, type LoginProvider } from "../auth/provider.ts";
 import { requireSameOrigin } from "../auth/same-origin.ts";
-import { pkceChallenge } from "../auth/secret.ts";
+import {
+  creationOptions,
+  requestOptions,
+  verifyCreation,
+  verifyRequest,
+} from "../auth/webauthn.ts";
+import { createChallenge, takeChallengeRow } from "../db/challenges.ts";
 import type { Db } from "../db/database.ts";
+import { readInvitation } from "../db/invitations.ts";
+import { findPasskey, recordUse } from "../db/passkeys.ts";
+import { useCode } from "../db/recovery.ts";
 import {
   createSession,
   deleteAllSessions,
@@ -21,38 +31,44 @@ import {
   type Session,
   resumeSession,
 } from "../db/sessions.ts";
-import { readAccount, signInUser } from "../db/users.ts";
+import { signUp } from "../db/signup.ts";
+import { readAccount } from "../db/users.ts";
+import { DomainError } from "../domain/errors.ts";
 import { HttpError } from "../http-error.ts";
 import { invitationRoutes } from "./invitation.ts";
-import { Account, LogoutResult } from "./schemas.ts";
+import { passkeyRoutes } from "./passkeys.ts";
+import {
+  Account,
+  LoginBody,
+  NoContent,
+  PasskeyOptions,
+  RecoveryBody,
+  SignupBody,
+  SignupResult,
+} from "./schemas.ts";
 
-// Entrar, salir y "quién soy" (ADR-053, L1–L3), bajo /v1/auth. Solo existen si el login está
-// configurado.
+// Alta, entrada, recuperación y salida (ADR-053 y ADR-054), bajo /v1/auth. Solo existen si el login
+// está configurado. Todo cambio exige el `Origin` de la web.
 
 export interface AuthOptions {
   readonly db: Db;
-  readonly provider: LoginProvider;
   readonly webOrigin: string;
   readonly rateLimit: { readonly write: number; readonly read: number };
 }
 
 const MINUTE_MS = 60_000;
 const SECURITY = [{ cookieAuth: [] }];
-const CODE_PATTERN = "^[A-Za-z0-9._~-]{1,512}$";
-
-// Motivo que la web muestra al volver de un login fallido (`/?entrar=…`).
-type LoginNotice = "error" | "correo-sin-verificar";
 
 export const authRoutes: FastifyPluginAsyncTypebox<AuthOptions> = async (
   app,
-  { db, provider, webOrigin, rateLimit },
+  { db, webOrigin, rateLimit },
 ) => {
   const READ = { rateLimit: { max: rateLimit.read, timeWindow: MINUTE_MS } };
   const WRITE = { rateLimit: { max: rateLimit.write, timeWindow: MINUTE_MS } };
 
-  app.addHook("onRequest", async (_request, reply) => {
-    // La URL de vuelta lleva el código: ni caché ni `Referer`.
-    reply.header("cache-control", "no-store").header("referrer-policy", "no-referrer");
+  app.addHook("onRequest", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (request.method !== "GET") requireSameOrigin(request, webOrigin);
   });
 
   const requireSession = async (request: FastifyRequest, reply: FastifyReply): Promise<Session> => {
@@ -63,64 +79,116 @@ export const authRoutes: FastifyPluginAsyncTypebox<AuthOptions> = async (
     throw new HttpError(401);
   };
 
-  const failed = (reply: FastifyReply, notice: LoginNotice) =>
-    reply.redirect(`${webOrigin}/?entrar=${notice}`, 302);
+  // Abre la sesión y cierra la anterior de este navegador, si la había.
+  const openSession = async (request: FastifyRequest, reply: FastifyReply, userId: string) => {
+    const previous = readSession(request);
+    const old = previous === undefined ? undefined : await resumeSession(db, previous);
+    if (old !== undefined) await deleteSession(db, old);
+    setSession(reply, await createSession(db, userId));
+  };
 
-  app.get(
+  app.post(
+    "/login/options",
+    {
+      config: WRITE,
+      schema: {
+        summary: "Empieza la entrada: opciones para `navigator.credentials.get`",
+        response: { 200: PasskeyOptions },
+      },
+    },
+    async (_request, reply) => {
+      const challenge = await createChallenge(db, "login");
+      setChallenge(reply, challenge);
+      return requestOptions(webOrigin, challenge);
+    },
+  );
+
+  app.post(
     "/login",
     {
       config: WRITE,
       schema: {
-        summary: "Empieza el login: redirige al proveedor",
-        querystring: Type.Object(
-          { volver: Type.Optional(Type.String({ pattern: RETURN_PATTERN })) },
-          { additionalProperties: false },
-        ),
+        summary: "Entra con una llave de acceso (401 si no vale, sin decir por qué)",
+        body: LoginBody,
+        response: { 204: NoContent },
       },
     },
     async (request, reply) => {
-      const { state, codeVerifier } = startAttempt(reply, request.query.volver ?? "/");
-      const url = provider.authorizationUrl({ state, codeChallenge: pkceChallenge(codeVerifier) });
-      return reply.redirect(url, 302);
+      const { credential } = request.body;
+      const challenge = takeChallenge(request, reply);
+      if (challenge === undefined) throw new HttpError(401);
+      if ((await takeChallengeRow(db, "login", challenge)) === undefined) throw new HttpError(401);
+      const key = await findPasskey(db, credential.id);
+      if (key === undefined) throw new HttpError(401);
+      const use = await verifyRequest(webOrigin, challenge, credential, key);
+      if (use === undefined) throw new HttpError(401);
+      await recordUse(db, key, use);
+      await openSession(request, reply, key.userId);
+      return reply.status(204).send(null);
     },
   );
 
-  app.get(
-    "/callback",
+  app.post(
+    "/signup/options",
     {
       config: WRITE,
       schema: {
-        summary: "Vuelta del proveedor: abre la sesión y redirige a la web",
-        // Sin validar aquí: cualquier vuelta mal formada acaba en la web con un aviso, no en JSON.
-        querystring: Type.Object({
-          code: Type.Optional(Type.Unknown()),
-          state: Type.Optional(Type.Unknown()),
-        }),
+        summary: "Empieza el alta con la invitación guardada (404 si no vale)",
+        response: { 200: PasskeyOptions },
       },
     },
     async (request, reply) => {
-      const attempt = takeAttempt(request, reply);
-      const { code, state } = request.query;
-      // `state` ata la vuelta al navegador que empezó el login (CSRF de login).
-      if (attempt === undefined || state !== attempt.state) return failed(reply, "error");
-      if (typeof code !== "string" || !new RegExp(CODE_PATTERN).test(code)) {
-        return failed(reply, "error");
-      }
-      try {
-        const user = await provider.exchange({ code, codeVerifier: attempt.codeVerifier });
-        const userId = await signInUser(db, provider.id, user);
-        // La sesión anterior de este navegador, si la había, deja de valer.
-        const previous = readSession(request);
-        const old = previous === undefined ? undefined : await resumeSession(db, previous);
-        if (old !== undefined) await deleteSession(db, old);
-        setSession(reply, await createSession(db, userId, user.providerSessionId));
-      } catch (error) {
-        if (!(error instanceof LoginError)) throw error;
-        request.log.warn({ failure: error.failure }, "login fallido");
-        const unverified = error.failure === "email_unverified";
-        return failed(reply, unverified ? "correo-sin-verificar" : "error");
-      }
-      return reply.redirect(webOrigin + attempt.returnTo, 302);
+      const secret = readInvitationCookie(request);
+      if (secret === undefined) throw new DomainError("not_found");
+      const { email } = await readInvitation(db, secret);
+      const userId = randomUUID();
+      const challenge = await createChallenge(db, "signup", userId);
+      setChallenge(reply, challenge);
+      return creationOptions(webOrigin, { challenge, userId, email, existing: [] });
+    },
+  );
+
+  app.post(
+    "/signup",
+    {
+      config: WRITE,
+      schema: {
+        summary: "Crea la cuenta con su llave, acepta la invitación y entra. Los códigos, una vez",
+        body: SignupBody,
+        response: { 201: SignupResult },
+      },
+    },
+    async (request, reply) => {
+      const { credential, keyName, name } = request.body;
+      const invitationSecret = readInvitationCookie(request);
+      const challenge = takeChallenge(request, reply);
+      if (invitationSecret === undefined) throw new DomainError("not_found");
+      if (challenge === undefined) throw new HttpError(401);
+      const userId = (await takeChallengeRow(db, "signup", challenge))?.userId;
+      const key = await verifyCreation(webOrigin, challenge, credential);
+      if (typeof userId !== "string" || key === undefined) throw new HttpError(401);
+      const created = await signUp(db, { userId, name, invitationSecret, keyName, key });
+      clearInvitation(reply);
+      await openSession(request, reply, userId);
+      return reply.status(201).send(created);
+    },
+  );
+
+  app.post(
+    "/recovery",
+    {
+      config: WRITE,
+      schema: {
+        summary: "Entra con un código de recuperación, lo gasta y cierra las demás sesiones",
+        body: RecoveryBody,
+        response: { 204: NoContent },
+      },
+    },
+    async (request, reply) => {
+      const userId = await useCode(db, request.body.code);
+      if (userId === undefined) throw new HttpError(401);
+      await openSession(request, reply, userId);
+      return reply.status(204).send(null);
     },
   );
 
@@ -145,6 +213,13 @@ export const authRoutes: FastifyPluginAsyncTypebox<AuthOptions> = async (
   await app.register(invitationRoutes, {
     prefix: "/invitation",
     db,
+    requireSession,
+    read: READ,
+    write: WRITE,
+  });
+
+  await app.register(passkeyRoutes, {
+    db,
     webOrigin,
     requireSession,
     read: READ,
@@ -153,15 +228,11 @@ export const authRoutes: FastifyPluginAsyncTypebox<AuthOptions> = async (
 
   const logout = (summary: string, close: (session: Session) => Promise<void>) => ({
     config: WRITE,
-    schema: { summary, security: SECURITY, response: { 200: LogoutResult } },
+    schema: { summary, security: SECURITY, response: { 204: NoContent } },
     handler: async (request: FastifyRequest, reply: FastifyReply) => {
-      requireSameOrigin(request, webOrigin);
-      const session = await requireSession(request, reply);
-      await close(session);
+      await close(await requireSession(request, reply));
       clearSession(reply);
-      // La web navega a esta dirección para cerrar también la sesión del proveedor.
-      const id = session.providerSessionId;
-      return { redirectTo: id === null ? webOrigin : provider.logoutUrl(id) };
+      return reply.status(204).send(null);
     },
   });
 

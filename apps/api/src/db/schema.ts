@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
+  boolean,
   check,
   foreignKey,
   index,
@@ -35,6 +37,7 @@ export const REPOSITORY_NAME_MAX = 200;
 export const GRAPH_MAX_BYTES = 50 * 1024 * 1024;
 
 const SHA256_HEX = sql.raw("'^[0-9a-f]{64}$'");
+const BASE64URL_KEY = sql.raw("'^[A-Za-z0-9_-]+$'");
 
 // Correo ya en minúsculas; el formato fino lo valida la API.
 const PERSON_NAME_MAX = 200;
@@ -48,15 +51,15 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 const scopeWorkspace = sql.raw("nullif(current_setting('app.workspace_id', true), '')::uuid");
 const scopeUser = sql.raw("nullif(current_setting('app.user_id', true), '')::uuid");
 const scopeSecret = sql.raw("nullif(current_setting('app.secret_hash', true), '')");
-const scopeSubject = sql.raw("nullif(current_setting('app.identity_subject', true), '')");
+const scopeCredential = sql.raw("nullif(current_setting('app.credential_id', true), '')");
 
 // Leer y escribir solo filas del workspace en curso (sin `withCheck`, `using` vale para las dos).
 function inWorkspace(name: string, column: AnyPgColumn) {
   return pgPolicy(name, { using: sql`${column} = ${scopeWorkspace}` });
 }
 
-// Personas que han iniciado sesión. El correo lo verifica el proveedor y se guarda en minúsculas;
-// no es único: dos cuentas no se unen porque coincida (ADR-049, U4).
+// Personas con cuenta. El correo es el de su invitación, en minúsculas: una etiqueta sin verificar,
+// que no es única ni sirve para entrar (ADR-054, P3).
 export const appUser = pgTable(
   "app_user",
   {
@@ -80,30 +83,94 @@ export const appUser = pgTable(
   ],
 );
 
-// Cuenta del proveedor de login unida a una persona (ADR-049, U4).
-export const IDENTITY_PROVIDERS = ["workos"] as const;
-export type IdentityProvider = (typeof IDENTITY_PROVIDERS)[number];
-
-export const userIdentity = pgTable(
-  "user_identity",
+// Llaves de acceso de una persona (ADR-054). Solo la clave pública: con esta tabla no se puede entrar.
+export const passkey = pgTable(
+  "passkey",
   {
-    provider: text("provider").notNull().$type<IdentityProvider>(),
-    subject: text("subject").notNull(),
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    // Los dos en base64url. WebAuthn limita el identificador a 1023 bytes.
+    credentialId: text("credential_id").notNull().unique("passkey_credential_id_key"),
+    publicKey: text("public_key").notNull(),
+    // Contador de usos de la llave; muchas lo dejan siempre en 0.
+    counter: bigint("counter", { mode: "number" }).notNull(),
+    // Cómo se habla con la llave (usb, internal, hybrid…): pistas para el navegador.
+    transports: text("transports").array().notNull(),
+    // Copiada en la cuenta de la persona (iCloud, Google…): no se pierde con el dispositivo.
+    backedUp: boolean("backed_up").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("passkey_user_id_idx").on(t.userId),
+    check(
+      "passkey_name_length",
+      sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,
+    ),
+    check("passkey_credential_id_format", sql`${t.credentialId} ~ ${BASE64URL_KEY}`),
+    check("passkey_public_key_format", sql`${t.publicKey} ~ ${BASE64URL_KEY}`),
+    check("passkey_counter_range", sql`${t.counter} between 0 and 4294967295`),
+    pgPolicy("passkey_self", { using: sql`${t.userId} = ${scopeUser}` }),
+    // Al entrar solo se conoce la llave.
+    pgPolicy("passkey_lookup", {
+      for: "select",
+      using: sql`${t.credentialId} = ${scopeCredential}`,
+    }),
+  ],
+);
+
+// Reto de un solo uso que firma la llave: sin él, una respuesta copiada serviría otra vez. Se guarda
+// su hash y se borra al usarlo.
+export const CHALLENGE_PURPOSES = ["login", "signup", "add"] as const;
+export type ChallengePurpose = (typeof CHALLENGE_PURPOSES)[number];
+
+export const passkeyChallenge = pgTable(
+  "passkey_challenge",
+  {
+    challengeHash: text("challenge_hash").primaryKey(),
+    purpose: text("purpose").notNull().$type<ChallengePurpose>(),
+    // Persona de la llave nueva. Sin clave foránea: en el alta todavía no existe.
+    userId: uuid("user_id"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("passkey_challenge_expires_at_idx").on(t.expiresAt),
+    check("passkey_challenge_hash_format", sql`${t.challengeHash} ~ ${SHA256_HEX}`),
+    check("passkey_challenge_purpose_valid", sql`${t.purpose} in ('login', 'signup', 'add')`),
+    check(
+      "passkey_challenge_user_id_present",
+      sql`(${t.purpose} = 'login') = (${t.userId} is null)`,
+    ),
+    // Los caducados los ve cualquier ámbito, para que cada petición nueva los limpie.
+    pgPolicy("passkey_challenge_current", {
+      using: sql`${t.challengeHash} = ${scopeSecret} or ${t.expiresAt} <= now()`,
+      withCheck: sql`${t.challengeHash} = ${scopeSecret}`,
+    }),
+  ],
+);
+
+// Códigos de un solo uso para entrar sin llave. Solo su SHA-256; usarlo es borrar la fila.
+export const recoveryCode = pgTable(
+  "recovery_code",
+  {
+    codeHash: text("code_hash").primaryKey(),
     userId: uuid("user_id")
       .notNull()
       .references(() => appUser.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
+    // Vacío en los que guarda la persona; con fecha en los que da el comando `admin`.
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
   },
   (t) => [
-    primaryKey({ name: "user_identity_pkey", columns: [t.provider, t.subject] }),
-    index("user_identity_user_id_idx").on(t.userId),
-    check("user_identity_provider_valid", sql`${t.provider} in ('workos')`),
-    check("user_identity_subject_format", sql`${t.subject} ~ '^[A-Za-z0-9_-]{1,100}$'`),
-    pgPolicy("user_identity_self", { using: sql`${t.userId} = ${scopeUser}` }),
-    // Al volver del login solo se conoce la cuenta del proveedor.
-    pgPolicy("user_identity_lookup", {
+    index("recovery_code_user_id_idx").on(t.userId),
+    check("recovery_code_hash_format", sql`${t.codeHash} ~ ${SHA256_HEX}`),
+    pgPolicy("recovery_code_self", { using: sql`${t.userId} = ${scopeUser}` }),
+    pgPolicy("recovery_code_lookup", {
       for: "select",
-      using: sql`${t.subject} = ${scopeSubject}`,
+      using: sql`${t.codeHash} = ${scopeSecret}`,
     }),
   ],
 );
@@ -119,8 +186,6 @@ export const userSession = pgTable(
       .notNull()
       .references(() => appUser.id, { onDelete: "cascade" }),
     sessionHash: text("session_hash").notNull().unique("user_session_session_hash_key"),
-    // Sesión en el proveedor, para cerrarla también allí.
-    providerSessionId: text("provider_session_id"),
     createdAt: createdAt(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -128,10 +193,6 @@ export const userSession = pgTable(
   (t) => [
     index("user_session_user_id_idx").on(t.userId),
     check("user_session_session_hash_format", sql`${t.sessionHash} ~ ${SHA256_HEX}`),
-    check(
-      "user_session_provider_session_id_format",
-      sql`${t.providerSessionId} ~ '^[A-Za-z0-9_-]{1,100}$'`,
-    ),
     check("user_session_expires_after_created", sql`${t.expiresAt} > ${t.createdAt}`),
     pgPolicy("user_session_self", { using: sql`${t.userId} = ${scopeUser}` }),
     pgPolicy("user_session_lookup", {
@@ -189,7 +250,7 @@ export const membership = pgTable(
   ],
 );
 
-// Invitación de un solo uso ligada a un correo. Solo se guarda el SHA-256 del enlace; revocarla es
+// Invitación de un solo uso. El correo dice para quién es; quien tiene el enlace la acepta. Solo se guarda el SHA-256 del enlace; revocarla es
 // borrar la fila.
 export const invitation = pgTable(
   "invitation",
