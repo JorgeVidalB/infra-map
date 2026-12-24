@@ -304,6 +304,25 @@ describe("mi cuenta", () => {
   });
 });
 
+describe("workspace sin proyectos", () => {
+  const empty = { [`GET /workspaces/${WS}/projects`]: { items: [] } };
+
+  it("explica qué falta y abre un mapa de ejemplo", async () => {
+    stubApi(signedIn(empty));
+    renderAt(`/w/${WS}`);
+    const link = await screen.findByRole("link", { name: "Ver un mapa de ejemplo" });
+    expect(link).toHaveAttribute("href", "/?ejemplo=nova-store&pantalla=mapa");
+    expect(screen.getByRole("link", { name: /Cómo subir un análisis/ })).toBeInTheDocument();
+  });
+
+  it("a un lector no le ofrece subir nada", async () => {
+    stubApi(signedIn({ ...empty, "GET /auth/session": account("viewer") }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/en cuanto alguien de tu equipo lo suba/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Cómo subir un análisis/ })).toBeNull();
+  });
+});
+
 describe("equipo", () => {
   it("quien no es dueño no lo ve", async () => {
     stubApi(signedIn({ "GET /auth/session": account("editor") }));

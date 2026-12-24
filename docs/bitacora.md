@@ -15,6 +15,13 @@
 - **Pendiente:** crear la app de desarrollo en GitHub y probar con ella.
 - **Siguiente:** la web de la 7.3; después, la 7.4 (analizar en segundo plano).
 
+## 2026-12-24 · Fase 7 · Un workspace vacío explica qué hacer
+
+- PR #78 (la web del login) fusionado en `develop` (`ff1976d`). Jorge lo probó en su Mac y entró.
+- Al entrar no vio ningún mapa, porque su workspace estaba vacío. La pantalla lo explica ahora en
+  palabras sencillas, con un botón a un mapa de ejemplo y la guía para quien programa.
+- **Pendiente:** que se pueda conectar un repo desde la web, sin comandos (7.3).
+
 ## 2026-12-24 · Fase 7 · Tarea 7.2: la web del login (cierra la 7.2)
 
 - PR #77 (llaves de acceso en la API) fusionado en `develop` (`3274a18`).
