@@ -1,7 +1,8 @@
 import process from "node:process";
 
 import { buildApp } from "./app.ts";
-import { ConfigError, loadConfig } from "./config.ts";
+import { workosProvider } from "./auth/workos.ts";
+import { ConfigError, loadConfig, type LoginConfig } from "./config.ts";
 import { createDatabase } from "./db/client.ts";
 import { assertRlsApplies, RlsError } from "./db/scope.ts";
 
@@ -16,6 +17,17 @@ function startupMessage(error: unknown): string {
   return /^[A-Z0-9_]{1,40}$/.test(code) ? `no se pudo arrancar (${code})` : "no se pudo arrancar";
 }
 
+function loginOptions({ webOrigin, workosClientId, workosApiKey }: LoginConfig) {
+  const provider = workosProvider({
+    clientId: workosClientId,
+    apiKey: workosApiKey,
+    // La web reenvía `/api` a la API en su mismo origen (ADR-052, N3).
+    redirectUri: `${webOrigin}/api/v1/auth/callback`,
+    logoutReturnTo: webOrigin,
+  });
+  return { provider, webOrigin };
+}
+
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const database = createDatabase(config.databaseUrl);
@@ -23,6 +35,7 @@ async function main(): Promise<void> {
   const app = buildApp(config, database.db, {
     corsOrigins: config.corsOrigins,
     trustProxyHops: config.trustProxyHops,
+    login: config.login && loginOptions(config.login),
   });
   app.addHook("onClose", database.close);
 

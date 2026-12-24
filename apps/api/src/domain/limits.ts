@@ -14,3 +14,7 @@ export const READ_RATE_PER_MINUTE = 600;
 // Tokens: caducidad por defecto y máxima, en días.
 export const TOKEN_DEFAULT_DAYS = 90;
 export const TOKEN_MAX_DAYS = 365;
+
+// Sesiones de la web, en días (ADR-053, L2).
+export const SESSION_IDLE_DAYS = 7;
+export const SESSION_MAX_DAYS = 30;

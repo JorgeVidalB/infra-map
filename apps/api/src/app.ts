@@ -1,15 +1,18 @@
 import { STATUS_CODES } from "node:http";
 
+import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
-import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 
+import type { LoginProvider } from "./auth/provider.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/database.ts";
 import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
 import { HttpError } from "./http-error.ts";
+import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { v1Routes } from "./routes/v1.ts";
 
@@ -39,6 +42,16 @@ function rateLimited(): HttpError {
   return new HttpError(429);
 }
 
+// Lo que se registra de cada petición. Sin la query: la vuelta del login lleva un código.
+function loggedRequest(request: FastifyRequest) {
+  return {
+    method: request.method,
+    url: request.url.replace(/\?.*$/s, ""),
+    host: request.host,
+    remoteAddress: request.ip,
+  };
+}
+
 // CORS para la web (ADR-034, D4): solo lectura, sin cookies. La web manda el token en
 // `Authorization` y `If-None-Match` para el ETag del grafo.
 const CORS_MAX_AGE_SECONDS = 600;
@@ -53,6 +66,10 @@ export interface AppOptions {
   readonly corsOrigins?: readonly string[] | undefined;
   // Proxies de confianza (ADR-035, E10); 0, no se lee `X-Forwarded-For`.
   readonly trustProxyHops?: number | undefined;
+  // Login de personas (ADR-053); sin él no hay rutas /v1/auth y las cookies no se leen.
+  readonly login?: { readonly provider: LoginProvider; readonly webOrigin: string } | undefined;
+  // Destino del registro; la salida estándar por defecto (los tests lo leen).
+  readonly logStream?: NodeJS.WritableStream | undefined;
   // Plazo de la comprobación de la base en `/ready` (los tests lo bajan).
   readonly readyTimeoutMs?: number | undefined;
 }
@@ -66,12 +83,16 @@ export function buildApp(
     corsOrigins = [],
     trustProxyHops = 0,
     readyTimeoutMs,
+    login,
+    logStream,
   }: AppOptions = {},
 ): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.logLevel,
+      ...(logStream === undefined ? {} : { stream: logStream }),
       // Las cabeceras no se registran por defecto; esto cubre cualquier serializador futuro.
+      serializers: { req: loggedRequest },
       redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
     },
     bodyLimit: BODY_LIMIT_BYTES,
@@ -122,11 +143,16 @@ export function buildApp(
     readsPerMinute: rate.read,
     ...(readyTimeoutMs === undefined ? {} : { readyTimeoutMs }),
   });
+  if (login !== undefined) {
+    app.register(cookie);
+    app.register(authRoutes, { prefix: "/v1/auth", db, ...login, rateLimit: rate });
+  }
   app.register(v1Routes, {
     prefix: "/v1/workspaces/:workspaceId",
     db,
     graphMaxBytes: config.graphMaxBytes,
     rateLimit: rate,
+    webOrigin: login?.webOrigin,
   });
 
   return app;

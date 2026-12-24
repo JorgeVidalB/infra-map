@@ -32,9 +32,30 @@ de secretos.
 | `GRAPH_MAX_BYTES`  | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
 | `CORS_ORIGINS`     | —                   | Orígenes exactos de la web, separados por comas (≤ 10)   |
 | `TRUST_PROXY_HOPS` | `0`                 | Proxies de confianza delante (1 en Cloud Run)            |
+| `WEB_ORIGIN`       | —                   | Login: origen exacto de la web                           |
+| `WORKOS_CLIENT_ID` | —                   | Login: id de la aplicación (`client_…`)                  |
+| `WORKOS_API_KEY`   | —                   | Login: clave secreta (`sk_…`); nunca en el repo          |
 
 La API no arranca con el dueño de las tablas ni con un superusuario, porque se saltarían RLS
 ([ADR-053](../decisiones/053-login-sesiones-roles.md)).
+
+## Login en local
+
+Opcional ([ADR-053](../decisiones/053-login-sesiones-roles.md)). Las tres variables van juntas; sin
+ellas, la API solo acepta tokens. En WorkOS, usa el entorno **Staging** y registra:
+
+- vuelta del login: `http://localhost:5173/api/v1/auth/callback`;
+- vuelta al salir: `http://localhost:5173`.
+
+La web tiene que reenviar `/api` a la API (llega con la parte web de la 7.2).
+
+| Ruta                       | Qué hace                                                   |
+| -------------------------- | ---------------------------------------------------------- |
+| `GET /v1/auth/login`       | Lleva a WorkOS                                             |
+| `GET /v1/auth/callback`    | Vuelta: abre la sesión (cookie de 30 días; 7 sin uso)      |
+| `GET /v1/auth/session`     | La persona y sus workspaces con su rol                     |
+| `POST /v1/auth/logout`     | Cierra la sesión; `redirectTo` cierra también la de WorkOS |
+| `POST /v1/auth/logout-all` | Cierra todas las sesiones de la persona                    |
 
 ## Usarla
 

@@ -1,6 +1,6 @@
 # ADR-053: Login, sesiones, roles y RLS
 
-- **Estado:** Aceptada (L4–L7 en la base, hechas; el resto, en los PR siguientes de la 7.2)
+- **Estado:** Aceptada (hechos L1–L3, los roles de L4 y L7; el resto, en los PR siguientes de la 7.2)
 - **Fecha:** 2026-12-24
 
 ## Contexto
@@ -57,6 +57,19 @@ Diseño L1–L10 aprobado por Jorge el 2026-12-24, con registro **solo con invit
 - **L9 Dependencias:** entra `@fastify/cookie` y sale `@fastify/cors`.
 - **L10 Cuatro PR a `develop`:** tablas y RLS; login y sesiones; miembros, invitaciones y tokens; web.
 
+### Cambios al implementar (2026-12-24)
+
+- **L1:** `state`, el verificador de PKCE y la pantalla de vuelta van en una cookie `HttpOnly` de 10
+  minutos, no en la base: no hay que limpiar intentos abandonados. Solo se puede volver a rutas de la
+  web de una lista cerrada. Un correo sin verificar no entra.
+- **L1:** el proveedor va tras la interfaz `LoginProvider`; los tests usan uno simulado.
+- **L2:** entrar no da acceso a ningún workspace, y crea la persona (correo y nombre) aunque nadie la
+  haya invitado. Entrar de nuevo cierra la sesión anterior de ese navegador.
+- **L3:** con cabecera `Authorization` la cookie no cuenta. El registro ya no guarda la query de las
+  URLs, porque la vuelta del login lleva el código.
+- Sin `WEB_ORIGIN`, `WORKOS_CLIENT_ID` y `WORKOS_API_KEY`, las rutas `/v1/auth` no existen y la API
+  solo acepta tokens.
+
 ## Consecuencias
 
 - RLS protege de una consulta que olvide su filtro, no de quien controle el proceso de la API: es la
@@ -66,4 +79,6 @@ Diseño L1–L10 aprobado por Jorge el 2026-12-24, con registro **solo con invit
   sin consultarla.
 - La migración `0003` borra los usuarios que creó `admin bootstrap`: eran filas vacías con las que
   nadie podía entrar. Los workspaces se conservan, sin miembros hasta que se invite a su dueño.
+- Bloquear a alguien en WorkOS no cierra su sesión aquí: dura hasta 30 días o hasta que se borre. Se
+  revisa antes de publicar el login.
 - Fuera de la 7.2: publicar el login, dominio, SSO de empresa y registro de auditoría.

@@ -17,6 +17,15 @@ export interface Config {
   readonly corsOrigins: readonly string[];
   /** Proxies de confianza delante de la API (ADR-035, E10): 1 en Cloud Run. */
   readonly trustProxyHops: number;
+  /** Login de personas (ADR-053); sin configurar, la API solo acepta tokens. */
+  readonly login: LoginConfig | undefined;
+}
+
+export interface LoginConfig {
+  /** Origen de la web: destino de las redirecciones y `Origin` exigido en los cambios. */
+  readonly webOrigin: string;
+  readonly workosClientId: string;
+  readonly workosApiKey: string;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -107,6 +116,24 @@ function parseTrustProxyHops(value: string | undefined): number {
   return hops;
 }
 
+// Login (ADR-053): las tres variables juntas o ninguna.
+function parseLogin(env: Env): LoginConfig | undefined {
+  const webOrigin = env["WEB_ORIGIN"] ?? "";
+  const workosClientId = env["WORKOS_CLIENT_ID"] ?? "";
+  const workosApiKey = env["WORKOS_API_KEY"] ?? "";
+  if (webOrigin === "" && workosClientId === "" && workosApiKey === "") return undefined;
+  if (!isWebOrigin(webOrigin)) {
+    throw new ConfigError("WEB_ORIGIN debe ser un origen exacto (https; http solo en localhost)");
+  }
+  if (!/^client_[A-Za-z0-9]{1,100}$/.test(workosClientId)) {
+    throw new ConfigError("WORKOS_CLIENT_ID falta o no es válido");
+  }
+  if (!/^sk_[A-Za-z0-9_]{1,200}$/.test(workosApiKey)) {
+    throw new ConfigError("WORKOS_API_KEY falta o no es válida");
+  }
+  return { webOrigin, workosClientId, workosApiKey };
+}
+
 export function loadConfig(env: Env): Config {
   return {
     host: parseHost(env["HOST"]),
@@ -116,6 +143,7 @@ export function loadConfig(env: Env): Config {
     graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
     corsOrigins: parseCorsOrigins(env["CORS_ORIGINS"]),
     trustProxyHops: parseTrustProxyHops(env["TRUST_PROXY_HOPS"]),
+    login: parseLogin(env),
   };
 }
 
