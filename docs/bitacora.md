@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-24 · Mantenimiento · Alerta de `npm-check-updates`
+
+- Alerta moderada de Dependabot (GHSA-xm8c-hvjf-c5q9): la gramática de Kotlin arrastraba
+  `npm-check-updates` 17 sin usarla. Un override la quita del árbol
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md), nota). `pnpm audit` queda sin avisos.
+- La actualización de seguridad de Dependabot fallaba porque la gramática fija el rango ^17.
+- **Pendiente:** lo mismo que en la entrada siguiente.
+
 ## 2026-12-24 · Fase 6B · Tarea 6B.1: informe con semáforo
 
 - PR #69 (`develop → main`, cierre de la 6A) fusionado.
