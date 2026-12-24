@@ -56,18 +56,6 @@ jobs:
         id: web
         run: |
           if [ -f apps/web/dist/index.html ]; then echo "built=true" >> "$GITHUB_OUTPUT"; fi
-      # En `develop` y en tags, el visor lleva el origen de la API de su entorno (ADR-034 y ADR-035,
-      # E8): va en el build y en la CSP. Los previews de PR no usan la API.
-      - name: Visor con la API del entorno
-        if: >-
-          steps.web.outputs.built == 'true' && github.event_name == 'push' &&
-          (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v'))
-        env:
-          API_ORIGIN: ${{ startsWith(github.ref, 'refs/tags/v') && vars.API_ORIGIN_PRODUCTION || vars.API_ORIGIN_DEV }}
-        run: |
-          if [ -n "$API_ORIGIN" ]; then
-            VITE_API_ORIGIN="$API_ORIGIN" pnpm --filter @infra-map/web build
-          fi
       - if: steps.web.outputs.built == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -241,7 +229,6 @@ jobs:
           region: europe-west3
           image: ${{ steps.image.outputs.ref }}
           env_vars: |-
-            CORS_ORIGINS=${{ vars.CORS_ORIGINS }}
             LOG_LEVEL=info
             TRUST_PROXY_HOPS=1
           env_vars_update_strategy: overwrite
