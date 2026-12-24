@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-24 · Fase 7 · Tarea 7.2, PR 1 de 4: tablas y RLS
+
+- PR #73 (7.1) fusionado en `develop` (`75d47f9`).
+- **Diseño L1–L10 aprobado**, con registro solo con invitación
+  ([ADR-053](decisiones/053-login-sesiones-roles.md)).
+- Migración `0003_personas_y_rls`: cuentas, sesiones, miembros e invitaciones; `owner_id` pasa a ser
+  un rol; RLS en las diez tablas. Las consultas pasan por `withScope`, y la API no arranca con un rol
+  que se salte RLS.
+- Los tests de la API usan ahora el rol `infra_map_app`. 148 en verde con PGlite y con Postgres 16;
+  la migración se probó sobre una base anterior con datos.
+- Corregido: `db:migrate` apuntaba a un archivo que no existe.
+- **Pendiente:** cuenta de WorkOS (entorno de pruebas) para el PR 2; tag `v0.4.0` en `main`.
+- **Siguiente:** login con WorkOS y sesiones.
+
 ## 2026-12-24 · Fase 7 · Tarea 7.1: autenticación, cola, GitHub App y nube
 
 - PR #72 (6B.2) fusionado en `develop` (`448f24b`).

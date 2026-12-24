@@ -62,3 +62,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [050](050-cola-worker.md)                | Cola en una tabla de Postgres y un Cloud Run Job por análisis, sin acceso a la base ni a la clave de GitHub                    | Aceptada  |
 | [051](051-github-app.md)                 | GitHub App de solo lectura, tokens por análisis y repo, webhooks firmados; app de escritura aparte en la fase 11               | Aceptada  |
 | [052](052-nube-definitiva.md)            | Nube definitiva: Cloud Run, Neon y Cloudflare; dominio propio y mismo origen antes del login; sin gasto hasta tener clientes   | Aceptada  |
+| [053](053-login-sesiones-roles.md)       | Login, sesiones y roles: registro con invitación, dueño como rol, RLS en todas las tablas con ámbito por transacción           | Aceptada  |

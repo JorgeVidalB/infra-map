@@ -79,7 +79,8 @@ Restricciones:
   4. El deploy de la web espera a `deploy-api`.
 - **E9 `/ready`:** comprueba la base con `select 1` y un plazo de 5 s. Responde
   `{"status":"ok"}` o 503 sin detalles. Lleva el límite de lectura. La sonda de arranque de Cloud
-  Run usa `/health` (sin base), para no fallar con el arranque en frío de Neon.
+  Run usa `/health` (sin base), para no fallar con el arranque en frío de Neon. _Nota (2026-12-24):
+  la API comprueba RLS en la base antes de escuchar ([ADR-053](053-login-sesiones-roles.md), L7)._
 - **E10 `trustProxy`:** `TRUST_PROXY_HOPS` (0 por defecto, 1 en Cloud Run). Así el límite por IP
   ve la del cliente que añade el frontal de Google, no la que pueda inventar el cliente en
   `X-Forwarded-For`.

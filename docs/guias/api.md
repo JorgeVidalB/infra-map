@@ -6,11 +6,17 @@ referencia completa en [`docs/api/openapi.json`](../api/openapi.json).
 
 ## Arrancar en local
 
-Necesitas un Postgres (por ejemplo, en Docker) y su cadena de conexión en `DATABASE_URL`:
+Necesitas un Postgres (por ejemplo, en Docker) y dos roles: el dueño de la base, que migra, y
+`infra_map_app`, con el que se conecta la API. Créalo **antes** de migrar, con tu contraseña:
+
+```sql
+create role infra_map_app login password '…';
+```
 
 ```sh
-export DATABASE_URL=postgresql://…            # en .env o en la sesión, nunca en el repo
-pnpm --filter @infra-map/api db:migrate       # aplica las migraciones
+# Las cadenas de conexión, en la sesión y nunca en el repo.
+DATABASE_URL=<la del dueño> pnpm --filter @infra-map/api db:migrate
+export DATABASE_URL=<la de infra_map_app>
 pnpm --filter @infra-map/api admin bootstrap --workspace "Mi equipo"
 pnpm --filter @infra-map/api dev              # http://127.0.0.1:3000
 ```
@@ -26,6 +32,9 @@ de secretos.
 | `GRAPH_MAX_BYTES`  | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
 | `CORS_ORIGINS`     | —                   | Orígenes exactos de la web, separados por comas (≤ 10)   |
 | `TRUST_PROXY_HOPS` | `0`                 | Proxies de confianza delante (1 en Cloud Run)            |
+
+La API no arranca con el dueño de las tablas ni con un superusuario, porque se saltarían RLS
+([ADR-053](../decisiones/053-login-sesiones-roles.md)).
 
 ## Usarla
 
@@ -97,7 +106,8 @@ pnpm --filter @infra-map/api admin revoke --workspace-id <id> --token-id <token-
 
 ## Cambiar el esquema o las rutas
 
-- Esquema: edita `src/db/schema.ts`, ejecuta `db:generate`, revisa el SQL y versiónalo.
+- Esquema: edita `src/db/schema.ts`, ejecuta `db:generate`, revisa el SQL y versiónalo. Una tabla
+  nueva necesita su política RLS y su fila en `src/db/rls.test.ts`.
 - Rutas: después de cambiarlas, `pnpm --filter @infra-map/api openapi` (un test lo comprueba).
 - Tests con Postgres real: `TEST_DATABASE_URL=postgresql://… pnpm --filter @infra-map/api test`
   (borra y recrea el esquema `public` de esa base: usa una base solo para tests).

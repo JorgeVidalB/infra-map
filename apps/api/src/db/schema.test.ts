@@ -15,13 +15,17 @@ let database: TestDatabase;
 let db: Db;
 
 async function newTenant(name: string): Promise<{ workspaceId: string; projectId: string }> {
-  const [user] = await db.insert(schema.appUser).values({}).returning();
-  const [ws] = await db.insert(schema.workspace).values({ ownerId: user!.id, name }).returning();
+  const [ws] = await db.insert(schema.workspace).values({ name }).returning();
   const [proj] = await db
     .insert(schema.project)
     .values({ workspaceId: ws!.id, name: "Nova Store" })
     .returning();
   return { workspaceId: ws!.id, projectId: proj!.id };
+}
+
+async function newUser(email = "ana@example.com"): Promise<string> {
+  const [user] = await db.insert(schema.appUser).values({ email }).returning();
+  return user!.id;
 }
 
 function run(
@@ -50,7 +54,7 @@ async function constraintOf(promise: PromiseLike<unknown>): Promise<string> {
 }
 
 beforeAll(async () => {
-  database = await testDatabase();
+  database = await testDatabase({ as: "owner" });
   db = database.db;
 });
 
@@ -59,7 +63,7 @@ afterAll(async () => {
 });
 
 describe("migraciones", () => {
-  it("crean las seis tablas", async () => {
+  it("crean las diez tablas", async () => {
     const result = (await db.execute(
       sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
     )) as unknown as { rows: { table_name: string }[] };
@@ -67,8 +71,12 @@ describe("migraciones", () => {
       "analysis_run",
       "api_token",
       "app_user",
+      "invitation",
+      "membership",
       "project",
       "repository",
+      "user_identity",
+      "user_session",
       "workspace",
     ]);
   });
@@ -108,11 +116,12 @@ describe("aislamiento entre workspaces", () => {
     expect([left.length, repos.length]).toStrictEqual([0, 0]);
   });
 
-  it("no se puede borrar un usuario que es dueño de un workspace", async () => {
-    const [user] = await db.insert(schema.appUser).values({}).returning();
-    await db.insert(schema.workspace).values({ ownerId: user!.id, name: "C" });
-    const remove = db.delete(schema.appUser).where(eq(schema.appUser.id, user!.id));
-    expect(await constraintOf(remove)).toBe("workspace_owner_id_app_user_id_fk");
+  it("no se puede borrar a una persona que es miembro de un workspace", async () => {
+    const { workspaceId } = await newTenant("C");
+    const userId = await newUser();
+    await db.insert(schema.membership).values({ workspaceId, userId, role: "owner" });
+    const remove = db.delete(schema.appUser).where(eq(schema.appUser.id, userId));
+    expect(await constraintOf(remove)).toBe("membership_user_id_app_user_id_fk");
   });
 });
 
@@ -156,6 +165,54 @@ describe("restricciones", () => {
       .insert(schema.project)
       .values({ workspaceId: a.workspaceId, name: "Nova Store" });
     expect(await constraintOf(insert)).toBe("project_workspace_id_name_key");
+  });
+});
+
+describe("personas", () => {
+  it.each(["Ana@example.com", "sin-arroba", "a b@example.com", `${"a".repeat(250)}@b.co`])(
+    "rechaza el correo %#",
+    async (email) => {
+      const insert = db.insert(schema.appUser).values({ email });
+      expect(await constraintOf(insert)).toBe("app_user_email_format");
+    },
+  );
+
+  it("dos personas pueden tener el mismo correo, pero no la misma cuenta", async () => {
+    const [a, b] = [await newUser(), await newUser()];
+    const identity = { provider: "workos", subject: "user_1" } as const;
+    await db.insert(schema.userIdentity).values({ ...identity, userId: a });
+    const again = db.insert(schema.userIdentity).values({ ...identity, userId: b });
+    expect(await constraintOf(again)).toBe("user_identity_pkey");
+  });
+
+  it("rechaza un rol desconocido", async () => {
+    const { workspaceId } = await newTenant("A");
+    const insert = db
+      .insert(schema.membership)
+      .values({ workspaceId, userId: await newUser(), role: "admin" as schema.Role });
+    expect(await constraintOf(insert)).toBe("membership_role_valid");
+  });
+
+  it("borrar a una persona borra sus sesiones y sus cuentas", async () => {
+    const userId = await newUser();
+    await db
+      .insert(schema.userIdentity)
+      .values({ provider: "workos", subject: "user_borrar", userId });
+    await db.insert(schema.userSession).values({
+      userId,
+      sessionHash: "c".repeat(64),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await db.delete(schema.appUser).where(eq(schema.appUser.id, userId));
+    const sessions = await db
+      .select()
+      .from(schema.userSession)
+      .where(eq(schema.userSession.userId, userId));
+    const identities = await db
+      .select()
+      .from(schema.userIdentity)
+      .where(eq(schema.userIdentity.userId, userId));
+    expect([sessions.length, identities.length]).toStrictEqual([0, 0]);
   });
 });
 

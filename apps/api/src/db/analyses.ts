@@ -5,6 +5,7 @@ import { DomainError } from "../domain/errors.ts";
 import { MAX_ANALYSES_PER_PROJECT } from "../domain/limits.ts";
 import type { Db } from "./database.ts";
 import { analysisRun, project, repository } from "./schema.ts";
+import { withScope } from "./scope.ts";
 
 // Repositorio de análisis (ADR-033, B4–B6 y B8). Toda función exige `workspaceId`.
 
@@ -50,7 +51,7 @@ export async function addAnalysis(
   projectId: string,
   graph: IngestedGraph,
 ): Promise<{ analysis: AnalysisView; duplicate: boolean }> {
-  return db.transaction(async (tx) => {
+  return withScope(db, { workspaceId }, async (tx) => {
     // Bloquea el proyecto: serializa las subidas, así la cuota y la deduplicación son exactas.
     const [proj] = await tx
       .select({ id: project.id })
@@ -103,20 +104,22 @@ export async function listAnalyses(
   projectId: string,
   limit: number,
 ): Promise<AnalysisView[]> {
-  // Comprueba el proyecto para distinguir "sin análisis" de "no existe".
-  const [proj] = await db
-    .select({ id: project.id })
-    .from(project)
-    .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
-    .limit(1);
-  if (proj === undefined) throw new DomainError("not_found");
-  const rows = await db
-    .select(columns)
-    .from(analysisRun)
-    .where(ofProject(workspaceId, projectId))
-    .orderBy(...newestFirst)
-    .limit(limit);
-  return rows.map(toView);
+  return withScope(db, { workspaceId }, async (tx) => {
+    // Comprueba el proyecto para distinguir "sin análisis" de "no existe".
+    const [proj] = await tx
+      .select({ id: project.id })
+      .from(project)
+      .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
+      .limit(1);
+    if (proj === undefined) throw new DomainError("not_found");
+    const rows = await tx
+      .select(columns)
+      .from(analysisRun)
+      .where(ofProject(workspaceId, projectId))
+      .orderBy(...newestFirst)
+      .limit(limit);
+    return rows.map(toView);
+  });
 }
 
 export async function readGraph(
@@ -129,12 +132,14 @@ export async function readGraph(
     analysisId === undefined
       ? ofProject(workspaceId, projectId)
       : and(ofProject(workspaceId, projectId), eq(analysisRun.id, analysisId));
-  const [row] = await db
-    .select({ analysisId: analysisRun.id, text: sql<string>`${analysisRun.graph}::text` })
-    .from(analysisRun)
-    .where(where)
-    .orderBy(...newestFirst)
-    .limit(1);
+  const [row] = await withScope(db, { workspaceId }, (tx) =>
+    tx
+      .select({ analysisId: analysisRun.id, text: sql<string>`${analysisRun.graph}::text` })
+      .from(analysisRun)
+      .where(where)
+      .orderBy(...newestFirst)
+      .limit(1),
+  );
   if (row === undefined) throw new DomainError("not_found");
   return row;
 }

@@ -4,6 +4,7 @@ import { DomainError } from "../domain/errors.ts";
 import { MAX_PROJECTS_PER_WORKSPACE } from "../domain/limits.ts";
 import { type Db, violatedConstraint } from "./database.ts";
 import { project, workspace } from "./schema.ts";
+import { withScope } from "./scope.ts";
 
 // Repositorio de proyectos (ADR-033, B8). Toda función exige `workspaceId`.
 
@@ -25,7 +26,7 @@ export async function createProject(
   name: string,
 ): Promise<ProjectView> {
   try {
-    return await db.transaction(async (tx) => {
+    return await withScope(db, { workspaceId }, async (tx) => {
       // Bloquea el workspace: dos altas a la vez no pueden saltarse la cuota.
       const [ws] = await tx
         .select({ id: workspace.id })
@@ -51,12 +52,14 @@ export async function createProject(
 }
 
 export async function listProjects(db: Db, workspaceId: string): Promise<ProjectView[]> {
-  const rows = await db
-    .select(columns)
-    .from(project)
-    .where(eq(project.workspaceId, workspaceId))
-    .orderBy(asc(project.name))
-    .limit(MAX_PROJECTS_PER_WORKSPACE);
+  const rows = await withScope(db, { workspaceId }, (tx) =>
+    tx
+      .select(columns)
+      .from(project)
+      .where(eq(project.workspaceId, workspaceId))
+      .orderBy(asc(project.name))
+      .limit(MAX_PROJECTS_PER_WORKSPACE),
+  );
   return rows.map(toView);
 }
 
@@ -65,11 +68,13 @@ export async function getProject(
   workspaceId: string,
   projectId: string,
 ): Promise<ProjectView> {
-  const [row] = await db
-    .select(columns)
-    .from(project)
-    .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
-    .limit(1);
+  const [row] = await withScope(db, { workspaceId }, (tx) =>
+    tx
+      .select(columns)
+      .from(project)
+      .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
+      .limit(1),
+  );
   if (row === undefined) throw new DomainError("not_found");
   return toView(row);
 }
