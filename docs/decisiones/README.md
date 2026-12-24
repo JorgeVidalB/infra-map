@@ -58,3 +58,7 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [046](046-gramaticas-por-lenguaje.md)    | Gramáticas por lenguaje con un registro único: un PR por lenguaje, `.wasm` sin scripts y consultas `Record<Family, …>`         | Aceptada  |
 | [047](047-informe-semaforo.md)           | Informe en lenguaje simple: semáforo calculado en el worker, catálogo fijo de fichas por regla, pestañas "Informe" y "Mapa"    | Aceptada  |
 | [048](048-falsos-positivos-secretos.md)  | Menos falsos positivos de "posible secreto": relleno, hosts locales y claves de proveedor que no pueden ser reales a `info`    | Aceptada  |
+| [049](049-autenticacion.md)              | Autenticación de personas: WorkOS AuthKit, sesión propia en Postgres con cookie `HttpOnly`, roles por workspace y RLS          | Aceptada  |
+| [050](050-cola-worker.md)                | Cola en una tabla de Postgres y un Cloud Run Job por análisis, sin acceso a la base ni a la clave de GitHub                    | Aceptada  |
+| [051](051-github-app.md)                 | GitHub App de solo lectura, tokens por análisis y repo, webhooks firmados; app de escritura aparte en la fase 11               | Aceptada  |
+| [052](052-nube-definitiva.md)            | Nube definitiva: Cloud Run, Neon y Cloudflare; dominio propio y mismo origen antes del login; sin gasto hasta tener clientes   | Aceptada  |

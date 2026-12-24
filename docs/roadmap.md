@@ -70,22 +70,22 @@ Objetivo: elegir el software de cada capa y dejar el porqué por escrito. Solo s
 | Analizador    | ✅ Node + TS: core puro + CLI `commander`; `stack-analyser` tras adaptador                                                                     | El worker de la fase 7 reutiliza el core. [ADR-003](decisiones/003-analizador.md)                                                             | Python (descartado)                        |
 | API           | ✅ Fastify + TS                                                                                                                                | Un solo lenguaje en el monorepo; validación JSON Schema nativa. Ver [ADR-004](decisiones/004-backend-api.md)                                  | Django + DRF, FastAPI (descartados)        |
 | Base de datos | ✅ PostgreSQL + Drizzle; snapshot del grafo en JSONB                                                                                           | Lectura en una consulta; `workspace_id` en todo. [ADR-005](decisiones/005-base-de-datos.md)                                                   | Prisma, MongoDB, Neo4j (descartados)       |
-| Cola / worker | Diferida a fase 7                                                                                                                              | No hace falta hasta que el análisis corre en servidor                                                                                         | Redis + BullMQ, o cola en Postgres         |
-| Nube          | ✅ Cloudflare Pages (web), API en Docker sobre PaaS, Neon (Postgres). AWS vs PaaS en fase 7                                                    | Casi gratis y portable. [ADR-006](decisiones/006-nube-hosting.md)                                                                             | AWS desde el inicio                        |
+| Cola / worker | ✅ Tabla en Postgres y un Cloud Run Job por análisis                                                                                           | Aísla a cada cliente y no cuesta nada sin trabajo. [ADR-050](decisiones/050-cola-worker.md)                                                   | Cloud Tasks, pg-boss, BullMQ (descartados) |
+| Nube          | ✅ Cloudflare Workers (web), Cloud Run (API y análisis), Neon (Postgres); en pausa hasta tener clientes                                        | Escala a cero y ya está programado. [ADR-052](decisiones/052-nube-definitiva.md)                                                              | AWS (descartado por coste fijo)            |
 | Contrato      | ✅ TypeBox (JSON Schema + tipos TS) con `schemaVersion`                                                                                        | Una definición para analizador, web y API. [ADR-007](decisiones/007-contrato-graph-json.md)                                                   | Zod, JSON Schema a mano                    |
 | Herramientas  | ✅ pnpm + Turborepo, TS estricto, oxlint + oxfmt, Vitest, Playwright, GitHub Actions, Conventional Commits (lefthook + commitlint), Dependabot | Rápidas y escalan con el repo. [ADR-008](decisiones/008-herramientas-comunes.md)                                                              | Biome                                      |
 | Seguridad     | ✅ Repo analizado = entrada no confiable; sin secretos en `graph.json`; cadena de suministro y CI endurecidas                                  | [ADR-009](decisiones/009-linea-base-seguridad.md)                                                                                             | —                                          |
 
 ### Decisiones diferidas
 
-| Decisión                                                   | Se toma en                |
-| ---------------------------------------------------------- | ------------------------- |
-| Análisis de código: AST por lenguaje vs heurísticas + LLM  | Fase 5                    |
-| Autenticación de usuarios (librería TS, proveedor externo) | Fase 7                    |
-| Cola y worker                                              | Fase 7                    |
-| GitHub App: permisos y webhooks                            | Fase 7                    |
-| Uso de LLM (proveedor, costo, dónde se ejecuta)            | Fase 5 o posterior        |
-| Nombre definitivo del producto                             | Antes de publicar el SaaS |
+| Decisión                                                  | Se toma en                                    |
+| --------------------------------------------------------- | --------------------------------------------- |
+| Análisis de código: AST por lenguaje vs heurísticas + LLM | Fase 5                                        |
+| Autenticación de usuarios                                 | ✅ [ADR-049](decisiones/049-autenticacion.md) |
+| Cola y worker                                             | ✅ [ADR-050](decisiones/050-cola-worker.md)   |
+| GitHub App: permisos y webhooks                           | ✅ [ADR-051](decisiones/051-github-app.md)    |
+| Uso de LLM (proveedor, costo, dónde se ejecuta)           | Fase 5 o posterior                            |
+| Nombre definitivo del producto                            | Antes de publicar el SaaS                     |
 
 ### Retrospectiva (2026-12-04)
 
@@ -246,7 +246,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 
 ## Fase 7 — SaaS
 
-- [ ] 7.1 ADRs diferidos: autenticación, cola/worker, GitHub App, nube definitiva.
+- [x] 7.1 ADRs diferidos: autenticación ([ADR-049](decisiones/049-autenticacion.md)), cola y worker ([ADR-050](decisiones/050-cola-worker.md)), GitHub App ([ADR-051](decisiones/051-github-app.md)) y nube definitiva ([ADR-052](decisiones/052-nube-definitiva.md)). El uso de un LLM sigue diferido a su propio ADR. _(2026-12-24)_
 - [ ] 7.2 Registro / login y workspaces.
 - [ ] 7.3 GitHub App: conectar repos.
 - [ ] 7.4 Worker que clona y analiza en segundo plano.

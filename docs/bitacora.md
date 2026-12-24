@@ -5,6 +5,19 @@
 
 ---
 
+## 2026-12-24 · Fase 7 · Tarea 7.1: autenticación, cola, GitHub App y nube
+
+- PR #72 (6B.2) fusionado en `develop` (`448f24b`).
+- **Jorge aprobó las cuatro recomendaciones:** WorkOS AuthKit con sesión propia
+  ([ADR-049](decisiones/049-autenticacion.md)), cola en Postgres y un contenedor por análisis
+  ([ADR-050](decisiones/050-cola-worker.md)), GitHub App de solo lectura
+  ([ADR-051](decisiones/051-github-app.md)) y Cloud Run, Neon y Cloudflare
+  ([ADR-052](decisiones/052-nube-definitiva.md)). Solo documentación; no se contrató nada.
+- Hace falta un dominio propio antes de publicar el login: `workers.dev` y `run.app` son sitios
+  distintos para el navegador.
+- **Pendiente:** el uso de un LLM sigue sin decidir (su propio ADR); tag `v0.4.0` en `main`.
+- **Siguiente:** diseño de la 7.2 (login, sesiones, roles y RLS), en local.
+
 ## 2026-12-24 · Fase 6B · Tarea 6B.2: falsos positivos de "posible secreto"
 
 - PR #70 (6B.1) fusionado en `develop` (`a6d464d`).

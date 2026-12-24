@@ -25,6 +25,7 @@ Mientras se valida la idea (fases 4–6) el costo debe ser cero o casi cero y si
   - _Nota 2026-12-14:_ se usa **Cloudflare Workers con assets estáticos**, que Cloudflare recomienda ahora para proyectos nuevos en lugar de Pages. Mismo modelo y mismo coste ([ADR-026](026-deploy-visor.md)).
 - Fase 6 (provisional): **API como imagen Docker** en un PaaS de contenedores + **Neon** para Postgres.
 - Fase 7: decidir AWS vs PaaS con datos reales de uso.
+  - _Nota 2026-12-24:_ decidido en el [ADR-052](052-nube-definitiva.md): se mantienen Cloud Run, Neon y Cloudflare.
 
 ## Consecuencias
 
