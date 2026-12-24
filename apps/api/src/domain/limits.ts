@@ -18,3 +18,10 @@ export const TOKEN_MAX_DAYS = 365;
 // Sesiones de la web, en días (ADR-053, L2).
 export const SESSION_IDLE_DAYS = 7;
 export const SESSION_MAX_DAYS = 30;
+
+// Invitaciones (ADR-053, L6): caducidad en días y pendientes a la vez por workspace.
+export const INVITATION_DAYS = 7;
+export const MAX_PENDING_INVITATIONS = 50;
+
+// Tokens activos por workspace.
+export const MAX_TOKENS_PER_WORKSPACE = 50;

@@ -23,6 +23,7 @@ import {
 } from "../db/sessions.ts";
 import { readAccount, signInUser } from "../db/users.ts";
 import { HttpError } from "../http-error.ts";
+import { invitationRoutes } from "./invitation.ts";
 import { Account, LogoutResult } from "./schemas.ts";
 
 // Entrar, salir y "quién soy" (ADR-053, L1–L3), bajo /v1/auth. Solo existen si el login está
@@ -140,6 +141,15 @@ export const authRoutes: FastifyPluginAsyncTypebox<AuthOptions> = async (
       return account;
     },
   );
+
+  await app.register(invitationRoutes, {
+    prefix: "/invitation",
+    db,
+    webOrigin,
+    requireSession,
+    read: READ,
+    write: WRITE,
+  });
 
   const logout = (summary: string, close: (session: Session) => Promise<void>) => ({
     config: WRITE,

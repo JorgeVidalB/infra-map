@@ -116,22 +116,28 @@ function parseTrustProxyHops(value: string | undefined): number {
   return hops;
 }
 
+/** Origen de la web. Lo usan el login y los enlaces de invitación de `admin`. */
+export function loadWebOrigin(env: Env): string {
+  const value = env["WEB_ORIGIN"] ?? "";
+  if (!isWebOrigin(value)) {
+    throw new ConfigError("WEB_ORIGIN debe ser un origen exacto (https; http solo en localhost)");
+  }
+  return value;
+}
+
 // Login (ADR-053): las tres variables juntas o ninguna.
 function parseLogin(env: Env): LoginConfig | undefined {
   const webOrigin = env["WEB_ORIGIN"] ?? "";
   const workosClientId = env["WORKOS_CLIENT_ID"] ?? "";
   const workosApiKey = env["WORKOS_API_KEY"] ?? "";
   if (webOrigin === "" && workosClientId === "" && workosApiKey === "") return undefined;
-  if (!isWebOrigin(webOrigin)) {
-    throw new ConfigError("WEB_ORIGIN debe ser un origen exacto (https; http solo en localhost)");
-  }
   if (!/^client_[A-Za-z0-9]{1,100}$/.test(workosClientId)) {
     throw new ConfigError("WORKOS_CLIENT_ID falta o no es válido");
   }
   if (!/^sk_[A-Za-z0-9_]{1,200}$/.test(workosApiKey)) {
     throw new ConfigError("WORKOS_API_KEY falta o no es válida");
   }
-  return { webOrigin, workosClientId, workosApiKey };
+  return { webOrigin: loadWebOrigin(env), workosClientId, workosApiKey };
 }
 
 export function loadConfig(env: Env): Config {

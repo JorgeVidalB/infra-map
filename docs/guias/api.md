@@ -57,6 +57,28 @@ La web tiene que reenviar `/api` a la API (llega con la parte web de la 7.2).
 | `POST /v1/auth/logout`     | Cierra la sesión; `redirectTo` cierra también la de WorkOS |
 | `POST /v1/auth/logout-all` | Cierra todas las sesiones de la persona                    |
 
+## Personas y permisos
+
+Se entra a un workspace solo con invitación. Al primer dueño lo invita el comando `admin`; al resto,
+un dueño desde la web:
+
+```sh
+WEB_ORIGIN=http://localhost:5173 pnpm --filter @infra-map/api admin invite \
+  --workspace-id <id> --email <correo>        # --role owner por defecto
+```
+
+El enlace se muestra una vez, sirve una vez, caduca a los 7 días y solo vale para ese correo.
+
+| Ruta bajo `/v1/workspaces/<id>`                         | Quién | Qué hace                              |
+| ------------------------------------------------------- | ----- | ------------------------------------- |
+| `GET /members`, `PATCH` y `DELETE /members/<user-id>`   | Dueño | Ver, cambiar el rol y quitar          |
+| `GET` y `POST /invitations`, `DELETE /invitations/<id>` | Dueño | Ver, invitar y anular                 |
+| `GET` y `POST /tokens`, `DELETE /tokens/<id>`           | Dueño | Ver, crear y revocar tokens de la CLI |
+
+Solo con sesión: un token `im_…` no puede gestionar nada de esto. Al quitar a un dueño, revoca los
+tokens que conozca. La persona invitada usa `PUT` y `GET /v1/auth/invitation` y
+`POST /v1/auth/invitation/accept`.
+
 ## Usarla
 
 ```sh

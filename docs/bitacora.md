@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-24 · Fase 7 · Tarea 7.2, PR 3 de 4: miembros, invitaciones y tokens
+
+- PR #75 (login y sesiones) fusionado en `develop` (`e455dca`).
+- El dueño gestiona desde la API miembros, invitaciones y tokens; siempre queda un dueño. La
+  invitación es un enlace de un solo uso, de 7 días y ligado a un correo
+  ([ADR-053](decisiones/053-login-sesiones-roles.md)).
+- `admin invite` da el primer dueño a un workspace.
+- Tests de la API: 209 en verde con PGlite y con Postgres 16.
+- **Pendiente:** probar con WorkOS de verdad (hace falta su cuenta de pruebas); tag `v0.4.0` en
+  `main`.
+- **Siguiente:** la web: entrar, workspaces, miembros e invitaciones.
+
 ## 2026-12-24 · Fase 7 · Tarea 7.2, PR 2 de 4: login y sesiones
 
 - PR #74 (tablas y RLS) fusionado en `develop` (`d1fe327`).
