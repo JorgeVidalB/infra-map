@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-24 · Fase 7 · Tarea 7.2, PR 2 de 4: login y sesiones
+
+- PR #74 (tablas y RLS) fusionado en `develop` (`d1fe327`).
+- `/v1/auth`: entrar con WorkOS (`state`, PKCE y clave), vuelta, sesión en curso, salir y cerrar todas.
+  Las rutas de workspace aceptan también la sesión, según el rol
+  ([ADR-053](decisiones/053-login-sesiones-roles.md)).
+- Dependencia nueva: `@fastify/cookie` 11.1.6.
+- Tests de la API: 184 en verde con PGlite y con Postgres 16, con un proveedor simulado.
+- **Pendiente:** probar con WorkOS de verdad (hace falta su cuenta de pruebas); tag `v0.4.0` en
+  `main`.
+- **Siguiente:** miembros, invitaciones y tokens.
+
 ## 2026-12-24 · Fase 7 · Tarea 7.2, PR 1 de 4: tablas y RLS
 
 - PR #73 (7.1) fusionado en `develop` (`75d47f9`).

@@ -78,6 +78,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - RLS en todas las tablas (ADR-053): toda consulta pasa por `withScope` (`src/db/scope.ts`); una
     tabla nueva necesita su política y su fila en `rls.test.ts`. La API se conecta como
     `infra_map_app`, nunca como dueño.
+  - Login (ADR-053): `src/auth/` (proveedor tras `LoginProvider`, cookies `__Host-`) y
+    `src/routes/auth.ts`; un cambio con cookie exige `requireSameOrigin`.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados con `admin`; un recurso de
     otro workspace responde 404.
   - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`
@@ -227,7 +229,7 @@ toca.
 
 ## Decisiones de la fase 7
 
-Login con WorkOS AuthKit y sesión propia (ADR-049 y ADR-053; en curso, hechas las tablas y RLS), cola en Postgres con un contenedor por análisis
+Login con WorkOS AuthKit y sesión propia (ADR-049 y ADR-053; en curso, hechas las tablas, RLS y las sesiones de la API), cola en Postgres con un contenedor por análisis
 (ADR-050), GitHub App de solo lectura (ADR-051) y Cloud Run, Neon y Cloudflare (ADR-052). Se
 programan y prueban en local; contratar o activar cualquier servicio pide permiso.
 
