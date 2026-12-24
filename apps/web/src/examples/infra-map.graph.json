@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-21T04:54:49.268Z",
+    "generatedAt": "2026-12-24T18:09:27.669Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -305,8 +305,8 @@
     {
       "nodeId": "app:apps/analyzer",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto en el código: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "infra-map",
@@ -317,25 +317,25 @@
     {
       "nodeId": "app:apps/analyzer",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto en el código: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "infra-map",
         "path": "apps/analyzer/src/core/secrets.ts",
-        "line": 12
+        "line": 14
       }
     },
     {
       "nodeId": "app:apps/analyzer",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto en el código: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "infra-map",
         "path": "apps/analyzer/src/core/secrets.ts",
-        "line": 97
+        "line": 99
       }
     },
     {
@@ -503,7 +503,7 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 160,
+        "files": 164,
         "status": "analyzed"
       },
       {

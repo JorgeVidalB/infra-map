@@ -2527,8 +2527,8 @@
     {
       "nodeId": "app:.",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto en el código: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial local o de ejemplo: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "saleor",
