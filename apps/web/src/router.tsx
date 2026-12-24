@@ -27,10 +27,11 @@ import { useCallback, type ReactNode } from "react";
 import { App } from "./App.tsx";
 import { useSession, type ApiClient } from "./api/client.ts";
 import { isUuid } from "./api/ids.ts";
-import { INVITATION_PATH, type Account } from "./api/parse.ts";
+import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { ErrorText, Loaded, Panel, SECONDARY, useResource } from "./components/ui.tsx";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
+import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
@@ -274,16 +275,14 @@ const workspacesRoute = createRoute({
 });
 
 /** Los proyectos de un workspace. Los nombres se pintan como texto. */
-function Projects({ api, workspaceId }: { api: ApiClient; workspaceId: string }) {
+function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: string; role: Role }) {
   const load = useCallback(() => api.projects(workspaceId), [api, workspaceId]);
   const { result } = useResource(load);
   return (
     <Loaded result={result}>
       {(projects) =>
         projects.length === 0 ? (
-          <p className="text-sm text-muted">
-            Este workspace aún no tiene proyectos. Súbelo con <code>infra-map push</code>.
-          </p>
+          <EmptyWorkspace role={role} />
         ) : (
           <ul className="flex flex-col gap-2">
             {projects.map((project) => (
@@ -331,7 +330,12 @@ const workspaceRoute = createRoute({
           return (
             <Shell api={api}>
               <Panel title={workspace.name}>
-                <Projects key={workspaceId} api={api} workspaceId={workspaceId} />
+                <Projects
+                  key={workspaceId}
+                  api={api}
+                  workspaceId={workspaceId}
+                  role={workspace.role}
+                />
                 <GithubLink key={`github/${workspaceId}`} api={api} workspaceId={workspaceId} />
                 {workspace.role === "owner" && (
                   <Link to="/w/$workspaceId/equipo" params={{ workspaceId }} className={LINK}>
