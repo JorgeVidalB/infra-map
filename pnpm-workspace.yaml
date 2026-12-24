@@ -49,3 +49,6 @@ overrides:
   # Llega por drizzle-kit > @esbuild-kit (ADR-032). El aviso afecta al servidor de desarrollo de
   # esbuild, que drizzle-kit no usa; @esbuild-kit solo llama a `transform`, que no cambia en 0.25.
   "esbuild@<=0.24.2": ^0.25.0
+  # tree-sitter-kotlin 1.1.0 la declara como dependencia de ejecución por error (es una herramienta
+  # de línea de comandos y solo se usa su .wasm). Se quita del árbol: "-" la elimina (ADR-046).
+  "@tree-sitter-grammars/tree-sitter-kotlin>npm-check-updates": "-"

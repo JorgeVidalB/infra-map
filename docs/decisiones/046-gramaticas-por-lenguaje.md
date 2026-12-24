@@ -144,3 +144,10 @@ su primer archivo: solo se cargan las gramáticas que el repo usa.
 - Arreglo de paso: el generador de fixtures de repos reales no copiaba los manifiestos del
   detector genérico (`.csproj`, `pom.xml`…). `example-voting-app` gana en su instantánea el stack
   de su worker .NET (sale de la 6A.3c, no de esta tarea).
+
+> **Nota (2026-12-24):** `@tree-sitter-grammars/tree-sitter-kotlin` 1.1.0 declara
+> `npm-check-updates` ^17 como dependencia de ejecución, aunque es una herramienta de línea de
+> comandos y aquí solo se lee el `.wasm`. Tiene un aviso moderado (GHSA-xm8c-hvjf-c5q9, corregido
+> en 23.1.0) que Dependabot no puede resolver, porque el rango ^17 no lo permite y no hay una
+> versión más nueva de la gramática. Un override la quita del árbol; se revisa al actualizar la
+> gramática.
