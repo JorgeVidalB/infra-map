@@ -283,9 +283,6 @@ importers:
       '@fastify/cookie':
         specifier: 11.1.6
         version: 11.1.6
-      '@fastify/cors':
-        specifier: 11.4.3
-        version: 11.4.3
       '@fastify/rate-limit':
         specifier: 11.3.0
         version: 11.3.0
@@ -842,9 +839,6 @@ packages:
 
   '@fastify/cookie@11.1.6':
     resolution: {integrity: sha512-qrbeQYm1FFLKdyEz810EceVcm5SpAZIWKLFfJJlhYvsUZTlbPbBiSXSWyt5aF/tBo9yy63SojZ3dU/vJ14BSWw==}
-
-  '@fastify/cors@11.4.3':
-    resolution: {integrity: sha512-6NNFNR1i9t1oG1WlQftwc2ugElFm4cG75ylYyGNiKKiyxlVGueneup9MQ9Nd3eI4lT6kVOJaxV1Jqa727/E4jg==}
 
   '@fastify/deepmerge@3.2.4':
     resolution: {integrity: sha512-kc8GQq5gX9RRhw0rov3DMrN8wS8yRlxJRdDzsYwwdBV/wazuVgc/1K7CKL90tlvu3RlHan6Y0R0aE3nJtBz2eQ==}
@@ -3678,11 +3672,6 @@ snapshots:
     dependencies:
       cookie: 2.0.2
       fastify-plugin: 6.0.1
-
-  '@fastify/cors@11.4.3':
-    dependencies:
-      fastify-plugin: 6.0.1
-      toad-cache: 3.7.4
 
   '@fastify/deepmerge@3.2.4': {}
 
