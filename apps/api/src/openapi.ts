@@ -31,6 +31,7 @@ export async function generateOpenapi(): Promise<unknown> {
   const app = buildApp({ logLevel: "silent", graphMaxBytes: DEFAULT_GRAPH_MAX_BYTES }, {} as Db, {
     beforeRoutes: registerSwagger,
     login: { webOrigin: "https://example.com" },
+    github: { clientId: "ejemplo", clientSecret: "ejemplo", slug: "ejemplo" },
   });
   await app.ready();
   const spec = app.swagger();

@@ -31,5 +31,9 @@ export const RECENT_LOGIN_MINUTES = 10;
 export const INVITATION_DAYS = 7;
 export const MAX_PENDING_INVITATIONS = 50;
 
+// GitHub (ADR-055): vida de la lista de repositorios que se pueden conectar y su tamaño máximo.
+export const GITHUB_OFFER_MINUTES = 60;
+export const MAX_GITHUB_OFFERS = 1000;
+
 // Tokens activos por workspace.
 export const MAX_TOKENS_PER_WORKSPACE = 50;

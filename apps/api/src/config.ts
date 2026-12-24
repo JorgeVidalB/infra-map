@@ -17,6 +17,15 @@ export interface Config {
   readonly trustProxyHops: number;
   /** Login de personas (ADR-053); sin configurar, la API solo acepta tokens. */
   readonly login: LoginConfig | undefined;
+  /** GitHub App (ADR-055); sin configurar, no se pueden conectar repositorios. */
+  readonly github: GithubConfig | undefined;
+}
+
+export interface GithubConfig {
+  readonly clientId: string;
+  readonly clientSecret: string;
+  /** Nombre de la app en su dirección: `github.com/apps/<slug>`. */
+  readonly slug: string;
 }
 
 export interface LoginConfig {
@@ -119,7 +128,34 @@ function parseLogin(env: Env): LoginConfig | undefined {
   return { webOrigin };
 }
 
+// GitHub App (ADR-055): las tres variables o ninguna. Conectar exige la sesión de un dueño, así que
+// también hace falta el login.
+const GITHUB_PATTERNS = {
+  GITHUB_APP_CLIENT_ID: /^[A-Za-z0-9._-]{1,100}$/,
+  GITHUB_APP_CLIENT_SECRET: /^[A-Za-z0-9_-]{20,255}$/,
+  GITHUB_APP_SLUG: /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/,
+} as const;
+
+function parseGithub(env: Env, login: LoginConfig | undefined): GithubConfig | undefined {
+  const names = Object.keys(GITHUB_PATTERNS) as (keyof typeof GITHUB_PATTERNS)[];
+  if (names.every((name) => (env[name] ?? "") === "")) return undefined;
+  if (login === undefined) throw new ConfigError("GITHUB_APP_CLIENT_ID exige WEB_ORIGIN");
+  const read = (name: keyof typeof GITHUB_PATTERNS): string => {
+    const value = env[name] ?? "";
+    if (!GITHUB_PATTERNS[name].test(value)) {
+      throw new ConfigError(`${name} falta o no tiene un formato válido`);
+    }
+    return value;
+  };
+  return {
+    clientId: read("GITHUB_APP_CLIENT_ID"),
+    clientSecret: read("GITHUB_APP_CLIENT_SECRET"),
+    slug: read("GITHUB_APP_SLUG"),
+  };
+}
+
 export function loadConfig(env: Env): Config {
+  const login = parseLogin(env);
   return {
     host: parseHost(env["HOST"]),
     port: parsePort(env["PORT"]),
@@ -127,7 +163,8 @@ export function loadConfig(env: Env): Config {
     databaseUrl: loadDatabaseUrl(env),
     graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
     trustProxyHops: parseTrustProxyHops(env["TRUST_PROXY_HOPS"]),
-    login: parseLogin(env),
+    login,
+    github: parseGithub(env, login),
   };
 }
 

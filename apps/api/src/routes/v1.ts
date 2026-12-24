@@ -15,7 +15,9 @@ import { findActiveToken } from "../db/tokens.ts";
 import { findRole } from "../db/users.ts";
 import { DomainError } from "../domain/errors.ts";
 import { ingestGraph } from "../domain/ingest.ts";
+import type { GithubClient } from "../github/client.ts";
 import { HttpError } from "../http-error.ts";
+import { githubRoutes } from "./github.ts";
 import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
 import { manageRoutes } from "./manage.ts";
 import {
@@ -41,6 +43,8 @@ export interface V1Options {
   readonly graphMaxBytes: number;
   /** Origen de la web; sin él no hay login y las cookies no cuentan. */
   readonly webOrigin?: string | undefined;
+  /** Sin él no se pueden conectar repositorios de GitHub. */
+  readonly github?: GithubClient | undefined;
   readonly rateLimit: { readonly write: number; readonly read: number };
 }
 
@@ -51,7 +55,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   app,
-  { db, graphMaxBytes, webOrigin, rateLimit },
+  { db, graphMaxBytes, webOrigin, github, rateLimit },
 ) => {
   const WRITE = {
     permission: "write",
@@ -115,6 +119,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   });
 
   if (webOrigin !== undefined) await app.register(manageRoutes, { db, webOrigin, rateLimit });
+  await app.register(githubRoutes, { prefix: "/github", db, github, rateLimit });
 
   app.post(
     "/projects",

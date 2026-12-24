@@ -20,6 +20,31 @@ function toView(row: { id: string; name: string; createdAt: Date }): ProjectView
   return { id: row.id, name: row.name, createdAt: row.createdAt.toISOString() };
 }
 
+/** Bloquea el workspace: dos altas a la vez no pueden saltarse la cuota. */
+export async function lockWorkspace(tx: Db, workspaceId: string): Promise<void> {
+  const [ws] = await tx
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId))
+    .for("update");
+  if (ws === undefined) throw new DomainError("not_found");
+}
+
+/** Crea un proyecto si cabe en la cuota. Exige haber bloqueado el workspace. */
+export async function insertProject(
+  tx: Db,
+  workspaceId: string,
+  name: string,
+): Promise<ProjectView> {
+  const [total] = await tx
+    .select({ value: count() })
+    .from(project)
+    .where(eq(project.workspaceId, workspaceId));
+  if ((total?.value ?? 0) >= MAX_PROJECTS_PER_WORKSPACE) throw new DomainError("quota_exceeded");
+  const [row] = await tx.insert(project).values({ workspaceId, name }).returning(columns);
+  return toView(row!);
+}
+
 export async function createProject(
   db: Db,
   workspaceId: string,
@@ -27,21 +52,8 @@ export async function createProject(
 ): Promise<ProjectView> {
   try {
     return await withScope(db, { workspaceId }, async (tx) => {
-      // Bloquea el workspace: dos altas a la vez no pueden saltarse la cuota.
-      const [ws] = await tx
-        .select({ id: workspace.id })
-        .from(workspace)
-        .where(eq(workspace.id, workspaceId))
-        .for("update");
-      if (ws === undefined) throw new DomainError("not_found");
-      const [total] = await tx
-        .select({ value: count() })
-        .from(project)
-        .where(eq(project.workspaceId, workspaceId));
-      if ((total?.value ?? 0) >= MAX_PROJECTS_PER_WORKSPACE)
-        throw new DomainError("quota_exceeded");
-      const [row] = await tx.insert(project).values({ workspaceId, name }).returning(columns);
-      return toView(row!);
+      await lockWorkspace(tx, workspaceId);
+      return insertProject(tx, workspaceId, name);
     });
   } catch (error) {
     if (violatedConstraint(error) === "project_workspace_id_name_key") {

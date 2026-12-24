@@ -23,6 +23,7 @@ async function main(): Promise<void> {
   const app = buildApp(config, database.db, {
     trustProxyHops: config.trustProxyHops,
     login: config.login,
+    github: config.github,
   });
   app.addHook("onClose", database.close);
 

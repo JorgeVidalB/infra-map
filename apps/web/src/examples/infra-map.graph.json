@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-24T19:51:23.683Z",
+    "generatedAt": "2026-12-24T21:04:08.939Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -193,7 +193,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 329
+        "line": 395
       }
     },
     {
@@ -205,7 +205,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 374
+        "line": 440
       }
     },
     {
@@ -218,6 +218,30 @@
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
         "line": 63
+      }
+    },
+    {
+      "id": "table:app:apps/api:github_offer",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "github_offer",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 366
+      }
+    },
+    {
+      "id": "table:app:apps/api:github_repository",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "github_repository",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 337
       }
     },
     {
@@ -363,6 +387,11 @@
       "kind": "fk"
     },
     {
+      "from": "table:app:apps/api:github_repository",
+      "to": "table:app:apps/api:app_user",
+      "kind": "fk"
+    },
+    {
       "from": "table:app:apps/api:invitation",
       "to": "table:app:apps/api:app_user",
       "kind": "fk"
@@ -444,7 +473,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 5",
+      "message": "Migraciones de Drizzle: 6",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -458,7 +487,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Drizzle: 12 tablas",
+      "message": "Drizzle: 14 tablas",
       "ruleId": "data/tables-drizzle"
     },
     {
@@ -536,7 +565,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 329
+        "line": 395
       }
     },
     {
@@ -548,7 +577,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 374
+        "line": 440
       }
     },
     {
@@ -561,6 +590,30 @@
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
         "line": 63
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:github_offer",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 366
+      }
+    },
+    {
+      "nodeId": "table:app:apps/api:github_repository",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 337
       }
     },
     {
@@ -677,12 +730,12 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 185,
+        "files": 192,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
-        "files": 5,
+        "files": 6,
         "status": "manifest-only"
       },
       {

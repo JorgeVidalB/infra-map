@@ -34,6 +34,8 @@ describe("permisos de infra_map_app (migración 0002)", () => {
     "invitation",
     "project",
     "repository",
+    "github_repository",
+    "github_offer",
     "analysis_run",
     "api_token",
   ])("lee y escribe en %s", async (table) => {

@@ -25,6 +25,7 @@ describe("loadConfig", () => {
       graphMaxBytes: 5 * 1024 * 1024,
       trustProxyHops: 0,
       login: undefined,
+      github: undefined,
     });
   });
 
@@ -108,6 +109,42 @@ describe("loadConfig", () => {
     expect(configError(() => loadConfig({ ...DB, LOG_LEVEL: "verbose-xyz" }))).not.toContain(
       "verbose-xyz",
     );
+  });
+});
+
+describe("GitHub App", () => {
+  const GITHUB = {
+    ...DB,
+    WEB_ORIGIN: "http://localhost:5173",
+    GITHUB_APP_CLIENT_ID: "Iv23.prueba",
+    GITHUB_APP_CLIENT_SECRET: "secreto-de-prueba-de-la-app",
+    GITHUB_APP_SLUG: "infra-map-dev",
+  };
+
+  it("sin configurar, no hay", () => {
+    expect(loadConfig(DB).github).toBeUndefined();
+  });
+
+  it("lee las tres variables", () => {
+    expect(loadConfig(GITHUB).github).toStrictEqual({
+      clientId: "Iv23.prueba",
+      clientSecret: "secreto-de-prueba-de-la-app",
+      slug: "infra-map-dev",
+    });
+  });
+
+  it.each([
+    ["GITHUB_APP_CLIENT_ID", ""],
+    ["GITHUB_APP_CLIENT_SECRET", "corto"],
+    ["GITHUB_APP_SLUG", "../otra"],
+  ])("rechaza %s=%j sin citarlo", (name, value) => {
+    expect(configError(() => loadConfig({ ...GITHUB, [name]: value }))).toBe(
+      `${name} falta o no tiene un formato válido`,
+    );
+  });
+
+  it("exige el login", () => {
+    expect(configError(() => loadConfig({ ...GITHUB, WEB_ORIGIN: "" }))).toMatch(/WEB_ORIGIN/);
   });
 });
 
