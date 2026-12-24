@@ -30,10 +30,17 @@ function structure(graph: Graph) {
   };
 }
 
+// Analiza el repo entero: unos 4 s sin carga, más con las otras suites a la vez.
+const TIMEOUT_MS = 30_000;
+
 describe("ejemplo de la web: el grafo de este repo", () => {
-  it("coincide con lo que produce hoy el analizador (si falla, regenera con web-example)", async () => {
-    const example = JSON.parse(await readFile(EXAMPLE, "utf8")) as Graph;
-    const { graph } = await analyze(REPO_ROOT, { name: "infra-map" });
-    expect(structure(graph)).toEqual(structure(example));
-  });
+  it(
+    "coincide con lo que produce hoy el analizador (si falla, regenera con web-example)",
+    async () => {
+      const example = JSON.parse(await readFile(EXAMPLE, "utf8")) as Graph;
+      const { graph } = await analyze(REPO_ROOT, { name: "infra-map" });
+      expect(structure(graph)).toEqual(structure(example));
+    },
+    TIMEOUT_MS,
+  );
 });
