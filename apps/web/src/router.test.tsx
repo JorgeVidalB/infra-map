@@ -129,7 +129,9 @@ describe("rutas", () => {
     expect(
       await screen.findByRole("heading", { name: "No se pudo abrir el proyecto" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("no existe o no tienes acceso")).toBeInTheDocument();
+    expect(
+      screen.getByText(/no tienes acceso o todavía no tiene ningún análisis/),
+    ).toBeInTheDocument();
   });
 });
 

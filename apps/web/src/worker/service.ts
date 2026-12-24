@@ -68,11 +68,15 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
   return undefined;
 }
 
+const NO_GRAPH = "no existe, no tienes acceso o todavía no tiene ningún análisis";
+
 async function read(source: LoadSource): Promise<ValidationResult | LoadResult> {
   if (source.type === "file") return readGraphFile(source.file);
   if (source.type === "api") {
     const response = await fetchGraph(source.workspaceId, source.projectId);
-    return response.ok ? parseGraphJson(response.value) : failure(ERROR_MESSAGES[response.error]);
+    if (response.ok) return parseGraphJson(response.value);
+    // Un proyecto recién conectado a GitHub aún no tiene ninguno.
+    return failure(response.error === "not_found" ? NO_GRAPH : ERROR_MESSAGES[response.error]);
   }
   // Solo ejemplos de la lista: el id no se usa para construir ninguna ruta.
   const example = EXAMPLES.find((candidate) => candidate.id === source.id);

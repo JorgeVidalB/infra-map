@@ -4,6 +4,7 @@
  * - `/invitacion` y `/recuperar`: alta con un enlace y entrada con un código (ADR-054);
  * - `/cuenta`: llaves, códigos y sesiones;
  * - `/w`, `/w/$workspaceId` y `/w/$workspaceId/equipo`: mis workspaces, sus proyectos y su equipo;
+ * - `/w/$workspaceId/repositorios`: los de GitHub, con `?github=` al volver de allí (ADR-055);
  * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=`.
  *
  * Lo que exige sesión pide entrar en la misma dirección: no hay vueltas que validar.
@@ -33,6 +34,7 @@ import { AccountScreen } from "./screens/AccountScreen.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
+import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
 import { ROLE_NAMES } from "./screens/roles.ts";
 import { TeamScreen } from "./screens/TeamScreen.tsx";
 import type { GraphService } from "./worker/protocol.ts";
@@ -302,6 +304,18 @@ function Projects({ api, workspaceId }: { api: ApiClient; workspaceId: string })
   );
 }
 
+/** Sin GitHub en la API no se ofrece. */
+function GithubLink({ api, workspaceId }: { api: ApiClient; workspaceId: string }) {
+  const load = useCallback(() => api.github(workspaceId), [api, workspaceId]);
+  const { result } = useResource(load);
+  if (!result?.ok || !result.value.enabled) return null;
+  return (
+    <Link to="/w/$workspaceId/repositorios" params={{ workspaceId }} className={LINK}>
+      Repositorios de GitHub
+    </Link>
+  );
+}
+
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$workspaceId",
@@ -318,6 +332,7 @@ const workspaceRoute = createRoute({
             <Shell api={api}>
               <Panel title={workspace.name}>
                 <Projects key={workspaceId} api={api} workspaceId={workspaceId} />
+                <GithubLink key={`github/${workspaceId}`} api={api} workspaceId={workspaceId} />
                 {workspace.role === "owner" && (
                   <Link to="/w/$workspaceId/equipo" params={{ workspaceId }} className={LINK}>
                     Equipo, invitaciones y tokens
@@ -365,6 +380,47 @@ const teamRoute = createRoute({
   },
 });
 
+const repositoriesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/repositorios",
+  component: function RepositoriesPage() {
+    const { api } = repositoriesRoute.useRouteContext();
+    const { workspaceId } = repositoriesRoute.useParams();
+    const { github } = repositoriesRoute.useSearch() as Record<string, string | undefined>;
+    return (
+      <RequireSession api={api}>
+        {({ workspaces }) => {
+          const workspace = workspaces.find((item) => item.id === workspaceId);
+          if (workspace === undefined) return <NotFound />;
+          return (
+            <Shell api={api}>
+              <Link to="/w/$workspaceId" params={{ workspaceId }} className={LINK}>
+                Volver a {workspace.name}
+              </Link>
+              <RepositoriesScreen
+                key={workspaceId}
+                client={api}
+                workspaceId={workspaceId}
+                isOwner={workspace.role === "owner"}
+                outcome={github}
+                renderProject={(project) => (
+                  <Link
+                    to="/w/$workspaceId/p/$projectId"
+                    params={{ workspaceId, projectId: project.id }}
+                    className="text-accent underline"
+                  >
+                    {project.name}
+                  </Link>
+                )}
+              />
+            </Shell>
+          );
+        }}
+      </RequireSession>
+    );
+  },
+});
+
 const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$workspaceId/p/$projectId",
@@ -400,6 +456,7 @@ const routeTree = rootRoute.addChildren([
   workspacesRoute,
   workspaceRoute,
   teamRoute,
+  repositoriesRoute,
   projectRoute,
 ]);
 

@@ -1,0 +1,192 @@
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApiClient } from "../api/client.ts";
+import { leaveTo } from "../navigation/external.ts";
+import { createAppRouter } from "../router.tsx";
+import { failure, stubApi, type Routes } from "../test-api.ts";
+
+vi.mock(import("../navigation/external.ts"), () => ({ leaveTo: vi.fn<typeof leaveTo>() }));
+
+const WS = "11111111-2222-4333-8444-555555555555";
+const ID = "66666666-7777-4888-9999-aaaaaaaaaaaa";
+const PROJECT = { id: "aaaaaaaa-0000-4000-8000-000000000001", name: "web" };
+const EMPTY = { id: "bbbbbbbb-0000-4000-8000-000000000002", name: "Tienda" };
+const DATE = "2027-01-02T12:00:00.000Z";
+const API = `/workspaces/${WS}/github`;
+const AUTHORIZE = "https://github.com/login/oauth/authorize?client_id=x";
+
+const CONNECTION = {
+  id: ID,
+  githubId: 1,
+  fullName: "nova/web",
+  project: PROJECT,
+  connectedAt: DATE,
+};
+
+function offer(githubId: number, fullName: string, connected = false) {
+  return { githubId, fullName, private: true, connected };
+}
+
+function routes(extra: Routes = {}, role = "owner"): Routes {
+  return {
+    "GET /auth/session": {
+      user: { id: ID, email: "ana@example.com", name: "Ana" },
+      workspaces: [{ id: WS, name: "Equipo", role }],
+    },
+    [`GET /workspaces/${WS}/projects`]: { items: [PROJECT, EMPTY] },
+    [`GET ${API}/repositories`]: { enabled: true, items: [] },
+    [`GET ${API}/available`]: { items: [] },
+    [`POST ${API}/connect`]: { url: AUTHORIZE },
+    ...extra,
+  };
+}
+
+function open(path = "/repositorios") {
+  const router = createAppRouter(
+    { api: createApiClient() },
+    createMemoryHistory({ initialEntries: [`/w/${WS}${path}`] }),
+  );
+  render(<RouterProvider router={router} />);
+}
+
+beforeEach(() => {
+  vi.mocked(leaveTo).mockClear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("ir a GitHub", () => {
+  it("el botón lleva a la dirección que da la API", async () => {
+    const calls = stubApi(routes());
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Conectar GitHub" }));
+    await vi.waitFor(() => expect(leaveTo).toHaveBeenCalledWith(AUTHORIZE));
+    expect(calls).toContainEqual({ route: `POST ${API}/connect`, body: { install: false } });
+  });
+
+  it.each(["https://github.com.mala.example/x", "javascript:alert(1)", "/w"])(
+    "no sale a %s",
+    async (url) => {
+      stubApi(routes({ [`POST ${API}/connect`]: { url } }));
+      open();
+      fireEvent.click(await screen.findByRole("button", { name: "Conectar GitHub" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("algo inesperado");
+      expect(leaveTo).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["cancelado", "No diste permiso"],
+    ["caducado", "caducó"],
+    ["error", "no respondió"],
+  ])("al volver con %s lo explica", async (outcome, message) => {
+    stubApi(routes());
+    open(`/repositorios?github=${outcome}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("un resultado desconocido no se pinta", async () => {
+    stubApi(routes());
+    open("/repositorios?github=constructor");
+    await screen.findByRole("button", { name: "Conectar GitHub" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.body.textContent).not.toContain("constructor");
+  });
+
+  it("si GitHub no da ninguno, avisa de la aprobación de la organización", async () => {
+    stubApi(routes());
+    open("/repositorios?github=listo");
+    expect(await screen.findByText(/su dueño tenga que aprobar la app/)).toBeInTheDocument();
+  });
+});
+
+describe("conectar y desconectar", () => {
+  const OFFERS = {
+    items: [offer(1, "nova/web", true), offer(2, "nova/api"), offer(3, "nova/cli")],
+  };
+
+  it("conecta uno con un proyecto que no tiene repositorio", async () => {
+    const calls = stubApi(
+      routes({
+        [`GET ${API}/repositories`]: { enabled: true, items: [CONNECTION] },
+        [`GET ${API}/available`]: OFFERS,
+        [`POST ${API}/repositories`]: CONNECTION,
+      }),
+    );
+    open("/repositorios?github=listo");
+    const select = await screen.findByLabelText("Guardar su mapa en");
+    await screen.findByRole("option", { name: "Tienda" });
+    expect(screen.queryByRole("option", { name: "web" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Conectar nova/web" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "API" } });
+    expect(screen.queryByRole("button", { name: "Conectar nova/cli" })).toBeNull();
+    fireEvent.change(select, { target: { value: EMPTY.id } });
+    fireEvent.click(screen.getByRole("button", { name: "Conectar nova/api" }));
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual({
+        route: `POST ${API}/repositories`,
+        body: { githubId: 2, projectId: EMPTY.id },
+      }),
+    );
+  });
+
+  it("explica una lista caducada", async () => {
+    stubApi(
+      routes({ [`GET ${API}/available`]: OFFERS, [`POST ${API}/repositories`]: failure(404) }),
+    );
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Conectar nova/api" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("La lista ha caducado");
+  });
+
+  it("con muchos, enseña una parte y pide buscar", async () => {
+    const items = Array.from({ length: 1000 }, (_, i) => offer(i + 1, `nova/r${i}`));
+    stubApi(routes({ [`GET ${API}/available`]: { items } }));
+    open();
+    expect(await screen.findByText(/Se ven 50 de 1000/)).toBeInTheDocument();
+  });
+
+  it("desconecta tras confirmar", async () => {
+    const connected = { [`GET ${API}/repositories`]: { enabled: true, items: [CONNECTION] } };
+    const calls = stubApi(
+      routes({ ...connected, [`DELETE ${API}/repositories/${ID}`]: undefined }),
+    );
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Desconectar nova/web" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, desconectar nova/web" }));
+    await vi.waitFor(() =>
+      expect(calls.map((call) => call.route)).toContain(`DELETE ${API}/repositories/${ID}`),
+    );
+  });
+});
+
+describe("quién y cuándo", () => {
+  it("un lector ve lo conectado, sin poder cambiarlo", async () => {
+    stubApi(
+      routes({ [`GET ${API}/repositories`]: { enabled: true, items: [CONNECTION] } }, "viewer"),
+    );
+    open();
+    expect(await screen.findByText("nova/web")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "web" })).toHaveAttribute(
+      "href",
+      `/w/${WS}/p/${PROJECT.id}`,
+    );
+    expect(screen.queryByRole("button", { name: /onectar/ })).toBeNull();
+  });
+
+  it("el workspace enlaza a los repositorios solo si hay GitHub", async () => {
+    stubApi(routes());
+    open("");
+    expect(await screen.findByRole("link", { name: "Repositorios de GitHub" })).toBeInTheDocument();
+  });
+
+  it("sin GitHub no se ofrece", async () => {
+    stubApi(routes({ [`GET ${API}/repositories`]: { enabled: false, items: [] } }));
+    open("");
+    await screen.findByRole("link", { name: "Tienda" });
+    expect(screen.queryByRole("link", { name: "Repositorios de GitHub" })).toBeNull();
+  });
+});
