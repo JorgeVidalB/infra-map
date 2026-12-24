@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-24 · Fase 6B · Tarea 6B.1: informe con semáforo
+
+- PR #69 (`develop → main`, cierre de la 6A) fusionado.
+- **Diseño F1–F8 aprobado** ([ADR-047](decisiones/047-informe-semaforo.md)): pestaña "Informe", que
+  se abre primero, con el semáforo, los problemas agrupados por regla, cómo se arregla cada uno y
+  quién lo hace. Se calcula en el worker con un catálogo fijo; sin cambio de contrato, sin
+  dependencias nuevas y sin IA.
+- `@infra-map/graph-schema/alert-rules`: una regla que avisa y no tiene ficha no compila.
+- Repos reales: 1 en rojo, 1 en amarillo y 3 en verde con mejoras. Comprobado en Chromium con la CSP
+  de producción, claro y oscuro, a 390, 800 y 1280 px.
+- **Pendiente:** tag `v0.4.0` en `main`; falsos positivos de "posible secreto" en el código del
+  propio detector (3 en el ejemplo de este repo), que el informe hereda.
+- **Siguiente:** afinar esos falsos positivos o los ADRs de la 7.1.
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.6: Kotlin (cierra la 6A)
 
 - PR #67 (Rust) fusionado en `develop` (`e550f2d`).

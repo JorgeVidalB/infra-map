@@ -1,0 +1,50 @@
+/**
+ * Reglas del analizador que pueden avisar (`warn` o `error`), por su `ruleId` (tarea 6B.1, ADR-047).
+ *
+ * No forma parte del esquema: `ruleId` sigue siendo texto libre y un grafo de otro productor puede
+ * traer cualquier otro. Esta lista une a los dos lados del contrato con tipos: el analizador no
+ * compila si avisa con una regla que no está aquí, y el informe de la web no compila si a una regla
+ * de aquí le falta su ficha.
+ */
+
+/** Formas de secreto con nombre: cada una avisa como `security/secret-<id>`. */
+export const SECRET_SHAPE_IDS = [
+  "github-token",
+  "gitlab-token",
+  "aws-access-key",
+  "google-api-key",
+  "stripe-key",
+  "stripe-test-key",
+  "slack-token",
+  "npm-token",
+  "sk-api-key",
+  "jwt",
+  "private-key",
+  "url-credentials",
+] as const;
+
+export type SecretShapeId = (typeof SECRET_SHAPE_IDS)[number];
+
+const FIXED_RULE_IDS = [
+  "security/jwt-hardcoded-secret",
+  "security/jwt-verification-disabled",
+  "security/jwt-none-algorithm",
+  "security/tls-verification-disabled",
+  "security/token-in-web-storage",
+  "security/token-cookie-from-js",
+  "security/cookie-without-httponly",
+  "security/cookie-without-secure",
+  "security/django-insecure-cookie",
+  "security/env-file",
+  "data/django-runsql",
+  "data/django-no-migrations",
+  "deployment/pull-request-target",
+  "deployment/workflow-permissions",
+  "deployment/unpinned-action",
+  "deployment/docker-unpinned",
+  "deployment/docker-root",
+  "deployment/docker-add-url",
+  "deployment/docker-pipe-shell",
+] as const;
+
+export type AlertRuleId = (typeof FIXED_RULE_IDS)[number] | `security/secret-${SecretShapeId}`;

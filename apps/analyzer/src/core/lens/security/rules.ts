@@ -15,6 +15,7 @@
  *
  * Los mensajes son fijos: nunca citan el código ni un valor del repo.
  */
+import type { AlertRuleId } from "@infra-map/graph-schema/alert-rules";
 import type { CodeLanguage, Family } from "../../code/languages.ts";
 import type { DependencyEcosystem } from "../../tech/catalog.ts";
 
@@ -46,7 +47,7 @@ export type CallCheck =
 
 export interface CallRule {
   /** Va en `ruleId` del hallazgo. */
-  id: string;
+  id: AlertRuleId;
   severity: SecuritySeverity;
   message: string;
   /** Nombres resueltos que cuentan. */
@@ -197,7 +198,7 @@ export const CALL_RULES: readonly CallRule[] = [
 
 /** Asignación en JS: `objetivo = literal`. */
 export interface AssignmentRule {
-  id: string;
+  id: AlertRuleId;
   severity: SecuritySeverity;
   message: string;
   /** Lo que se asigna, con puntos (`document.cookie`). */
@@ -225,7 +226,7 @@ export const ASSIGNMENT_RULES: readonly AssignmentRule[] = [
 
 /** Opción `clave: false` en un objeto literal de JS, en cualquier sitio. */
 export interface FalseOptionRule {
-  id: string;
+  id: AlertRuleId;
   severity: SecuritySeverity;
   message: string;
   key: string;
@@ -255,7 +256,7 @@ export const TRUE_FIELD_RULES: readonly FalseOptionRule[] = [
 
 /** Reglas de la consulta `patterns`, por nombre de captura (las que empiezan por `_` no cuentan). */
 export const PATTERN_RULES: Readonly<
-  Record<string, { id: string; severity: SecuritySeverity; message: string }>
+  Record<string, { id: AlertRuleId; severity: SecuritySeverity; message: string }>
 > = {
   jwt_secret: {
     id: "security/jwt-hardcoded-secret",

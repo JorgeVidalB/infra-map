@@ -19,7 +19,7 @@
  * al grafo pasan por `IDENTIFIER`; los mensajes son fijos, con etiquetas propias y números.
  */
 import path from "node:path";
-import type { Edge, Finding, Severity } from "@infra-map/graph-schema";
+import type { Edge, Finding } from "@infra-map/graph-schema";
 import { TEST_DIRS } from "../../code/files.ts";
 import { family as languageFamily } from "../../code/languages.ts";
 import { containers, ownerOf, scanCode, type CodeFile, type Container } from "../../code/scan.ts";
@@ -29,7 +29,7 @@ import { makeId, ROOT_ID } from "../../ids.ts";
 import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
 import { compare, type RepoFile, type RepoReader } from "../../repo/reader.ts";
 import { tableKey } from "../../tech/catalog.ts";
-import type { Lens, LensResult } from "../types.ts";
+import type { Lens, LensResult, RuleVerdict } from "../types.ts";
 import type { SyntaxNode } from "../../code/parser.ts";
 import {
   drizzleTables,
@@ -74,14 +74,12 @@ export interface DataLensOptions {
   limits?: Partial<CodeLimits>;
 }
 
-interface Hit {
+type Hit = RuleVerdict & {
   owner: string;
-  ruleId: string;
-  severity: Severity;
   message: string;
   path?: string | undefined;
   line?: number | undefined;
-}
+};
 
 /** Clase de Python con su archivo y su contenedor. */
 interface PyEntry extends PythonClass {
