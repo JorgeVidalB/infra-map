@@ -1,6 +1,6 @@
 # ADR-055: Conectar repositorios de GitHub
 
-- **Estado:** Aceptada. API implementada; la web, en el PR siguiente
+- **Estado:** Aceptada e implementada; falta probarla con GitHub real
 - **Fecha:** 2026-12-24
 - **Concreta:** G1, G2 y G7 del [ADR-051](051-github-app.md)
 

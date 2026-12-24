@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-24 · Fase 7 · Tarea 7.3: la web para conectar GitHub (cierra la 7.3)
+
+- Pantalla `/w/<id>/repositorios`: todos ven lo conectado; un dueño va a GitHub, elige, conecta y
+  desconecta. Sin GitHub configurado en la API, no se ofrece.
+- La web solo sale hacia direcciones de `https://github.com` que da la API.
+- Probado en Chromium con la API y Postgres reales, la CSP de producción y un GitHub simulado, en
+  claro, oscuro, 1000 y 390 px.
+- **Pendiente:** crear la app de desarrollo en GitHub y probar con ella.
+- **Siguiente:** 7.4, analizar en segundo plano.
+
 ## 2026-12-24 · Fase 7 · Tarea 7.3: conectar GitHub en la API
 
 - PR #78 (web del login) fusionado en `develop` (`ff1976d`): la 7.2 queda cerrada.
