@@ -3,7 +3,8 @@
  * nodos ya ensamblados (solo lectura) y devuelve hallazgos, aristas y, si hace falta, nodos nuevos
  * (ej. `external:<host>`). Lo que devuelve pasa por el mismo ensamblador que los detectores.
  */
-import type { Node } from "@infra-map/graph-schema";
+import type { Node, Severity } from "@infra-map/graph-schema";
+import type { AlertRuleId } from "@infra-map/graph-schema/alert-rules";
 import type { CodeParser } from "../code/parser.ts";
 import type { DetectorResult, NodeDependencies } from "../detect/types.ts";
 import type { Diagnostics } from "../diagnostics.ts";
@@ -25,6 +26,14 @@ export interface LensContext {
   /** Avisos con código propio (`code-skipped`, `code-limit`). Nunca citan el contenido. */
   diagnostics: Diagnostics;
 }
+
+/**
+ * Regla y severidad de un hallazgo. Solo las reglas de `AlertRuleId` pueden avisar (`warn` o
+ * `error`): así el informe de la web siempre tiene su ficha (ADR-047).
+ */
+export type RuleVerdict =
+  | { ruleId: AlertRuleId; severity: Severity }
+  | { ruleId: string; severity: "ok" | "info" };
 
 export interface LensResult extends Pick<DetectorResult, "nodes" | "edges" | "findings"> {
   /** `true` si la lente paró en un límite: el grafo es parcial. */

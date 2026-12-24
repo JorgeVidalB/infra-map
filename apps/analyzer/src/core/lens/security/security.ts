@@ -14,7 +14,7 @@
  * Severidades según S5 (ver `rules.ts`). Los mensajes son fijos o llevan solo nombres de las
  * listas propias (catálogo, ajustes de Django, formas de secreto).
  */
-import type { Finding, Severity } from "@infra-map/graph-schema";
+import type { Finding } from "@infra-map/graph-schema";
 import { codeLanguage } from "../../code/files.ts";
 import { CODE_LANGUAGES, family, type CodeLanguage } from "../../code/languages.ts";
 import type { Capture, CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
@@ -42,7 +42,7 @@ import {
   resolveFileImports,
   unquote,
 } from "../syntax.ts";
-import type { Lens, LensResult } from "../types.ts";
+import type { Lens, LensResult, RuleVerdict } from "../types.ts";
 import { isConfigFile, isLocalEnvFile } from "./files.ts";
 import { ignoredFiles } from "./gitignore.ts";
 import {
@@ -80,14 +80,12 @@ export interface SecurityLensOptions {
 }
 
 /** Algo encontrado, antes de convertirlo en hallazgo. */
-interface Hit {
+type Hit = RuleVerdict & {
   owner: string;
-  ruleId: string;
-  severity: Severity;
   message: string;
   path?: string | undefined;
   line?: number | undefined;
-}
+};
 
 export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
   const limits: CodeLimits = { ...DEFAULT_CODE_LIMITS, ...options.limits };
@@ -225,7 +223,7 @@ function textHits({ file, owner, text }: TextFile): Hit[] {
     for (const shape of secretShapesIn(content)) {
       hits.push({
         owner,
-        ruleId: `security/secret-${shape.id}`,
+        ruleId: `security/secret-${shape.id}` as const,
         ...secretVerdict(shape, content, { localEnv, context, code }),
         path: file.path,
         line,
