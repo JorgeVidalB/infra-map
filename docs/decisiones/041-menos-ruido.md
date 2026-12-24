@@ -51,5 +51,5 @@ Código: `apps/analyzer/src/core/lens/security/noise.ts` y `gitignore.ts`.
   dice que existe y que git lo ignora.
 - La lista de valores de relleno es propia y corta; se amplía con datos de las pruebas.
 
-> **Nota (2026-12-24):** el [ADR-048](048-falsos-positivos-secretos.md) propone cambiar R2: una forma de
+> **Nota (2026-12-24):** el [ADR-048](048-falsos-positivos-secretos.md) cambia R2: una forma de
 > proveedor baja a `info` solo si su propio texto descarta que sea una clave.

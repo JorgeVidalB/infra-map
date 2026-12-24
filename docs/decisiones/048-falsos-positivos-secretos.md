@@ -1,6 +1,6 @@
 # ADR-048: Menos falsos positivos de "posible secreto"
 
-- **Estado:** Propuesta (pendiente del visto bueno de Jorge; pasa a "Aceptada" al fusionar)
+- **Estado:** Aceptada
 - **Fecha:** 2026-12-24
 
 ## Contexto
@@ -22,6 +22,8 @@ ejemplo de la documentación de AWS o `ghp_xxxx…`.
 3. **Ignorar los comentarios:** quita más ruido, pero una clave comentada también está filtrada.
 
 ## Decisión
+
+Diseño S1–S6, aprobado por Jorge el 2026-12-24:
 
 - **S1.** Más contraseñas de relleno: `clave`, `contraseña`, `token`, `your-…`, `xxxx`, `****`, `…` y
   variables (`{password}`, `%(password)s`).

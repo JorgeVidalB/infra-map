@@ -240,7 +240,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 ## Fase 6B — Reporte en lenguaje simple
 
 - [x] 6B.1 Semáforo por proyecto generado desde los hallazgos ("tienes 3 problemas, este es el urgente y así se arregla"), para quien no programa. Va antes que el editor visual ([ADR-047](decisiones/047-informe-semaforo.md)). _(2026-12-24)_
-- [ ] 6B.2 Menos falsos positivos de "posible secreto" antes de enseñar el informe a un cliente ([ADR-048](decisiones/048-falsos-positivos-secretos.md)). Programado, pendiente de aprobar y fusionar.
+- [x] 6B.2 Menos falsos positivos de "posible secreto" antes de enseñar el informe a un cliente ([ADR-048](decisiones/048-falsos-positivos-secretos.md)). _(2026-12-24)_
 
 ---
 
