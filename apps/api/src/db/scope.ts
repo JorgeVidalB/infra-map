@@ -8,10 +8,10 @@ import type { Db } from "./database.ts";
 export interface Scope {
   readonly workspaceId?: string | undefined;
   readonly userId?: string | undefined;
-  /** SHA-256 de un token, una sesión o una invitación: deja leer solo la fila que lo tiene. */
+  /** SHA-256 de un token, una sesión, una invitación, un reto o un código: deja leer solo la fila que lo tiene. */
   readonly secretHash?: string | undefined;
-  /** Cuenta del proveedor de login, para encontrar a su persona. */
-  readonly identitySubject?: string | undefined;
+  /** Identificador de una llave de acceso, para encontrar a su persona. */
+  readonly credentialId?: string | undefined;
 }
 
 export function withScope<T>(db: Db, scope: Scope, run: (tx: Db) => Promise<T>): Promise<T> {
@@ -21,7 +21,7 @@ export function withScope<T>(db: Db, scope: Scope, run: (tx: Db) => Promise<T>):
       set_config('app.workspace_id', ${scope.workspaceId ?? ""}, true),
       set_config('app.user_id', ${scope.userId ?? ""}, true),
       set_config('app.secret_hash', ${scope.secretHash ?? ""}, true),
-      set_config('app.identity_subject', ${scope.identitySubject ?? ""}, true)`);
+      set_config('app.credential_id', ${scope.credentialId ?? ""}, true)`);
     return run(tx);
   });
 }

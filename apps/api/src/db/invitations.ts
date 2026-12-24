@@ -4,10 +4,10 @@ import { randomSecret, sha256Hex } from "../auth/secret.ts";
 import { DomainError } from "../domain/errors.ts";
 import { INVITATION_DAYS, MAX_PENDING_INVITATIONS } from "../domain/limits.ts";
 import { type Db, violatedConstraint } from "./database.ts";
-import { appUser, invitation, membership, type Role, workspace } from "./schema.ts";
+import { invitation, membership, type Role, workspace } from "./schema.ts";
 import { withScope } from "./scope.ts";
 
-// Invitaciones (ADR-053, L6): un enlace de un solo uso, ligado a un correo, que caduca.
+// Invitaciones (ADR-053, L6): un enlace de un solo uso que caduca.
 
 export interface InvitationView {
   readonly id: string;
@@ -114,16 +114,13 @@ export async function revokeInvitation(db: Db, workspaceId: string, id: string):
 
 export interface ReceivedInvitation {
   readonly id: string;
+  readonly email: string;
   readonly workspace: { readonly id: string; readonly name: string };
   readonly role: Role;
 }
 
-/** La invitación de un enlace, para la persona de la sesión. Exige que sea para su correo. */
-export async function readInvitation(
-  db: Db,
-  userId: string,
-  secret: string,
-): Promise<ReceivedInvitation> {
+/** La invitación de un enlace. Tener el enlace es la prueba: el correo solo se muestra (ADR-054). */
+export async function readInvitation(db: Db, secret: string): Promise<ReceivedInvitation> {
   const tokenHash = sha256Hex(secret);
   const [found] = await withScope(db, { secretHash: tokenHash }, (tx) =>
     tx
@@ -132,10 +129,6 @@ export async function readInvitation(
       .where(and(eq(invitation.tokenHash, tokenHash), alive)),
   );
   if (found === undefined) throw new DomainError("not_found");
-  const [user] = await withScope(db, { userId }, (tx) =>
-    tx.select({ email: appUser.email }).from(appUser).where(eq(appUser.id, userId)),
-  );
-  if (user?.email !== found.email) throw new DomainError("other_email");
   const [ws] = await withScope(db, { workspaceId: found.workspaceId }, (tx) =>
     tx
       .select({ id: workspace.id, name: workspace.name })
@@ -143,27 +136,36 @@ export async function readInvitation(
       .where(eq(workspace.id, found.workspaceId)),
   );
   if (ws === undefined) throw new DomainError("not_found");
-  return { id: found.id, workspace: ws, role: found.role };
+  return { id: found.id, email: found.email, workspace: ws, role: found.role };
 }
 
-/** Acepta la invitación y da acceso. Devuelve el workspace. */
+/** Gasta la invitación y da acceso, dentro de una transacción con el ámbito de su workspace. */
+export async function redeemInvitation(
+  tx: Db,
+  received: ReceivedInvitation,
+  userId: string,
+): Promise<void> {
+  const workspaceId = received.workspace.id;
+  // El `update` vuelve a comprobar que sigue viva: solo la primera petición la gasta.
+  const [used] = await tx
+    .update(invitation)
+    .set({ acceptedAt: sql`now()` })
+    .where(and(eq(invitation.workspaceId, workspaceId), eq(invitation.id, received.id), alive))
+    .returning({ role: invitation.role });
+  if (used === undefined) throw new DomainError("not_found");
+  await tx.insert(membership).values({ workspaceId, userId, role: used.role });
+}
+
+/** Una persona con cuenta acepta la invitación. Devuelve el workspace. */
 export async function acceptInvitation(db: Db, userId: string, secret: string): Promise<string> {
-  const { id, workspace: ws } = await readInvitation(db, userId, secret);
+  const received = await readInvitation(db, secret);
+  const workspaceId = received.workspace.id;
   try {
-    await withScope(db, { workspaceId: ws.id }, async (tx) => {
-      // El `update` vuelve a comprobar que sigue viva: solo la primera petición la gasta.
-      const [used] = await tx
-        .update(invitation)
-        .set({ acceptedAt: sql`now()` })
-        .where(and(eq(invitation.workspaceId, ws.id), eq(invitation.id, id), alive))
-        .returning({ role: invitation.role });
-      if (used === undefined) throw new DomainError("not_found");
-      await tx.insert(membership).values({ workspaceId: ws.id, userId, role: used.role });
-    });
+    await withScope(db, { workspaceId }, (tx) => redeemInvitation(tx, received, userId));
   } catch (error) {
     // Ya era miembro: conserva su rol y la invitación no se gasta.
     if (violatedConstraint(error) === "membership_pkey") throw new DomainError("already_exists");
     throw error;
   }
-  return ws.id;
+  return workspaceId;
 }

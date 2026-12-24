@@ -20,7 +20,9 @@ const TABLES = {
   analysis_run: schema.analysisRun,
   api_token: schema.apiToken,
   app_user: schema.appUser,
-  user_identity: schema.userIdentity,
+  passkey: schema.passkey,
+  passkey_challenge: schema.passkeyChallenge,
+  recovery_code: schema.recoveryCode,
   user_session: schema.userSession,
 } as const;
 type TableName = keyof typeof TABLES;
@@ -37,7 +39,9 @@ const WORKSPACE_TABLES = [
 interface Tenant {
   readonly workspaceId: string;
   readonly userId: string;
-  readonly subject: string;
+  readonly credentialId: string;
+  readonly challengeHash: string;
+  readonly codeHash: string;
   readonly tokenHash: string;
   readonly invitationHash: string;
   readonly sessionHash: string;
@@ -58,7 +62,9 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
   const tenant: Tenant = {
     workspaceId: randomUUID(),
     userId: randomUUID(),
-    subject: `user_${hash()}`,
+    credentialId: hash(),
+    challengeHash: hash(),
+    codeHash: hash(),
     tokenHash: hash(),
     invitationHash: hash(),
     sessionHash: hash(),
@@ -67,9 +73,19 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
   await owner.insert(schema.workspace).values({ id: workspaceId, name: "Workspace" });
   await owner.insert(schema.appUser).values({ id: userId, email });
   await owner.insert(schema.membership).values({ workspaceId, userId, role: "owner" });
+  await owner.insert(schema.passkey).values({
+    userId,
+    name: "Llave",
+    credentialId: tenant.credentialId,
+    publicKey: "clave",
+    counter: 0,
+    transports: [],
+    backedUp: false,
+  });
   await owner
-    .insert(schema.userIdentity)
-    .values({ provider: "workos", subject: tenant.subject, userId });
+    .insert(schema.passkeyChallenge)
+    .values({ challengeHash: tenant.challengeHash, purpose: "login", expiresAt: TOMORROW });
+  await owner.insert(schema.recoveryCode).values({ userId, codeHash: tenant.codeHash });
   await owner
     .insert(schema.userSession)
     .values({ userId, sessionHash: tenant.sessionHash, expiresAt: TOMORROW });
@@ -182,12 +198,13 @@ describe("lectura", () => {
     expect(ids).toStrictEqual([{ id: a.workspaceId }]);
   });
 
-  it("con una persona se ven su cuenta, sus sesiones y sus workspaces, no los proyectos", async () => {
+  it("con una persona se ven su cuenta, sus llaves y sus workspaces, no los proyectos", async () => {
     expect(await visible({ userId: a.userId })).toStrictEqual({
       workspace: 1,
       membership: 1,
       app_user: 1,
-      user_identity: 1,
+      passkey: 1,
+      recovery_code: 1,
       user_session: 1,
     });
   });
@@ -196,11 +213,13 @@ describe("lectura", () => {
     expect(await visible({ secretHash: a.tokenHash })).toStrictEqual({ api_token: 1 });
     expect(await visible({ secretHash: a.invitationHash })).toStrictEqual({ invitation: 1 });
     expect(await visible({ secretHash: a.sessionHash })).toStrictEqual({ user_session: 1 });
+    expect(await visible({ secretHash: a.challengeHash })).toStrictEqual({ passkey_challenge: 1 });
+    expect(await visible({ secretHash: a.codeHash })).toStrictEqual({ recovery_code: 1 });
     expect(await visible({ secretHash: hash() })).toStrictEqual({});
   });
 
-  it("la cuenta del proveedor deja ver solo su identidad", async () => {
-    expect(await visible({ identitySubject: a.subject })).toStrictEqual({ user_identity: 1 });
+  it("el identificador de una llave deja ver solo esa llave", async () => {
+    expect(await visible({ credentialId: a.credentialId })).toStrictEqual({ passkey: 1 });
   });
 
   it("el ámbito termina con la transacción, también si falla", async () => {
@@ -263,6 +282,20 @@ describe("escritura", () => {
       tx.update(schema.appUser).set({ name: "Otra" }).returning(),
     );
     expect(renamed).toStrictEqual([]);
+  });
+
+  it("una persona no puede poner una llave ni un código en la cuenta de otra", async () => {
+    const values = { name: "x", publicKey: "x", counter: 0, transports: [], backedUp: false };
+    const key = withScope(database.db, { userId: a.userId }, (tx) =>
+      tx.insert(schema.passkey).values({ ...values, credentialId: hash(), userId: b.userId }),
+    );
+    const code = withScope(database.db, { userId: a.userId }, (tx) =>
+      tx.insert(schema.recoveryCode).values({ codeHash: hash(), userId: b.userId }),
+    );
+    expect(await Promise.all([errorCode(key), errorCode(code)])).toStrictEqual([
+      RLS_VIOLATION,
+      RLS_VIOLATION,
+    ]);
   });
 
   it("conocer un secreto no permite cambiar su fila", async () => {

@@ -86,46 +86,262 @@
         }
       }
     },
-    "/v1/auth/login": {
-      "get": {
-        "summary": "Empieza el login: redirige al proveedor",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^(?:/|/w/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:/p/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|/invitacion)$"
-            },
-            "in": "query",
-            "name": "volver",
-            "required": false
-          }
-        ],
+    "/v1/auth/login/options": {
+      "post": {
+        "summary": "Empieza la entrada: opciones para `navigator.credentials.get`",
         "responses": {
           "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "summary": "Entra con una llave de acceso (401 si no vale, sin decir por qué)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["credential"],
+                "properties": {
+                  "credential": {
+                    "type": "object",
+                    "required": ["id", "rawId", "type", "clientExtensionResults", "response"],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1364,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "rawId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1364,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["public-key"]
+                      },
+                      "clientExtensionResults": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false
+                      },
+                      "response": {
+                        "type": "object",
+                        "required": ["clientDataJSON", "authenticatorData", "signature"],
+                        "properties": {
+                          "clientDataJSON": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          },
+                          "authenticatorData": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          },
+                          "signature": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          },
+                          "userHandle": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
             "description": "Default Response"
           }
         }
       }
     },
-    "/v1/auth/callback": {
-      "get": {
-        "summary": "Vuelta del proveedor: abre la sesión y redirige a la web",
-        "parameters": [
-          {
-            "schema": {},
-            "in": "query",
-            "name": "code",
-            "required": false
-          },
-          {
-            "schema": {},
-            "in": "query",
-            "name": "state",
-            "required": false
-          }
-        ],
+    "/v1/auth/signup/options": {
+      "post": {
+        "summary": "Empieza el alta con la invitación guardada (404 si no vale)",
         "responses": {
           "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/signup": {
+      "post": {
+        "summary": "Crea la cuenta con su llave, acepta la invitación y entra. Los códigos, una vez",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["keyName", "credential"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[^\\s\\p{Cc}](?:[^\\p{Cc}]*[^\\s\\p{Cc}])?$"
+                  },
+                  "keyName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[^\\s\\p{Cc}](?:[^\\p{Cc}]*[^\\s\\p{Cc}])?$"
+                  },
+                  "credential": {
+                    "type": "object",
+                    "required": ["id", "rawId", "type", "clientExtensionResults", "response"],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1364,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "rawId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1364,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["public-key"]
+                      },
+                      "clientExtensionResults": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false
+                      },
+                      "response": {
+                        "type": "object",
+                        "required": ["clientDataJSON", "attestationObject"],
+                        "properties": {
+                          "clientDataJSON": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          },
+                          "attestationObject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          },
+                          "transports": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[a-z-]{1,20}$"
+                            },
+                            "maxItems": 7,
+                            "uniqueItems": true
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["workspaceId", "recoveryCodes"],
+                  "properties": {
+                    "workspaceId": {
+                      "type": "string"
+                    },
+                    "recoveryCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/recovery": {
+      "post": {
+        "summary": "Entra con un código de recuperación, lo gasta y cierra las demás sesiones",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["code"],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
             "description": "Default Response"
           }
         }
@@ -237,12 +453,7 @@
         }
       },
       "get": {
-        "summary": "La invitación guardada (403 `other_email` si es para otro correo)",
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
+        "summary": "La invitación guardada, sin necesidad de sesión (404 si no vale)",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -250,8 +461,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["workspace", "role"],
+                  "required": ["email", "workspace", "role"],
                   "properties": {
+                    "email": {
+                      "type": "string"
+                    },
                     "workspace": {
                       "type": "object",
                       "required": ["name"],
@@ -287,7 +501,7 @@
     },
     "/v1/auth/invitation/accept": {
       "post": {
-        "summary": "Acepta la invitación (409 `already_exists` si ya es miembro)",
+        "summary": "Una persona con cuenta acepta la invitación (409 `already_exists` si ya es miembro)",
         "security": [
           {
             "cookieAuth": []
@@ -313,9 +527,9 @@
         }
       }
     },
-    "/v1/auth/logout": {
-      "post": {
-        "summary": "Cierra esta sesión",
+    "/v1/auth/passkeys": {
+      "get": {
+        "summary": "Las llaves de la persona y cuántos códigos le quedan",
         "security": [
           {
             "cookieAuth": []
@@ -328,15 +542,233 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["redirectTo"],
+                  "required": ["items", "recoveryCodesLeft"],
                   "properties": {
-                    "redirectTo": {
-                      "type": "string"
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "name", "backedUp", "createdAt", "lastUsedAt"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "backedUp": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastUsedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "recoveryCodesLeft": {
+                      "type": "integer"
                     }
                   }
                 }
               }
             }
+          }
+        }
+      },
+      "post": {
+        "summary": "Añade la llave creada",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["keyName", "credential"],
+                "properties": {
+                  "keyName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[^\\s\\p{Cc}](?:[^\\p{Cc}]*[^\\s\\p{Cc}])?$"
+                  },
+                  "credential": {
+                    "type": "object",
+                    "required": ["id", "rawId", "type", "clientExtensionResults", "response"],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1364,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "rawId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1364,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["public-key"]
+                      },
+                      "clientExtensionResults": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": false
+                      },
+                      "response": {
+                        "type": "object",
+                        "required": ["clientDataJSON", "attestationObject"],
+                        "properties": {
+                          "clientDataJSON": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          },
+                          "attestationObject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "pattern": "^[A-Za-z0-9_-]+$"
+                          },
+                          "transports": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[a-z-]{1,20}$"
+                            },
+                            "maxItems": 7,
+                            "uniqueItems": true
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/auth/passkeys/options": {
+      "post": {
+        "summary": "Empieza a añadir una llave (403 `recent_login_required` si hay que volver a entrar)",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/passkeys/{passkeyId}": {
+      "delete": {
+        "summary": "Borra una llave y cierra las demás sesiones (409 `last_passkey` si es la única)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "passkeyId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/auth/recovery-codes": {
+      "post": {
+        "summary": "Cambia todos los códigos por otros nuevos; se muestran una vez",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["recoveryCodes"],
+                  "properties": {
+                    "recoveryCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "summary": "Cierra esta sesión",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
           }
         }
       }
@@ -350,21 +782,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["redirectTo"],
-                  "properties": {
-                    "redirectTo": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
+          "204": {
+            "description": "Default Response"
           }
         }
       }

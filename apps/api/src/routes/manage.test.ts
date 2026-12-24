@@ -4,16 +4,14 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { buildApp } from "../app.ts";
-import type { LoginProvider } from "../auth/provider.ts";
 import { sha256Hex } from "../auth/secret.ts";
 import { createInvitation } from "../db/invitations.ts";
 import { apiToken, invitation, membership, type Role } from "../db/schema.ts";
-import { createSession } from "../db/sessions.ts";
-import { signInUser } from "../db/users.ts";
 import { createWorkspace } from "../db/workspaces.ts";
 import { MAX_PENDING_INVITATIONS, MAX_TOKENS_PER_WORKSPACE } from "../domain/limits.ts";
 import { createToken } from "../domain/tokens.ts";
 import { testDatabase, type TestDatabase } from "../test/db.ts";
+import { newPerson, type Person } from "../test/people.ts";
 
 // Miembros, invitaciones y tokens (ADR-053, L4–L6). El login se prueba en auth.test.ts: aquí las
 // sesiones se crean directamente.
@@ -25,24 +23,8 @@ const INVITATION = "__Host-im_invitation";
 let database: TestDatabase;
 let app: ReturnType<typeof buildApp>;
 
-interface Person {
-  readonly userId: string;
-  readonly email: string;
-  readonly secret: string;
-}
-
-async function newPerson(email = `${randomUUID()}@example.com`): Promise<Person> {
-  const userId = await signInUser(database.db, "workos", {
-    subject: `user_${randomUUID()}`,
-    email,
-    name: "Persona",
-    providerSessionId: undefined,
-  });
-  return { userId, email, secret: await createSession(database.db, userId, undefined) };
-}
-
 async function join(workspaceId: string, role: Role): Promise<Person> {
-  const person = await newPerson();
+  const person = await newPerson(database);
   await database.asOwner((owner) =>
     owner.insert(membership).values({ workspaceId, userId: person.userId, role }),
   );
@@ -102,7 +84,7 @@ beforeAll(async () => {
   database = await testDatabase();
   app = buildApp({ logLevel: "silent", graphMaxBytes: 64 * 1024 }, database.db, {
     rateLimit: { write: 100_000, read: 100_000 },
-    login: { provider: {} as LoginProvider, webOrigin: WEB },
+    login: { webOrigin: WEB },
   });
 });
 
@@ -139,7 +121,7 @@ describe("solo el dueño", () => {
     const statuses = [
       await call(editor, method, url, payload),
       await call(viewer, method, url, payload),
-      await call(await newPerson(), method, url, payload),
+      await call(await newPerson(database), method, url, payload),
       await call(undefined, method, url, payload),
       // Un token no puede gestionar, ni aunque llegue con la cookie del dueño.
       await call(owner, method, url, payload, {
@@ -238,7 +220,7 @@ describe("invitaciones", () => {
 
   it("la persona invitada la ve, la acepta una vez y entra con su rol", async () => {
     const { workspaceId, owner } = await newTeam();
-    const guest = await newPerson();
+    const guest = await newPerson(database);
     const { secret } = await invite(owner, workspaceId, guest.email.toUpperCase());
     // Antes de entrar, la web deja el secreto en una cookie que no puede leer.
     const saved = await call(undefined, "PUT", "/auth/invitation", { secret });
@@ -251,10 +233,14 @@ describe("invitaciones", () => {
       sameSite: "Lax",
       path: "/",
     });
-    const seen = await call(guest, "GET", "/auth/invitation", undefined, {
+    const seen = await call(undefined, "GET", "/auth/invitation", undefined, {
       cookies: { [INVITATION]: secret },
     });
-    expect(seen.json()).toStrictEqual({ workspace: { name: "Equipo" }, role: "editor" });
+    expect(seen.json()).toStrictEqual({
+      email: guest.email,
+      workspace: { name: "Equipo" },
+      role: "editor",
+    });
     const accepted = await accept(guest, secret);
     expect(accepted.json()).toStrictEqual({ workspaceId });
     expect(accepted.cookies.find((item) => item.name === INVITATION)?.value).toBe("");
@@ -262,13 +248,18 @@ describe("invitaciones", () => {
     expect((await accept(guest, secret)).statusCode).toBe(404);
   });
 
-  it("no sirve con otro correo, sin sesión, ni desde otro sitio", async () => {
+  it("el correo es una etiqueta: la acepta quien tiene el enlace", async () => {
     const { workspaceId, owner } = await newTeam();
-    const guest = await newPerson();
-    const thief = await newPerson();
+    const guest = await newPerson(database);
+    const { secret } = await invite(owner, workspaceId, "otra@example.com");
+    expect((await accept(guest, secret)).statusCode).toBe(200);
+    expect((await roles(owner, workspaceId))[guest.userId]).toBe("editor");
+  });
+
+  it("no sirve sin sesión ni desde otro sitio", async () => {
+    const { workspaceId, owner } = await newTeam();
+    const guest = await newPerson(database);
     const { secret } = await invite(owner, workspaceId, guest.email, "owner");
-    const stolen = await accept(thief, secret);
-    expect([stolen.statusCode, stolen.json()]).toStrictEqual([403, { error: "other_email" }]);
     expect((await accept(undefined, secret)).statusCode).toBe(401);
     const forged = await call(guest, "POST", "/auth/invitation/accept", undefined, {
       headers: { origin: "https://evil.example" },
@@ -280,7 +271,7 @@ describe("invitaciones", () => {
 
   it("no sirve caducada, anulada, sustituida ni inventada", async () => {
     const { workspaceId, owner } = await newTeam();
-    const guest = await newPerson();
+    const guest = await newPerson(database);
     const first = await invite(owner, workspaceId, guest.email);
     const second = await invite(owner, workspaceId, guest.email);
     expect((await accept(guest, first.secret)).statusCode).toBe(404);
@@ -300,7 +291,7 @@ describe("invitaciones", () => {
 
   it("aceptada dos veces a la vez, solo cuenta una", async () => {
     const { workspaceId, owner } = await newTeam();
-    const guest = await newPerson();
+    const guest = await newPerson(database);
     const { secret } = await invite(owner, workspaceId, guest.email);
     const statuses = await Promise.all([accept(guest, secret), accept(guest, secret)]);
     expect(statuses.filter((response) => response.statusCode === 200).length).toBe(1);

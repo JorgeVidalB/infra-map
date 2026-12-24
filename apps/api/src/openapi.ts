@@ -2,7 +2,6 @@ import swagger from "@fastify/swagger";
 import type { FastifyInstance } from "fastify";
 
 import { buildApp } from "./app.ts";
-import type { LoginProvider } from "./auth/provider.ts";
 import type { Db } from "./db/database.ts";
 import { DEFAULT_GRAPH_MAX_BYTES } from "./domain/limits.ts";
 
@@ -31,7 +30,7 @@ function registerSwagger(app: FastifyInstance): void {
 export async function generateOpenapi(): Promise<unknown> {
   const app = buildApp({ logLevel: "silent", graphMaxBytes: DEFAULT_GRAPH_MAX_BYTES }, {} as Db, {
     beforeRoutes: registerSwagger,
-    login: { provider: {} as LoginProvider, webOrigin: "https://example.com" },
+    login: { webOrigin: "https://example.com" },
   });
   await app.ready();
   const spec = app.swagger();

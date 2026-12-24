@@ -1,4 +1,4 @@
-import { Type } from "typebox";
+import { type TProperties, Type } from "typebox";
 
 import { TOKEN_MAX_DAYS } from "../domain/limits.ts";
 
@@ -73,7 +73,85 @@ export const Account = Type.Object({
   ),
 });
 
-export const LogoutResult = Type.Object({ redirectTo: Type.String() });
+// Respuestas de `navigator.credentials` en JSON (WebAuthn, `toJSON()`). Lo que no está aquí se
+// descarta antes de llegar a la ruta.
+const Base64Url = (maxLength: number) =>
+  Type.String({ minLength: 1, maxLength, pattern: "^[A-Za-z0-9_-]+$" });
+const CREDENTIAL_ID_MAX = 1364;
+const Extensions = Type.Object({}, { additionalProperties: false });
+const credential = <T extends TProperties>(response: T) =>
+  Type.Object(
+    {
+      id: Base64Url(CREDENTIAL_ID_MAX),
+      rawId: Base64Url(CREDENTIAL_ID_MAX),
+      type: Type.Literal("public-key"),
+      clientExtensionResults: Extensions,
+      response: Type.Object(response, { additionalProperties: false }),
+    },
+    { additionalProperties: false },
+  );
+
+const NewCredential = credential({
+  clientDataJSON: Base64Url(4096),
+  attestationObject: Base64Url(16_384),
+  transports: Type.Optional(
+    Type.Array(Type.String({ pattern: "^[a-z-]{1,20}$" }), { maxItems: 7, uniqueItems: true }),
+  ),
+});
+
+const Name = Type.String({ minLength: 1, maxLength: 100, pattern: NAME_PATTERN });
+
+/** Opciones de WebAuthn: las genera la librería y el navegador las entiende tal cual. */
+export const PasskeyOptions = Type.Object({}, { additionalProperties: true });
+
+export const LoginBody = Type.Object(
+  {
+    credential: credential({
+      clientDataJSON: Base64Url(4096),
+      authenticatorData: Base64Url(4096),
+      signature: Base64Url(2048),
+      userHandle: Type.Optional(Base64Url(128)),
+    }),
+  },
+  { additionalProperties: false },
+);
+
+export const AddPasskeyBody = Type.Object(
+  { keyName: Name, credential: NewCredential },
+  { additionalProperties: false },
+);
+
+export const SignupBody = Type.Object(
+  { name: Type.Optional(Name), keyName: Name, credential: NewCredential },
+  { additionalProperties: false },
+);
+
+export const RecoveryCodes = Type.Object({ recoveryCodes: Type.Array(Type.String()) });
+
+export const SignupResult = Type.Object({
+  workspaceId: Type.String(),
+  recoveryCodes: Type.Array(Type.String()),
+});
+
+export const RecoveryBody = Type.Object(
+  { code: Type.String({ minLength: 1, maxLength: 64 }) },
+  { additionalProperties: false },
+);
+
+export const PasskeyParams = Type.Object({ passkeyId: Uuid });
+
+export const PasskeyList = Type.Object({
+  items: Type.Array(
+    Type.Object({
+      id: Type.String(),
+      name: Type.String(),
+      backedUp: Type.Boolean(),
+      createdAt: Type.String({ format: "date-time" }),
+      lastUsedAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
+    }),
+  ),
+  recoveryCodesLeft: Type.Integer(),
+});
 
 export const NoContent = Type.Null();
 
@@ -105,7 +183,7 @@ const Invitation = Type.Object({
 
 export const InvitationList = Type.Object({ items: Type.Array(Invitation) });
 
-// El correo con el que la persona entrará. Solo ASCII visible: es lo que devuelve el proveedor.
+// El correo de la persona invitada: una etiqueta. Solo ASCII visible.
 export const EMAIL_PATTERN = "^[!-?A-~]{1,64}@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+$";
 
 export const CreateInvitationBody = Type.Object(
@@ -121,6 +199,7 @@ export const InvitationSecretBody = Type.Object(
 );
 
 export const ReceivedInvitation = Type.Object({
+  email: Type.String(),
   workspace: Type.Object({ name: Type.String() }),
   role: RoleSchema,
 });

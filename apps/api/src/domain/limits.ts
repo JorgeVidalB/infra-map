@@ -19,6 +19,14 @@ export const TOKEN_MAX_DAYS = 365;
 export const SESSION_IDLE_DAYS = 7;
 export const SESSION_MAX_DAYS = 30;
 
+// Llaves de acceso (ADR-054): por persona, vida del reto y códigos de recuperación.
+export const MAX_PASSKEYS_PER_USER = 10;
+export const CHALLENGE_MINUTES = 5;
+export const RECOVERY_CODES = 10;
+export const ADMIN_RECOVERY_HOURS = 24;
+// Cambiar cómo se entra exige haber entrado hace poco.
+export const RECENT_LOGIN_MINUTES = 10;
+
 // Invitaciones (ADR-053, L6): caducidad en días y pendientes a la vez por workspace.
 export const INVITATION_DAYS = 7;
 export const MAX_PENDING_INVITATIONS = 50;

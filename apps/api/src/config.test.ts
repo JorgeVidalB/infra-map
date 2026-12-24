@@ -29,23 +29,17 @@ describe("loadConfig", () => {
     });
   });
 
-  it("el login exige sus tres variables y nunca cita sus valores", () => {
-    const login = {
-      WEB_ORIGIN: "http://localhost:5173",
-      WORKOS_CLIENT_ID: "client_prueba",
-      WORKOS_API_KEY: "sk_prueba",
-    };
-    expect(loadConfig({ ...DB, ...login }).login).toStrictEqual({
-      webOrigin: "http://localhost:5173",
-      workosClientId: "client_prueba",
-      workosApiKey: "sk_prueba",
-    });
-    for (const name of Object.keys(login)) {
-      for (const value of ["", "valor-malo/"]) {
-        const message = configError(() => loadConfig({ ...DB, ...login, [name]: value }));
-        expect(message).toContain(name);
-        expect(message).not.toContain("valor-malo");
-      }
+  it("el login solo necesita el origen de la web, con dominio", () => {
+    expect(loadConfig(DB).login).toBeUndefined();
+    const origins = ["http://localhost:5173", "https://web.example.com"];
+    for (const webOrigin of origins) {
+      expect(loadConfig({ ...DB, WEB_ORIGIN: webOrigin }).login).toStrictEqual({ webOrigin });
+    }
+    const bad = ["valor-malo/", "http://web.example.com", "https://203.0.113.7", "http://[::1]:80"];
+    for (const value of [...bad, "http://127.0.0.1:5173"]) {
+      const message = configError(() => loadConfig({ ...DB, WEB_ORIGIN: value }));
+      expect(message).toContain("WEB_ORIGIN");
+      expect(message).not.toContain(value);
     }
   });
 
