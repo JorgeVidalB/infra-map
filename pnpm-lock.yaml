@@ -186,6 +186,7 @@ overrides:
   nanoid@>=4.0.0 <5.1.16: ^5.1.16
   undici@<6.29.1: ^6.29.1
   esbuild@<=0.24.2: ^0.25.0
+  '@tree-sitter-grammars/tree-sitter-kotlin>npm-check-updates': '-'
 
 importers:
 
@@ -2530,11 +2531,6 @@ packages:
     resolution: {integrity: sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ==}
     hasBin: true
 
-  npm-check-updates@17.1.18:
-    resolution: {integrity: sha512-bkUy2g4v1i+3FeUf5fXMLbxmV95eG4/sS7lYE32GrUeVgQRfQEk39gpskksFunyaxQgTIdrvYbnuNbO/pSUSqw==}
-    engines: {node: ^18.18.0 || >=20.0.0, npm: '>=8.12.1'}
-    hasBin: true
-
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -4028,7 +4024,6 @@ snapshots:
     dependencies:
       node-addon-api: 8.9.2
       node-gyp-build: 4.8.4
-      npm-check-updates: 17.1.18
 
   '@turbo/darwin-64@2.11.14':
     optional: true
@@ -4811,8 +4806,6 @@ snapshots:
   node-addon-api@8.9.2: {}
 
   node-gyp-build@4.8.4: {}
-
-  npm-check-updates@17.1.18: {}
 
   obug@3.0.0: {}
 
