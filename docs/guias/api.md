@@ -24,14 +24,15 @@ pnpm --filter @infra-map/api dev              # http://127.0.0.1:3000
 `bootstrap` muestra el id del workspace y un token `im_…` **una sola vez**. Guárdalo en un gestor
 de secretos.
 
-| Variable           | Por defecto         | Qué es                                                   |
-| ------------------ | ------------------- | -------------------------------------------------------- |
-| `DATABASE_URL`     | —                   | Obligatoria. `postgres://` o `postgresql://`             |
-| `HOST`, `PORT`     | `127.0.0.1`, `3000` | Dónde escucha                                            |
-| `LOG_LEVEL`        | `info`              | `fatal` … `trace` o `silent`                             |
-| `GRAPH_MAX_BYTES`  | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
-| `TRUST_PROXY_HOPS` | `0`                 | Proxies de confianza delante (1 en Cloud Run)            |
-| `WEB_ORIGIN`       | —                   | Login: origen exacto de la web, con dominio              |
+| Variable                                                              | Por defecto         | Qué es                                                      |
+| --------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------- |
+| `DATABASE_URL`                                                        | —                   | Obligatoria. `postgres://` o `postgresql://`                |
+| `HOST`, `PORT`                                                        | `127.0.0.1`, `3000` | Dónde escucha                                               |
+| `LOG_LEVEL`                                                           | `info`              | `fatal` … `trace` o `silent`                                |
+| `GRAPH_MAX_BYTES`                                                     | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB)    |
+| `TRUST_PROXY_HOPS`                                                    | `0`                 | Proxies de confianza delante (1 en Cloud Run)               |
+| `WEB_ORIGIN`                                                          | —                   | Login: origen exacto de la web, con dominio                 |
+| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG` | —                   | Conectar repositorios: las tres o ninguna, con `WEB_ORIGIN` |
 
 La API no arranca con el dueño de las tablas ni con un superusuario, porque se saltarían RLS
 ([ADR-053](../decisiones/053-login-sesiones-roles.md)).
@@ -92,6 +93,21 @@ El enlace se muestra una vez, sirve una vez, caduca a los 7 días y lo puede usa
 Solo con sesión: un token `im_…` no puede gestionar nada de esto. Al quitar a un dueño, revoca los
 tokens que conozca. La persona invitada usa `PUT` y `GET /v1/auth/invitation`; si ya tiene cuenta,
 `POST /v1/auth/invitation/accept`.
+
+## Conectar repositorios de GitHub
+
+Con una GitHub App de solo lectura ([ADR-055](../decisiones/055-conectar-github.md), que trae sus
+ajustes). El secreto de cliente va en la sesión, nunca en el repo.
+
+| Ruta bajo `/v1/workspaces/<id>/github` | Quién   | Qué hace                                           |
+| -------------------------------------- | ------- | -------------------------------------------------- |
+| `GET /repositories`                    | Miembro | Lo conectado, y si la API tiene GitHub configurado |
+| `POST /connect`                        | Dueño   | Da la dirección de GitHub a la que ir              |
+| `GET /available`                       | Dueño   | Lo que puede conectar, durante una hora            |
+| `POST /repositories`                   | Dueño   | Conecta uno a un proyecto, nuevo si no se indica   |
+| `DELETE /repositories/<conexión>`      | Dueño   | Desconecta; el proyecto se conserva                |
+
+GitHub devuelve el navegador a `/v1/github/callback` y `/v1/github/setup`.
 
 ## Usarla
 

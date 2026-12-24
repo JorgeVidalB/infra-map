@@ -64,3 +64,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [052](052-nube-definitiva.md)            | Nube definitiva: Cloud Run, Neon y Cloudflare; dominio propio y mismo origen antes del login; sin gasto hasta tener clientes                   | Aceptada  |
 | [053](053-login-sesiones-roles.md)       | Login, sesiones y roles: registro con invitación, dueño como rol, RLS en todas las tablas con ámbito por transacción                           | Aceptada  |
 | [054](054-llaves-de-acceso.md)           | Login propio con llaves de acceso, sin contraseñas ni terceros; recuperación con otra llave, códigos o `admin recover`                         | Aceptada  |
+| [055](055-conectar-github.md)            | Conectar repositorios de GitHub: consulta única sin guardar permisos, solo dueños, un repositorio por proyecto; avisos en la 7.5               | Aceptada  |

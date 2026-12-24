@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-24 · Fase 7 · Tarea 7.3: conectar GitHub en la API
+
+- PR #78 (web del login) fusionado en `develop` (`ff1976d`): la 7.2 queda cerrada.
+- Un dueño puede conectar repositorios de GitHub a sus proyectos. El permiso de la persona se usa una
+  vez y se anula; no se guarda ninguna clave ([ADR-055](decisiones/055-conectar-github.md)).
+- Migración `0005_repositorios_github`. Ninguna dependencia nueva.
+- Probado con un GitHub simulado, con PGlite y con Postgres 16.
+- **Pendiente:** crear la app de desarrollo en GitHub y probar con ella.
+- **Siguiente:** la web de la 7.3; después, la 7.4 (analizar en segundo plano).
+
 ## 2026-12-24 · Fase 7 · Tarea 7.2: la web del login (cierra la 7.2)
 
 - PR #77 (llaves de acceso en la API) fusionado en `develop` (`3274a18`).

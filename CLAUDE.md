@@ -81,6 +81,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `src/routes/auth.ts` y `passkeys.ts`. Un cambio con cookie exige `requireSameOrigin`; cambiar
     llaves o códigos, además, una sesión de menos de 10 minutos.
     Permisos por rol en `src/routes/identity.ts`; lo que solo hace un dueño, en `manage.ts`.
+  - GitHub (ADR-055): `src/github/client.ts` es el único sitio que habla con GitHub; el permiso de una
+    persona se usa una vez y se anula, nunca se guarda. El `installation_id` de una URL no se lee.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
     otro workspace responde 404.
   - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`
