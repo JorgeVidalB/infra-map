@@ -58,16 +58,17 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/worker/`: el servicio del grafo (protocolo con ids de petición, `parseRequest`,
     `isTrustedOrigin`).
   - `src/graph/`: lógica pura que corre en el worker (vistas, layout, detalle, barra lateral,
-    resumen).
+    resumen, informe). El informe (ADR-047) toma los textos de `report-cards.ts`; una regla nueva
+    que avise va en `graph-schema/src/alert-rules.ts` y necesita su ficha, o no compila.
   - `src/graph-view/`: el único sitio donde se usa React Flow.
   - `src/api/`: el worker de la API (ADR-034), que guarda el token de lectura solo en memoria y
     pasa el grafo al worker del grafo por un `MessagePort`; `VITE_API_ORIGIN` fija su origen en
     el build.
-  - `src/components/`: `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`, `ConnectForm`,
+  - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`, `ConnectForm`,
     `ProjectList`.
   - `src/router.tsx`: TanStack Router con rutas en código (`/`, `/w/$workspaceId`,
     `/w/$workspaceId/p/$projectId`); solo elige la pantalla.
-  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=` con la History API, todo validado.
+  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
 - `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033); CORS solo para `CORS_ORIGINS`
   (ADR-034); `/health` sin base y `/ready` con ella; `Dockerfile` desde la raíz (ADR-035).

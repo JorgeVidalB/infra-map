@@ -239,7 +239,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 
 ## Fase 6B — Reporte en lenguaje simple
 
-- [ ] 6B.1 Semáforo por proyecto generado desde los hallazgos ("tienes 3 problemas, este es el urgente y así se arregla"), para quien no programa. Va antes que el editor visual.
+- [x] 6B.1 Semáforo por proyecto generado desde los hallazgos ("tienes 3 problemas, este es el urgente y así se arregla"), para quien no programa. Va antes que el editor visual ([ADR-047](decisiones/047-informe-semaforo.md)). _(2026-12-24)_
 
 ---
 
