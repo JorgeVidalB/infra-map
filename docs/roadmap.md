@@ -253,9 +253,9 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Miembros, invitaciones y tokens en la API. _(2026-12-24)_
   - [x] Login propio con llaves de acceso en lugar de WorkOS ([ADR-054](decisiones/054-llaves-de-acceso.md)). _(2026-12-24)_
   - [x] Web: entrar, invitaciones, recuperación, cuenta, workspaces y equipo. _(2026-12-24)_
-- [ ] 7.3 GitHub App: conectar repos ([ADR-055](decisiones/055-conectar-github.md)).
+- [x] 7.3 GitHub App: conectar repos ([ADR-055](decisiones/055-conectar-github.md)).
   - [x] API: conexión con GitHub, lista de repositorios y proyecto de cada uno. _(2026-12-24)_
-  - [ ] Web: conectar, elegir y desconectar.
+  - [x] Web: conectar, elegir y desconectar. _(2026-12-24)_
 - [ ] 7.4 Worker que clona y analiza en segundo plano.
 - [ ] 7.5 Webhook de push → re-análisis automático.
 - [ ] 7.6 Estado en vivo: último pipeline de GitHub Actions y health checks.

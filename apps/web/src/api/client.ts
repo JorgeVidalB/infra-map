@@ -11,6 +11,9 @@ import * as parse from "./parse.ts";
 import type { Role } from "./parse.ts";
 import { askPasskey, createPasskey } from "./passkeys.ts";
 
+/** Hasta 1000 repositorios, con nombres largos. */
+const OFFERS_MAX_BYTES = 512 * 1024;
+
 export type SessionState =
   | { status: "loading" }
   /** La web está publicada sin API: solo se ofrece el visor. */
@@ -126,6 +129,28 @@ export function createApiClient() {
       json("/auth/recovery-codes", parse.parseRecoveryCodes, { method: "POST" }),
 
     projects: (ws: string) => json(inWorkspace(ws, "/projects"), parse.parseProjects),
+
+    /** Los repositorios de GitHub conectados, y si la API tiene GitHub configurado. */
+    github: (ws: string) => json(inWorkspace(ws, "/github/repositories"), parse.parseGithub),
+    /** Los que esta persona puede conectar, según lo último que dijo GitHub. */
+    githubOffers: (ws: string) =>
+      json(inWorkspace(ws, "/github/available"), parse.parseGithubOffers, {
+        maxBytes: OFFERS_MAX_BYTES,
+      }),
+    /** Devuelve la dirección de GitHub a la que ir; con `install`, a elegir repositorios. */
+    startGithub: (ws: string, install: boolean) =>
+      json(inWorkspace(ws, "/github/connect"), parse.parseGithubUrl, {
+        method: "POST",
+        body: { install },
+      }),
+    connectRepository: (ws: string, githubId: number, projectId?: string) =>
+      done(inWorkspace(ws, "/github/repositories"), {
+        method: "POST",
+        body: { githubId, ...(projectId === undefined ? {} : { projectId }) },
+      }),
+    disconnectRepository: (ws: string, id: string) =>
+      done(inWorkspace(ws, `/github/repositories/${id}`), { method: "DELETE" }),
+
     members: (ws: string) => json(inWorkspace(ws, "/members"), parse.parseMembers),
     setRole: (ws: string, userId: string, role: Role) =>
       done(inWorkspace(ws, `/members/${userId}`), { method: "PATCH", body: { role } }),

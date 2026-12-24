@@ -158,6 +158,7 @@ En la CI, el token va en un secreto del repositorio y se pasa solo como variable
 | `/cuenta`                                | Llaves, códigos y sesiones                                  |
 | `/w`, `/w/<id>` y `/w/<id>/p/<proyecto>` | Mis workspaces, sus proyectos y el último grafo de cada uno |
 | `/w/<id>/equipo`                         | Miembros, invitaciones y tokens (solo dueños)               |
+| `/w/<id>/repositorios`                   | Repositorios de GitHub: ver, conectar y desconectar         |
 
 La web pregunta al abrirse si hay API en su mismo origen. Si no la hay, como en el visor publicado, no
 ofrece entrar.

@@ -65,7 +65,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     cookie), `parse.ts` (toda respuesta se comprueba), `client.ts` (sesión y acciones) y
     `passkeys.ts` (llaves con la API del navegador). Sin API detrás, la web es solo el visor.
   - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`; piezas
-    comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta y equipo.
+    comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta, equipo y
+    repositorios de GitHub.
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.

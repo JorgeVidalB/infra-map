@@ -23,6 +23,22 @@ export interface Project {
   name: string;
 }
 
+/** Un repositorio de GitHub conectado a un proyecto. */
+export interface GithubConnection {
+  id: string;
+  fullName: string;
+  project: Project;
+  connectedAt: Date;
+}
+
+/** Un repositorio de GitHub que esta persona puede conectar. */
+export interface GithubOffer {
+  githubId: number;
+  fullName: string;
+  isPrivate: boolean;
+  connected: boolean;
+}
+
 export interface Member {
   userId: string;
   email: string;
@@ -64,6 +80,9 @@ export interface Passkeys {
 }
 
 const ITEMS_MAX = 500;
+// El máximo de la API (MAX_GITHUB_OFFERS).
+const OFFERS_MAX = 1000;
+const GITHUB_ORIGIN = "https://github.com";
 const TEXT_MAX = 254;
 // oxlint-disable-next-line no-control-regex -- se buscan justo los caracteres de control
 const CONTROL = /\p{Cc}/u;
@@ -100,8 +119,9 @@ function parseRole(value: unknown): Role | undefined {
 function parseList<T>(
   value: unknown,
   parse: (item: Record<string, unknown>) => T | undefined,
+  max = ITEMS_MAX,
 ): T[] | undefined {
-  if (!Array.isArray(value) || value.length > ITEMS_MAX) return undefined;
+  if (!Array.isArray(value) || value.length > max) return undefined;
   const items: T[] = [];
   for (const item of value) {
     const parsed = isRecord(item) ? parse(item) : undefined;
@@ -111,8 +131,8 @@ function parseList<T>(
   return items;
 }
 
-function parseItems<T>(parse: (item: Record<string, unknown>) => T | undefined) {
-  return (data: unknown) => (isRecord(data) ? parseList(data.items, parse) : undefined);
+function parseItems<T>(parse: (item: Record<string, unknown>) => T | undefined, max?: number) {
+  return (data: unknown) => (isRecord(data) ? parseList(data.items, parse, max) : undefined);
 }
 
 export function parseAccount(data: unknown): Account | undefined {
@@ -128,10 +148,50 @@ export function parseAccount(data: unknown): Account | undefined {
   return { user: { id, email, name: text(name) }, workspaces };
 }
 
-export const parseProjects = parseItems((item): Project | undefined => {
+function parseProject(item: Record<string, unknown>): Project | undefined {
   const name = text(item.name);
   return isUuid(item.id) && name ? { id: item.id, name } : undefined;
+}
+
+export const parseProjects = parseItems(parseProject);
+
+const parseConnections = parseItems((item): GithubConnection | undefined => {
+  const fullName = text(item.fullName);
+  const project = isRecord(item.project) ? parseProject(item.project) : undefined;
+  const connectedAt = date(item.connectedAt);
+  return isUuid(item.id) && fullName && project && connectedAt
+    ? { id: item.id, fullName, project, connectedAt }
+    : undefined;
 });
+
+export function parseGithub(
+  data: unknown,
+): { enabled: boolean; items: GithubConnection[] } | undefined {
+  const items = parseConnections(data);
+  if (!isRecord(data) || typeof data.enabled !== "boolean" || !items) return undefined;
+  return { enabled: data.enabled, items };
+}
+
+export const parseGithubOffers = parseItems((item): GithubOffer | undefined => {
+  const { githubId } = item;
+  const fullName = text(item.fullName);
+  if (typeof githubId !== "number" || !Number.isSafeInteger(githubId) || !fullName) {
+    return undefined;
+  }
+  return {
+    githubId,
+    fullName,
+    isPrivate: item.private === true,
+    connected: item.connected === true,
+  };
+}, OFFERS_MAX);
+
+/** La dirección a la que sale el navegador: solo vale si es de GitHub. */
+export function parseGithubUrl(data: unknown): string | undefined {
+  if (!isRecord(data) || typeof data.url !== "string" || !URL.canParse(data.url)) return undefined;
+  const url = new URL(data.url);
+  return url.origin === GITHUB_ORIGIN ? url.href : undefined;
+}
 
 export const parseMembers = parseItems((item): Member | undefined => {
   const email = text(item.email);
