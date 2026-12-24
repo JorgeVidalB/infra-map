@@ -1,8 +1,12 @@
 /**
  * Rutas de la web (ADR-034, D5), con TanStack Router definidas en código:
  * - `/`: el visor de siempre (ejemplos y archivos), con `?ejemplo=&vista=&nodo=&lente=`;
- * - `/w/$workspaceId`: conectar con un token de lectura y lista de proyectos;
+ * - `/invitacion` y `/recuperar`: alta con un enlace y entrada con un código (ADR-054);
+ * - `/cuenta`: llaves, códigos y sesiones;
+ * - `/w`, `/w/$workspaceId` y `/w/$workspaceId/equipo`: mis workspaces, sus proyectos y su equipo;
  * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=`.
+ *
+ * Lo que exige sesión pide entrar en la misma dirección: no hay vueltas que validar.
  *
  * El router solo elige la pantalla. Dentro del visor, la vista y el nodo siguen en la History API
  * (`navigation/url.ts`, ADR-023), que el router observa. La URL es entrada no confiable: los ids se
@@ -18,19 +22,23 @@ import {
   useNavigate,
   type RouterHistory,
 } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { App } from "./App.tsx";
-import { useApiConnected, type ApiClient } from "./api/client.ts";
+import { useSession, type ApiClient } from "./api/client.ts";
 import { isUuid } from "./api/ids.ts";
-import type { ProjectItem } from "./api/protocol.ts";
+import { INVITATION_PATH, type Account } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
-import { ConnectForm } from "./components/ConnectForm.tsx";
-import { ProjectList } from "./components/ProjectList.tsx";
+import { ErrorText, Loaded, Panel, SECONDARY, useResource } from "./components/ui.tsx";
+import { AccountScreen } from "./screens/AccountScreen.tsx";
+import { InvitationScreen } from "./screens/InvitationScreen.tsx";
+import { LoginPanel } from "./screens/LoginPanel.tsx";
+import { RecoverPanel } from "./screens/RecoverPanel.tsx";
+import { ROLE_NAMES } from "./screens/roles.ts";
+import { TeamScreen } from "./screens/TeamScreen.tsx";
 import type { GraphService } from "./worker/protocol.ts";
 
 export interface RouterContext {
-  /** Cliente del worker de la API, o `undefined` si el build no tiene API (D3). */
-  api: ApiClient | undefined;
+  api: ApiClient;
   /** Para los tests: el servicio del grafo en el propio hilo. */
   createService?: (() => GraphService) | undefined;
 }
@@ -49,11 +57,46 @@ function stringifySearch(search: Record<string, unknown>): string {
   return text === "" ? "" : `?${text}`;
 }
 
-function Shell({ children }: { children: ReactNode }) {
+const LINK = "text-sm text-accent underline";
+const NAV_LINK = "text-sm text-muted hover:text-ink hover:underline";
+
+/** Enlaces de la sesión. Si la web no tiene API, no hay ninguno. */
+function SessionNav({ api }: { api: ApiClient }) {
+  const session = useSession(api);
+  const navigate = useNavigate();
+  if (session.status !== "in" && session.status !== "out") return null;
+  const logout = async () => {
+    await api.logout();
+    void navigate({ to: "/" });
+  };
+  return (
+    <nav aria-label="Sesión" className="ml-auto flex flex-wrap items-center gap-4">
+      {session.status === "out" ? (
+        <Link to="/w" className={NAV_LINK}>
+          Entrar
+        </Link>
+      ) : (
+        <>
+          <Link to="/w" className={NAV_LINK}>
+            Mis workspaces
+          </Link>
+          <Link to="/cuenta" className={NAV_LINK}>
+            Mi cuenta
+          </Link>
+          <button type="button" className={NAV_LINK} onClick={() => void logout()}>
+            Salir
+          </button>
+        </>
+      )}
+    </nav>
+  );
+}
+
+function Shell({ api, children }: { api?: ApiClient; children: ReactNode }) {
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
-      <AppHeader />
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 overflow-auto p-6">
+      <AppHeader nav={api && <SessionNav api={api} />} />
+      <main className="flex flex-1 flex-col items-center gap-6 overflow-auto p-6 *:first:mt-auto *:last:mb-auto">
         {children}
       </main>
     </div>
@@ -73,10 +116,48 @@ function NotFound() {
   );
 }
 
-/** Muestra `children` si el worker de la API tiene token; si no, el formulario para pegarlo. */
-function RequireToken({ api, children }: { api: ApiClient; children: ReactNode }) {
-  const connected = useApiConnected(api);
-  return connected ? children : <Shell>{<ConnectForm client={api} />}</Shell>;
+/** Pinta `children` con la cuenta de la sesión; sin ella, pide entrar en esta misma dirección. */
+function RequireSession({
+  api,
+  children,
+}: {
+  api: ApiClient;
+  children: (account: Account) => ReactNode;
+}) {
+  const session = useSession(api);
+  if (session.status === "in") return children(session.account);
+  if (session.status === "unavailable") return <NotFound />;
+  return (
+    <Shell api={api}>
+      {session.status === "loading" && (
+        <p role="status" className="text-sm text-muted">
+          Cargando…
+        </p>
+      )}
+      {session.status === "failed" && (
+        <Panel title="No se pudo comprobar tu sesión">
+          <ErrorText error={session.error} />
+          <button
+            type="button"
+            className={`${SECONDARY} self-start`}
+            onClick={() => void api.session.refresh()}
+          >
+            Reintentar
+          </button>
+        </Panel>
+      )}
+      {session.status === "out" && (
+        <LoginPanel
+          client={api}
+          recoverLink={
+            <Link to="/recuperar" className={LINK}>
+              Usa un código de recuperación
+            </Link>
+          }
+        />
+      )}
+    </Shell>
+  );
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -89,46 +170,197 @@ const indexRoute = createRoute({
   path: "/",
   component: function IndexScreen() {
     const { api, createService } = indexRoute.useRouteContext();
+    return <App {...(createService ? { createService } : {})} nav={<SessionNav api={api} />} />;
+  },
+});
+
+const invitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: INVITATION_PATH,
+  component: function InvitationPage() {
+    const { api } = invitationRoute.useRouteContext();
     const navigate = useNavigate();
     return (
-      <App
-        {...(createService ? { createService } : {})}
-        onWorkspace={
-          api
-            ? (workspaceId) => void navigate({ to: "/w/$workspaceId", params: { workspaceId } })
-            : undefined
-        }
-      />
+      <Shell api={api}>
+        <InvitationScreen
+          client={api}
+          onEnter={(workspaceId) =>
+            void navigate({ to: "/w/$workspaceId", params: { workspaceId } })
+          }
+        />
+      </Shell>
     );
   },
 });
 
+const recoverRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/recuperar",
+  component: function RecoverPage() {
+    const { api } = recoverRoute.useRouteContext();
+    const navigate = useNavigate();
+    return (
+      <Shell api={api}>
+        <RecoverPanel client={api} onDone={() => void navigate({ to: "/cuenta" })} />
+      </Shell>
+    );
+  },
+});
+
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cuenta",
+  component: function AccountPage() {
+    const { api } = accountRoute.useRouteContext();
+    const navigate = useNavigate();
+    return (
+      <RequireSession api={api}>
+        {(account) => (
+          <Shell api={api}>
+            <AccountScreen
+              client={api}
+              account={account}
+              onLogout={() => void navigate({ to: "/" })}
+            />
+          </Shell>
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+const CARD = "block rounded-lg border border-line p-3 hover:border-accent";
+
+const workspacesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w",
+  component: function WorkspacesPage() {
+    const { api } = workspacesRoute.useRouteContext();
+    return (
+      <RequireSession api={api}>
+        {({ workspaces }) => (
+          <Shell api={api}>
+            <Panel title="Mis workspaces">
+              {workspaces.length === 0 ? (
+                <p className="text-sm text-muted">
+                  No perteneces a ningún workspace. Pide una invitación a quien lo gestione.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {workspaces.map((workspace) => (
+                    <li key={workspace.id}>
+                      <Link
+                        to="/w/$workspaceId"
+                        params={{ workspaceId: workspace.id }}
+                        className={CARD}
+                      >
+                        <span className="font-medium">{workspace.name}</span>
+                        <span className="block text-xs text-muted">
+                          {ROLE_NAMES[workspace.role]}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </Shell>
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+/** Los proyectos de un workspace. Los nombres se pintan como texto. */
+function Projects({ api, workspaceId }: { api: ApiClient; workspaceId: string }) {
+  const load = useCallback(() => api.projects(workspaceId), [api, workspaceId]);
+  const { result } = useResource(load);
+  return (
+    <Loaded result={result}>
+      {(projects) =>
+        projects.length === 0 ? (
+          <p className="text-sm text-muted">
+            Este workspace aún no tiene proyectos. Súbelo con <code>infra-map push</code>.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {projects.map((project) => (
+              <li key={project.id}>
+                <Link
+                  to="/w/$workspaceId/p/$projectId"
+                  params={{ workspaceId, projectId: project.id }}
+                  className={`${CARD} font-medium`}
+                >
+                  {project.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </Loaded>
+  );
+}
+
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$workspaceId",
-  component: function WorkspaceScreen() {
+  component: function WorkspacePage() {
     const { api } = workspaceRoute.useRouteContext();
     const { workspaceId } = workspaceRoute.useParams();
-    if (!api || !isUuid(workspaceId)) return <NotFound />;
-    const renderLink = (project: ProjectItem) => (
-      <Link
-        to="/w/$workspaceId/p/$projectId"
-        params={{ workspaceId, projectId: project.id }}
-        className="block rounded-lg border border-line p-3 hover:border-accent"
-      >
-        <span className="font-medium">{project.name}</span>
-        <span className="block font-mono text-xs text-muted">{project.id}</span>
-      </Link>
-    );
+    if (!isUuid(workspaceId)) return <NotFound />;
     return (
-      <RequireToken api={api}>
-        <Shell>
-          <ProjectList client={api} workspaceId={workspaceId} renderLink={renderLink} />
-          <Link to="/" className="text-sm text-muted underline">
-            Volver al inicio
-          </Link>
-        </Shell>
-      </RequireToken>
+      <RequireSession api={api}>
+        {({ workspaces }) => {
+          const workspace = workspaces.find((item) => item.id === workspaceId);
+          if (!workspace) return <NotFound />;
+          return (
+            <Shell api={api}>
+              <Panel title={workspace.name}>
+                <Projects key={workspaceId} api={api} workspaceId={workspaceId} />
+                {workspace.role === "owner" && (
+                  <Link to="/w/$workspaceId/equipo" params={{ workspaceId }} className={LINK}>
+                    Equipo, invitaciones y tokens
+                  </Link>
+                )}
+                <p className="font-mono text-xs text-muted">id: {workspaceId}</p>
+              </Panel>
+            </Shell>
+          );
+        }}
+      </RequireSession>
+    );
+  },
+});
+
+const teamRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/equipo",
+  component: function TeamPage() {
+    const { api } = teamRoute.useRouteContext();
+    const { workspaceId } = teamRoute.useParams();
+    return (
+      <RequireSession api={api}>
+        {({ user, workspaces }) => {
+          const workspace = workspaces.find((item) => item.id === workspaceId);
+          // La API lo comprueba en cada petición; aquí solo se evita una pantalla llena de errores.
+          if (workspace?.role !== "owner") return <NotFound />;
+          return (
+            <Shell api={api}>
+              <Link to="/w/$workspaceId" params={{ workspaceId }} className={LINK}>
+                Volver a {workspace.name}
+              </Link>
+              <TeamScreen
+                key={workspaceId}
+                client={api}
+                workspaceId={workspaceId}
+                userId={user.id}
+                onSelfChange={() => void api.session.refresh()}
+              />
+            </Shell>
+          );
+        }}
+      </RequireSession>
     );
   },
 });
@@ -140,25 +372,36 @@ const projectRoute = createRoute({
     const { api, createService } = projectRoute.useRouteContext();
     const { workspaceId, projectId } = projectRoute.useParams();
     const navigate = useNavigate();
-    if (!api || !isUuid(workspaceId) || !isUuid(projectId)) return <NotFound />;
+    if (!isUuid(workspaceId) || !isUuid(projectId)) return <NotFound />;
     return (
-      <RequireToken api={api}>
-        <App
-          key={`${workspaceId}/${projectId}`}
-          {...(createService ? { createService } : {})}
-          remote={{
-            workspaceId,
-            projectId,
-            graphPort: api.graphPort,
-            onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
-          }}
-        />
-      </RequireToken>
+      <RequireSession api={api}>
+        {() => (
+          <App
+            key={`${workspaceId}/${projectId}`}
+            {...(createService ? { createService } : {})}
+            nav={<SessionNav api={api} />}
+            remote={{
+              workspaceId,
+              projectId,
+              onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
+            }}
+          />
+        )}
+      </RequireSession>
     );
   },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute, projectRoute]);
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  invitationRoute,
+  recoverRoute,
+  accountRoute,
+  workspacesRoute,
+  workspaceRoute,
+  teamRoute,
+  projectRoute,
+]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {
   return createRouter({

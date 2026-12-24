@@ -17,10 +17,10 @@ export type LoadSource =
   | { type: "file"; file: File }
   | { type: "example"; id: string }
   /**
-   * Último grafo de un proyecto de la API (ADR-034, D7). El texto llega por `port` desde el worker
-   * de la API, que es quien tiene el token.
+   * Último grafo de un proyecto de la API. Lo descarga este worker, con la cookie de la sesión: el
+   * texto no pasa por el hilo principal (ADR-053, L8).
    */
-  | { type: "api"; workspaceId: string; projectId: string; port: MessagePort };
+  | { type: "api"; workspaceId: string; projectId: string };
 
 /** Lo que la interfaz necesita del grafo cargado, sin sus nodos. */
 export interface GraphInfo {

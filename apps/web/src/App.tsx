@@ -17,7 +17,7 @@
  *   lleve a una vista, un nodo o una lente. Cambiar de pestaña añade una entrada al historial.
  */
 import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { GraphLoader } from "./components/GraphLoader.tsx";
 import { ValidationErrors } from "./components/ValidationErrors.tsx";
@@ -167,8 +167,6 @@ function cleanUrl(mode: "push" | "replace") {
 export interface RemoteProject {
   workspaceId: string;
   projectId: string;
-  /** Puerto hacia el worker de la API, que tiene el token: por él llega el grafo. */
-  graphPort: () => MessagePort;
   /** Cerrar el grafo: vuelve a la lista de proyectos. */
   onClose: () => void;
 }
@@ -177,11 +175,11 @@ interface AppProps {
   /** Crea el servicio del grafo. Por defecto, un Web Worker; los tests usan el propio hilo. */
   createService?: () => GraphService;
   remote?: RemoteProject | undefined;
-  /** Abrir un workspace de la API desde la pantalla de carga (solo si el build tiene API). */
-  onWorkspace?: ((workspaceId: string) => void) | undefined;
+  /** Enlaces de la sesión, en la cabecera: los pinta el router. */
+  nav?: ReactNode;
 }
 
-export function App({ createService = createWorkerService, remote, onWorkspace }: AppProps) {
+export function App({ createService = createWorkerService, remote, nav }: AppProps) {
   const isRemote = remote !== undefined;
   const [state, setState] = useState<ViewState>(() => initialState(isRemote));
   const [lens, setLens] = useState<LensFilter>(() => urlLens(isRemote));
@@ -374,7 +372,7 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
     const target = readViewParams(location.search);
     void load(
       REMOTE_SOURCE,
-      { type: "api", workspaceId, projectId, port: project.graphPort() },
+      { type: "api", workspaceId, projectId },
       { view: target.view, ...(target.node === undefined ? {} : { node: target.node }), mode },
     );
   };
@@ -497,7 +495,7 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
 
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
-      <AppHeader />
+      <AppHeader nav={nav} />
       {state.status === "ready" && screen === "report" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
           <ViewHeader
@@ -578,7 +576,6 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
                 onFile={onFile}
                 onExample={onExample}
                 busy={state.status === "loading"}
-                onWorkspace={onWorkspace}
               />
               {state.status === "loading" && (
                 <p role="status" className="text-sm text-muted">
