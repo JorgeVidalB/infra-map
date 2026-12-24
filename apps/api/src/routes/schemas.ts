@@ -238,3 +238,47 @@ export const CreatedToken = Type.Object({
   token: Type.String(),
   expiresAt: Type.String({ format: "date-time" }),
 });
+
+// GitHub (ADR-055). Los ids de GitHub caben en un entero seguro.
+const GithubId = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+
+export const ConnectionParams = Type.Object({ workspaceId: Uuid, connectionId: Uuid });
+
+const Connection = Type.Object({
+  id: Type.String(),
+  githubId: GithubId,
+  fullName: Type.String(),
+  project: Type.Object({ id: Type.String(), name: Type.String() }),
+  connectedAt: Type.String({ format: "date-time" }),
+});
+
+export const ConnectionList = Type.Object({
+  /** Si esta API tiene una GitHub App configurada. */
+  enabled: Type.Boolean(),
+  items: Type.Array(Connection),
+});
+
+export const StartGithubBody = Type.Object(
+  { install: Type.Boolean() },
+  { additionalProperties: false },
+);
+
+export const StartedGithub = Type.Object({ url: Type.String() });
+
+export const OfferList = Type.Object({
+  items: Type.Array(
+    Type.Object({
+      githubId: GithubId,
+      fullName: Type.String(),
+      private: Type.Boolean(),
+      connected: Type.Boolean(),
+    }),
+  ),
+});
+
+export const ConnectBody = Type.Object(
+  { githubId: GithubId, projectId: Type.Optional(Uuid) },
+  { additionalProperties: false },
+);
+
+export const ConnectedRepository = Connection;

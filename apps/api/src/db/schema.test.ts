@@ -74,7 +74,7 @@ afterAll(async () => {
 });
 
 describe("migraciones", () => {
-  it("crean las diez tablas", async () => {
+  it("crean todas las tablas", async () => {
     const result = (await db.execute(
       sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
     )) as unknown as { rows: { table_name: string }[] };
@@ -82,6 +82,8 @@ describe("migraciones", () => {
       "analysis_run",
       "api_token",
       "app_user",
+      "github_offer",
+      "github_repository",
       "invitation",
       "membership",
       "passkey",

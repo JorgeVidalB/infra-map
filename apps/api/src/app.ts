@@ -5,12 +5,14 @@ import rateLimit from "@fastify/rate-limit";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 
-import type { Config, LoginConfig } from "./config.ts";
+import type { Config, GithubConfig, LoginConfig } from "./config.ts";
 import type { Db } from "./db/database.ts";
 import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
+import { type GithubClient, githubClient } from "./github/client.ts";
 import { HttpError } from "./http-error.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { githubReturnRoutes } from "./routes/github.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { v1Routes } from "./routes/v1.ts";
 
@@ -60,10 +62,18 @@ export interface AppOptions {
   readonly trustProxyHops?: number | undefined;
   // Login de personas (ADR-054); sin él no hay rutas /v1/auth y las cookies no se leen.
   readonly login?: LoginConfig | undefined;
+  // GitHub App (ADR-055); necesita el login. Los tests pasan un cliente simulado.
+  readonly github?: GithubConfig | GithubClient | undefined;
   // Destino del registro; la salida estándar por defecto (los tests lo leen).
   readonly logStream?: NodeJS.WritableStream | undefined;
   // Plazo de la comprobación de la base en `/ready` (los tests lo bajan).
   readonly readyTimeoutMs?: number | undefined;
+}
+
+/** Vuelta de GitHub: la ruta de la API vista desde la web, que la sirve bajo `/api`. */
+function toGithubClient(github: GithubConfig | GithubClient, webOrigin: string): GithubClient {
+  if ("listRepositories" in github) return github;
+  return githubClient({ ...github, redirectUri: `${webOrigin}/api/v1/github/callback` });
 }
 
 export function buildApp(
@@ -75,6 +85,7 @@ export function buildApp(
     trustProxyHops = 0,
     readyTimeoutMs,
     login,
+    github: githubOption,
     logStream,
   }: AppOptions = {},
 ): FastifyInstance {
@@ -121,9 +132,22 @@ export function buildApp(
     readsPerMinute: rate.read,
     ...(readyTimeoutMs === undefined ? {} : { readyTimeoutMs }),
   });
+  const github =
+    login === undefined || githubOption === undefined
+      ? undefined
+      : toGithubClient(githubOption, login.webOrigin);
   if (login !== undefined) {
     app.register(cookie);
     app.register(authRoutes, { prefix: "/v1/auth", db, ...login, rateLimit: rate });
+    if (github !== undefined) {
+      app.register(githubReturnRoutes, {
+        prefix: "/v1/github",
+        db,
+        github,
+        ...login,
+        rateLimit: rate,
+      });
+    }
   }
   app.register(v1Routes, {
     prefix: "/v1/workspaces/:workspaceId",
@@ -131,6 +155,7 @@ export function buildApp(
     graphMaxBytes: config.graphMaxBytes,
     rateLimit: rate,
     webOrigin: login?.webOrigin,
+    github,
   });
 
   return app;

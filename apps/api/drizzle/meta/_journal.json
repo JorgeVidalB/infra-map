@@ -36,6 +36,13 @@
       "when": 1798141661873,
       "tag": "0004_llaves_de_acceso",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798145531719,
+      "tag": "0005_repositorios_github",
+      "breakpoints": true
     }
   ]
 }

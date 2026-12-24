@@ -17,6 +17,8 @@ const TABLES = {
   invitation: schema.invitation,
   project: schema.project,
   repository: schema.repository,
+  github_repository: schema.githubRepository,
+  github_offer: schema.githubOffer,
   analysis_run: schema.analysisRun,
   api_token: schema.apiToken,
   app_user: schema.appUser,
@@ -32,6 +34,7 @@ const WORKSPACE_TABLES = [
   "invitation",
   "project",
   "repository",
+  "github_repository",
   "analysis_run",
   "api_token",
 ] as const;
@@ -110,6 +113,11 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
   await owner
     .insert(schema.repository)
     .values({ workspaceId, projectId: project!.id, name: "nova-web" });
+  const github = { workspaceId, githubId: 1, installationId: 2, fullName: "nova/web" };
+  await owner.insert(schema.githubRepository).values({ ...github, projectId: project!.id });
+  await owner
+    .insert(schema.githubOffer)
+    .values({ ...github, userId, private: true, expiresAt: TOMORROW });
   await owner.insert(schema.analysisRun).values({
     workspaceId,
     projectId: project!.id,
@@ -188,6 +196,7 @@ describe("lectura", () => {
       invitation: 1,
       project: 1,
       repository: 1,
+      github_repository: 1,
       analysis_run: 1,
       api_token: 1,
       app_user: 1,
@@ -207,6 +216,24 @@ describe("lectura", () => {
       recovery_code: 1,
       user_session: 1,
     });
+  });
+
+  it("la lista de GitHub solo la ve su persona en su workspace", async () => {
+    const own = { workspaceId: a.workspaceId, userId: a.userId };
+    expect(await visible(own)).toMatchObject({ github_offer: 1 });
+    expect(await visible({ ...own, userId: b.userId })).not.toHaveProperty("github_offer");
+    const insert = withScope(database.db, own, (tx) =>
+      tx.insert(schema.githubOffer).values({
+        workspaceId: b.workspaceId,
+        userId: b.userId,
+        githubId: 9,
+        installationId: 2,
+        fullName: "nova/otra",
+        private: true,
+        expiresAt: TOMORROW,
+      }),
+    );
+    expect(await errorCode(insert)).toBe(RLS_VIOLATION);
   });
 
   it("un secreto deja ver solo la fila que lo tiene", async () => {

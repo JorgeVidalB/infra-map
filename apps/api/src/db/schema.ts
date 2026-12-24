@@ -326,6 +326,72 @@ export const repository = pgTable(
   ],
 );
 
+// GitHub (ADR-055). El id de GitHub no cambia aunque el repositorio se renombre; el nombre completo
+// (`dueño/repo`) solo se muestra.
+const GITHUB_FULL_NAME = sql.raw("'^[A-Za-z0-9_-]{1,100}/[A-Za-z0-9._-]{1,100}$'");
+const githubId = () => bigint("github_id", { mode: "number" }).notNull();
+const installationId = () => bigint("installation_id", { mode: "number" }).notNull();
+
+// Repositorio de GitHub conectado a un proyecto: como mucho uno por proyecto, y una vez por
+// workspace. `repository` guarda otra cosa: los nombres que aparecen en los grafos subidos.
+export const githubRepository = pgTable(
+  "github_repository",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    githubId: githubId(),
+    installationId: installationId(),
+    fullName: text("full_name").notNull(),
+    connectedBy: uuid("connected_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "github_repository_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    unique("github_repository_workspace_id_project_id_key").on(t.workspaceId, t.projectId),
+    unique("github_repository_workspace_id_github_id_key").on(t.workspaceId, t.githubId),
+    index("github_repository_connected_by_idx").on(t.connectedBy),
+    check("github_repository_ids_positive", sql`${t.githubId} > 0 and ${t.installationId} > 0`),
+    check("github_repository_full_name_format", sql`${t.fullName} ~ ${GITHUB_FULL_NAME}`),
+    inWorkspace("github_repository_workspace", t.workspaceId),
+  ],
+);
+
+// Repositorios que GitHub confirmó que una persona puede ver: lo único que puede conectar. Dura una
+// hora y solo la ve esa persona en ese workspace; si sale de él, se borra.
+export const githubOffer = pgTable(
+  "github_offer",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    githubId: githubId(),
+    installationId: installationId(),
+    fullName: text("full_name").notNull(),
+    private: boolean("private").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "github_offer_pkey", columns: [t.workspaceId, t.userId, t.githubId] }),
+    foreignKey({
+      name: "github_offer_membership_fk",
+      columns: [t.workspaceId, t.userId],
+      foreignColumns: [membership.workspaceId, membership.userId],
+    }).onDelete("cascade"),
+    index("github_offer_expires_at_idx").on(t.expiresAt),
+    check("github_offer_ids_positive", sql`${t.githubId} > 0 and ${t.installationId} > 0`),
+    check("github_offer_full_name_format", sql`${t.fullName} ~ ${GITHUB_FULL_NAME}`),
+    // Las caducadas las ve cualquier ámbito, para que cada lista nueva las limpie.
+    pgPolicy("github_offer_current", {
+      using: sql`(${t.workspaceId} = ${scopeWorkspace} and ${t.userId} = ${scopeUser}) or ${t.expiresAt} <= now()`,
+      withCheck: sql`${t.workspaceId} = ${scopeWorkspace} and ${t.userId} = ${scopeUser}`,
+    }),
+  ],
+);
+
 export const analysisRun = pgTable(
   "analysis_run",
   {

@@ -10,6 +10,8 @@ import { SECRET_PATTERN } from "./secret.ts";
 const SESSION_COOKIE = "__Host-im_session";
 const CHALLENGE_COOKIE = "__Host-im_challenge";
 const INVITATION_COOKIE = "__Host-im_invitation";
+const GITHUB_COOKIE = "__Host-im_github";
+const GITHUB_MAX_AGE_SECONDS = 60 * 60;
 const INVITATION_MAX_AGE_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -59,4 +61,33 @@ export function takeChallenge(request: FastifyRequest, reply: FastifyReply): str
   if (value === undefined) return undefined;
   reply.clearCookie(CHALLENGE_COOKIE, ATTRIBUTES);
   return SECRET_PATTERN.test(value) ? value : undefined;
+}
+
+/** Conexión con GitHub en curso (ADR-055): ata la vuelta al navegador que la empezó. */
+export interface GithubFlow {
+  /** `state` de OAuth. */
+  readonly state: string;
+  /** Verificador de PKCE. */
+  readonly verifier: string;
+  readonly workspaceId: string;
+  /** La persona ya pasó por la página de instalación: no se la manda otra vez. */
+  readonly installed: boolean;
+}
+
+const GITHUB_FLOW = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})\.([0-9a-f-]{36})\.([01])$/;
+
+export function setGithubFlow(reply: FastifyReply, flow: GithubFlow): void {
+  const value = [flow.state, flow.verifier, flow.workspaceId, flow.installed ? "1" : "0"].join(".");
+  reply.setCookie(GITHUB_COOKIE, value, { ...ATTRIBUTES, maxAge: GITHUB_MAX_AGE_SECONDS });
+}
+
+export function readGithubFlow(request: FastifyRequest): GithubFlow | undefined {
+  const match = GITHUB_FLOW.exec(request.cookies[GITHUB_COOKIE] ?? "");
+  if (match === null) return undefined;
+  const [, state = "", verifier = "", workspaceId = "", installed] = match;
+  return { state, verifier, workspaceId, installed: installed === "1" };
+}
+
+export function clearGithubFlow(reply: FastifyReply): void {
+  reply.clearCookie(GITHUB_COOKIE, ATTRIBUTES);
 }
