@@ -222,7 +222,14 @@ toca.
 - **`CONTEXTO.local.md`:** al cerrar cada sesión, actualiza su Estado, su Siguiente paso y una
   línea del Registro. Nunca lo añadas a git.
 
+## Decisiones de la fase 7 (sin implementar)
+
+Login con WorkOS AuthKit y sesión propia (ADR-049), cola en Postgres con un contenedor por análisis
+(ADR-050), GitHub App de solo lectura (ADR-051) y Cloud Run, Neon y Cloudflare (ADR-052). Se
+programan y prueban en local; contratar o activar cualquier servicio pide permiso.
+
 ## Decisiones diferidas (no las tomes tú)
 
-Autenticación, cola o worker de servidor, GitHub App, LLM (fuera del analizador hasta su ADR en la
-7.1; el análisis de código es AST con tree-sitter, ADR-027). Prepara las opciones con pros, contras, coste, privacidad del código y seguridad, y deja decidir al usuario.
+LLM: fuera del analizador hasta su propio ADR (el análisis de código es AST con tree-sitter,
+ADR-027). Prepara las opciones con pros, contras, coste, privacidad del código y seguridad, y deja
+decidir al usuario.
