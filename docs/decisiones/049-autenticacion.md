@@ -1,6 +1,7 @@
 # ADR-049: Autenticación de personas con WorkOS AuthKit y sesión propia
 
-- **Estado:** Aceptada (sin implementar; tarea 7.2)
+- **Estado:** Aceptada; la parte de WorkOS (U1, U2 y U4), sustituida por el
+  [ADR-054](054-llaves-de-acceso.md)
 - **Fecha:** 2026-12-24
 
 ## Contexto

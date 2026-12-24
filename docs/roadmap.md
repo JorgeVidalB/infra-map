@@ -251,6 +251,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Tablas de personas, roles e invitaciones, y RLS. _(2026-12-24)_
   - [x] Login con WorkOS y sesiones en la API. _(2026-12-24)_
   - [x] Miembros, invitaciones y tokens en la API. _(2026-12-24)_
+  - [x] Login propio con llaves de acceso en lugar de WorkOS ([ADR-054](decisiones/054-llaves-de-acceso.md)). _(2026-12-24)_
   - [ ] Web: entrar, workspaces y miembros.
 - [ ] 7.3 GitHub App: conectar repos.
 - [ ] 7.4 Worker que clona y analiza en segundo plano.

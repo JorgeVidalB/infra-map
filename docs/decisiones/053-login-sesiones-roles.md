@@ -1,6 +1,7 @@
 # ADR-053: Login, sesiones, roles y RLS
 
-- **Estado:** Aceptada (hechos L1–L7 en la API; L8 y L9, en el último PR de la 7.2)
+- **Estado:** Aceptada (hechos L1–L7 en la API; L8 y L9, en el último PR de la 7.2). WorkOS y el
+  correo verificado, sustituidos por llaves de acceso en el [ADR-054](054-llaves-de-acceso.md)
 - **Fecha:** 2026-12-24
 
 ## Contexto

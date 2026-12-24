@@ -32,30 +32,38 @@ de secretos.
 | `GRAPH_MAX_BYTES`  | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
 | `CORS_ORIGINS`     | —                   | Orígenes exactos de la web, separados por comas (≤ 10)   |
 | `TRUST_PROXY_HOPS` | `0`                 | Proxies de confianza delante (1 en Cloud Run)            |
-| `WEB_ORIGIN`       | —                   | Login: origen exacto de la web                           |
-| `WORKOS_CLIENT_ID` | —                   | Login: id de la aplicación (`client_…`)                  |
-| `WORKOS_API_KEY`   | —                   | Login: clave secreta (`sk_…`); nunca en el repo          |
+| `WEB_ORIGIN`       | —                   | Login: origen exacto de la web, con dominio              |
 
 La API no arranca con el dueño de las tablas ni con un superusuario, porque se saltarían RLS
 ([ADR-053](../decisiones/053-login-sesiones-roles.md)).
 
 ## Login en local
 
-Opcional ([ADR-053](../decisiones/053-login-sesiones-roles.md)). Las tres variables van juntas; sin
-ellas, la API solo acepta tokens. En WorkOS, usa el entorno **Staging** y registra:
+Con llaves de acceso ([ADR-054](../decisiones/054-llaves-de-acceso.md)). Basta
+`WEB_ORIGIN=http://localhost:5173` (con `localhost`, no con `127.0.0.1`); sin ella, la API solo acepta
+tokens. La web tiene que reenviar `/api` a la API (llega con la parte web de la 7.2).
 
-- vuelta del login: `http://localhost:5173/api/v1/auth/callback`;
-- vuelta al salir: `http://localhost:5173`.
+| Ruta bajo `/v1/auth`                   | Qué hace                                                      |
+| -------------------------------------- | ------------------------------------------------------------- |
+| `POST /signup/options` y `/signup`     | Alta con la invitación guardada; devuelve los códigos una vez |
+| `POST /login/options` y `/login`       | Entrar (cookie de 30 días; 7 sin uso)                         |
+| `POST /recovery`                       | Entrar con un código de recuperación                          |
+| `GET /session`                         | La persona y sus workspaces con su rol                        |
+| `GET /passkeys`                        | Sus llaves y cuántos códigos le quedan                        |
+| `POST /passkeys/options` y `/passkeys` | Añadir una llave (\*)                                         |
+| `DELETE /passkeys/<id>`                | Borrar una llave y cerrar las demás sesiones (\*)             |
+| `POST /recovery-codes`                 | Cambiar todos los códigos (\*)                                |
+| `POST /logout` y `/logout-all`         | Cerrar esta sesión, o todas                                   |
 
-La web tiene que reenviar `/api` a la API (llega con la parte web de la 7.2).
+(\*) Exige haber entrado hace menos de 10 minutos; si no, 403 `recent_login_required`.
 
-| Ruta                       | Qué hace                                                   |
-| -------------------------- | ---------------------------------------------------------- |
-| `GET /v1/auth/login`       | Lleva a WorkOS                                             |
-| `GET /v1/auth/callback`    | Vuelta: abre la sesión (cookie de 30 días; 7 sin uso)      |
-| `GET /v1/auth/session`     | La persona y sus workspaces con su rol                     |
-| `POST /v1/auth/logout`     | Cierra la sesión; `redirectTo` cierra también la de WorkOS |
-| `POST /v1/auth/logout-all` | Cierra todas las sesiones de la persona                    |
+Si alguien pierde sus llaves y sus códigos, comprueba quién es y dale un enlace de 24 horas. Abre todos
+sus workspaces:
+
+```sh
+WEB_ORIGIN=http://localhost:5173 pnpm --filter @infra-map/api admin recover \
+  --workspace-id <id> --email <correo>        # o --user-id <id>
+```
 
 ## Personas y permisos
 
@@ -67,7 +75,7 @@ WEB_ORIGIN=http://localhost:5173 pnpm --filter @infra-map/api admin invite \
   --workspace-id <id> --email <correo>        # --role owner por defecto
 ```
 
-El enlace se muestra una vez, sirve una vez, caduca a los 7 días y solo vale para ese correo.
+El enlace se muestra una vez, sirve una vez, caduca a los 7 días y lo puede usar quien lo tenga: envíalo solo a esa persona.
 
 | Ruta bajo `/v1/workspaces/<id>`                         | Quién | Qué hace                              |
 | ------------------------------------------------------- | ----- | ------------------------------------- |
@@ -76,7 +84,7 @@ El enlace se muestra una vez, sirve una vez, caduca a los 7 días y solo vale pa
 | `GET` y `POST /tokens`, `DELETE /tokens/<id>`           | Dueño | Ver, crear y revocar tokens de la CLI |
 
 Solo con sesión: un token `im_…` no puede gestionar nada de esto. Al quitar a un dueño, revoca los
-tokens que conozca. La persona invitada usa `PUT` y `GET /v1/auth/invitation` y
+tokens que conozca. La persona invitada usa `PUT` y `GET /v1/auth/invitation`; si ya tiene cuenta,
 `POST /v1/auth/invitation/accept`.
 
 ## Usarla

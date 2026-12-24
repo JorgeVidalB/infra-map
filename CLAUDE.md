@@ -78,8 +78,10 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - RLS en todas las tablas (ADR-053): toda consulta pasa por `withScope` (`src/db/scope.ts`); una
     tabla nueva necesita su política y su fila en `rls.test.ts`. La API se conecta como
     `infra_map_app`, nunca como dueño.
-  - Login (ADR-053): `src/auth/` (proveedor tras `LoginProvider`, cookies `__Host-`) y
-    `src/routes/auth.ts`; un cambio con cookie exige `requireSameOrigin`.
+  - Login propio con llaves de acceso (ADR-054): `src/auth/webauthn.ts` es el único sitio que
+    importa `@simplewebauthn/server`; cookies `__Host-` en `src/auth/cookies.ts`; rutas en
+    `src/routes/auth.ts` y `passkeys.ts`. Un cambio con cookie exige `requireSameOrigin`; cambiar
+    llaves o códigos, además, una sesión de menos de 10 minutos.
     Permisos por rol en `src/routes/identity.ts`; lo que solo hace un dueño, en `manage.ts`.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
     otro workspace responde 404.
@@ -230,7 +232,7 @@ toca.
 
 ## Decisiones de la fase 7
 
-Login con WorkOS AuthKit y sesión propia (ADR-049 y ADR-053; en curso, hecha la API, falta la web), cola en Postgres con un contenedor por análisis
+Login propio con llaves de acceso, sin terceros (ADR-053 y ADR-054; en curso, hecha la API, falta la web), cola en Postgres con un contenedor por análisis
 (ADR-050), GitHub App de solo lectura (ADR-051) y Cloud Run, Neon y Cloudflare (ADR-052). Se
 programan y prueban en local; contratar o activar cualquier servicio pide permiso.
 
