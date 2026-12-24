@@ -12,29 +12,43 @@
  * Tarea 6A.1 (ADR-038, K6): aviso de cobertura si hay partes sin analizar o el análisis se cortó;
  * el detalle está en la barra lateral.
  *
+ * Tarea 6B.1 (ADR-047, F7): pestañas "Informe" y "Mapa". Con el informe solo quedan el proyecto, las
+ * pestañas, la fecha y los avisos: el resto es del mapa.
+ *
  * Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React.
  */
 import type { ValidationIssue } from "@infra-map/graph-schema";
 import { LENSES } from "@infra-map/graph-schema/constants";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { LaidOutView } from "../graph/layout.ts";
 import { hasCoverageIssues } from "../graph/coverage.ts";
 import { ALL_LENSES, viewLensTotals, type LensFilter } from "../graph/lenses.ts";
 import { LENS_LABELS } from "../graph/summary.ts";
 import type { ViewCrumb } from "../graph/views.ts";
+import type { Screen } from "../navigation/url.ts";
 import type { GraphInfo } from "../worker/protocol.ts";
 
-interface ViewHeaderProps {
+interface CommonProps {
   info: GraphInfo;
   warnings: readonly ValidationIssue[];
+  onScreenChange: (screen: Screen) => void;
+  /** Pone el foco en la pestaña activa al montarse (se acaba de cambiar de pestaña). */
+  focusTab: boolean;
+  onClose: () => void;
+}
+
+interface MapProps {
+  screen: "map";
   view?: LaidOutView | undefined;
   pending: boolean;
   failed: boolean;
   /** Ir a una vista de la ruta (migas y "Subir un nivel"). */
   onNavigate: (viewId: string) => void;
-  onClose: () => void;
   lens: LensFilter;
   onLensChange: (lens: LensFilter) => void;
 }
+
+type ViewHeaderProps = CommonProps & (MapProps | { screen: "report" });
 
 function CoverageNotice({ info }: { info: GraphInfo }) {
   const gaps = info.coverage?.gapCount ?? 0;
@@ -56,39 +70,34 @@ const LEVEL_NAMES = ["Sistema", "Contenedores", "Componentes", "Detalle"] as con
 
 const dateFormat = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 
-export function ViewHeader({
-  info,
-  warnings,
-  view,
-  pending,
-  failed,
-  onNavigate,
-  onClose,
-  lens,
-  onLensChange,
-}: ViewHeaderProps) {
-  const level = view?.trail.length ?? 1;
+export function ViewHeader(props: ViewHeaderProps) {
+  const { info, warnings, screen, onScreenChange, focusTab, onClose } = props;
   const { summary } = info;
+  const map = props.screen === "map" ? props : undefined;
+  const view = map?.view;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-lg font-semibold break-words">{info.project.name}</h2>
-        {view && <Breadcrumb trail={view.trail} onNavigate={onNavigate} />}
-        {view?.parentView !== undefined && (
+        <ScreenTabs screen={screen} focusOnMount={focusTab} onChange={onScreenChange} />
+        {map && view && <Breadcrumb trail={view.trail} onNavigate={map.onNavigate} />}
+        {map && view?.parentView !== undefined && (
           <button
             type="button"
-            onClick={() => view.parentView !== undefined && onNavigate(view.parentView)}
+            onClick={() => view.parentView !== undefined && map.onNavigate(view.parentView)}
             className="rounded-lg border border-line bg-panel px-3 py-1 text-sm hover:border-accent hover:text-accent"
           >
             ← Subir un nivel
           </button>
         )}
         <div className="ml-auto flex items-center gap-3">
-          {hasCoverageIssues(info.coverage) && <CoverageNotice info={info} />}
-          <p className="text-xs text-muted">
-            {summary.nodeCount} nodos · {summary.edgeCount} relaciones · {summary.findingCount}{" "}
-            hallazgos
-          </p>
+          {map && hasCoverageIssues(info.coverage) && <CoverageNotice info={info} />}
+          {map && (
+            <p className="text-xs text-muted">
+              {summary.nodeCount} nodos · {summary.edgeCount} relaciones · {summary.findingCount}{" "}
+              hallazgos
+            </p>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -99,30 +108,13 @@ export function ViewHeader({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-        <p className="flex items-center gap-2">
-          <span aria-hidden="true" className="flex gap-0.5">
-            {LEVEL_NAMES.map((name, i) => (
-              <i
-                key={name}
-                className={`h-1 w-4 rounded-full ${i < level ? "bg-accent" : "bg-line"}`}
-              />
-            ))}
-          </span>
-          Nivel {level} · {LEVEL_NAMES[level - 1] ?? ""}
+      {map ? (
+        <MapBar info={info} map={map} />
+      ) : (
+        <p className="text-xs text-muted">
+          Analizado el {dateFormat.format(new Date(info.generatedAt))}
         </p>
-        <p>
-          {info.generator.name} {info.generator.version} ·{" "}
-          {dateFormat.format(new Date(info.generatedAt))} · contrato {info.schemaVersion}
-        </p>
-        {pending && <p role="status">Calculando la vista…</p>}
-        <LensPicker lens={lens} available={info.lenses} view={view} onChange={onLensChange} />
-        {failed && (
-          <p role="alert" className="text-err">
-            No se pudo calcular la vista.
-          </p>
-        )}
-      </div>
+      )}
 
       {warnings.length > 0 && (
         <ul className="rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
@@ -131,6 +123,79 @@ export function ViewHeader({
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Nivel, datos del análisis y selector de lentes: solo en el mapa. */
+function MapBar({ info, map }: { info: GraphInfo; map: MapProps }) {
+  const { view, pending, failed, lens, onLensChange } = map;
+  const level = view?.trail.length ?? 1;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+      <p className="flex items-center gap-2">
+        <span aria-hidden="true" className="flex gap-0.5">
+          {LEVEL_NAMES.map((name, i) => (
+            <i
+              key={name}
+              className={`h-1 w-4 rounded-full ${i < level ? "bg-accent" : "bg-line"}`}
+            />
+          ))}
+        </span>
+        Nivel {level} · {LEVEL_NAMES[level - 1] ?? ""}
+      </p>
+      <p>
+        {info.generator.name} {info.generator.version} ·{" "}
+        {dateFormat.format(new Date(info.generatedAt))} · contrato {info.schemaVersion}
+      </p>
+      {pending && <p role="status">Calculando la vista…</p>}
+      <LensPicker lens={lens} available={info.lenses} view={view} onChange={onLensChange} />
+      {failed && (
+        <p role="alert" className="text-err">
+          No se pudo calcular la vista.
+        </p>
+      )}
+    </div>
+  );
+}
+
+const SCREENS: readonly { id: Screen; label: string }[] = [
+  { id: "report", label: "Informe" },
+  { id: "map", label: "Mapa" },
+];
+
+function ScreenTabs({
+  screen,
+  focusOnMount,
+  onChange,
+}: {
+  screen: Screen;
+  focusOnMount: boolean;
+  onChange: (screen: Screen) => void;
+}) {
+  const active = useRef<HTMLButtonElement>(null);
+  const onMount = useEffectEvent(() => {
+    if (focusOnMount) active.current?.focus();
+  });
+  useEffect(() => onMount(), []);
+  return (
+    <div
+      role="group"
+      aria-label="Pantalla"
+      className="flex gap-0.5 rounded-lg bg-sunken p-0.5 text-muted"
+    >
+      {SCREENS.map(({ id, label }) => (
+        <button
+          key={id}
+          ref={screen === id ? active : undefined}
+          type="button"
+          aria-pressed={screen === id}
+          onClick={() => onChange(id)}
+          className={`rounded-md px-3 py-1 text-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${screen === id ? LENS_BUTTON_ON : ""}`}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

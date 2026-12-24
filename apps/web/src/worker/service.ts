@@ -17,6 +17,7 @@ import { isLens, LENS_EDGE_KINDS } from "../graph/lenses.ts";
 import { readGraphFile } from "../graph/read-graph-file.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
 import { buildCoverage } from "../graph/coverage.ts";
+import { buildReport } from "../graph/report.ts";
 import { buildSidebar } from "../graph/sidebar.ts";
 import { summarize } from "../graph/summary.ts";
 import { buildView, indexGraph, type GraphIndex } from "../graph/views.ts";
@@ -94,7 +95,8 @@ function lensesWithData(graph: Graph): GraphInfo["lenses"] {
   );
 }
 
-function infoOf(graph: Graph): GraphInfo {
+function infoOf(index: GraphIndex): GraphInfo {
+  const { graph } = index;
   const { project, analysis } = graph;
   return {
     project: {
@@ -109,6 +111,7 @@ function infoOf(graph: Graph): GraphInfo {
     sidebar: buildSidebar(graph),
     lenses: lensesWithData(graph),
     coverage: buildCoverage(graph),
+    report: buildReport(index),
   };
 }
 
@@ -136,7 +139,7 @@ export function createLocalService(): GraphService {
       if (!result.ok) return { ok: false, errors: result.errors, warnings: result.warnings };
       if ("info" in result) return result;
       index = indexGraph(result.graph);
-      return { ok: true, info: infoOf(result.graph), warnings: result.warnings };
+      return { ok: true, info: infoOf(index), warnings: result.warnings };
     },
     view: async (viewId) => {
       if (!index) return undefined;
