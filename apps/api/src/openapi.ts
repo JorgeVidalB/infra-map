@@ -2,6 +2,7 @@ import swagger from "@fastify/swagger";
 import type { FastifyInstance } from "fastify";
 
 import { buildApp } from "./app.ts";
+import type { LoginProvider } from "./auth/provider.ts";
 import type { Db } from "./db/database.ts";
 import { DEFAULT_GRAPH_MAX_BYTES } from "./domain/limits.ts";
 
@@ -18,7 +19,10 @@ function registerSwagger(app: FastifyInstance): void {
         description: 'API de Infra Map (ADR-032 y ADR-033). Errores: `{ "error": "<código>" }`.',
       },
       components: {
-        securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } },
+        securitySchemes: {
+          bearerAuth: { type: "http", scheme: "bearer" },
+          cookieAuth: { type: "apiKey", in: "cookie", name: "__Host-im_session" },
+        },
       },
     },
   });
@@ -27,6 +31,7 @@ function registerSwagger(app: FastifyInstance): void {
 export async function generateOpenapi(): Promise<unknown> {
   const app = buildApp({ logLevel: "silent", graphMaxBytes: DEFAULT_GRAPH_MAX_BYTES }, {} as Db, {
     beforeRoutes: registerSwagger,
+    login: { provider: {} as LoginProvider, webOrigin: "https://example.com" },
   });
   await app.ready();
   const spec = app.swagger();

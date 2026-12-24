@@ -25,7 +25,28 @@ describe("loadConfig", () => {
       graphMaxBytes: 5 * 1024 * 1024,
       corsOrigins: [],
       trustProxyHops: 0,
+      login: undefined,
     });
+  });
+
+  it("el login exige sus tres variables y nunca cita sus valores", () => {
+    const login = {
+      WEB_ORIGIN: "http://localhost:5173",
+      WORKOS_CLIENT_ID: "client_prueba",
+      WORKOS_API_KEY: "sk_prueba",
+    };
+    expect(loadConfig({ ...DB, ...login }).login).toStrictEqual({
+      webOrigin: "http://localhost:5173",
+      workosClientId: "client_prueba",
+      workosApiKey: "sk_prueba",
+    });
+    for (const name of Object.keys(login)) {
+      for (const value of ["", "valor-malo/"]) {
+        const message = configError(() => loadConfig({ ...DB, ...login, [name]: value }));
+        expect(message).toContain(name);
+        expect(message).not.toContain("valor-malo");
+      }
+    }
   });
 
   it("lee TRUST_PROXY_HOPS de 0 a 3", () => {
