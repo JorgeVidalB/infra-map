@@ -10,13 +10,14 @@ import { bearerToken, hashToken } from "../auth/token.ts";
 import { addAnalysis, listAnalyses, readGraph } from "../db/analyses.ts";
 import type { Db } from "../db/database.ts";
 import { createProject, getProject, listProjects } from "../db/projects.ts";
-import type { Role, TokenScope } from "../db/schema.ts";
 import { resumeSession } from "../db/sessions.ts";
 import { findActiveToken } from "../db/tokens.ts";
 import { findRole } from "../db/users.ts";
 import { DomainError } from "../domain/errors.ts";
 import { ingestGraph } from "../domain/ingest.ts";
 import { HttpError } from "../http-error.ts";
+import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
+import { manageRoutes } from "./manage.ts";
 import {
   isUuid,
   AnalysisList,
@@ -35,28 +36,6 @@ import {
 // usuario tenga varios. Se entra con un token `im_…` de ese workspace (CLI y CI) o con la sesión de
 // un miembro (web, ADR-053); si no corresponde, la respuesta es 404.
 
-/** Quién hace la petición, ya autorizado para el workspace de la URL. */
-interface Identity {
-  readonly workspaceId: string;
-  readonly scopes: readonly TokenScope[];
-}
-
-// Lo que puede hacer cada rol en estas rutas (ADR-053, L4).
-const ROLE_SCOPES: Record<Role, readonly TokenScope[]> = {
-  owner: ["read", "write"],
-  editor: ["read", "write"],
-  viewer: ["read"],
-};
-
-declare module "fastify" {
-  interface FastifyRequest {
-    identity: Identity | undefined;
-  }
-  interface FastifyContextConfig {
-    scope?: TokenScope;
-  }
-}
-
 export interface V1Options {
   readonly db: Db;
   readonly graphMaxBytes: number;
@@ -70,21 +49,16 @@ const MINUTE_MS = 60_000;
 const SECURITY = [{ bearerAuth: [] }, { cookieAuth: [] }];
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
-function identityOf(request: { identity: Identity | undefined }): Identity {
-  if (request.identity === undefined) throw new HttpError(401);
-  return request.identity;
-}
-
 export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   app,
   { db, graphMaxBytes, webOrigin, rateLimit },
 ) => {
   const WRITE = {
-    scope: "write",
+    permission: "write",
     rateLimit: { max: rateLimit.write, timeWindow: MINUTE_MS },
   } as const;
   const READ = {
-    scope: "read",
+    permission: "read",
     rateLimit: { max: rateLimit.read, timeWindow: MINUTE_MS },
   } as const;
 
@@ -96,7 +70,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
     if (identity === undefined) return undefined;
     // Un workspace ajeno (o un id mal formado) responde como si no existiera.
     if (workspaceId !== identity.workspaceId) throw new DomainError("not_found");
-    return identity;
+    return { workspaceId, permissions: identity.scopes };
   };
 
   const fromSession = async (
@@ -112,7 +86,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
     if (!isUuid(workspaceId)) throw new DomainError("not_found");
     const role = await findRole(db, session.userId, workspaceId);
     if (role === undefined) throw new DomainError("not_found");
-    return { workspaceId, scopes: ROLE_SCOPES[role] };
+    return { workspaceId, permissions: ROLE_PERMISSIONS[role], userId: session.userId };
   };
 
   // Quién hace la petición, o `undefined` si no se sabe (401). Con `Authorization`, la cookie no
@@ -132,11 +106,15 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
       reply.header("www-authenticate", 'Bearer realm="infra-map"');
       throw new HttpError(401);
     }
-    const scope = request.routeOptions.config.scope;
-    if (scope !== undefined && !identity.scopes.includes(scope)) throw new HttpError(403);
+    const { permission } = request.routeOptions.config;
+    if (permission !== undefined && !identity.permissions.includes(permission)) {
+      throw new HttpError(403);
+    }
     request.identity = identity;
     return payload;
   });
+
+  if (webOrigin !== undefined) await app.register(manageRoutes, { db, webOrigin, rateLimit });
 
   app.post(
     "/projects",

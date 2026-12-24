@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { SESSION_MAX_DAYS } from "../domain/limits.ts";
+import { INVITATION_PATH } from "../domain/invitations.ts";
 import { randomSecret, SECRET_PATTERN } from "./secret.ts";
 
 // Cookies del login (ADR-049, U3). El prefijo `__Host-` obliga al navegador a exigir `Secure`,
@@ -9,6 +10,8 @@ import { randomSecret, SECRET_PATTERN } from "./secret.ts";
 
 const SESSION_COOKIE = "__Host-im_session";
 const LOGIN_COOKIE = "__Host-im_login";
+const INVITATION_COOKIE = "__Host-im_invitation";
+const INVITATION_MAX_AGE_SECONDS = 60 * 60;
 const LOGIN_MAX_AGE_SECONDS = 10 * 60;
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -30,10 +33,24 @@ export function clearSession(reply: FastifyReply): void {
   reply.clearCookie(SESSION_COOKIE, ATTRIBUTES);
 }
 
+/** Secreto de una invitación mientras la persona entra. */
+export function readInvitationCookie(request: FastifyRequest): string | undefined {
+  const value = request.cookies[INVITATION_COOKIE];
+  return value !== undefined && SECRET_PATTERN.test(value) ? value : undefined;
+}
+
+export function setInvitation(reply: FastifyReply, secret: string): void {
+  reply.setCookie(INVITATION_COOKIE, secret, { ...ATTRIBUTES, maxAge: INVITATION_MAX_AGE_SECONDS });
+}
+
+export function clearInvitation(reply: FastifyReply): void {
+  reply.clearCookie(INVITATION_COOKIE, ATTRIBUTES);
+}
+
 // Rutas de la web a las que se puede volver tras entrar. Una lista cerrada: nada de URLs libres,
 // que servirían para llevar a otra página desde un enlace nuestro.
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-export const RETURN_PATTERN = `^/(?:w/${UUID}(?:/p/${UUID})?)?$`;
+export const RETURN_PATTERN = `^(?:/|/w/${UUID}(?:/p/${UUID})?|${INVITATION_PATH})$`;
 const RETURN_TO = new RegExp(RETURN_PATTERN);
 
 /** Un login a medias: vive en el navegador que lo empezó, no en la base. */
