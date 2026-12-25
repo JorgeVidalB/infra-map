@@ -28,7 +28,7 @@ Aprobada por Jorge el 2026-12-24:
   Suffix List: para el navegador son sitios distintos y la cookie de sesión sería de terceros.
 - **N3 Mismo origen:** un Worker pequeño sirve la web y reenvía `/api` a Cloud Run. La conexión
   directa de dominios de Cloud Run no existe en `europe-west3` y Google no la recomienda para
-  producción. La API debe rechazar lo que no llegue por el Worker, salvo el tráfico interno.
+  producción. (2026-12-25: hecho, [ADR-058](058-publicar-en-la-nube.md).) La API debe rechazar lo que no llegue por el Worker, salvo el tráfico interno.
 - **N4** El login y la cola se programan y prueban en local. Contratar el dominio, la facturación,
   Neon o WorkOS en producción pide permiso, uno por uno.
 

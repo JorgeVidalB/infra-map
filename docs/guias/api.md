@@ -24,15 +24,16 @@ pnpm --filter @infra-map/api dev              # http://127.0.0.1:3000
 `bootstrap` muestra el id del workspace y un token `im_…` **una sola vez**. Guárdalo en un gestor
 de secretos.
 
-| Variable                                                              | Por defecto         | Qué es                                                      |
-| --------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------- |
-| `DATABASE_URL`                                                        | —                   | Obligatoria. `postgres://` o `postgresql://`                |
-| `HOST`, `PORT`                                                        | `127.0.0.1`, `3000` | Dónde escucha                                               |
-| `LOG_LEVEL`                                                           | `info`              | `fatal` … `trace` o `silent`                                |
-| `GRAPH_MAX_BYTES`                                                     | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB)    |
-| `TRUST_PROXY_HOPS`                                                    | `0`                 | Proxies de confianza delante (1 en Cloud Run)               |
-| `WEB_ORIGIN`                                                          | —                   | Login: origen exacto de la web, con dominio                 |
-| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG` | —                   | Conectar repositorios: las tres o ninguna, con `WEB_ORIGIN` |
+| Variable                                                              | Por defecto         | Qué es                                                                                          |
+| --------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                        | —                   | Obligatoria. `postgres://` o `postgresql://`                                                    |
+| `HOST`, `PORT`                                                        | `127.0.0.1`, `3000` | Dónde escucha                                                                                   |
+| `LOG_LEVEL`                                                           | `info`              | `fatal` … `trace` o `silent`                                                                    |
+| `GRAPH_MAX_BYTES`                                                     | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB)                                        |
+| `TRUST_PROXY_HOPS`                                                    | `0`                 | Proxies de confianza delante (1 en Cloud Run)                                                   |
+| `WEB_ORIGIN`                                                          | —                   | Login: origen exacto de la web, con dominio                                                     |
+| `GATEWAY_KEYS`                                                        | —                   | Clave del Worker de la web (dos, con coma, al cambiarla); obligatoria con un `WEB_ORIGIN` https |
+| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG` | —                   | Conectar repositorios: las tres o ninguna, con `WEB_ORIGIN`                                     |
 
 La API no arranca con el dueño de las tablas ni con un superusuario, porque se saltarían RLS
 ([ADR-053](../decisiones/053-login-sesiones-roles.md)).
