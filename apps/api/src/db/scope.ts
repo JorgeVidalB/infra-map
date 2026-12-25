@@ -12,7 +12,7 @@ export interface Scope {
   readonly secretHash?: string | undefined;
   /** Identificador de una llave de acceso, para encontrar a su persona. */
   readonly credentialId?: string | undefined;
-  /** La cola de análisis de todos los workspaces: solo ids y estados (ADR-056, J7). */
+  /** La cola de análisis y los repositorios conectados de todos los workspaces (ADR-056 y ADR-057). */
   readonly queue?: boolean | undefined;
 }
 

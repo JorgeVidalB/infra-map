@@ -199,13 +199,7 @@ export const workerRoutes: FastifyPluginAsyncTypebox<WorkerRoutesOptions> = asyn
         const key = keyOf(request);
         const ingested = ingestGraph(String(request.body), graphMaxBytes);
         if (!ingested.ok) throw new HttpError(422);
-        try {
-          await completeJob(db, key, ingested.graph);
-        } catch (error) {
-          const full = error instanceof DomainError && error.code === "quota_exceeded";
-          if (!full) throw error;
-          await failJob(db, key, "history_full", { retry: false });
-        }
+        await completeJob(db, key, ingested.graph);
         return reply.status(204).send(null);
       },
     );

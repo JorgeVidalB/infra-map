@@ -262,8 +262,12 @@ describe("lectura", () => {
     expect(await visible({ credentialId: a.credentialId })).toStrictEqual({ passkey: 1 });
   });
 
-  it("la cola ve los trabajos de todos y nada más, y no los crea ni los borra", async () => {
-    expect(await visible({ queue: true })).toStrictEqual({ analysis_job: 2 });
+  it("la cola ve los trabajos y repositorios de todos y nada más, y no los crea ni los borra", async () => {
+    expect(await visible({ queue: true })).toStrictEqual({ analysis_job: 2, github_repository: 2 });
+    const changed = await withScope(database.db, { queue: true }, (tx) =>
+      tx.update(schema.githubRepository).set({ installationId: 9 }).returning(),
+    );
+    expect(changed).toStrictEqual([]);
     const deleted = await withScope(database.db, { queue: true }, (tx) =>
       tx.delete(schema.analysisJob).returning(),
     );

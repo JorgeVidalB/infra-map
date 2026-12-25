@@ -346,6 +346,8 @@ export const githubRepository = pgTable(
     githubId: githubId(),
     installationId: installationId(),
     fullName: text("full_name").notNull(),
+    // Último commit que se intentó analizar, aunque fallara (ADR-057): uno igual no es código nuevo.
+    seenCommitSha: text("seen_commit_sha"),
     connectedBy: uuid("connected_by").references(() => appUser.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -360,7 +362,10 @@ export const githubRepository = pgTable(
     index("github_repository_connected_by_idx").on(t.connectedBy),
     check("github_repository_ids_positive", sql`${t.githubId} > 0 and ${t.installationId} > 0`),
     check("github_repository_full_name_format", sql`${t.fullName} ~ ${GITHUB_FULL_NAME}`),
+    check("github_repository_seen_commit_sha_format", sql`${t.seenCommitSha} ~ ${COMMIT_SHA}`),
     inWorkspace("github_repository_workspace", t.workspaceId),
+    // El repaso pregunta por los de todos los workspaces, sin poder cambiarlos.
+    pgPolicy("github_repository_queue_read", { for: "select", using: scopeQueue }),
   ],
 );
 
@@ -454,7 +459,8 @@ export const JOB_ERRORS = [
   "timeout",
   // GitHub no respondió, o la descarga se cortó.
   "github",
-  // El proyecto ya tiene el máximo de análisis guardados.
+  // El proyecto tenía el máximo de análisis guardados. Desde ADR-057 ya no ocurre; queda en filas
+  // antiguas.
   "history_full",
   "internal",
 ] as const;
@@ -473,13 +479,15 @@ export const analysisJob = pgTable(
     error: text("error").$type<JobError>(),
     // Terminó sin mapa nuevo porque el código es el mismo.
     unchanged: boolean("unchanged").notNull().default(false),
+    // Llegó código nuevo mientras corría: al terminar, vuelve a la cola (ADR-057).
+    again: boolean("again").notNull().default(false),
     // SHA-256 de la clave de un solo uso del proceso; solo mientras corre.
     secretHash: text("secret_hash").unique("analysis_job_secret_hash_key"),
     // Commit que el proceso está analizando. Vacío hasta que pide el trabajo, cosa que hace una vez.
     commitSha: text("commit_sha"),
     claimedAt: timestamp("claimed_at", { withTimezone: true }),
     createdAt: createdAt(),
-    // En cola, no empieza antes de esto (reintentos).
+    // En cola, no empieza antes de esto (reintentos y descanso entre análisis automáticos).
     runAfter: timestamp("run_after", { withTimezone: true }).notNull().defaultNow(),
     // Corriendo, pasado esto se da por perdido.
     leaseUntil: timestamp("lease_until", { withTimezone: true }),

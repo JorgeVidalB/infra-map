@@ -6,11 +6,16 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { buildApp } from "../app.ts";
 import { randomSecret } from "../auth/secret.ts";
-import { leaseJobs } from "../db/jobs.ts";
+import { leaseJobs, noteCommit } from "../db/jobs.ts";
 import { analysisJob, analysisRun, githubRepository, membership, type Role } from "../db/schema.ts";
 import { createProject } from "../db/projects.ts";
 import { createWorkspace } from "../db/workspaces.ts";
-import { MAX_RUNNING_JOBS, MAX_RUNNING_JOBS_PER_WORKSPACE } from "../domain/limits.ts";
+import {
+  AUTO_ANALYSIS_PAUSE_MINUTES,
+  MAX_ANALYSES_PER_PROJECT,
+  MAX_RUNNING_JOBS,
+  MAX_RUNNING_JOBS_PER_WORKSPACE,
+} from "../domain/limits.ts";
 import type { OpenResult } from "../github/repository.ts";
 import type { JobEnd, LaunchedJob } from "../jobs/launcher.ts";
 import { testDatabase, type TestDatabase } from "../test/db.ts";
@@ -247,8 +252,18 @@ describe("pedir un análisis", () => {
 async function newRun() {
   const team = await newTeam();
   const projectId = await connected(team);
+  const next = processes.length + 1;
   await request(team, projectId);
-  return { team, projectId, process: await launched() };
+  return { team, projectId, process: await launched(next) };
+}
+
+/** Un proyecto con su primer mapa ya guardado. */
+async function analyzed() {
+  const { team, projectId, process } = await newRun();
+  await work(process, "claim");
+  await work(process, "result", EXAMPLE);
+  process.end();
+  return { team, projectId };
 }
 
 describe("el proceso", () => {
@@ -392,6 +407,145 @@ describe("reintentos y límites", () => {
     await work(first!, "failure", { code: "internal" });
     first!.end();
     await launched(MAX_RUNNING_JOBS + 1);
+  });
+});
+
+const NEWER = "d".repeat(40);
+
+/** El trabajo de un proyecto y cuántos segundos le quedan de espera. */
+async function jobRow(projectId: string) {
+  const [row] = await database.asOwner((owner) =>
+    owner
+      .select({
+        state: analysisJob.state,
+        again: analysisJob.again,
+        error: analysisJob.error,
+        wait: sql<number>`extract(epoch from ${analysisJob.runAfter} - now())::float`,
+      })
+      .from(analysisJob)
+      .where(eq(analysisJob.projectId, projectId)),
+  );
+  return row;
+}
+
+const note = ({ workspaceId }: Team, projectId: string, commit: string) =>
+  noteCommit(database.db, { workspaceId, projectId }, commit);
+
+const hashOf = (i: number) => i.toString(16).padStart(64, "0");
+
+const PAUSE = AUTO_ANALYSIS_PAUSE_MINUTES * 60;
+
+describe("código nuevo en GitHub (ADR-057)", () => {
+  it("el primer análisis no espera", async () => {
+    const team = await newTeam();
+    const first = await connected(team);
+    expect(await note(team, first, COMMIT)).toBe(true);
+    expect((await jobRow(first))?.wait).toBeLessThanOrEqual(0);
+  });
+
+  it("los siguientes descansan, y solo si el commit es otro", async () => {
+    const { team: other, projectId } = await analyzed();
+    expect(await note(other, projectId, COMMIT)).toBe(false);
+    expect(await jobRow(projectId)).toMatchObject({ state: "done" });
+    expect(await note(other, projectId, NEWER)).toBe(true);
+    const waiting = await jobRow(projectId);
+    expect(waiting?.state).toBe("queued");
+    expect(waiting?.wait).toBeGreaterThan(PAUSE - 60);
+    expect(waiting?.wait).toBeLessThanOrEqual(PAUSE);
+    // Otro cambio durante la espera no añade nada ni la alarga.
+    expect(await note(other, projectId, "e".repeat(40))).toBe(false);
+  });
+
+  it("pedirlo a mano se salta el descanso", async () => {
+    const { team, projectId } = await analyzed();
+    await note(team, projectId, NEWER);
+    expect((await request(team, projectId)).statusCode).toBe(202);
+    await launched(2);
+  });
+
+  it("un cambio durante el análisis lo repite al terminar", async () => {
+    const { team, projectId, process } = await newRun();
+    await work(process, "claim");
+    expect(await note(team, projectId, COMMIT)).toBe(false);
+    expect(await note(team, projectId, NEWER)).toBe(true);
+    expect((await work(process, "result", EXAMPLE)).statusCode).toBe(204);
+    const row = await jobRow(projectId);
+    expect(row).toMatchObject({ state: "queued", again: false });
+    expect(row?.wait).toBeGreaterThan(PAUSE - 60);
+    const saved = await database.asOwner((owner) =>
+      owner.$count(analysisRun, eq(analysisRun.projectId, projectId)),
+    );
+    expect(saved).toBe(1);
+  });
+
+  it("también si ese análisis falla", async () => {
+    const { team, projectId, process } = await newRun();
+    await work(process, "claim");
+    await note(team, projectId, NEWER);
+    await work(process, "failure", { code: "too_large" });
+    expect(await jobRow(projectId)).toMatchObject({ state: "queued", again: false, error: null });
+  });
+
+  it("un cambio antes de que el proceso empiece ya va incluido", async () => {
+    const { team, projectId, process } = await newRun();
+    expect(await note(team, projectId, COMMIT)).toBe(true);
+    await work(process, "claim");
+    await work(process, "result", EXAMPLE);
+    expect(await jobRow(projectId)).toMatchObject({ state: "done" });
+  });
+
+  it("no repite sin fin un commit que falla, salvo si falló GitHub", async () => {
+    const { team, projectId, process } = await newRun();
+    await work(process, "claim");
+    await work(process, "failure", { code: "too_large" });
+    expect(await note(team, projectId, COMMIT)).toBe(false);
+
+    const other = await newRun();
+    await database.asOwner((owner) =>
+      owner.update(analysisJob).set({ attempts: 3 }).where(eq(analysisJob.id, other.process.jobId)),
+    );
+    await work(other.process, "claim");
+    await work(other.process, "failure", { code: "github" });
+    expect(await jobRow(other.projectId)).toMatchObject({ state: "failed", error: "github" });
+    expect(await note(other.team, other.projectId, COMMIT)).toBe(true);
+  });
+
+  it("no hace nada con un proyecto sin repositorio o de otro workspace", async () => {
+    const team = await newTeam();
+    const { id } = await createProject(database.db, team.workspaceId, "sin repositorio");
+    expect(await note(team, id, COMMIT)).toBe(false);
+    expect(await note(team, await connected(await newTeam()), COMMIT)).toBe(false);
+  });
+
+  it(`con ${MAX_ANALYSES_PER_PROJECT} mapas, el nuevo sustituye al más antiguo`, async () => {
+    const { team, projectId, process } = await newRun();
+    const filler = Array.from({ length: MAX_ANALYSES_PER_PROJECT }, (_, i) => ({
+      workspaceId: team.workspaceId,
+      projectId,
+      schemaVersion: "0.4.0",
+      graph: {},
+      sizeBytes: 2,
+      sha256: hashOf(i),
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+    }));
+    const { projectId: untouched } = await analyzed();
+    await database.asOwner((owner) => owner.insert(analysisRun).values(filler));
+    await work(process, "claim");
+    expect((await work(process, "result", EXAMPLE)).statusCode).toBe(204);
+    const kept = await database.asOwner((owner) =>
+      owner
+        .select({ sha256: analysisRun.sha256 })
+        .from(analysisRun)
+        .where(eq(analysisRun.projectId, projectId)),
+    );
+    const hashes = new Set(kept.map((row) => row.sha256));
+    expect(hashes.size).toBe(MAX_ANALYSES_PER_PROJECT);
+    expect(hashes.has(hashOf(0))).toBe(false);
+    expect(hashes.has(hashOf(1))).toBe(true);
+    const others = await database.asOwner((owner) =>
+      owner.$count(analysisRun, eq(analysisRun.projectId, untouched)),
+    );
+    expect(others).toBe(1);
   });
 });
 

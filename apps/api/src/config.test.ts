@@ -180,6 +180,7 @@ describe("análisis en segundo plano", () => {
     expect(loadConfig(JOBS).jobs).toStrictEqual({
       privateKeyFile: "/claves/app.pem",
       workerPath: "/app/worker/main.mjs",
+      refreshMinutes: 5,
     });
     for (const name of ["GITHUB_APP_PRIVATE_KEY_FILE", "ANALYSIS_WORKER_PATH"]) {
       expect(configError(() => loadConfig({ ...JOBS, [name]: "" }))).toContain(name);
@@ -189,5 +190,16 @@ describe("análisis en segundo plano", () => {
     expect(configError(() => loadConfig({ DATABASE_URL, GITHUB_APP_PRIVATE_KEY_FILE }))).toContain(
       "GITHUB_APP_CLIENT_ID",
     );
+  });
+
+  const refresh = (value: string) =>
+    loadConfig({ ...JOBS, ANALYSIS_REFRESH_MINUTES: value }).jobs?.refreshMinutes;
+
+  it("cada cuánto se busca código nuevo", () => {
+    expect(refresh("0")).toBe(0);
+    expect(refresh("1440")).toBe(1440);
+    for (const value of ["1441", "-1", "1.5", "cinco"]) {
+      expect(configError(() => refresh(value))).toContain("ANALYSIS_REFRESH_MINUTES");
+    }
   });
 });

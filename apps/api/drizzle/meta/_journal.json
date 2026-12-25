@@ -50,6 +50,13 @@
       "when": 1798162165216,
       "tag": "0006_analisis_en_segundo_plano",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798164960535,
+      "tag": "0007_actualizar_solo",
+      "breakpoints": true
     }
   ]
 }
