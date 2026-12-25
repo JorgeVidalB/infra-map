@@ -8,6 +8,7 @@ import {
   inArray,
   isNull,
   lte,
+  ne,
   notInArray,
   type SQL,
   sql,
@@ -85,10 +86,13 @@ const finished = { ...stopped, finishedAt: sql`now()` } as const;
 const later = (seconds: number) => sql`now() + make_interval(secs => ${seconds})`;
 const PAUSE_SECONDS = AUTO_ANALYSIS_PAUSE_MINUTES * 60;
 
-/** El repositorio y el último trabajo de un proyecto, con el proyecto bloqueado. */
+/**
+ * El repositorio y el último trabajo de un proyecto, con el proyecto bloqueado. Nada si no tiene o si
+ * en GitHub nos lo quitaron.
+ */
 async function lockQueue(tx: Db, workspaceId: string, projectId: string) {
   const [repo] = await tx
-    .select({ seenCommitSha: githubRepository.seenCommitSha })
+    .select({ seenCommitSha: githubRepository.seenCommitSha, access: githubRepository.access })
     .from(project)
     .innerJoin(
       githubRepository,
@@ -97,12 +101,22 @@ async function lockQueue(tx: Db, workspaceId: string, projectId: string) {
         eq(githubRepository.projectId, project.id),
       ),
     )
-    .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
+    .where(
+      and(
+        eq(project.workspaceId, workspaceId),
+        eq(project.id, projectId),
+        ne(githubRepository.access, "removed"),
+      ),
+    )
     .for("update", { of: project });
   if (repo === undefined) return undefined;
   const own = and(eq(analysisJob.workspaceId, workspaceId), eq(analysisJob.projectId, projectId));
   const [current] = await tx
-    .select({ state: analysisJob.state, finishedAt: analysisJob.finishedAt })
+    .select({
+      state: analysisJob.state,
+      error: analysisJob.error,
+      finishedAt: analysisJob.finishedAt,
+    })
     .from(analysisJob)
     .where(own);
   return { repo, own, current };
@@ -135,8 +149,17 @@ export interface WatchedRepository {
   readonly installationId: number;
 }
 
-/** Los repositorios conectados de todos los workspaces. */
-export function listWatched(db: Db): Promise<WatchedRepository[]> {
+/** Por qué repositorios preguntar: todos, uno de GitHub o los de una instalación de la app. */
+export interface WatchFilter {
+  readonly githubId?: number | undefined;
+  readonly installationId?: number | undefined;
+}
+
+/** Los repositorios conectados de todos los workspaces, sin los que nos quitaron. */
+export function listWatched(
+  db: Db,
+  { githubId, installationId }: WatchFilter = {},
+): Promise<WatchedRepository[]> {
   return withScope(db, { queue: true }, (tx) =>
     tx
       .select({
@@ -146,8 +169,54 @@ export function listWatched(db: Db): Promise<WatchedRepository[]> {
         installationId: githubRepository.installationId,
       })
       .from(githubRepository)
+      .where(
+        and(
+          ne(githubRepository.access, "removed"),
+          githubId === undefined ? undefined : eq(githubRepository.githubId, githubId),
+          installationId === undefined
+            ? undefined
+            : eq(githubRepository.installationId, installationId),
+        ),
+      )
       .orderBy(asc(githubRepository.id)),
   );
+}
+
+/**
+ * GitHub ya no da permiso para leer un repositorio (ADR-057, K5). El mapa se conserva; lo que esperaba
+ * en la cola termina.
+ */
+export function noteLostAccess(
+  db: Db,
+  { workspaceId, projectId, installationId }: Omit<WatchedRepository, "githubId">,
+  access: "suspended" | "removed",
+): Promise<void> {
+  return withScope(db, { workspaceId }, async (tx) => {
+    const changed = await tx
+      .update(githubRepository)
+      .set({ access })
+      .where(
+        and(
+          eq(githubRepository.workspaceId, workspaceId),
+          eq(githubRepository.projectId, projectId),
+          // Si lo conectaron otra vez mientras se preguntaba, la respuesta era sobre lo anterior.
+          eq(githubRepository.installationId, installationId),
+          ne(githubRepository.access, "removed"),
+        ),
+      )
+      .returning({ id: githubRepository.id });
+    if (changed.length === 0) return;
+    await tx
+      .update(analysisJob)
+      .set({ ...finished, state: "failed", error: "no_access" })
+      .where(
+        and(
+          eq(analysisJob.workspaceId, workspaceId),
+          eq(analysisJob.projectId, projectId),
+          eq(analysisJob.state, "queued"),
+        ),
+      );
+  });
 }
 
 /**
@@ -163,8 +232,21 @@ export function noteCommit(
   return withScope(db, { workspaceId }, async (tx) => {
     const queue = await lockQueue(tx, workspaceId, projectId);
     // Lo desconectaron mientras se preguntaba.
-    if (queue === undefined || queue.repo.seenCommitSha === commitSha) return false;
-    const { own, current } = queue;
+    if (queue === undefined) return false;
+    const { repo, own, current } = queue;
+    if (repo.access === "suspended") {
+      await tx
+        .update(githubRepository)
+        .set({ access: "ok" })
+        .where(
+          and(
+            eq(githubRepository.workspaceId, workspaceId),
+            eq(githubRepository.projectId, projectId),
+          ),
+        );
+    }
+    // Al recuperar el permiso se repite lo que falló por no tenerlo, aunque el código sea el mismo.
+    if (repo.seenCommitSha === commitSha && current?.error !== "no_access") return false;
     // El que espera leerá el último commit cuando empiece.
     if (current?.state === "queued") return false;
     if (current?.state === "running") {

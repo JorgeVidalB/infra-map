@@ -76,7 +76,7 @@ describe("abrir un repositorio", () => {
 
   it.each<[string, string, () => Response]>([
     ["no_access", CREATE, () => status(404)],
-    ["no_access", CREATE, () => status(403)],
+    ["suspended", CREATE, () => status(403)],
     ["no_access", CREATE, () => status(422)],
     ["github", CREATE, () => status(403, { "x-ratelimit-remaining": "0" })],
     ["github", CREATE, () => status(401)],

@@ -57,6 +57,13 @@
       "when": 1798164960535,
       "tag": "0007_actualizar_solo",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798165236698,
+      "tag": "0008_permiso_retirado",
+      "breakpoints": true
     }
   ]
 }

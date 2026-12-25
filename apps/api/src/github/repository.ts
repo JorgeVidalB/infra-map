@@ -22,7 +22,8 @@ export interface RepositoryAccess {
   readonly commit: string;
 }
 
-export type OpenProblem = "no_access" | "empty" | "github";
+/** `no_access`: quitaron la app o el repositorio. `suspended`: la app está en pausa en esa cuenta. */
+export type OpenProblem = "no_access" | "suspended" | "empty" | "github";
 
 export type OpenResult =
   | ({ readonly ok: true } & RepositoryAccess)
@@ -119,9 +120,9 @@ export function repositoryOpener({
           },
         );
       } catch (error) {
-        // Desinstalaron la app, la suspendieron o quitaron el repositorio. Un 401 es cosa nuestra: la
+        // Suspendieron la app, la desinstalaron o quitaron el repositorio. Un 401 es cosa nuestra: la
         // clave de la app no vale.
-        const problem = problemOf(error, { 403: "no_access", 404: "no_access", 422: "no_access" });
+        const problem = problemOf(error, { 403: "suspended", 404: "no_access", 422: "no_access" });
         return { ok: false, problem };
       }
       let token: string | undefined;

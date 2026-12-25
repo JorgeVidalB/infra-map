@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { buildApp } from "../app.ts";
-import { githubOffer, membership, type Role } from "../db/schema.ts";
+import { githubOffer, githubRepository, membership, type Role } from "../db/schema.ts";
 import { createWorkspace } from "../db/workspaces.ts";
 import { MAX_GITHUB_OFFERS, MAX_PROJECTS_PER_WORKSPACE } from "../domain/limits.ts";
 import { createToken } from "../domain/tokens.ts";
@@ -515,5 +515,52 @@ describe("sin GitHub configurado", () => {
     ]);
     expect(others.map((item) => item.statusCode)).toStrictEqual([404, 404]);
     await plain.close();
+  });
+});
+
+/** Un repositorio conectado que después nos quitaron, y que ahora está en otra instalación. */
+async function lost() {
+  const team = await newTeam();
+  await authorizeIn(team);
+  const first = (await connect(team, { githubId: 101 })).json() as { project: { id: string } };
+  await database.asOwner((owner) =>
+    owner
+      .update(githubRepository)
+      .set({ access: "removed" })
+      .where(eq(githubRepository.workspaceId, team.workspaceId)),
+  );
+  github.installations = [{ id: 9, repositories: [repo(101, "nova/web-nueva")] }];
+  return { team, project: first.project };
+}
+
+describe("si en GitHub nos quitaron el repositorio (ADR-057, K5)", () => {
+  it("se ve, y conectarlo otra vez lo devuelve a su proyecto", async () => {
+    const { team, project } = await lost();
+    expect((await connections(team)).items).toMatchObject([{ access: "removed", project }]);
+    // Con la lista de antes no basta: hay que volver a pasar por GitHub.
+    await authorizeIn(team);
+    expect(await available(team)).toMatchObject([{ githubId: 101, connected: false }]);
+    const again = await connect(team, { githubId: 101 });
+    expect(again.statusCode).toBe(201);
+    expect(again.json()).toMatchObject({ access: "ok", fullName: "nova/web-nueva", project });
+    expect((await connections(team)).items).toHaveLength(1);
+    const [row] = await database.asOwner((owner) =>
+      owner
+        .select()
+        .from(githubRepository)
+        .where(eq(githubRepository.workspaceId, team.workspaceId)),
+    );
+    expect(row).toMatchObject({ installationId: 9, access: "ok", seenCommitSha: null });
+  });
+
+  it("no se puede pasar a otro proyecto sin desconectarlo antes", async () => {
+    const { team } = await lost();
+    await authorizeIn(team);
+    const other = await call(team.owner, "POST", `/workspaces/${team.workspaceId}/projects`, {
+      name: "Otro",
+    });
+    const { id } = other.json() as { id: string };
+    const response = await connect(team, { githubId: 101, projectId: id });
+    expect(response.json()).toStrictEqual({ error: "already_exists" });
   });
 });

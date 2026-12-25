@@ -6,7 +6,7 @@ import type { GithubRepository } from "../github/client.ts";
 import { type Db, violatedConstraint } from "./database.ts";
 import { enqueueJob } from "./jobs.ts";
 import { insertProject, lockWorkspace } from "./projects.ts";
-import { githubOffer, githubRepository, project } from "./schema.ts";
+import { githubOffer, githubRepository, project, type RepositoryAccessState } from "./schema.ts";
 import { withScope } from "./scope.ts";
 
 // Repositorios de GitHub conectados y los que se pueden conectar (ADR-055).
@@ -17,6 +17,8 @@ export interface ConnectionView {
   readonly id: string;
   readonly githubId: number;
   readonly fullName: string;
+  /** Si GitHub nos deja leerlo, según la última vez que se preguntó. */
+  readonly access: RepositoryAccessState;
   readonly project: { readonly id: string; readonly name: string };
   readonly connectedAt: string;
 }
@@ -25,7 +27,7 @@ export interface OfferView {
   readonly githubId: number;
   readonly fullName: string;
   readonly private: boolean;
-  /** Ya está conectado en este workspace. */
+  /** Ya está conectado en este workspace y podemos leerlo. */
   readonly connected: boolean;
 }
 
@@ -81,7 +83,7 @@ export async function listOffers(db: Db, chooser: Chooser): Promise<OfferView[]>
         githubId: githubOffer.githubId,
         fullName: githubOffer.fullName,
         private: githubOffer.private,
-        connected: sql<boolean>`${githubRepository.id} is not null`,
+        connected: sql<boolean>`coalesce(${githubRepository.access} <> 'removed', false)`,
       })
       .from(githubOffer)
       .leftJoin(
@@ -103,6 +105,7 @@ export async function listConnections(db: Db, workspaceId: string): Promise<Conn
         id: githubRepository.id,
         githubId: githubRepository.githubId,
         fullName: githubRepository.fullName,
+        access: githubRepository.access,
         project: { id: project.id, name: project.name },
         connectedAt: githubRepository.createdAt,
       })
@@ -143,9 +146,32 @@ async function newProject(tx: Db, workspaceId: string, fullName: string) {
   return insertProject(tx, workspaceId, name);
 }
 
+/** El proyecto que tenía este repositorio antes de que nos quitaran el permiso en GitHub. */
+async function lostProject(tx: Db, workspaceId: string, githubId: number) {
+  const [row] = await tx
+    .select({ connectionId: githubRepository.id, id: project.id, name: project.name })
+    .from(githubRepository)
+    .innerJoin(
+      project,
+      and(
+        eq(project.workspaceId, githubRepository.workspaceId),
+        eq(project.id, githubRepository.projectId),
+      ),
+    )
+    .where(
+      and(
+        eq(githubRepository.workspaceId, workspaceId),
+        eq(githubRepository.githubId, githubId),
+        eq(githubRepository.access, "removed"),
+      ),
+    );
+  return row;
+}
+
 /**
  * Conecta un repositorio de la lista de la persona, con un proyecto suyo o con uno nuevo. Fuera de la
- * lista responde `not_found`: el id que manda el navegador no prueba nada.
+ * lista responde `not_found`: el id que manda el navegador no prueba nada. Uno que nos quitaron en
+ * GitHub vuelve a su proyecto de antes, con su historial (ADR-057, K5).
  */
 export async function connectRepository(
   db: Db,
@@ -170,10 +196,16 @@ export async function connectRepository(
         .from(githubOffer)
         .where(and(isOffered(chooser), eq(githubOffer.githubId, githubId)));
       if (offer === undefined) throw new DomainError("not_found");
+      const lost = await lostProject(tx, workspaceId, githubId);
+      if (lost !== undefined && (projectId === undefined || projectId === lost.id)) {
+        await tx.delete(githubRepository).where(eq(githubRepository.id, lost.connectionId));
+      }
       const target =
-        projectId === undefined
-          ? await newProject(tx, workspaceId, offer.fullName)
-          : await existingProject(tx, workspaceId, projectId);
+        lost !== undefined && projectId === undefined
+          ? lost
+          : projectId === undefined
+            ? await newProject(tx, workspaceId, offer.fullName)
+            : await existingProject(tx, workspaceId, projectId);
       const [row] = await tx
         .insert(githubRepository)
         .values({ workspaceId, projectId: target.id, githubId, connectedBy: userId, ...offer })
@@ -183,6 +215,7 @@ export async function connectRepository(
         id: row!.id,
         githubId,
         fullName: offer.fullName,
+        access: "ok",
         project: { id: target.id, name: target.name },
         connectedAt: row!.createdAt.toISOString(),
       };

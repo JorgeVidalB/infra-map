@@ -1533,7 +1533,14 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["id", "githubId", "fullName", "project", "connectedAt"],
+                        "required": [
+                          "id",
+                          "githubId",
+                          "fullName",
+                          "access",
+                          "project",
+                          "connectedAt"
+                        ],
                         "properties": {
                           "id": {
                             "type": "string"
@@ -1545,6 +1552,9 @@
                           },
                           "fullName": {
                             "type": "string"
+                          },
+                          "access": {
+                            "enum": ["ok", "suspended", "removed"]
                           },
                           "project": {
                             "type": "object",
@@ -1621,7 +1631,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["id", "githubId", "fullName", "project", "connectedAt"],
+                  "required": ["id", "githubId", "fullName", "access", "project", "connectedAt"],
                   "properties": {
                     "id": {
                       "type": "string"
@@ -1633,6 +1643,9 @@
                     },
                     "fullName": {
                       "type": "string"
+                    },
+                    "access": {
+                      "enum": ["ok", "suspended", "removed"]
                     },
                     "project": {
                       "type": "object",

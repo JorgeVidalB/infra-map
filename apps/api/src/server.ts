@@ -52,6 +52,7 @@ async function main(): Promise<void> {
     trustProxyHops: config.trustProxyHops,
     login: config.login,
     github: config.github,
+    webhookSecret: config.github?.webhookSecret,
     jobs: loadJobs(config),
   });
   app.addHook("onClose", database.close);
