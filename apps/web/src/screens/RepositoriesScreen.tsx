@@ -234,8 +234,13 @@ function Connect({
                 </p>
               )}
               <p className="text-sm text-muted">
-                Irás a GitHub a elegir a qué repositorios damos acceso. Solo pedimos permiso de
-                lectura, y no guardamos ninguna clave tuya.
+                En GitHub confirmarás quién eres y elegirás qué repositorios podemos leer. No
+                guardamos ninguna clave tuya.
+              </p>
+              <p className="text-sm text-muted">
+                Verás la frase «Act on your behalf» (actuar en tu nombre): GitHub la muestra con
+                cualquier app que accede a repositorios. La nuestra solo puede leer, no cambiar tu
+                código.
               </p>
               <button
                 type="button"
