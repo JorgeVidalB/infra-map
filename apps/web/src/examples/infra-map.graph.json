@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-25T04:01:41.737Z",
+    "generatedAt": "2026-12-25T04:06:48.444Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -463,6 +463,17 @@
   "findings": [
     {
       "nodeId": "app:apps/analyzer",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base NodeJS · 2 etapas",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/analyzer/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "app:apps/analyzer",
       "lens": "security",
       "severity": "info",
       "message": "Credencial de relleno: URL con usuario y contraseña",
@@ -528,6 +539,13 @@
         "repo": "infra-map",
         "path": "apps/api/Dockerfile"
       }
+    },
+    {
+      "nodeId": "app:apps/api",
+      "lens": "security",
+      "severity": "ok",
+      "message": "Autenticación: jose (JWT)",
+      "ruleId": "security/auth-library"
     },
     {
       "nodeId": "system",
@@ -770,7 +788,7 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 213,
+        "files": 218,
         "status": "analyzed"
       },
       {

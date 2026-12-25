@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { BODY_LIMIT_BYTES, buildApp } from "./app.ts";
+import type { GithubConfig } from "./config.ts";
 import { testDatabase, type TestDatabase } from "./test/db.ts";
 
 const CONFIG = { logLevel: "silent", graphMaxBytes: 64 * 1024 } as const;
@@ -178,6 +179,23 @@ describe("la entrada por el Worker (ADR-058, P2)", () => {
     expect((await sessionFrom(app, { "x-infra-map-gateway": "otra" })).statusCode).toBe(404);
     expect((await app.inject("/health")).statusCode).toBe(200);
     expect((await app.inject("/ready")).statusCode).toBe(200);
+  });
+
+  it("los contenedores de análisis llegan sin ella, con lo suyo", async () => {
+    const github: GithubConfig = { clientId: "id", clientSecret: "secreto", slug: "app" };
+    const app = buildApp(CONFIG, database.db, {
+      login: { webOrigin: "https://web.example.com" },
+      github,
+      gatewayKeys: [key],
+      jobs: {
+        opener: { open: async () => ({ ok: false, problem: "github" }), discard: async () => {} },
+        launcher: { run: async () => "launched" },
+        verifyIdentity: async () => false,
+      },
+    });
+    apps.push(app);
+    const url = `/v1/jobs/${crypto.randomUUID()}/key`;
+    expect((await app.inject({ method: "POST", url })).statusCode).toBe(401);
   });
 
   it("valen las dos claves, para poder cambiarla", async () => {

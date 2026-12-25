@@ -6,18 +6,21 @@ import process from "node:process";
 
 import { JOB_KILL_MS } from "../domain/limits.ts";
 
-// Lanza el proceso de cada análisis (ADR-050, Q8). El de la nube, un Cloud Run Job, se escribirá al
-// activar Google Cloud (ADR-056, J4).
+// Lanza el proceso de cada análisis (ADR-050, Q8). El de la nube está en `cloud-launcher.ts`.
 
 export interface LaunchedJob {
   readonly jobId: string;
   readonly secret: string;
 }
 
-export type JobEnd = "exited" | "killed";
+/** `launched`: corre en otra máquina y contará él mismo cómo acaba. */
+export type JobEnd = "exited" | "killed" | "launched";
 
 export interface JobLauncher {
-  /** Corre un trabajo. Termina cuando su proceso ha acabado y no queda nada del código en el disco. */
+  /**
+   * Corre un trabajo. En esta máquina, termina cuando su proceso ha acabado y no queda nada del código
+   * en el disco; en la nube, en cuanto está pedido.
+   */
   readonly run: (job: LaunchedJob, signal: AbortSignal) => Promise<JobEnd>;
 }
 

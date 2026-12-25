@@ -36,10 +36,26 @@ export interface Config {
 export interface JobsConfig {
   /** Archivo con la clave privada de la GitHub App. */
   readonly privateKeyFile: string;
-  /** Programa del proceso de análisis, ya construido. */
-  readonly workerPath: string;
+  readonly launcher: LocalJobs | CloudJobs;
   /** Cada cuántos minutos se busca código nuevo (ADR-057); 0, nunca. */
   readonly refreshMinutes: number;
+}
+
+export interface LocalJobs {
+  readonly kind: "local";
+  /** Programa del proceso de análisis, ya construido. */
+  readonly workerPath: string;
+}
+
+/** Un Cloud Run Job por análisis (ADR-058, P3 y P4). */
+export interface CloudJobs {
+  readonly kind: "cloud";
+  /** `projects/<proyecto>/locations/<región>/jobs/<nombre>`. */
+  readonly job: string;
+  /** Correo de la cuenta de servicio de los análisis. */
+  readonly account: string;
+  /** Para quién deben ser sus tokens de identidad: el origen de la web. */
+  readonly audience: string;
 }
 
 export interface GithubConfig {
@@ -222,20 +238,54 @@ function parseRefreshMinutes(value: string | undefined): number {
   return minutes;
 }
 
-// Análisis en segundo plano (ADR-056): las dos rutas o ninguna. Solo se guardan las rutas; la clave se
-// lee al arrancar.
-function parseJobs(env: Env, github: GithubConfig | undefined): JobsConfig | undefined {
-  const names = ["GITHUB_APP_PRIVATE_KEY_FILE", "ANALYSIS_WORKER_PATH"] as const;
+function readPath(env: Env, name: string): string {
+  const value = env[name] ?? "";
+  if (!path.isAbsolute(value)) throw new ConfigError(`${name} debe ser una ruta absoluta`);
+  return value;
+}
+
+const JOB_PATTERN =
+  /^projects\/[a-z][a-z0-9-]{4,28}[a-z0-9]\/locations\/[a-z0-9-]{1,40}\/jobs\/[a-z][a-z0-9-]{0,48}$/;
+const ACCOUNT_PATTERN =
+  /^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$/;
+
+// En esta máquina (`ANALYSIS_WORKER_PATH`) o en Cloud Run (`ANALYSIS_JOB` y su cuenta), no las dos.
+function parseLauncher(env: Env, audience: string): LocalJobs | CloudJobs {
+  const [job, account] = [env["ANALYSIS_JOB"] ?? "", env["ANALYSIS_JOB_ACCOUNT"] ?? ""];
+  if (job === "" && account === "") {
+    return { kind: "local", workerPath: readPath(env, "ANALYSIS_WORKER_PATH") };
+  }
+  if ((env["ANALYSIS_WORKER_PATH"] ?? "") !== "") {
+    throw new ConfigError("ANALYSIS_WORKER_PATH y ANALYSIS_JOB no pueden ir juntas");
+  }
+  if (!JOB_PATTERN.test(job)) {
+    throw new ConfigError("ANALYSIS_JOB debe ser projects/…/locations/…/jobs/…");
+  }
+  if (!ACCOUNT_PATTERN.test(account)) {
+    throw new ConfigError("ANALYSIS_JOB_ACCOUNT debe ser el correo de una cuenta de servicio");
+  }
+  return { kind: "cloud", job, account, audience };
+}
+
+// Análisis en segundo plano (ADR-056): la clave de la app y dónde corren, o nada. De la clave solo se
+// guarda la ruta; se lee al arrancar.
+function parseJobs(
+  env: Env,
+  login: LoginConfig | undefined,
+  github: GithubConfig | undefined,
+): JobsConfig | undefined {
+  const names = [
+    "GITHUB_APP_PRIVATE_KEY_FILE",
+    "ANALYSIS_WORKER_PATH",
+    "ANALYSIS_JOB",
+    "ANALYSIS_JOB_ACCOUNT",
+  ] as const;
   if (names.every((name) => (env[name] ?? "") === "")) return undefined;
-  if (github === undefined) throw new ConfigError(`${names[0]} exige GITHUB_APP_CLIENT_ID`);
-  const read = (name: (typeof names)[number]): string => {
-    const value = env[name] ?? "";
-    if (!path.isAbsolute(value)) throw new ConfigError(`${name} debe ser una ruta absoluta`);
-    return value;
-  };
+  if (login === undefined || github === undefined)
+    throw new ConfigError(`${names[0]} exige GITHUB_APP_CLIENT_ID`);
   return {
-    privateKeyFile: read(names[0]),
-    workerPath: read(names[1]),
+    privateKeyFile: readPath(env, names[0]),
+    launcher: parseLauncher(env, login.webOrigin),
     refreshMinutes: parseRefreshMinutes(env["ANALYSIS_REFRESH_MINUTES"]),
   };
 }
@@ -253,7 +303,7 @@ export function loadConfig(env: Env): Config {
     gatewayKeys: parseGatewayKeys(env["GATEWAY_KEYS"], login),
     login,
     github,
-    jobs: parseJobs(env, github),
+    jobs: parseJobs(env, login, github),
   };
 }
 

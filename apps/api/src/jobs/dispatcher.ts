@@ -1,7 +1,7 @@
 import { sha256Hex } from "../auth/secret.ts";
 import type { Db } from "../db/database.ts";
 import { failJob, leaseJobs } from "../db/jobs.ts";
-import type { JobLauncher, LaunchedJob } from "./launcher.ts";
+import type { JobEnd, JobLauncher, LaunchedJob } from "./launcher.ts";
 
 // Reparte la cola (ADR-050, Q3 y Q7). La base es la única verdad: aquí solo se decide cuándo mirarla.
 // Se mira al pedir un análisis, al terminar uno y, mientras quede alguno, cada pocos segundos. Sin
@@ -37,12 +37,13 @@ export function createDispatcher({
   let again = false;
 
   const run = async (job: LaunchedJob) => {
-    let end: "exited" | "killed" = "exited";
+    let end: JobEnd = "exited";
     try {
       end = await launcher.run(job, closing.signal);
     } catch (error) {
       onError(error);
     }
+    if (end === "launched") return;
     // Lo normal es que el proceso ya haya contado cómo acabó, y esto no cambie nada.
     const timedOut = end === "killed" && !closing.signal.aborted;
     const key = { jobId: job.jobId, secretHash: sha256Hex(job.secret) };

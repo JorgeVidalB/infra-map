@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import process from "node:process";
 
 import { buildApp } from "./app.ts";
-import { type Config, ConfigError, loadConfig } from "./config.ts";
+import { type CloudJobs, type Config, ConfigError, loadConfig, type LocalJobs } from "./config.ts";
 import { createDatabase } from "./db/client.ts";
 import { assertRlsApplies, RlsError } from "./db/scope.ts";
 import { repositoryOpener } from "./github/repository.ts";
+import { googleIdentity } from "./google/identity.ts";
+import { cloudLauncher } from "./jobs/cloud-launcher.ts";
 import { localLauncher } from "./jobs/launcher.ts";
 
 // Punto de entrada del servidor (ADR-032). Toda la lógica está en `buildApp`, que se prueba sin
@@ -29,6 +31,18 @@ function loadPrivateKey(file: string): KeyObject {
   }
 }
 
+function loadLauncher(launcher: LocalJobs | CloudJobs, port: number) {
+  if (launcher.kind === "local") {
+    const { workerPath } = launcher;
+    return { launcher: localLauncher({ workerPath, apiUrl: `http://127.0.0.1:${port}` }) };
+  }
+  const { job, account, audience } = launcher;
+  return {
+    launcher: cloudLauncher({ job }),
+    verifyIdentity: googleIdentity({ audience, account }),
+  };
+}
+
 function loadJobs({ github, jobs, port }: Config) {
   if (github === undefined || jobs === undefined) return undefined;
   return {
@@ -36,10 +50,7 @@ function loadJobs({ github, jobs, port }: Config) {
       clientId: github.clientId,
       privateKey: loadPrivateKey(jobs.privateKeyFile),
     }),
-    launcher: localLauncher({
-      workerPath: jobs.workerPath,
-      apiUrl: `http://127.0.0.1:${port}`,
-    }),
+    ...loadLauncher(jobs.launcher, port),
     refreshMs: jobs.refreshMinutes * 60_000,
   };
 }
