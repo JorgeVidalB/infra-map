@@ -129,6 +129,9 @@ La API busca código nuevo al arrancar y cada 5 minutos, y actualiza los mapas s
 ([ADR-057](../decisiones/057-actualizar-solo.md)). `ANALYSIS_REFRESH_MINUTES` cambia ese tiempo (de 1 a
 1440); con `0` no busca.
 
+`GITHUB_APP_WEBHOOK_SECRET` (de 32 a 255 caracteres) activa `POST /v1/github/webhook`, donde GitHub
+avisa de los cambios al momento. Solo sirve con la API publicada: en local, déjala sin poner.
+
 Sin esas variables, `GET /jobs` responde `enabled: false` y los mapas solo se suben con la CLI.
 
 ## Usarla

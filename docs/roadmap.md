@@ -262,7 +262,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Web: estados, "Analizar de nuevo" y "Reintentar". _(2026-12-25)_
 - [ ] 7.5 Actualizar el mapa al subir código ([ADR-057](decisiones/057-actualizar-solo.md)).
   - [x] API: repaso periódico, descanso entre análisis y límite de mapas. _(2026-12-25)_
-  - [ ] API: avisos de GitHub (`push` e instalación) y permiso retirado.
+  - [x] API: avisos de GitHub (`push` e instalación) y permiso retirado. _(2026-12-25)_
   - [ ] Web: aviso de mapa nuevo y volver a conectar.
 - [ ] 7.6 Estado en vivo: último pipeline de GitHub Actions y health checks.
 - [ ] 7.7 Commit y ref en `analysis.sources`. En el worker llegan de la API de GitHub. En la CLI local se leen `.git/HEAD`, la ref suelta o `packed-refs` como texto, sin ejecutar `git` ([ADR-012](decisiones/012-pipeline-analizador.md)):

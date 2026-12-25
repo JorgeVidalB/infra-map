@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.5: avisos de GitHub y permiso retirado
+
+- La API recibe los avisos firmados de GitHub y pregunta al momento por los repositorios afectados
+  ([ADR-057](decisiones/057-actualizar-solo.md)). La ruta no existe sin su clave.
+- Si en GitHub quitan el repositorio, se conserva el mapa y un dueño lo puede volver a conectar a su
+  mismo proyecto; si suspenden la app, se reanuda sola.
+- Migración `0008_permiso_retirado`. Ninguna dependencia nueva.
+- **Pendiente:** los avisos reales se prueban al publicar; en local GitHub no llega.
+- **Siguiente:** la web de la 7.5.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.5: la API busca código nuevo
 
 - PR #84 fusionado en `develop` (`6683626`): la 7.4 queda cerrada.

@@ -1,6 +1,6 @@
 # ADR-057: El mapa se actualiza solo
 
-- **Estado:** Aceptada; K1 a medias (falta recibir los avisos de GitHub), K5 y K6 sin implementar
+- **Estado:** Aceptada; en la API; falta la web (K6 y el botón de la K5) y probar con GitHub real
 - **Fecha:** 2026-12-25
 - **Concreta:** G2, G5 y G6 del [ADR-051](051-github-app.md) y Q3 del [ADR-050](050-cola-worker.md)
 
@@ -48,6 +48,14 @@ Diseño K1–K8 aprobado por Jorge el 2026-12-25.
   antes de que el proceso pida su trabajo, ya va incluido.
 - **RLS:** el ámbito de la cola puede leer los repositorios conectados de todos los workspaces, pero
   no cambiarlos. Cada trabajo se crea en el ámbito de su workspace.
+- **Permiso:** GitHub responde 403 con la app suspendida y 404 o 422 si la quitaron o quitaron el
+  repositorio. Se apunta al preguntar, no por lo que diga un aviso, así que también lo ve el repaso.
+  Quitado, no se pregunta ni se analiza más hasta que un dueño lo conecta otra vez con su propia lista
+  de GitHub; vuelve a su proyecto, con su historial.
+- **Avisos** (`src/routes/webhook.ts`): `POST /v1/github/webhook`, solo con
+  `GITHUB_APP_WEBHOOK_SECRET`. La firma se comprueba sobre los bytes recibidos y en tiempo constante;
+  5 MB como mucho. Se usan `push`, `installation` e `installation_repositories`. Responde a los 7
+  segundos aunque no haya terminado, porque GitHub da por fallido lo que tarda más de 10.
 - **Cambia G5:** un aviso solo despierta; el commit y el permiso se preguntan a GitHub. Uno repetido no
   cambia nada, así que no se guarda su número.
 
