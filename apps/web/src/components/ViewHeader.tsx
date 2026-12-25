@@ -27,6 +27,7 @@ import { LENS_LABELS } from "../graph/summary.ts";
 import type { ViewCrumb } from "../graph/views.ts";
 import type { Screen } from "../navigation/url.ts";
 import type { GraphInfo } from "../worker/protocol.ts";
+import { plural } from "./plural.ts";
 
 interface CommonProps {
   info: GraphInfo;
@@ -94,8 +95,9 @@ export function ViewHeader(props: ViewHeaderProps) {
           {map && hasCoverageIssues(info.coverage) && <CoverageNotice info={info} />}
           {map && (
             <p className="text-xs text-muted">
-              {summary.nodeCount} nodos · {summary.edgeCount} relaciones · {summary.findingCount}{" "}
-              hallazgos
+              {plural(summary.nodeCount, "nodo", "nodos")} ·{" "}
+              {plural(summary.edgeCount, "relación", "relaciones")} ·{" "}
+              {plural(summary.findingCount, "hallazgo", "hallazgos")}
             </p>
           )}
           <button

@@ -55,10 +55,10 @@ export function RepositoriesScreen({
   const load = useCallback(() => client.github(workspaceId), [client, workspaceId]);
   const { result, reload } = useResource(load);
   const analyses = useAnalyses(client, workspaceId);
-  // Conectar un repositorio pide también su análisis.
-  const onChange = () => {
+  // Conectar un repositorio pide también su análisis: se lee antes para no decir que no lo tiene.
+  const onChange = async () => {
+    await analyses.reload();
     reload();
-    analyses.reload();
   };
   return (
     <>
@@ -74,7 +74,7 @@ export function RepositoriesScreen({
                 analyses={analyses}
                 canAnalyze={canAnalyze}
                 renderProject={renderProject}
-                onChange={onChange}
+                onChange={() => void onChange()}
               />
             ) : (
               <p className="text-sm text-muted">Esta instalación no tiene GitHub configurado.</p>
@@ -90,7 +90,7 @@ export function RepositoriesScreen({
           workspaceId={workspaceId}
           connections={result.value.items}
           outcome={outcome}
-          onChange={onChange}
+          onChange={() => void onChange()}
         />
       )}
     </>
@@ -234,8 +234,13 @@ function Connect({
                 </p>
               )}
               <p className="text-sm text-muted">
-                Irás a GitHub a elegir a qué repositorios damos acceso. Solo pedimos permiso de
-                lectura, y no guardamos ninguna clave tuya.
+                En GitHub confirmarás quién eres y elegirás qué repositorios podemos leer. No
+                guardamos ninguna clave tuya.
+              </p>
+              <p className="text-sm text-muted">
+                Verás la frase «Act on your behalf» (actuar en tu nombre): GitHub la muestra con
+                cualquier app que accede a repositorios. La nuestra solo puede leer, no cambiar tu
+                código.
               </p>
               <button
                 type="button"

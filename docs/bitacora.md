@@ -16,8 +16,16 @@
 - PR #87 (web) fusionado en `develop` (`1b8227b`).
 - Probado en el Mac con GitHub real: al arrancar, la API encontró el código nuevo de
   `JorgeVidalB/infra-map` y lo analizó sola en unos 4 s, sin errores.
-- **Pendiente con GitHub real:** el repaso periódico con la API ya en marcha, el aviso en la web, un
-  repositorio privado y un análisis que falle.
+- Con la API ya en marcha, el código del PR #88 se analizó solo en menos de 2 minutos.
+- «Conectar GitHub» explica la pantalla de autorización de GitHub y la frase «Act on your behalf», que
+  desconcertaba en la prueba.
+- Probado con GitHub real: un repositorio privado (mapa en unos 3 s) y uno vacío (dice que no tiene
+  código). Tras subirle código se analiza solo; esto último, solo con tests.
+- Corregido lo que encontró la prueba: los nodos del mapa no respondían al ratón (React Flow se lo
+  quitaba; los tests no lo veían porque lanzan el clic directamente), «1 relaciones», el instante de
+  «Todavía no se ha analizado» al conectar y qué hacer con un repositorio vacío.
+- **Pendiente con GitHub real:** el aviso de mapa nuevo en la web. **Por decidir:** autorizar una sola
+  vez en GitHub al elegir repositorios.
 - **Siguiente:** publicar para clientes (dominio y Google Cloud) o la 7.6.
 
 ## 2026-12-25 · Fase 7 · Tarea 7.5: avisos de GitHub y permiso retirado

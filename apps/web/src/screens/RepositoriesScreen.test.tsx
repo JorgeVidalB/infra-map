@@ -158,6 +158,23 @@ describe("si en GitHub nos quitaron el permiso (ADR-057, K5)", () => {
 });
 
 describe("conectar y desconectar", () => {
+  it("al conectar lee el análisis antes que la lista, para no decir que no lo hay", async () => {
+    const answers = routes({
+      [`GET /workspaces/${WS}/jobs`]: { enabled: true, items: [] },
+      [`GET ${API}/available`]: { items: [offer(1, "nova/web")] },
+      [`POST ${API}/repositories`]: CONNECTION,
+    });
+    const calls = stubApi(answers);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Conectar nova/web" }));
+    const after = () => {
+      const made = calls.map((call) => call.route);
+      return made.slice(made.indexOf(`POST ${API}/repositories`) + 1);
+    };
+    await vi.waitFor(() => expect(after()).toContain(`GET ${API}/repositories`));
+    expect(after()[0]).toBe(`GET /workspaces/${WS}/jobs`);
+  });
+
   const OFFERS = {
     items: [offer(1, "nova/web", true), offer(2, "nova/api"), offer(3, "nova/cli")],
   };

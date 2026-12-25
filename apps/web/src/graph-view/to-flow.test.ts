@@ -41,6 +41,11 @@ describe("toFlow", () => {
     });
   });
 
+  it("deja llegar el ratón al botón del nodo", () => {
+    const { nodes } = toFlow(view, () => true);
+    expect(nodes.map((n) => n.style?.pointerEvents)).toEqual(["all", "all", "all"]);
+  });
+
   it("marca el nodo seleccionado (tarea 4.4)", () => {
     const { nodes } = toFlow(view, () => true, "c");
     expect(nodes.map((n) => n.data.selected)).toEqual([false, false, true]);

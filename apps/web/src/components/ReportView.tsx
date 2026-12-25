@@ -10,6 +10,7 @@ import type { CoverageData } from "../graph/coverage.ts";
 import type { ReportLevel, ReportWho } from "../graph/report-cards.ts";
 import type { ReportData, ReportLight, ReportPlace, ReportProblem } from "../graph/report.ts";
 import { CoverageGaps } from "./CoverageGaps.tsx";
+import { plural } from "./plural.ts";
 
 interface ReportViewProps {
   report: ReportData;
@@ -41,10 +42,6 @@ const WHO_LABELS: Readonly<Record<ReportWho, string>> = {
   developer: "La persona que programa.",
   "account-owner": "La persona que programa, con quien administre la cuenta de ese servicio.",
 };
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
 
 function headline({ light, problemCount }: ReportData): string {
   if (light === "green") return "No encontramos problemas en lo que revisamos";

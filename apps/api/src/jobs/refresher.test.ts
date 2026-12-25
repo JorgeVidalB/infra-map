@@ -113,6 +113,28 @@ it("un repositorio que falla no deja a los demás sin repasar", async () => {
   await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
 });
 
+it("un repositorio que estaba vacío se analiza solo cuando recibe código", async () => {
+  const projectId = await connected(1);
+  await database.asOwner(async (owner) => {
+    const [repo] = await owner.select().from(githubRepository);
+    await owner.insert(analysisJob).values({
+      workspaceId: repo?.workspaceId ?? "",
+      projectId,
+      state: "failed",
+      error: "empty",
+      finishedAt: new Date(),
+    });
+  });
+  let answer: OpenResult = { ok: false, problem: "empty" };
+  const { refresher: started, wake } = setup(() => answer);
+  await started.check({});
+  expect(await queued()).toStrictEqual([]);
+  answer = opened(1);
+  await started.check({});
+  expect(await queued()).toStrictEqual([{ projectId }]);
+  expect(wake).toHaveBeenCalledTimes(1);
+});
+
 it("repasa cada cierto tiempo hasta que se cierra", async () => {
   await connected(1);
   const { refresher: started, asked, wake } = setup(opened, 5);
