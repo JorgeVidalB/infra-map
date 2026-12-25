@@ -30,6 +30,9 @@ El deploy de la API solo corre con la variable del repo `API_DEPLOY=true`.
 | Cuenta del servicio        | `api-runtime@<proyecto>.iam.gserviceaccount.com`                                                                                                   |
 | Cuenta de las migraciones  | `migrate-runtime@<proyecto>.iam.gserviceaccount.com`                                                                                               |
 | Cuenta de los análisis     | `analyze-runtime@<proyecto>.iam.gserviceaccount.com`                                                                                               |
+| Cuenta de las tareas       | `tasks-invoker@<proyecto>.iam.gserviceaccount.com`                                                                                                 |
+| Cola de Cloud Tasks        | `infra-map`                                                                                                                                        |
+| Reloj de Cloud Scheduler   | `infra-map-refresh`                                                                                                                                |
 | Secretos (Secret Manager)  | `api-database-url`, `api-gateway-keys`, `migrate-database-url`, `github-app-client-secret`, `github-app-private-key` y `github-app-webhook-secret` |
 | Federación OIDC            | pool `github`, proveedor `github-actions`                                                                                                          |
 
@@ -46,6 +49,9 @@ producción.
 - `api-runtime`, además: `roles/run.jobsExecutorWithOverrides` solo sobre el job `infra-map-analyze`, y
   `secretAccessor` sobre los tres secretos `github-app-*`.
 - `analyze-runtime`: ningún permiso. Es solo la identidad de los contenedores de análisis.
+- `api-runtime`, para las tareas: `roles/cloudtasks.enqueuer` solo sobre la cola `infra-map` y
+  `roles/iam.serviceAccountUser` solo sobre `tasks-invoker`.
+- `tasks-invoker`: ningún permiso. Es solo la identidad con la que Google llama a la API.
 - `migrate-runtime`: `roles/secretmanager.secretAccessor` solo sobre `migrate-database-url`.
 - Ninguna cuenta tiene claves JSON.
 
@@ -71,7 +77,8 @@ Un proyecto `infra-map` en AWS `eu-central-1` (Fráncfort), con Postgres 17 y do
 | Environment `dev`        | `GCP_WIF_PROVIDER`          | `projects/<número>/locations/global/workloadIdentityPools/github/providers/github-actions` |
 | Environment `dev`        | `WEB_ORIGIN`                | `https://dev.mapavivo.com`                                                                 |
 | Environment `dev`        | `APP_CLIENT_ID`, `APP_SLUG` | Client ID y nombre de la GitHub App de ese entorno                                         |
-| Environment `production` | las mismas cinco            | con los valores de producción                                                              |
+| Environment `dev`        | `API_URL`                   | Dirección de Cloud Run: `https://infra-map-api-<número>.europe-west3.run.app`              |
+| Environment `production` | las mismas seis             | con los valores de producción                                                              |
 
 ## La web delante de la API ([ADR-058](../decisiones/058-publicar-en-la-nube.md))
 
@@ -84,6 +91,20 @@ El Worker de la web (`apps/edge`) reenvía `/api`. Una clave aleatoria por entor
 
 **Cambiarla sin cortes:** pon `nueva,antigua` en Secret Manager y despliega la API; cambia la del Worker;
 deja solo la nueva y despliega otra vez.
+
+## La cola y el reloj ([ADR-058](../decisiones/058-publicar-en-la-nube.md))
+
+Se crean una vez por entorno, con el proyecto y la región ya elegidos en `gcloud`:
+
+```sh
+gcloud tasks queues create infra-map --location=europe-west3 \
+  --max-concurrent-dispatches=4 --max-attempts=5 --min-backoff=10s --max-backoff=300s
+gcloud scheduler jobs create http infra-map-refresh --location=europe-west3 \
+  --schedule="0 */6 * * *" --uri="$API_URL/v1/tasks/refresh" --http-method=POST \
+  --headers=Content-Type=application/json --message-body='{}' \
+  --oidc-service-account-email="tasks-invoker@$PROJECT.iam.gserviceaccount.com" \
+  --oidc-token-audience="$WEB_ORIGIN"
+```
 
 ## Operación
 

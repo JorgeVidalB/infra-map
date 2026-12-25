@@ -121,7 +121,8 @@ export GITHUB_APP_PRIVATE_KEY_FILE=/ruta/a/la-app.pem   # fuera del repo
 export ANALYSIS_WORKER_PATH="$PWD/apps/analyzer/dist/worker/main.mjs"
 ```
 
-En Cloud Run, en lugar de la segunda, `ANALYSIS_JOB` y `ANALYSIS_JOB_ACCOUNT`
+En Cloud Run, en lugar de la segunda, `ANALYSIS_JOB`, `ANALYSIS_JOB_ACCOUNT`, `TASKS_QUEUE`, `TASKS_ACCOUNT` y
+`API_URL`; ahí `ANALYSIS_REFRESH_MINUTES` no se usa
 ([ADR-058](../decisiones/058-publicar-en-la-nube.md)).
 
 | Ruta bajo `/v1/workspaces/<id>` | Quién          | Qué hace                                               |
