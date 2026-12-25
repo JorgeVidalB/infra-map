@@ -40,7 +40,7 @@ export function ErrorText({
 }: {
   error: ApiErrorCode | undefined;
   /** Textos propios de la pantalla para algunos códigos. */
-  messages?: Partial<Record<ApiErrorCode, string>>;
+  messages?: Partial<Record<ApiErrorCode, string>> | undefined;
 }) {
   if (error === undefined) return null;
   const text = messages?.[error] ?? ERROR_MESSAGES[error];

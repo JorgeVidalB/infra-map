@@ -4,7 +4,6 @@
  */
 import { useState, type FormEvent } from "react";
 import type { ApiClient } from "../api/client.ts";
-import type { ApiErrorCode } from "../api/errors.ts";
 import type { Account, Passkey } from "../api/parse.ts";
 import { deviceName } from "../api/passkeys.ts";
 import {
@@ -20,7 +19,8 @@ import {
   useAction,
   useResource,
 } from "../components/ui.tsx";
-import { LoginButton } from "./LoginPanel.tsx";
+import { ChangeError } from "./ChangeError.tsx";
+import { ConfirmDelete } from "./ConfirmDelete.tsx";
 import { RecoveryCodes } from "./RecoveryCodes.tsx";
 
 interface AccountScreenProps {
@@ -53,6 +53,49 @@ export function AccountScreen({ client, account, onLogout }: AccountScreenProps)
           {(keys) => <Codes client={client} left={keys.recoveryCodesLeft} onChange={reload} />}
         </Loaded>
       </Panel>
+      <Panel title="Borrar mi cuenta">
+        <DeleteAccount client={client} email={account.user.email} onDeleted={onLogout} />
+      </Panel>
+    </>
+  );
+}
+
+function DeleteAccount({
+  client,
+  email,
+  onDeleted,
+}: {
+  client: ApiClient;
+  email: string;
+  onDeleted: () => void;
+}) {
+  return (
+    <>
+      <p className="text-sm text-muted">
+        Si eres el único dueño de un workspace, antes haz dueño a otra persona o bórralo.
+      </p>
+      <ConfirmDelete
+        button="Borrar mi cuenta"
+        target="mi cuenta"
+        phrase={email}
+        fieldLabel="Escribe tu correo para confirmar"
+        remove={client.deleteAccount}
+        onDeleted={onDeleted}
+        renderError={(error) => (
+          <ChangeError
+            key={String(error)}
+            client={client}
+            error={error}
+            messages={{
+              last_owner:
+                "eres el único dueño de un workspace: haz dueño a otra persona o bórralo antes",
+            }}
+          />
+        )}
+      >
+        Se borrarán para siempre tu cuenta, tus llaves y tus códigos, y saldrás de todos tus
+        workspaces. Los proyectos se quedan en ellos.
+      </ConfirmDelete>
     </>
   );
 }
@@ -74,25 +117,6 @@ function LogoutEverywhere({ client, onLogout }: Pick<AccountScreenProps, "client
       </button>
       <ErrorText error={error} />
     </>
-  );
-}
-
-/** El error de un cambio; si falta haber entrado hace poco, el botón para confirmarlo. */
-function ChangeError({ client, error }: { client: ApiClient; error: ApiErrorCode | undefined }) {
-  const [confirmed, setConfirmed] = useState(false);
-  if (error !== "recent_login_required") return <ErrorText error={error} />;
-  if (confirmed) {
-    return (
-      <p role="status" className="text-sm text-ok">
-        Listo. Repite lo que querías hacer.
-      </p>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line p-4">
-      <p className="text-sm">Por seguridad, confirma antes que eres tú con una de tus llaves.</p>
-      <LoginButton client={client} label="Confirmar" onDone={() => setConfirmed(true)} />
-    </div>
   );
 }
 

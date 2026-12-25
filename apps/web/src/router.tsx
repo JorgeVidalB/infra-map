@@ -448,6 +448,11 @@ const teamRoute = createRoute({
   component: function TeamPage() {
     const { api } = teamRoute.useRouteContext();
     const { workspaceId } = teamRoute.useParams();
+    const navigate = useNavigate();
+    const leave = async () => {
+      await navigate({ to: "/w" });
+      await api.session.refresh();
+    };
     return (
       <RequireSession api={api}>
         {({ user, workspaces }) => {
@@ -463,8 +468,10 @@ const teamRoute = createRoute({
                 key={workspaceId}
                 client={api}
                 workspaceId={workspaceId}
+                workspaceName={workspace.name}
                 userId={user.id}
                 onSelfChange={() => void api.session.refresh()}
+                onDeleted={() => void leave()}
               />
             </Shell>
           );

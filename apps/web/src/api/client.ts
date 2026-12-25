@@ -125,11 +125,17 @@ export function createApiClient() {
       return done("/auth/passkeys", { method: "POST", body });
     },
     deletePasskey: (id: string) => done(`/auth/passkeys/${id}`, { method: "DELETE" }),
+    deleteAccount: async () => {
+      const result = await done("/auth/account", { method: "DELETE" });
+      if (result.ok) setState({ status: "out" });
+      return result;
+    },
     renewRecoveryCodes: () =>
       json("/auth/recovery-codes", parse.parseRecoveryCodes, { method: "POST" }),
 
     projects: (ws: string) => json(inWorkspace(ws, "/projects"), parse.parseProjects),
     /** Para siempre, con todos sus mapas. */
+    deleteWorkspace: (ws: string) => done(inWorkspace(ws, ""), { method: "DELETE" }),
     deleteProject: (ws: string, id: string) =>
       done(inWorkspace(ws, `/projects/${id}`), { method: "DELETE" }),
 
