@@ -96,6 +96,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     persona se usa una vez y se anula, nunca se guarda. El `installation_id` de una URL no se lee.
   - Comprobaciones de GitHub Actions (ADR-059): `src/github/checks.ts`, con un permiso aparte del que
     lee el código; se guardan en `repository_checks`, nunca en el mapa.
+  - Proponer cambios (ADR-060): `src/github/proposals.ts` es lo único que escribe en GitHub, con otra app
+    (`GITHUB_EDITOR_*`): solo `.infra-map.yaml` y solo en una rama nueva `infra-map/…`.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
     otro workspace responde 404.
   - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`

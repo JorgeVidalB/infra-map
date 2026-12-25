@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-25 · Fase 11 · Tarea 11.1: proponer cambios desde la API
+
+- La API abre un PR que solo cambia `.infra-map.yaml`, con una segunda GitHub App, y guarda quién lo propuso y
+  cómo está ([ADR-060](decisiones/060-editar-desde-el-mapa.md)).
+- Solo se activa donde el dueño que lo pide puede escribir. Si el archivo cambió después del mapa, avisa.
+- Migración `0010_propuestas_de_cambios`. La API usa `yaml`, que ya estaba en el monorepo.
+- **Pendiente:** crear la app de desarrollo y probarlo con GitHub real.
+- **Siguiente:** la web de la 11.1.
+
 ## 2026-12-25 · Fase 11 · Tarea 11.1: cambiar `.infra-map.yaml` sin perder nada
 
 - PR #98 y #99 (tarea 7.6) fusionados en `develop`.

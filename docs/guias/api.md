@@ -139,6 +139,34 @@ avisa de los cambios al momento. Solo sirve con la API publicada: en local, déj
 
 Sin esas variables, `GET /jobs` responde `enabled: false` y los mapas solo se suben con la CLI.
 
+## Proponer cambios del mapa
+
+Usa otra GitHub App, con permiso de escritura ([ADR-060](../decisiones/060-editar-desde-el-mapa.md)). Es
+gratis, y en local basta con una de desarrollo:
+
+- **Permisos de repositorio:** `Contents: Read and write`, `Pull requests: Read and write` y
+  `Metadata: Read-only`. Nada más; en especial, `Workflows` sin acceso.
+- **Redirect URI:** `<web>/api/v1/github/edits/callback`. **Setup URL:** `<web>/api/v1/github/edits/setup`,
+  con «Redirect on update».
+- «Expire user authorization tokens» marcado; «Request user authorization during installation» y los avisos,
+  sin marcar.
+
+```sh
+export GITHUB_EDITOR_CLIENT_ID=…
+export GITHUB_EDITOR_SLUG=…
+export GITHUB_EDITOR_PRIVATE_KEY_FILE=/ruta/a/la-otra-app.pem   # fuera del repo
+read -rs GITHUB_EDITOR_CLIENT_SECRET && export GITHUB_EDITOR_CLIENT_SECRET
+```
+
+| Ruta bajo `/v1/workspaces/<id>`         | Quién          | Qué hace                                                  |
+| --------------------------------------- | -------------- | --------------------------------------------------------- |
+| `POST /github/edits`                    | Dueño          | Empieza a activarlo: devuelve la dirección de GitHub      |
+| `GET /proposals`                        | Miembro        | Dónde se puede proponer y la última propuesta de cada uno |
+| `POST /projects/<id>/proposals`         | Dueño o editor | Abre un PR que cambia `.infra-map.yaml`                   |
+| `POST /projects/<id>/proposals/refresh` | Dueño o editor | Mira en GitHub cómo está el PR y sus comprobaciones       |
+
+Sin esas variables, `GET /proposals` responde `enabled: false`. Publicada, la API tampoco las tiene todavía.
+
 ## Usarla
 
 ```sh

@@ -42,6 +42,19 @@ Diseño F1–F8 aprobado por Jorge el 2026-12-25.
 - **Cambiar el archivo:** `yaml` solo dice dónde está cada valor. Al terminar, el archivo se vuelve a leer: si
   el cambio no surte efecto o cambió algo más (un alias compartido, una entrada mal escrita), no se propone
   nada.
+- **Activarlo:** un dueño confirma en GitHub quién es, y solo se activa en los repositorios conectados donde
+  esa persona puede escribir. Verlo no basta: si no, alguien con acceso de lectura podría abrir PR en un
+  repositorio donde otro cliente instaló la app.
+- **Permiso:** uno por operación, para un solo repositorio, y se anula al terminar.
+- **Rama:** `infra-map/<id de la propuesta>`, creada desde el último commit. Si ya existe, falla; si algo sale
+  mal después de crearla, se borra.
+- **No pisar cambios:** si `.infra-map.yaml` no es el mismo que en el commit del mapa que veía la persona, se
+  avisa y no se propone nada.
+- **Una propuesta sin terminar por proyecto**, garantizado por la base. Una que se quedó a medias deja de
+  contar a los 5 minutos.
+- **El PR** dice qué piezas cambian, no los textos: podrían mencionar a alguien. Se ven en sus archivos.
+- **Seguimiento:** tabla `map_proposal`, con quién propuso cada cambio, el estado del PR y sus comprobaciones.
+  Se pregunta al abrir el proyecto o al pulsar «Actualizar». Un token de la API no puede proponer.
 
 ## Consecuencias
 
