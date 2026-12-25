@@ -1,6 +1,6 @@
 # ADR-058: Código para publicar en la nube
 
-- **Estado:** Aceptada (P1 y P2 implementadas; sin activar la nube)
+- **Estado:** Aceptada (P1 a P4 implementadas; sin activar la nube)
 - **Fecha:** 2026-12-25
 
 ## Contexto
@@ -54,6 +54,25 @@ Diseño P1–P9 aprobado por Jorge el 2026-12-25. Programarlo no activa ni contr
   la clave es válida. El límite de peticiones cuenta por ella.
 - El módulo de entrada del Worker solo puede exportar su handler; con otra cosa, Cloudflare no lo
   arranca. Un test lo comprueba.
+
+### Detalles de P3 y P4
+
+- **Lanzar** (`src/jobs/cloud-launcher.ts`): la API pide a Cloud Run que arranque `infra-map-analyze` solo con
+  el id del trabajo. No espera a que acabe: el análisis cuenta el resultado, y si no lo hace vence su
+  plazo (12 minutos) y se reintenta.
+- **Clave del trabajo:** el contenedor (`apps/analyzer/src/worker/cloud.ts`) cambia su token de Google por una
+  clave en `POST /v1/jobs/:jobId/key`, mientras nadie haya empezado ese trabajo. El resto es igual que en
+  local.
+- **Qué se comprueba** (`src/google/identity.ts`, el único sitio que importa `jose`): firma RS256 de Google,
+  emisor, caducidad, la cuenta exacta de los análisis y que sea para el origen de la web de este entorno.
+- **`/v1/jobs`** no pasa por el Worker, que tampoco lo reenvía: cada petición lleva la identidad de Google
+  o la clave de su trabajo.
+- **Dónde corre:** `ANALYSIS_WORKER_PATH` (en esta máquina) o `ANALYSIS_JOB` con `ANALYSIS_JOB_ACCOUNT`
+  (Cloud Run). Las dos a la vez, la API no arranca.
+- **Imagen propia** (`apps/analyzer/Dockerfile`), con el modelo de permisos de Node, sin secretos y con una
+  cuenta de servicio sin ningún permiso.
+- El disco de Cloud Run ocupa memoria: con 2 GB, un repositorio muy grande puede agotarla. Se ajusta al
+  medir en `dev`.
 
 ## Consecuencias
 

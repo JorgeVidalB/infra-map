@@ -88,6 +88,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     Permisos por rol en `src/routes/identity.ts`; lo que solo hace un dueño, en `manage.ts`.
   - Cola de análisis (ADR-056): `src/db/jobs.ts` (tabla `analysis_job`), `src/jobs/dispatcher.ts` (reparto)
     y `src/jobs/launcher.ts` (un proceso por análisis, sin entorno ni acceso a claves).
+    En la nube, `src/jobs/cloud-launcher.ts` arranca un Cloud Run Job y `src/google/identity.ts`, el único
+    sitio que importa `jose`, comprueba su identidad (ADR-058).
     `src/jobs/refresher.ts` busca código nuevo y `src/routes/webhook.ts` recibe los avisos de GitHub (ADR-057).
   - GitHub (ADR-055): `src/github/` es el único sitio que habla con GitHub; el permiso de una
     persona se usa una vez y se anula, nunca se guarda. El `installation_id` de una URL no se lee.
