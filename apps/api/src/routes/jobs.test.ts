@@ -69,6 +69,8 @@ beforeEach(() => {
         run: (job, signal) =>
           new Promise((resolve) => {
             processes.push({ ...job, end: (how = "exited") => resolve(how) });
+            // La API puede haberse cerrado mientras se repartía.
+            if (signal.aborted) resolve("killed");
             signal.addEventListener("abort", () => resolve("killed"));
           }),
       },
