@@ -1,6 +1,6 @@
 # ADR-057: El mapa se actualiza solo
 
-- **Estado:** Aceptada e implementada; falta probarla con GitHub real
+- **Estado:** Aceptada e implementada; probada en parte con GitHub real (ver la bitácora)
 - **Fecha:** 2026-12-25
 - **Concreta:** G2, G5 y G6 del [ADR-051](051-github-app.md) y Q3 del [ADR-050](050-cola-worker.md)
 

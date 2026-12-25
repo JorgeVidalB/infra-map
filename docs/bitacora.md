@@ -13,8 +13,11 @@
   analizarán los cambios y deja adelantarlo.
 - Si en GitHub quitaron el permiso, lo explica y un dueño lo vuelve a conectar a su mismo proyecto.
 - `GET /jobs` añade `startsAt`. Sin migración ni dependencias nuevas.
-- **Pendiente:** probar en el Mac con GitHub real: subir código, un repositorio privado y un análisis
-  que falle.
+- PR #87 (web) fusionado en `develop` (`1b8227b`).
+- Probado en el Mac con GitHub real: al arrancar, la API encontró el código nuevo de
+  `JorgeVidalB/infra-map` y lo analizó sola en unos 4 s, sin errores.
+- **Pendiente con GitHub real:** el repaso periódico con la API ya en marcha, el aviso en la web, un
+  repositorio privado y un análisis que falle.
 - **Siguiente:** publicar para clientes (dominio y Google Cloud) o la 7.6.
 
 ## 2026-12-25 · Fase 7 · Tarea 7.5: avisos de GitHub y permiso retirado
