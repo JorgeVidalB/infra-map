@@ -256,7 +256,10 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [x] 7.3 GitHub App: conectar repos ([ADR-055](decisiones/055-conectar-github.md)).
   - [x] API: conexión con GitHub, lista de repositorios y proyecto de cada uno. _(2026-12-24)_
   - [x] Web: conectar, elegir y desconectar. _(2026-12-24)_
-- [ ] 7.4 Worker que clona y analiza en segundo plano.
+- [ ] 7.4 Analizar en segundo plano al conectar un repo ([ADR-056](decisiones/056-analisis-automatico.md)).
+  - [x] Borrar proyectos desde la web. _(2026-12-25)_
+  - [ ] API: cola, descarga y análisis en un proceso aparte.
+  - [ ] Web: estados, "Analizar de nuevo" y "Reintentar".
 - [ ] 7.5 Webhook de push → re-análisis automático.
 - [ ] 7.6 Estado en vivo: último pipeline de GitHub Actions y health checks.
 - [ ] 7.7 Commit y ref en `analysis.sources`. En el worker llegan de la API de GitHub. En la CLI local se leen `.git/HEAD`, la ref suelta o `packed-refs` como texto, sin ejecutar `git` ([ADR-012](decisiones/012-pipeline-analizador.md)):

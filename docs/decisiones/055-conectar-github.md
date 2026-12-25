@@ -1,6 +1,6 @@
 # ADR-055: Conectar repositorios de GitHub
 
-- **Estado:** Aceptada e implementada; falta probarla con GitHub real
+- **Estado:** Aceptada e implementada; probada con GitHub real el 2026-12-24
 - **Fecha:** 2026-12-24
 - **Concreta:** G1, G2 y G7 del [ADR-051](051-github-app.md)
 
@@ -56,7 +56,8 @@ Diseño H1–H9 aprobado por Jorge el 2026-12-24.
 
 ## Ajustes de la app en GitHub
 
-Una por entorno; crearla pide permiso.
+Una por entorno; crearla pide permiso. GitHub llama ahora "Redirect URI" a la Callback URL y exige
+crear una clave privada antes de instalar la app; hasta la 7.4 no se usa.
 
 | Ajuste                                    | Valor                                                  |
 | ----------------------------------------- | ------------------------------------------------------ |

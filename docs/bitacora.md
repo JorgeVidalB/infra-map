@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.4: borrar proyectos
+
+- 7.3 probada con GitHub real: Jorge instaló la app de desarrollo y conectó un repositorio en su Mac.
+- Diseño de la 7.4 aprobado, J1–J9 ([ADR-056](decisiones/056-analisis-automatico.md)).
+- Un dueño puede borrar un proyecto escribiendo su nombre. Es definitivo y se lleva sus análisis y su
+  conexión; GitHub no se toca. Sin migración ni dependencias nuevas.
+- **Siguiente:** la cola y el análisis en la API; después, los estados en la web.
+
 ## 2026-12-24 · Fase 7 · Tarea 7.3: la web para conectar GitHub (cierra la 7.3)
 
 - Pantalla `/w/<id>/repositorios`: todos ven lo conectado; un dueño va a GitHub, elige, conecta y

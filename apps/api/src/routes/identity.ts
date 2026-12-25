@@ -4,7 +4,7 @@ import { HttpError } from "../http-error.ts";
 // Quién hace la petición y qué puede hacer en un workspace (ADR-053, L4). Lo rellena el hook de
 // autenticación de v1.ts; cada ruta declara en su `config` el permiso que exige.
 
-/** `manage` (miembros, invitaciones, tokens y conexión con GitHub) es solo de personas: ningún token lo tiene. */
+/** `manage` (miembros, invitaciones, tokens, conexión con GitHub y borrar proyectos) es solo de personas: ningún token lo tiene. */
 export type Permission = TokenScope | "manage";
 
 export interface Identity {

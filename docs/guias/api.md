@@ -89,6 +89,7 @@ El enlace se muestra una vez, sirve una vez, caduca a los 7 días y lo puede usa
 | `GET /members`, `PATCH` y `DELETE /members/<user-id>`   | Dueño | Ver, cambiar el rol y quitar          |
 | `GET` y `POST /invitations`, `DELETE /invitations/<id>` | Dueño | Ver, invitar y anular                 |
 | `GET` y `POST /tokens`, `DELETE /tokens/<id>`           | Dueño | Ver, crear y revocar tokens de la CLI |
+| `DELETE /projects/<id>`                                 | Dueño | Borrar un proyecto para siempre       |
 
 Solo con sesión: un token `im_…` no puede gestionar nada de esto. Al quitar a un dueño, revoca los
 tokens que conozca. La persona invitada usa `PUT` y `GET /v1/auth/invitation`; si ya tiene cuenta,

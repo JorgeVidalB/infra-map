@@ -1,13 +1,25 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { buildApp } from "../app.ts";
 import { sha256Hex } from "../auth/secret.ts";
+import { addAnalysis } from "../db/analyses.ts";
 import { createInvitation } from "../db/invitations.ts";
-import { apiToken, invitation, membership, type Role } from "../db/schema.ts";
+import { createProject } from "../db/projects.ts";
+import {
+  analysisRun,
+  apiToken,
+  githubRepository,
+  invitation,
+  membership,
+  repository,
+  type Role,
+} from "../db/schema.ts";
 import { createWorkspace } from "../db/workspaces.ts";
+import { ingestGraph } from "../domain/ingest.ts";
 import { MAX_PENDING_INVITATIONS, MAX_TOKENS_PER_WORKSPACE } from "../domain/limits.ts";
 import { createToken } from "../domain/tokens.ts";
 import { testDatabase, type TestDatabase } from "../test/db.ts";
@@ -16,6 +28,10 @@ import { newPerson, type Person } from "../test/people.ts";
 // Miembros, invitaciones y tokens (ADR-053, L4–L6). El login se prueba en auth.test.ts: aquí las
 // sesiones se crean directamente.
 
+const EXAMPLE = new URL(
+  "../../../../packages/graph-schema/examples/nova-store.graph.json",
+  import.meta.url,
+);
 const WEB = "https://web.example.com";
 const SESSION = "__Host-im_session";
 const INVITATION = "__Host-im_invitation";
@@ -105,6 +121,7 @@ describe("solo el dueño", () => {
     ["GET", "/tokens"],
     ["POST", "/tokens", { name: "ci", scopes: ["read"] }],
     ["DELETE", `/tokens/${ID}`],
+    ["DELETE", `/projects/${ID}`],
   ];
 
   it.each(ROUTES)("%s %s", async (method, path, payload) => {
@@ -335,6 +352,57 @@ describe("invitaciones", () => {
     );
     const over = await call(owner, "POST", url, { email: "otra@example.com", role: "viewer" });
     expect(over.json()).toStrictEqual({ error: "quota_exceeded" });
+  });
+});
+
+async function newProject(workspaceId: string, name: string) {
+  const { id } = await createProject(database.db, workspaceId, name);
+  const graph = ingestGraph(readFileSync(EXAMPLE, "utf8"), 1024 * 1024);
+  if (!graph.ok) throw new Error("el ejemplo no es válido");
+  await addAnalysis(database.db, workspaceId, id, graph.graph);
+  await database.asOwner((owner) =>
+    owner.insert(githubRepository).values({
+      workspaceId,
+      projectId: id,
+      githubId: 7,
+      installationId: 1,
+      fullName: "nova/web",
+    }),
+  );
+  return id;
+}
+
+// El ejemplo sale de tres repositorios.
+const SAVED = [1, 3, 1];
+const rowsOf = (projectId: string) =>
+  database.asOwner(async (owner) => [
+    await owner.$count(analysisRun, eq(analysisRun.projectId, projectId)),
+    await owner.$count(repository, eq(repository.projectId, projectId)),
+    await owner.$count(githubRepository, eq(githubRepository.projectId, projectId)),
+  ]);
+
+describe("borrar un proyecto", () => {
+  it("se lleva sus análisis y su conexión, y el repositorio se puede conectar otra vez", async () => {
+    const { workspaceId, owner } = await newTeam();
+    const projects = `/workspaces/${workspaceId}/projects`;
+    const id = await newProject(workspaceId, "web");
+    const kept = await createProject(database.db, workspaceId, "api");
+    expect(await rowsOf(id)).toStrictEqual(SAVED);
+    expect((await call(owner, "DELETE", `${projects}/${id}`)).statusCode).toBe(204);
+    expect(await rowsOf(id)).toStrictEqual([0, 0, 0]);
+    expect((await call(owner, "GET", projects)).json()).toStrictEqual({ items: [kept] });
+    expect((await call(owner, "DELETE", `${projects}/${id}`)).statusCode).toBe(404);
+    // Ni el nombre ni el repositorio quedan ocupados.
+    expect(await rowsOf(await newProject(workspaceId, "web"))).toStrictEqual(SAVED);
+  });
+
+  it("no borra el de otro workspace", async () => {
+    const { workspaceId, owner } = await newTeam();
+    const other = await newTeam();
+    const id = await newProject(other.workspaceId, "web");
+    const response = await call(owner, "DELETE", `/workspaces/${workspaceId}/projects/${id}`);
+    expect(response.statusCode).toBe(404);
+    expect(await rowsOf(id)).toStrictEqual(SAVED);
   });
 });
 
