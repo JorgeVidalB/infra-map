@@ -231,8 +231,11 @@ jobs:
           env_vars: |-
             LOG_LEVEL=info
             TRUST_PROXY_HOPS=1
+            WEB_ORIGIN=${{ vars.WEB_ORIGIN }}
           env_vars_update_strategy: overwrite
-          secrets: DATABASE_URL=api-database-url:latest
+          secrets: |-
+            DATABASE_URL=api-database-url:latest
+            GATEWAY_KEYS=api-gateway-keys:latest
           secrets_update_strategy: overwrite
           flags: >-
             --service-account=api-runtime@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
@@ -285,12 +288,13 @@ jobs:
       run:
         working-directory: .github/deploy
     steps:
-      # Solo la carpeta de deploy: el job no necesita el resto del repo.
+      # Solo la carpeta de deploy y el Worker, que wrangler empaqueta (ADR-058); no tiene dependencias.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
             .github/deploy
+            apps/edge/src
             .nvmrc
           sparse-checkout-cone-mode: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

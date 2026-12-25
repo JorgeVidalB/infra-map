@@ -14,6 +14,7 @@ function configError(load: () => unknown): string {
 }
 
 const DB = { DATABASE_URL: SECRET_URL };
+const GATEWAY_KEY = "k".repeat(43);
 
 describe("loadConfig", () => {
   it("usa valores por defecto seguros", () => {
@@ -24,6 +25,7 @@ describe("loadConfig", () => {
       databaseUrl: SECRET_URL,
       graphMaxBytes: 5 * 1024 * 1024,
       trustProxyHops: 0,
+      gatewayKeys: [],
       login: undefined,
       github: undefined,
       jobs: undefined,
@@ -34,12 +36,25 @@ describe("loadConfig", () => {
     expect(loadConfig(DB).login).toBeUndefined();
     const origins = ["http://localhost:5173", "https://web.example.com"];
     for (const webOrigin of origins) {
-      expect(loadConfig({ ...DB, WEB_ORIGIN: webOrigin }).login).toStrictEqual({ webOrigin });
+      const env = { ...DB, WEB_ORIGIN: webOrigin, GATEWAY_KEYS: GATEWAY_KEY };
+      expect(loadConfig(env).login).toStrictEqual({ webOrigin });
     }
     const bad = ["valor-malo/", "http://web.example.com", "https://203.0.113.7", "http://[::1]:80"];
     for (const value of [...bad, "http://127.0.0.1:5173"]) {
       const message = configError(() => loadConfig({ ...DB, WEB_ORIGIN: value }));
       expect(message).toContain("WEB_ORIGIN");
+      expect(message).not.toContain(value);
+    }
+  });
+
+  it("publicada con https, exige la clave del Worker", () => {
+    const env = { ...DB, WEB_ORIGIN: "https://web.example.com" };
+    expect(configError(() => loadConfig(env))).toContain("GATEWAY_KEYS");
+    const two = `${GATEWAY_KEY},${"j".repeat(43)}`;
+    expect(loadConfig({ ...env, GATEWAY_KEYS: two }).gatewayKeys).toHaveLength(2);
+    for (const value of ["corta", `${two},${GATEWAY_KEY}`, `${GATEWAY_KEY},`]) {
+      const message = configError(() => loadConfig({ ...env, GATEWAY_KEYS: value }));
+      expect(message).toContain("GATEWAY_KEYS");
       expect(message).not.toContain(value);
     }
   });
@@ -169,6 +184,7 @@ describe("análisis en segundo plano", () => {
   const JOBS = {
     ...DB,
     WEB_ORIGIN: "https://web.example.com",
+    GATEWAY_KEYS: GATEWAY_KEY,
     GITHUB_APP_CLIENT_ID: "Iv23.prueba",
     GITHUB_APP_CLIENT_SECRET: "secreto-de-prueba-de-la-app",
     GITHUB_APP_SLUG: "infra-map-dev",

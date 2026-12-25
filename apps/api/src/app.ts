@@ -5,6 +5,7 @@ import rateLimit from "@fastify/rate-limit";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 
+import { forwardedIp, gatewayCheck } from "./auth/gateway.ts";
 import type { Config, GithubConfig, LoginConfig } from "./config.ts";
 import type { Db } from "./db/database.ts";
 import { DomainError } from "./domain/errors.ts";
@@ -58,6 +59,9 @@ function loggedRequest(request: FastifyRequest) {
   };
 }
 
+/** Rutas que no pasan por el Worker: la sonda de Cloud Run y la comprobación tras el deploy. */
+const DIRECT_ROUTES = new Set(["/health", "/ready"]);
+
 export interface JobsOptions {
   readonly opener: RepositoryOpener;
   readonly launcher: JobLauncher;
@@ -73,6 +77,8 @@ export interface AppOptions {
   readonly beforeRoutes?: ((app: FastifyInstance) => void) | undefined;
   // Proxies de confianza (ADR-035, E10); 0, no se lee `X-Forwarded-For`.
   readonly trustProxyHops?: number | undefined;
+  // Claves del Worker de la web (ADR-058, P2); sin ellas, la API atiende a cualquiera (en local).
+  readonly gatewayKeys?: readonly string[] | undefined;
   // Login de personas (ADR-054); sin él no hay rutas /v1/auth y las cookies no se leen.
   readonly login?: LoginConfig | undefined;
   // GitHub App (ADR-055); necesita el login. Los tests pasan un cliente simulado.
@@ -100,6 +106,7 @@ export function buildApp(
     beforeRoutes,
     rateLimit: rate = DEFAULT_RATE_LIMIT,
     trustProxyHops = 0,
+    gatewayKeys = [],
     readyTimeoutMs,
     login,
     github: githubOption,
@@ -143,8 +150,23 @@ export function buildApp(
 
   beforeRoutes?.(app);
 
+  app.decorateRequest("gatewayIp", "");
+  if (gatewayKeys.length > 0) {
+    const fromGateway = gatewayCheck(gatewayKeys);
+    app.addHook("onRequest", async (request) => {
+      if (DIRECT_ROUTES.has(request.routeOptions.url ?? "")) return;
+      // 404 y no 401: quien llega directo no aprende que hay una puerta.
+      if (!fromGateway(request)) throw new HttpError(404);
+      request.gatewayIp = forwardedIp(request);
+    });
+  }
+
   // Límite de peticiones por IP (ADR-033, B7), en memoria: solo en las rutas que lo configuran.
-  app.register(rateLimit, { global: false, errorResponseBuilder: rateLimited });
+  app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: rateLimited,
+    keyGenerator: (request) => request.gatewayIp || request.ip,
+  });
 
   app.register(healthRoutes, {
     db,

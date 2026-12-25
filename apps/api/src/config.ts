@@ -4,6 +4,7 @@
 
 import path from "node:path";
 
+import { SECRET_PATTERN } from "./auth/secret.ts";
 import {
   DEFAULT_GRAPH_MAX_BYTES,
   DEFAULT_REFRESH_MINUTES,
@@ -22,6 +23,8 @@ export interface Config {
   readonly graphMaxBytes: number;
   /** Proxies de confianza delante de la API (ADR-035, E10): 1 en Cloud Run. */
   readonly trustProxyHops: number;
+  /** Claves con las que se identifica el Worker de la web (ADR-058, P2); en local, ninguna. */
+  readonly gatewayKeys: readonly string[];
   /** Login de personas (ADR-053); sin configurar, la API solo acepta tokens. */
   readonly login: LoginConfig | undefined;
   /** GitHub App (ADR-055); sin configurar, no se pueden conectar repositorios. */
@@ -127,6 +130,27 @@ function parseTrustProxyHops(value: string | undefined): number {
   return hops;
 }
 
+// Claves del Worker: una, o dos mientras se cambia. Las publicadas en internet son obligatorias: sin
+// ellas se podría llamar a la API sin pasar por la web, e inventar la IP del límite de peticiones.
+function parseGatewayKeys(
+  value: string | undefined,
+  login: LoginConfig | undefined,
+): readonly string[] {
+  if (value === undefined || value === "") {
+    if (login?.webOrigin.startsWith("https:")) {
+      throw new ConfigError("WEB_ORIGIN con https exige GATEWAY_KEYS");
+    }
+    return [];
+  }
+  const keys = value.split(",");
+  if (keys.length > 2 || !keys.every((key) => SECRET_PATTERN.test(key))) {
+    throw new ConfigError(
+      "GATEWAY_KEYS debe tener una o dos claves de 32 bytes en base64url, con coma",
+    );
+  }
+  return keys;
+}
+
 /** Origen de la web. Lo usan el login y los enlaces de invitación de `admin`. */
 export function loadWebOrigin(env: Env): string {
   const value = env["WEB_ORIGIN"] ?? "";
@@ -226,6 +250,7 @@ export function loadConfig(env: Env): Config {
     databaseUrl: loadDatabaseUrl(env),
     graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
     trustProxyHops: parseTrustProxyHops(env["TRUST_PROXY_HOPS"]),
+    gatewayKeys: parseGatewayKeys(env["GATEWAY_KEYS"], login),
     login,
     github,
     jobs: parseJobs(env, github),
