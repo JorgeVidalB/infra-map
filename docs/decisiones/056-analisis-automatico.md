@@ -1,6 +1,6 @@
 # ADR-056: Análisis automático y borrar proyectos
 
-- **Estado:** Aceptada; hecho el borrado (J1 y J2), falta el análisis
+- **Estado:** Aceptada; hechos el borrado y el análisis en la API, faltan la web y la nube
 - **Fecha:** 2026-12-25
 - **Concreta:** el [ADR-050](050-cola-worker.md) y G3 del [ADR-051](051-github-app.md)
 
@@ -41,6 +41,21 @@ Diseño J1–J9 aprobado por Jorge el 2026-12-25.
   la carpeta se rechazan, con límite de tamaño y de cantidad.
 - **J9 Identidad:** el proceso recibe el id del trabajo y una clave de un solo uso, por un canal que
   no sale en la lista de procesos. En la nube la sustituye la identidad de Google (ADR-050, Q4).
+
+### Detalles
+
+- **Reparto:** la API mira la cola al pedir un análisis, al terminar uno y cada 10 segundos mientras
+  quede alguno. Sin trabajos no consulta la base, para que Neon pueda dormir.
+- **Una fila por proyecto:** la cola es también el estado que ve la web. Cuelga del repositorio
+  conectado: desconectar o borrar el proyecto cancela el trabajo, y su mapa se rechaza.
+- **Reintentos:** solo si falla GitHub o el proceso se cae o se pierde. Un repositorio sin acceso,
+  vacío, demasiado grande o que agota el tiempo es definitivo hasta que alguien lo pida otra vez.
+- **Proceso local:** sin variables de entorno y con el modelo de permisos de Node, que solo le deja
+  leer su programa y su carpeta. Ese modelo no limita la red: en la nube lo hará el contenedor.
+- **"No ha cambiado"** es el mismo commit y la misma versión del contrato que el último mapa.
+- La clave privada se lee de un archivo (`GITHUB_APP_PRIVATE_KEY_FILE`); en la nube lo montará Secret
+  Manager.
+- El programa vive en `apps/analyzer/src/worker`. `infra-map analyze` sigue sin usar la red.
 
 ## Consecuencias
 

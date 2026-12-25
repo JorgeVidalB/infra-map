@@ -45,57 +45,67 @@ function ofProject(workspaceId: string, projectId: string) {
 
 const newestFirst = [desc(analysisRun.createdAt), desc(analysisRun.id)];
 
+/** Guarda un análisis dentro de la transacción de quien llama, con el proyecto bloqueado. */
+export async function insertAnalysis(
+  tx: Db,
+  workspaceId: string,
+  projectId: string,
+  graph: IngestedGraph,
+  commitSha?: string,
+): Promise<{ analysis: AnalysisView; duplicate: boolean }> {
+  // Bloquea el proyecto: serializa las subidas, así la cuota y la deduplicación son exactas.
+  const [proj] = await tx
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
+    .for("update");
+  if (proj === undefined) throw new DomainError("not_found");
+
+  const [last] = await tx
+    .select(columns)
+    .from(analysisRun)
+    .where(ofProject(workspaceId, projectId))
+    .orderBy(...newestFirst)
+    .limit(1);
+  if (last !== undefined && last.sha256 === graph.sha256) {
+    return { analysis: toView(last), duplicate: true };
+  }
+
+  const [total] = await tx
+    .select({ value: count() })
+    .from(analysisRun)
+    .where(ofProject(workspaceId, projectId));
+  if ((total?.value ?? 0) >= MAX_ANALYSES_PER_PROJECT) throw new DomainError("quota_exceeded");
+
+  const [row] = await tx
+    .insert(analysisRun)
+    .values({
+      workspaceId,
+      projectId,
+      schemaVersion: graph.schemaVersion,
+      graph: graph.value,
+      sizeBytes: graph.sizeBytes,
+      sha256: graph.sha256,
+      commitSha,
+    })
+    .returning(columns);
+
+  // Los repos del análisis (B4): se crean la primera vez que aparecen.
+  await tx
+    .insert(repository)
+    .values(graph.repositories.map((name) => ({ workspaceId, projectId, name })))
+    .onConflictDoNothing();
+
+  return { analysis: toView(row!), duplicate: false };
+}
+
 export async function addAnalysis(
   db: Db,
   workspaceId: string,
   projectId: string,
   graph: IngestedGraph,
 ): Promise<{ analysis: AnalysisView; duplicate: boolean }> {
-  return withScope(db, { workspaceId }, async (tx) => {
-    // Bloquea el proyecto: serializa las subidas, así la cuota y la deduplicación son exactas.
-    const [proj] = await tx
-      .select({ id: project.id })
-      .from(project)
-      .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
-      .for("update");
-    if (proj === undefined) throw new DomainError("not_found");
-
-    const [last] = await tx
-      .select(columns)
-      .from(analysisRun)
-      .where(ofProject(workspaceId, projectId))
-      .orderBy(...newestFirst)
-      .limit(1);
-    if (last !== undefined && last.sha256 === graph.sha256) {
-      return { analysis: toView(last), duplicate: true };
-    }
-
-    const [total] = await tx
-      .select({ value: count() })
-      .from(analysisRun)
-      .where(ofProject(workspaceId, projectId));
-    if ((total?.value ?? 0) >= MAX_ANALYSES_PER_PROJECT) throw new DomainError("quota_exceeded");
-
-    const [row] = await tx
-      .insert(analysisRun)
-      .values({
-        workspaceId,
-        projectId,
-        schemaVersion: graph.schemaVersion,
-        graph: graph.value,
-        sizeBytes: graph.sizeBytes,
-        sha256: graph.sha256,
-      })
-      .returning(columns);
-
-    // Los repos del análisis (B4): se crean la primera vez que aparecen.
-    await tx
-      .insert(repository)
-      .values(graph.repositories.map((name) => ({ workspaceId, projectId, name })))
-      .onConflictDoNothing();
-
-    return { analysis: toView(row!), duplicate: false };
-  });
+  return withScope(db, { workspaceId }, (tx) => insertAnalysis(tx, workspaceId, projectId, graph));
 }
 
 export async function listAnalyses(

@@ -37,3 +37,13 @@ export const MAX_GITHUB_OFFERS = 1000;
 
 // Tokens activos por workspace.
 export const MAX_TOKENS_PER_WORKSPACE = 50;
+
+// Análisis en segundo plano (ADR-056, J6). El proceso se corta solo a los 10 minutos; a quien no
+// responde se le mata un poco después, y un trabajo sin noticias se da por perdido más tarde aún.
+export const MAX_RUNNING_JOBS = 4;
+export const MAX_RUNNING_JOBS_PER_WORKSPACE = 2;
+export const MAX_JOB_ATTEMPTS = 3;
+export const JOB_KILL_MS = 10.5 * 60_000;
+export const JOB_LEASE_MINUTES = 12;
+// Espera antes de cada reintento: por el número de intentos ya hechos.
+export const JOB_RETRY_SECONDS = 20;

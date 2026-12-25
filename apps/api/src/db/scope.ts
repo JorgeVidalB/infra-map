@@ -12,6 +12,8 @@ export interface Scope {
   readonly secretHash?: string | undefined;
   /** Identificador de una llave de acceso, para encontrar a su persona. */
   readonly credentialId?: string | undefined;
+  /** La cola de análisis de todos los workspaces: solo ids y estados (ADR-056, J7). */
+  readonly queue?: boolean | undefined;
 }
 
 export function withScope<T>(db: Db, scope: Scope, run: (tx: Db) => Promise<T>): Promise<T> {
@@ -21,7 +23,8 @@ export function withScope<T>(db: Db, scope: Scope, run: (tx: Db) => Promise<T>):
       set_config('app.workspace_id', ${scope.workspaceId ?? ""}, true),
       set_config('app.user_id', ${scope.userId ?? ""}, true),
       set_config('app.secret_hash', ${scope.secretHash ?? ""}, true),
-      set_config('app.credential_id', ${scope.credentialId ?? ""}, true)`);
+      set_config('app.credential_id', ${scope.credentialId ?? ""}, true),
+      set_config('app.queue', ${scope.queue === true ? "on" : ""}, true)`);
     return run(tx);
   });
 }

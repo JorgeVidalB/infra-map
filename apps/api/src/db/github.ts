@@ -4,6 +4,7 @@ import { DomainError } from "../domain/errors.ts";
 import { GITHUB_OFFER_MINUTES } from "../domain/limits.ts";
 import type { GithubRepository } from "../github/client.ts";
 import { type Db, violatedConstraint } from "./database.ts";
+import { enqueueJob } from "./jobs.ts";
 import { insertProject, lockWorkspace } from "./projects.ts";
 import { githubOffer, githubRepository, project } from "./schema.ts";
 import { withScope } from "./scope.ts";
@@ -149,8 +150,16 @@ async function newProject(tx: Db, workspaceId: string, fullName: string) {
 export async function connectRepository(
   db: Db,
   chooser: Chooser,
-  githubId: number,
-  projectId?: string | undefined,
+  {
+    githubId,
+    projectId,
+    analyze,
+  }: {
+    githubId: number;
+    projectId?: string | undefined;
+    /** Deja pedido su primer análisis, en la misma transacción. */
+    analyze: boolean;
+  },
 ): Promise<ConnectionView> {
   const { workspaceId, userId } = chooser;
   try {
@@ -169,6 +178,7 @@ export async function connectRepository(
         .insert(githubRepository)
         .values({ workspaceId, projectId: target.id, githubId, connectedBy: userId, ...offer })
         .returning({ id: githubRepository.id, createdAt: githubRepository.createdAt });
+      if (analyze) await enqueueJob(tx, workspaceId, target.id);
       return {
         id: row!.id,
         githubId,

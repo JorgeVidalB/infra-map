@@ -2,6 +2,8 @@
 // Se valida al arrancar: si algo falta o no es válido, la API no arranca. Los errores nombran la
 // variable, nunca su valor (puede ser un secreto).
 
+import path from "node:path";
+
 import { DEFAULT_GRAPH_MAX_BYTES, GRAPH_MAX_BYTES_CEILING } from "./domain/limits.ts";
 
 export const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
@@ -19,6 +21,15 @@ export interface Config {
   readonly login: LoginConfig | undefined;
   /** GitHub App (ADR-055); sin configurar, no se pueden conectar repositorios. */
   readonly github: GithubConfig | undefined;
+  /** Análisis en segundo plano (ADR-056); sin configurar, los mapas solo se suben. */
+  readonly jobs: JobsConfig | undefined;
+}
+
+export interface JobsConfig {
+  /** Archivo con la clave privada de la GitHub App. */
+  readonly privateKeyFile: string;
+  /** Programa del proceso de análisis, ya construido. */
+  readonly workerPath: string;
 }
 
 export interface GithubConfig {
@@ -154,8 +165,23 @@ function parseGithub(env: Env, login: LoginConfig | undefined): GithubConfig | u
   };
 }
 
+// Análisis en segundo plano (ADR-056): las dos rutas o ninguna. Solo se guardan las rutas; la clave se
+// lee al arrancar.
+function parseJobs(env: Env, github: GithubConfig | undefined): JobsConfig | undefined {
+  const names = ["GITHUB_APP_PRIVATE_KEY_FILE", "ANALYSIS_WORKER_PATH"] as const;
+  if (names.every((name) => (env[name] ?? "") === "")) return undefined;
+  if (github === undefined) throw new ConfigError(`${names[0]} exige GITHUB_APP_CLIENT_ID`);
+  const read = (name: (typeof names)[number]): string => {
+    const value = env[name] ?? "";
+    if (!path.isAbsolute(value)) throw new ConfigError(`${name} debe ser una ruta absoluta`);
+    return value;
+  };
+  return { privateKeyFile: read(names[0]), workerPath: read(names[1]) };
+}
+
 export function loadConfig(env: Env): Config {
   const login = parseLogin(env);
+  const github = parseGithub(env, login);
   return {
     host: parseHost(env["HOST"]),
     port: parsePort(env["PORT"]),
@@ -164,7 +190,8 @@ export function loadConfig(env: Env): Config {
     graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
     trustProxyHops: parseTrustProxyHops(env["TRUST_PROXY_HOPS"]),
     login,
-    github: parseGithub(env, login),
+    github,
+    jobs: parseJobs(env, github),
   };
 }
 

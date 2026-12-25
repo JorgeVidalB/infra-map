@@ -22,8 +22,10 @@ import {
 } from "../db/github.ts";
 import { resumeSession } from "../db/sessions.ts";
 import { findRole } from "../db/users.ts";
-import { type GithubClient, GithubError } from "../github/client.ts";
+import type { GithubClient } from "../github/client.ts";
+import { GithubError } from "../github/http.ts";
 import { HttpError } from "../http-error.ts";
+import type { Dispatcher } from "../jobs/dispatcher.ts";
 import { type Identity, identityOf, type Permission, ROLE_PERMISSIONS } from "./identity.ts";
 import {
   ConnectBody,
@@ -88,13 +90,15 @@ export interface GithubRoutesOptions {
   readonly db: Db;
   /** Sin él, la lista responde `enabled: false` y no hay más rutas. */
   readonly github: GithubClient | undefined;
+  /** Con él, conectar un repositorio pide también su primer análisis. */
+  readonly dispatcher: Dispatcher | undefined;
   readonly rateLimit: RateLimit;
 }
 
 /** Bajo /v1/workspaces/:workspaceId/github. Se registra en v1.ts y hereda su autenticación. */
 export const githubRoutes: FastifyPluginAsyncTypebox<GithubRoutesOptions> = async (
   app,
-  { db, github, rateLimit },
+  { db, github, dispatcher, rateLimit },
 ) => {
   const MANAGE = configFor("manage", rateLimit.write);
 
@@ -172,8 +176,11 @@ export const githubRoutes: FastifyPluginAsyncTypebox<GithubRoutesOptions> = asyn
     },
     async (request, reply) => {
       const { githubId, projectId } = request.body;
-      reply.status(201);
-      return connectRepository(db, chooserOf(identityOf(request)), githubId, projectId);
+      const chooser = chooserOf(identityOf(request));
+      const analyze = dispatcher !== undefined;
+      const connected = await connectRepository(db, chooser, { githubId, projectId, analyze });
+      dispatcher?.wake();
+      return reply.status(201).send(connected);
     },
   );
 

@@ -17,8 +17,10 @@ import { DomainError } from "../domain/errors.ts";
 import { ingestGraph } from "../domain/ingest.ts";
 import type { GithubClient } from "../github/client.ts";
 import { HttpError } from "../http-error.ts";
+import type { Dispatcher } from "../jobs/dispatcher.ts";
 import { githubRoutes } from "./github.ts";
 import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
+import { jobRoutes } from "./jobs.ts";
 import { manageRoutes } from "./manage.ts";
 import {
   isUuid,
@@ -45,6 +47,8 @@ export interface V1Options {
   readonly webOrigin?: string | undefined;
   /** Sin él no se pueden conectar repositorios de GitHub. */
   readonly github?: GithubClient | undefined;
+  /** Sin él no se analiza en segundo plano. */
+  readonly dispatcher?: Dispatcher | undefined;
   readonly rateLimit: { readonly write: number; readonly read: number };
 }
 
@@ -55,7 +59,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   app,
-  { db, graphMaxBytes, webOrigin, github, rateLimit },
+  { db, graphMaxBytes, webOrigin, github, dispatcher, rateLimit },
 ) => {
   const WRITE = {
     permission: "write",
@@ -119,7 +123,8 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   });
 
   if (webOrigin !== undefined) await app.register(manageRoutes, { db, webOrigin, rateLimit });
-  await app.register(githubRoutes, { prefix: "/github", db, github, rateLimit });
+  await app.register(githubRoutes, { prefix: "/github", db, github, dispatcher, rateLimit });
+  await app.register(jobRoutes, { db, dispatcher, rateLimit });
 
   app.post(
     "/projects",

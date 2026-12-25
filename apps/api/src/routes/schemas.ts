@@ -1,6 +1,7 @@
 import { type TProperties, Type } from "typebox";
 
 import { TOKEN_MAX_DAYS } from "../domain/limits.ts";
+import { JOB_ERRORS, JOB_STATES } from "../db/schema.ts";
 
 // Esquemas de las rutas /v1 (ADR-033). Generan la validación de Fastify y el OpenAPI (B9).
 
@@ -282,3 +283,39 @@ export const ConnectBody = Type.Object(
 );
 
 export const ConnectedRepository = Connection;
+
+// Análisis en segundo plano (ADR-056).
+export const JobParams = Type.Object({ jobId: Type.String() });
+
+export const JobList = Type.Object({
+  /** Si esta API puede analizar repositorios. */
+  enabled: Type.Boolean(),
+  items: Type.Array(
+    Type.Object({
+      projectId: Type.String(),
+      state: Type.Enum(JOB_STATES),
+      error: Type.Union([Type.Enum(JOB_ERRORS), Type.Null()]),
+      /** Terminó sin mapa nuevo: el código es el mismo que en el último. */
+      unchanged: Type.Boolean(),
+      createdAt: Type.String({ format: "date-time" }),
+      finishedAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
+    }),
+  ),
+});
+
+export const ClaimJobBody = Type.Object(
+  { schemaVersion: Type.String({ pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$" }) },
+  { additionalProperties: false },
+);
+
+export const ClaimedJob = Type.Object({
+  token: Type.String(),
+  fullName: Type.String(),
+  commit: Type.String(),
+});
+
+/** Lo que puede contar un proceso; los demás motivos los pone la API. */
+export const FailJobBody = Type.Object(
+  { code: Type.Enum(["github", "too_large", "timeout", "internal"]) },
+  { additionalProperties: false },
+);

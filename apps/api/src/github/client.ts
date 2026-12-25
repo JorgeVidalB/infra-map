@@ -1,20 +1,17 @@
-import { type Static, type TSchema, Type } from "typebox";
-import { Value } from "typebox/value";
+import { Type } from "typebox";
 
 import { MAX_GITHUB_OFFERS } from "../domain/limits.ts";
+import { API, API_VERSION, githubRequest, GithubError, Id, parse } from "./http.ts";
 
-// GitHub App (ADR-051 y ADR-055). Único sitio que habla con GitHub. El permiso de la persona se usa
-// para una sola consulta y se anula al terminar: nunca se guarda ni sale de este archivo.
+// Lo que una persona puede conectar (ADR-051 y ADR-055). Su permiso se usa para una
+// sola consulta y se anula al terminar: nunca se guarda ni sale de este archivo.
 // Referencia: https://docs.github.com/en/rest/apps/installations
 
 const WEB = "https://github.com";
-const API = "https://api.github.com";
-const API_VERSION = "2026-03-10";
 // Para toda la consulta, no por petición: la persona está esperando.
 const TIMEOUT_MS = 20_000;
 const REVOKE_TIMEOUT_MS = 5000;
 const PAGE_SIZE = 100;
-const MAX_RESPONSE_CHARS = 8 * 1024 * 1024;
 
 /** Un repositorio que la persona puede ver y al que la app tiene acceso. */
 export interface GithubRepository {
@@ -44,16 +41,6 @@ export interface GithubClient {
   }) => Promise<GithubAccess>;
 }
 
-export class GithubError extends Error {
-  override name = "GithubError";
-  readonly code: "unavailable" | "rejected" | "bad_response";
-
-  constructor(code: GithubError["code"]) {
-    super(code);
-    this.code = code;
-  }
-}
-
 export interface GithubClientOptions {
   readonly clientId: string;
   readonly clientSecret: string;
@@ -64,7 +51,6 @@ export interface GithubClientOptions {
 
 // Solo lo que se usa; el resto de cada respuesta se descarta. El formato de los tokens no se
 // comprueba: GitHub lo ha cambiado y pide tratarlos como texto opaco.
-const Id = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const TokenResponse = Type.Object({ access_token: Type.String({ minLength: 1, maxLength: 4096 }) });
 const RefusedCode = Type.Object({ error: Type.String() });
 const Installations = Type.Object({
@@ -85,17 +71,6 @@ const Repositories = Type.Object({
   ),
 });
 
-function parse<T extends TSchema>(schema: T, text: string): Static<T> {
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw new GithubError("bad_response");
-  }
-  if (!Value.Check(schema, body)) throw new GithubError("bad_response");
-  return body;
-}
-
 export function githubClient({
   clientId,
   clientSecret,
@@ -103,25 +78,7 @@ export function githubClient({
   redirectUri,
   fetch: fetchImpl = fetch,
 }: GithubClientOptions): GithubClient {
-  const request = async (url: URL, init: RequestInit): Promise<string> => {
-    let status: number;
-    let text: string;
-    try {
-      const response = await fetchImpl(url, {
-        ...init,
-        headers: { accept: "application/json", "user-agent": "infra-map", ...init.headers },
-        redirect: "error",
-      });
-      status = response.status;
-      text = await response.text();
-    } catch {
-      throw new GithubError("unavailable");
-    }
-    if (status >= 500 || status === 429) throw new GithubError("unavailable");
-    if (status < 200 || status > 299) throw new GithubError("rejected");
-    if (text.length > MAX_RESPONSE_CHARS) throw new GithubError("bad_response");
-    return text;
-  };
+  const request = (url: URL, init: RequestInit) => githubRequest(fetchImpl, url, init);
 
   const exchange = async (code: string, codeVerifier: string, signal: AbortSignal) => {
     const text = await request(new URL("/login/oauth/access_token", WEB), {
