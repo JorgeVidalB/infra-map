@@ -1,6 +1,6 @@
 # ADR-058: Código para publicar en la nube
 
-- **Estado:** Aceptada (P1 a P4 implementadas; sin activar la nube)
+- **Estado:** Aceptada (P1 a P6 implementadas; sin activar la nube)
 - **Fecha:** 2026-12-25
 
 ## Contexto
@@ -44,7 +44,7 @@ Diseño P1–P9 aprobado por Jorge el 2026-12-25. Programarlo no activa ni contr
 
 ### Detalles de P2
 
-- **Worker** (`apps/edge`): sin dependencias. Solo reenvía `/api/v1/`, menos `/v1/jobs`, y solo en
+- **Worker** (`apps/edge`): sin dependencias. Solo reenvía `/api/v1/`, menos `/v1/jobs` y `/v1/tasks`, y solo en
   `PUBLIC_HOST`: en `workers.dev` y en los previews no hay API. Sin configurar, la web es solo el visor.
 - **`API_ORIGIN` y `API_GATEWAY_KEY`** son secretos del Worker: un deploy no los borra.
 - **API:** `GATEWAY_KEYS` admite dos claves a la vez, para cambiarlas sin cortes. Con un `WEB_ORIGIN` de
@@ -73,6 +73,22 @@ Diseño P1–P9 aprobado por Jorge el 2026-12-25. Programarlo no activa ni contr
   cuenta de servicio sin ningún permiso.
 - El disco de Cloud Run ocupa memoria: con 2 GB, un repositorio muy grande puede agotarla. Se ajusta al
   medir en `dev`.
+
+### Detalles de P5 y P6
+
+- **Por qué:** Cloud Run frena el procesador al responder, así que un temporizador de la API no serviría. En
+  la nube no hay ninguno: cada trabajo pasa dentro de una petición. En local todo sigue igual.
+- **Repartir** (`POST /v1/tasks/dispatch`, `src/jobs/cloud-dispatcher.ts`): lo pide la API cuando entra o acaba
+  un trabajo. Lanza lo que toca y deja pedida la siguiente llamada para la próxima espera o el próximo
+  plazo que venza. Sin trabajos no hay llamadas y la base duerme.
+- **Repasar** (`POST /v1/tasks/refresh`): Cloud Scheduler lo llama cada 6 horas. Pide una llamada por repositorio,
+  para que ninguna sea larga, y reparte lo que quedara olvidado en la cola.
+- **Avisos de GitHub:** la API comprueba la firma, deja pedida la comprobación y responde. Si Cloud Tasks no
+  la acepta, responde 500 y lo recoge el repaso.
+- **Quién llama:** la cuenta `tasks-invoker`, distinta de la de los análisis; su identidad se comprueba como en
+  P4. Una llamada repetida no duplica nada.
+- **Piezas:** una cola y un reloj por entorno, dentro de la capa gratuita (un millón de llamadas al mes y tres
+  relojes por cuenta de facturación, a 2026-12-25). Sin dependencias: se usa la API REST de Google.
 
 ## Consecuencias
 

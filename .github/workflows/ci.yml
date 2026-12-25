@@ -246,6 +246,9 @@ jobs:
             GITHUB_APP_PRIVATE_KEY_FILE=/secrets/github-app/key.pem
             ANALYSIS_JOB=projects/${{ vars.GCP_PROJECT }}/locations/europe-west3/jobs/infra-map-analyze
             ANALYSIS_JOB_ACCOUNT=analyze-runtime@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+            TASKS_QUEUE=projects/${{ vars.GCP_PROJECT }}/locations/europe-west3/queues/infra-map
+            TASKS_ACCOUNT=tasks-invoker@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+            API_URL=${{ vars.API_URL }}
           env_vars_update_strategy: overwrite
           secrets: |-
             DATABASE_URL=api-database-url:latest

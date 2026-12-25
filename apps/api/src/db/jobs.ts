@@ -445,6 +445,24 @@ export async function leaseJobs(db: Db): Promise<{ jobs: LeasedJob[]; pending: b
   });
 }
 
+/**
+ * Cuándo hay que volver a mirar la cola: al acabar una espera o al vencer el plazo de un trabajo. Los que
+ * ya podrían empezar esperan sitio, y ese lo avisa el que termina.
+ */
+export async function nextDispatch(db: Db): Promise<Date | undefined> {
+  const next = sql<Date | null>`min(case
+    when ${analysisJob.state} = 'running' then ${analysisJob.leaseUntil}
+    when ${analysisJob.runAfter} > now() then ${analysisJob.runAfter}
+  end)`.mapWith(analysisJob.runAfter);
+  const [row] = await withScope(db, { queue: true }, (tx) =>
+    tx
+      .select({ next })
+      .from(analysisJob)
+      .where(inArray(analysisJob.state, ["queued", "running"])),
+  );
+  return row?.next ?? undefined;
+}
+
 /** El workspace y el proyecto de quien trae la clave, que es lo único que conoce. */
 async function findHeld(db: Db, key: JobKey) {
   const [row] = await withScope(db, { secretHash: key.secretHash }, (tx) =>

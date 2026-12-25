@@ -307,6 +307,12 @@ export const JobList = Type.Object({
   ),
 });
 
+/** Qué repositorios repasar (ADR-058, P6); vacío, todos. */
+export const RefreshBody = Type.Object(
+  { githubId: Type.Optional(GithubId), installationId: Type.Optional(GithubId) },
+  { additionalProperties: false },
+);
+
 export const ClaimJobBody = Type.Object(
   { schemaVersion: Type.String({ pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$" }) },
   { additionalProperties: false },

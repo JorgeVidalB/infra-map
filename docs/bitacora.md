@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.9: esperas, reintentos y repaso en la nube
+
+- En Cloud Run la API no usa temporizadores: Cloud Tasks la despierta justo cuando toca y Cloud Scheduler
+  repasa los repositorios cada 6 horas ([ADR-058](decisiones/058-publicar-en-la-nube.md), P5 y P6). En local no
+  cambia nada.
+- PR #92 (única entrada a la API) fusionado en `develop`.
+- Probado con Google y GitHub simulados. Sin dependencias ni migraciones nuevas.
+- **Pendiente:** probarlo con Google real en `dev`.
+- **Siguiente:** borrar la cuenta y el workspace.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.9: análisis en Cloud Run Jobs
 
 - La API puede lanzar cada análisis en su propio contenedor de Cloud Run

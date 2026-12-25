@@ -92,7 +92,7 @@ export const jobRoutes: FastifyPluginAsyncTypebox<JobRoutesOptions> = async (
     },
     async (request, reply) => {
       await requestAnalysis(db, identityOf(request).workspaceId, request.params.projectId);
-      dispatcher.wake();
+      await dispatcher.wake();
       return reply.status(202).send(null);
     },
   );
@@ -103,6 +103,8 @@ export interface WorkerRoutesOptions {
   readonly opener: RepositoryOpener;
   /** Análisis en la nube: comprueba la identidad de sus contenedores. En local no hay esa ruta. */
   readonly verifyIdentity?: VerifyIdentity | undefined;
+  /** Al acabar un trabajo queda sitio para otro. */
+  readonly dispatcher: Dispatcher;
   readonly graphMaxBytes: number;
   readonly rateLimit: RateLimit;
 }
@@ -122,11 +124,11 @@ function keyOf(request: FastifyRequest): JobKey {
  */
 export const workerRoutes: FastifyPluginAsyncTypebox<WorkerRoutesOptions> = async (
   app,
-  { db, opener, verifyIdentity, graphMaxBytes, rateLimit },
+  { db, opener, verifyIdentity, dispatcher, graphMaxBytes, rateLimit },
 ) => {
   const config = { rateLimit: { max: rateLimit.write, timeWindow: MINUTE_MS } };
   if (verifyIdentity !== undefined) await app.register(keyRoute, { db, verifyIdentity, config });
-  await app.register(processRoutes, { db, opener, graphMaxBytes, config });
+  await app.register(processRoutes, { db, opener, dispatcher, graphMaxBytes, config });
 };
 
 type RouteConfig = { readonly rateLimit: { readonly max: number; readonly timeWindow: number } };
@@ -157,9 +159,10 @@ const keyRoute: FastifyPluginAsyncTypebox<{
 const processRoutes: FastifyPluginAsyncTypebox<{
   db: Db;
   opener: RepositoryOpener;
+  dispatcher: Dispatcher;
   graphMaxBytes: number;
   config: RouteConfig;
-}> = async (app, { db, opener, graphMaxBytes, config }) => {
+}> = async (app, { db, opener, dispatcher, graphMaxBytes, config }) => {
   // Antes de leer el cuerpo, para no aceptar un mapa de quien no trae clave.
   app.addHook("preParsing", async (request, _reply, payload) => {
     keyOf(request);
@@ -192,11 +195,13 @@ const processRoutes: FastifyPluginAsyncTypebox<{
         if (lost) {
           await noteLostAccess(db, target, problem === "suspended" ? "suspended" : "removed");
         }
+        await dispatcher.wake();
         return reply.status(204).send(null);
       }
       const { token, fullName, commit } = opened;
       if (!(await startCommit(db, target, commit, request.body.schemaVersion))) {
         await opener.discard(token);
+        await dispatcher.wake();
         return reply.status(204).send(null);
       }
       return reply.status(200).send({ token, fullName, commit });
@@ -220,6 +225,7 @@ const processRoutes: FastifyPluginAsyncTypebox<{
       if (!(await failJob(db, keyOf(request), code, { retry: code === "github" }))) {
         throw new DomainError("not_found");
       }
+      await dispatcher.wake();
       return reply.status(204).send(null);
     },
   );
@@ -245,6 +251,7 @@ const processRoutes: FastifyPluginAsyncTypebox<{
         const ingested = ingestGraph(String(request.body), graphMaxBytes);
         if (!ingested.ok) throw new HttpError(422);
         await completeJob(db, key, ingested.graph);
+        await dispatcher.wake();
         return reply.status(204).send(null);
       },
     );

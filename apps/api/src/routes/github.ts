@@ -179,7 +179,7 @@ export const githubRoutes: FastifyPluginAsyncTypebox<GithubRoutesOptions> = asyn
       const chooser = chooserOf(identityOf(request));
       const analyze = dispatcher !== undefined;
       const connected = await connectRepository(db, chooser, { githubId, projectId, analyze });
-      dispatcher?.wake();
+      await dispatcher?.wake();
       return reply.status(201).send(connected);
     },
   );

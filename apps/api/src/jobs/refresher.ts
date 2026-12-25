@@ -53,7 +53,7 @@ export function createRefresher({
     }
     await opener.discard(opened.token);
     // Al cerrar no se espera a GitHub, y la base puede estar ya cerrada.
-    if (!closed && (await noteCommit(db, repo, opened.commit))) dispatcher.wake();
+    if (!closed && (await noteCommit(db, repo, opened.commit))) await dispatcher.wake();
   };
 
   const checkAll = async (filter?: WatchFilter) => {

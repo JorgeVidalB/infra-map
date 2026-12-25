@@ -8,6 +8,7 @@ import { createDatabase } from "./db/client.ts";
 import { assertRlsApplies, RlsError } from "./db/scope.ts";
 import { repositoryOpener } from "./github/repository.ts";
 import { googleIdentity } from "./google/identity.ts";
+import { taskQueue } from "./google/tasks.ts";
 import { cloudLauncher } from "./jobs/cloud-launcher.ts";
 import { localLauncher } from "./jobs/launcher.ts";
 
@@ -36,10 +37,14 @@ function loadLauncher(launcher: LocalJobs | CloudJobs, port: number) {
     const { workerPath } = launcher;
     return { launcher: localLauncher({ workerPath, apiUrl: `http://127.0.0.1:${port}` }) };
   }
-  const { job, account, audience } = launcher;
+  const { job, account, audience, queue, tasksAccount, apiUrl } = launcher;
   return {
     launcher: cloudLauncher({ job }),
     verifyIdentity: googleIdentity({ audience, account }),
+    tasks: {
+      createTask: taskQueue({ queue, apiUrl, account: tasksAccount, audience }),
+      verifyTask: googleIdentity({ audience, account: tasksAccount }),
+    },
   };
 }
 
