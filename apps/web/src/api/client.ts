@@ -147,6 +147,11 @@ export function createApiClient() {
     requestAnalysis: (ws: string, projectId: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/jobs`), { method: "POST" }),
 
+    /** Las comprobaciones de GitHub de cada proyecto, y si la API las lee. */
+    checks: (ws: string) => json(inWorkspace(ws, "/checks"), parse.parseChecks),
+    updateChecks: (ws: string, projectId: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/checks`), { method: "POST" }),
+
     /** Los repositorios de GitHub conectados, y si la API tiene GitHub configurado. */
     github: (ws: string) => json(inWorkspace(ws, "/github/repositories"), parse.parseGithub),
     /** Los que esta persona puede conectar, según lo último que dijo GitHub. */

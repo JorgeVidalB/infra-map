@@ -22,10 +22,10 @@ const PROBLEMS: Record<JobError, string> = {
 /** Cada cuánto se pregunta mientras hay algún análisis en marcha. */
 const POLL_MS = 3000;
 /** Y cuando no hay ninguno, por si llega código nuevo. Solo con la pestaña a la vista. */
-const IDLE_POLL_MS = 60_000;
+export const IDLE_POLL_MS = 60_000;
 
 /** Llama a `check` cada cierto tiempo mientras la pestaña está a la vista. */
-function usePolling(check: () => void, everyMs: number) {
+export function usePolling(check: () => void, everyMs: number) {
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden) check();
@@ -86,7 +86,7 @@ const LOST: Record<Exclude<RepositoryAccess, "ok">, string> = {
     "La app está en pausa en GitHub. El mapa volverá a actualizarse solo cuando la reactiven.",
 };
 
-const TIME = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
+export const TIME = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 
 const HOUR = new Intl.DateTimeFormat("es", { timeStyle: "short" });
 /** Con menos espera no compensa ofrecer el botón: ya va a empezar. */

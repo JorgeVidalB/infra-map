@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.6: el estado en la web
+
+- La lista de proyectos y la parte de arriba del mapa dicen si las comprobaciones de GitHub pasaron, qué
+  falló, con su enlace, y cuándo se miró ([ADR-059](decisiones/059-estado-en-vivo.md)). «Actualizar» lo
+  pregunta al momento.
+- Si falta aprobar el permiso nuevo en GitHub, lo explica; un dueño ve dónde hacerlo.
+- Probado con la API simulada en Chromium: temas claro y oscuro, 800 px y la CSP de producción.
+- **Pendiente:** añadir `actions: read` a la app de desarrollo y probarlo con GitHub real.
+- **Siguiente:** diseño de la edición por PR (fase 11).
+
 ## 2026-12-25 · Fase 7 · Tarea 7.6: comprobaciones de GitHub en la API
 
 - Jorge no contrata servicios por ahora: la publicación queda en pausa y se sigue con la 7.6.

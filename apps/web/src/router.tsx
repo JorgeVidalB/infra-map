@@ -31,6 +31,7 @@ import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { ErrorText, Loaded, Panel, PRIMARY, SECONDARY, useResource } from "./components/ui.tsx";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
+import { ChecksStatus, ProjectChecksNotice, useChecks } from "./screens/checks.tsx";
 import { AnalysisStatus, NewMapNotice, useAnalyses, useConnections } from "./screens/analysis.tsx";
 import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
@@ -282,6 +283,7 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
   const { result, reload } = useResource(load);
   const { result: github } = useConnections(api, workspaceId);
   const analyses = useAnalyses(api, workspaceId);
+  const checks = useChecks(api, workspaceId);
   const hasGithub = github?.ok === true && github.value.enabled;
   const connected = new Map(
     github?.ok ? github.value.items.map((item) => [item.project.id, item.access]) : [],
@@ -334,6 +336,16 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
                       reconnect={
                         role === "owner" && githubLink("text-accent underline", "Volver a conectar")
                       }
+                    />
+                  )}
+                  {checks.enabled && connected.get(project.id) === "ok" && (
+                    <ChecksStatus
+                      client={api}
+                      workspaceId={workspaceId}
+                      project={project}
+                      checks={checks}
+                      canRequest={role !== "viewer"}
+                      canApprove={role === "owner"}
                     />
                   )}
                 </li>
@@ -537,38 +549,49 @@ const projectRoute = createRoute({
     if (!isUuid(workspaceId) || !isUuid(projectId)) return <NotFound />;
     return (
       <RequireSession api={api}>
-        {({ workspaces }) => (
-          <App
-            key={`${workspaceId}/${projectId}/${opened}`}
-            {...(createService ? { createService } : {})}
-            nav={<SessionNav api={api} />}
-            remote={{
-              workspaceId,
-              projectId,
-              onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
-              notice: (
-                <NewMapNotice
-                  client={api}
-                  workspaceId={workspaceId}
-                  projectId={projectId}
-                  onOpen={reopen}
-                />
-              ),
-              renderProblem: (problem) => (
-                <PendingAnalysis
-                  problem={problem}
-                  api={api}
-                  workspaceId={workspaceId}
-                  projectId={projectId}
-                  canRequest={workspaces.some(
-                    (item) => item.id === workspaceId && item.role !== "viewer",
-                  )}
-                  onReady={reopen}
-                />
-              ),
-            }}
-          />
-        )}
+        {({ workspaces }) => {
+          const role = workspaces.find((item) => item.id === workspaceId)?.role;
+          const canRequest = role !== undefined && role !== "viewer";
+          return (
+            <App
+              key={`${workspaceId}/${projectId}/${opened}`}
+              {...(createService ? { createService } : {})}
+              nav={<SessionNav api={api} />}
+              remote={{
+                workspaceId,
+                projectId,
+                onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
+                notice: (
+                  <>
+                    <ProjectChecksNotice
+                      client={api}
+                      workspaceId={workspaceId}
+                      project={{ id: projectId, name: "este proyecto" }}
+                      canRequest={canRequest}
+                      canApprove={role === "owner"}
+                    />
+                    <NewMapNotice
+                      client={api}
+                      workspaceId={workspaceId}
+                      projectId={projectId}
+                      onOpen={reopen}
+                    />
+                  </>
+                ),
+                renderProblem: (problem) => (
+                  <PendingAnalysis
+                    problem={problem}
+                    api={api}
+                    workspaceId={workspaceId}
+                    projectId={projectId}
+                    canRequest={canRequest}
+                    onReady={reopen}
+                  />
+                ),
+              }}
+            />
+          );
+        }}
       </RequireSession>
     );
   },

@@ -272,7 +272,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [ ] Nombre Mapavivo en la web.
 - [ ] 7.6 Estado en vivo ([ADR-059](decisiones/059-estado-en-vivo.md)).
   - [x] API: comprobaciones de GitHub Actions. _(2026-12-25)_
-  - [ ] Web: estado en la lista y arriba del mapa.
+  - [x] Web: estado en la lista y arriba del mapa. _(2026-12-25)_
   - [ ] Después de publicar: aviso `workflow_run` y vigilar si la web de un proyecto responde.
 - [ ] 7.7 Commit y ref en `analysis.sources`. En el worker llegan de la API de GitHub. En la CLI local se leen `.git/HEAD`, la ref suelta o `packed-refs` como texto, sin ejecutar `git` ([ADR-012](decisiones/012-pipeline-analizador.md)):
   - con las garantías de `RepoReader`;

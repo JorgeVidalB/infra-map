@@ -56,6 +56,23 @@ export type Job = { projectId: string } & (
   | { state: "failed"; error: JobError }
 );
 
+export const CHECK_STATES = ["ok", "failed", "running", "stopped"] as const;
+
+/** El último resultado de una comprobación de GitHub Actions (ADR-059). */
+export interface Check {
+  name: string;
+  state: (typeof CHECK_STATES)[number];
+  url: string;
+}
+
+export interface ProjectChecks {
+  projectId: string;
+  /** Falso si falta aprobar en GitHub el permiso para leerlas. */
+  allowed: boolean;
+  checkedAt: Date;
+  checks: Check[];
+}
+
 /** Un repositorio de GitHub que esta persona puede conectar. */
 export interface GithubOffer {
   githubId: number;
@@ -217,6 +234,30 @@ const parseJobItems = parseItems((item): Job | undefined => {
 
 export function parseJobs(data: unknown): { enabled: boolean; items: Job[] } | undefined {
   const items = parseJobItems(data);
+  if (!isRecord(data) || typeof data.enabled !== "boolean" || !items) return undefined;
+  return { enabled: data.enabled, items };
+}
+
+function parseCheck(item: Record<string, unknown>): Check | undefined {
+  const name = text(item.name);
+  const url = text(item.url);
+  const state = CHECK_STATES.find((value) => value === item.state);
+  return name && url && state ? { name, state, url } : undefined;
+}
+
+const parseCheckItems = parseItems((item): ProjectChecks | undefined => {
+  const { projectId, allowed } = item;
+  const checkedAt = date(item.checkedAt);
+  const checks = parseList(item.checks, parseCheck);
+  return isUuid(projectId) && typeof allowed === "boolean" && checkedAt && checks
+    ? { projectId, allowed, checkedAt, checks }
+    : undefined;
+});
+
+export function parseChecks(
+  data: unknown,
+): { enabled: boolean; items: ProjectChecks[] } | undefined {
+  const items = parseCheckItems(data);
   if (!isRecord(data) || typeof data.enabled !== "boolean" || !items) return undefined;
   return { enabled: data.enabled, items };
 }
