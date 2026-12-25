@@ -56,6 +56,12 @@ export interface CloudJobs {
   readonly account: string;
   /** Para quién deben ser sus tokens de identidad: el origen de la web. */
   readonly audience: string;
+  /** Cola de Cloud Tasks (P5): `projects/<proyecto>/locations/<región>/queues/<nombre>`. */
+  readonly queue: string;
+  /** Correo de la cuenta de servicio de las tareas. */
+  readonly tasksAccount: string;
+  /** Origen de esta API en Cloud Run, sin barra final. */
+  readonly apiUrl: string;
 }
 
 export interface GithubConfig {
@@ -250,6 +256,10 @@ const ACCOUNT_PATTERN =
   /^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$/;
 
 // En esta máquina (`ANALYSIS_WORKER_PATH`) o en Cloud Run (`ANALYSIS_JOB` y su cuenta), no las dos.
+const QUEUE_PATTERN =
+  /^projects\/[a-z][a-z0-9-]{4,28}[a-z0-9]\/locations\/[a-z0-9-]{1,40}\/queues\/[A-Za-z0-9-]{1,100}$/;
+const API_URL_PATTERN = /^https:\/\/[a-z0-9.-]{1,200}\.run\.app$/;
+
 function parseLauncher(env: Env, audience: string): LocalJobs | CloudJobs {
   const [job, account] = [env["ANALYSIS_JOB"] ?? "", env["ANALYSIS_JOB_ACCOUNT"] ?? ""];
   if (job === "" && account === "") {
@@ -264,7 +274,19 @@ function parseLauncher(env: Env, audience: string): LocalJobs | CloudJobs {
   if (!ACCOUNT_PATTERN.test(account)) {
     throw new ConfigError("ANALYSIS_JOB_ACCOUNT debe ser el correo de una cuenta de servicio");
   }
-  return { kind: "cloud", job, account, audience };
+  const queue = env["TASKS_QUEUE"] ?? "";
+  if (!QUEUE_PATTERN.test(queue)) {
+    throw new ConfigError("TASKS_QUEUE debe ser projects/…/locations/…/queues/…");
+  }
+  const tasksAccount = env["TASKS_ACCOUNT"] ?? "";
+  if (!ACCOUNT_PATTERN.test(tasksAccount) || tasksAccount === account) {
+    throw new ConfigError("TASKS_ACCOUNT debe ser el correo de otra cuenta de servicio");
+  }
+  const apiUrl = env["API_URL"] ?? "";
+  if (!API_URL_PATTERN.test(apiUrl)) {
+    throw new ConfigError("API_URL debe ser el origen https de Cloud Run, sin barra final");
+  }
+  return { kind: "cloud", job, account, audience, queue, tasksAccount, apiUrl };
 }
 
 // Análisis en segundo plano (ADR-056): la clave de la app y dónde corren, o nada. De la clave solo se

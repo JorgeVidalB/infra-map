@@ -25,7 +25,7 @@ const Installation = Type.Object({ installation: Type.Object({ id: Id }) });
 
 export interface WebhookOptions {
   readonly secret: string;
-  /** Pregunta a GitHub por esos repositorios y apunta lo que cambió. No falla. */
+  /** Pregunta a GitHub por esos repositorios, ahora o en una tarea aparte (en la nube). */
   readonly check: (filter: WatchFilter) => Promise<void>;
 }
 

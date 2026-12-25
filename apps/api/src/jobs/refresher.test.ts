@@ -44,7 +44,7 @@ async function connected(githubId: number): Promise<string> {
 function setup(answer: (githubId: number) => OpenResult, everyMs = HOUR_MS) {
   const discarded: string[] = [];
   const asked: number[] = [];
-  const wake = vi.fn<() => void>();
+  const wake = vi.fn<() => Promise<void>>(async () => {});
   const onError = vi.fn<(error: unknown) => void>();
   const opener: RepositoryOpener = {
     open: async ({ githubId }) => {

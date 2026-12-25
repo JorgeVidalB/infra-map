@@ -11,8 +11,8 @@ import { CLIENT_IP_HEADER, GATEWAY_HEADER } from "./headers.ts";
 const TIMEOUT_MS = 35_000;
 
 const API_PREFIX = "/api";
-/** Solo la API pública: ni `/health` ni `/ready`, ni las rutas de los análisis. */
-const PUBLIC_PATH = /^\/api\/v1\/(?!jobs(?:\/|$))/;
+/** Solo la API pública: ni `/health` ni `/ready`, ni las rutas de los análisis y las tareas. */
+const PUBLIC_PATH = /^\/api\/v1\/(?!(?:jobs|tasks)(?:\/|$))/;
 
 /** Lo que puede fingir quien llama sobre su origen: no pasa. */
 const DROPPED_HEADERS = [GATEWAY_HEADER, CLIENT_IP_HEADER, "forwarded", "x-forwarded-for"];

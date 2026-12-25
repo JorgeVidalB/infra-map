@@ -83,15 +83,19 @@ describe("worker de la web", () => {
     expect(api.mock.calls[0]?.[0].origin).toBe("https://api.example.net");
   });
 
-  it.each(["/api", "/api/health", "/api/ready", "/api/v1/jobs/1/claim", "/api/v1/../ready"])(
-    "%s no es pública",
-    async (path) => {
-      const api = stubApi(() => new Response());
-      const response = await worker.fetch(new Request(`https://app.example.com${path}`), env());
-      expect(response.status).toBe(404);
-      expect(api).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    "/api",
+    "/api/health",
+    "/api/ready",
+    "/api/v1/jobs/1/claim",
+    "/api/v1/tasks/dispatch",
+    "/api/v1/../ready",
+  ])("%s no es pública", async (path) => {
+    const api = stubApi(() => new Response());
+    const response = await worker.fetch(new Request(`https://app.example.com${path}`), env());
+    expect(response.status).toBe(404);
+    expect(api).not.toHaveBeenCalled();
+  });
 
   it.each<Partial<Env>>([
     { API_ORIGIN: undefined },

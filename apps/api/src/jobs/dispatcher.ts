@@ -1,17 +1,17 @@
-import { sha256Hex } from "../auth/secret.ts";
 import type { Db } from "../db/database.ts";
-import { failJob, leaseJobs } from "../db/jobs.ts";
-import type { JobEnd, JobLauncher, LaunchedJob } from "./launcher.ts";
+import { leaseJobs } from "../db/jobs.ts";
+import type { JobLauncher } from "./launcher.ts";
+import { runJob } from "./run-job.ts";
 
-// Reparte la cola (ADR-050, Q3 y Q7). La base es la única verdad: aquí solo se decide cuándo mirarla.
+// Reparte la cola en esta máquina (ADR-050, Q3 y Q7); en la nube, `cloud-dispatcher.ts`. La base es la única verdad: aquí solo se decide cuándo mirarla.
 // Se mira al pedir un análisis, al terminar uno y, mientras quede alguno, cada pocos segundos. Sin
 // trabajos no se consulta nada, para que la base de la nube pueda dormir.
 
 const CHECK_MS = 10_000;
 
 export interface Dispatcher {
-  /** Mira la cola en cuanto pueda. No espera ni falla. */
-  readonly wake: () => void;
+  /** Pide mirar la cola en cuanto se pueda. No falla. En la nube, espera a que quede pedido. */
+  readonly wake: () => Promise<void>;
   /** Corta los procesos en curso; sus trabajos vuelven a la cola. */
   readonly close: () => Promise<void>;
 }
@@ -36,34 +36,15 @@ export function createDispatcher({
   let checking: Promise<void> | undefined;
   let again = false;
 
-  const run = async (job: LaunchedJob) => {
-    let end: JobEnd = "exited";
-    try {
-      end = await launcher.run(job, closing.signal);
-    } catch (error) {
-      onError(error);
-    }
-    if (end === "launched") return;
-    // Lo normal es que el proceso ya haya contado cómo acabó, y esto no cambie nada.
-    const timedOut = end === "killed" && !closing.signal.aborted;
-    const key = { jobId: job.jobId, secretHash: sha256Hex(job.secret) };
-    try {
-      await failJob(db, key, timedOut ? "timeout" : "internal", { retry: !timedOut });
-    } catch (error) {
-      // Lo recogerá el repaso cuando venza su plazo.
-      onError(error);
-    }
-  };
-
   const check = async () => {
     let pending = true;
     try {
       const leased = await leaseJobs(db);
       ({ pending } = leased);
       for (const job of leased.jobs) {
-        const done = run(job).then(() => {
+        const done = runJob({ db, launcher, onError, signal: closing.signal }, job).then(() => {
           running.delete(done);
-          wake();
+          return wake();
         });
         running.add(done);
       }
@@ -72,10 +53,10 @@ export function createDispatcher({
     }
     clearTimeout(timer);
     // `unref`: no mantiene viva la API por sí solo.
-    if (pending && !closing.signal.aborted) timer = setTimeout(wake, checkMs).unref();
+    if (pending && !closing.signal.aborted) timer = setTimeout(() => void wake(), checkMs).unref();
   };
 
-  function wake(): void {
+  async function wake(): Promise<void> {
     if (closing.signal.aborted) return;
     if (checking !== undefined) {
       again = true;
@@ -85,8 +66,9 @@ export function createDispatcher({
       checking = undefined;
       if (again) {
         again = false;
-        wake();
+        return wake();
       }
+      return undefined;
     });
   }
 

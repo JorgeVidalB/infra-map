@@ -214,17 +214,27 @@ describe("análisis en segundo plano", () => {
       ANALYSIS_WORKER_PATH: "",
       ANALYSIS_JOB: "projects/proyecto-dev/locations/europe-west3/jobs/infra-map-analyze",
       ANALYSIS_JOB_ACCOUNT: "analyze-runtime@proyecto-dev.iam.gserviceaccount.com",
+      TASKS_QUEUE: "projects/proyecto-dev/locations/europe-west3/queues/infra-map",
+      TASKS_ACCOUNT: "tasks-invoker@proyecto-dev.iam.gserviceaccount.com",
+      API_URL: "https://infra-map-api-1234.europe-west3.run.app",
     };
     expect(loadConfig(cloud).jobs?.launcher).toStrictEqual({
       kind: "cloud",
       job: cloud.ANALYSIS_JOB,
       account: cloud.ANALYSIS_JOB_ACCOUNT,
       audience: "https://web.example.com",
+      queue: cloud.TASKS_QUEUE,
+      tasksAccount: cloud.TASKS_ACCOUNT,
+      apiUrl: cloud.API_URL,
     });
     const bad = {
       ANALYSIS_WORKER_PATH: "/app/worker/main.mjs",
       ANALYSIS_JOB: "projects/x/../y",
       ANALYSIS_JOB_ACCOUNT: "alguien@example.com",
+      TASKS_QUEUE: "cola",
+      // Cada cuenta, para una sola cosa.
+      TASKS_ACCOUNT: cloud.ANALYSIS_JOB_ACCOUNT,
+      API_URL: "https://otra.example.com",
     };
     for (const [name, value] of Object.entries(bad)) {
       expect(configError(() => loadConfig({ ...cloud, [name]: value }))).toContain(name);

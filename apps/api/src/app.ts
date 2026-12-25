@@ -14,7 +14,10 @@ import { type GithubClient, githubClient } from "./github/client.ts";
 import type { RepositoryOpener } from "./github/repository.ts";
 import type { VerifyIdentity } from "./google/identity.ts";
 import { HttpError } from "./http-error.ts";
-import { createDispatcher } from "./jobs/dispatcher.ts";
+import type { CreateTask } from "./google/tasks.ts";
+import { createCloudDispatcher } from "./jobs/cloud-dispatcher.ts";
+import { createDispatcher, type Dispatcher } from "./jobs/dispatcher.ts";
+import { REFRESH_PATH, taskRoutes } from "./routes/tasks.ts";
 import type { JobLauncher } from "./jobs/launcher.ts";
 import { createRefresher } from "./jobs/refresher.ts";
 import { authRoutes } from "./routes/auth.ts";
@@ -63,9 +66,19 @@ function loggedRequest(request: FastifyRequest) {
 /** Rutas que no pasan por el Worker: la sonda de Cloud Run y la comprobación tras el deploy. */
 const PROBES = new Set(["/health", "/ready"]);
 
-/** Los contenedores de análisis tampoco: traen su identidad o la clave de su trabajo (ADR-058, P4). */
+/** Tampoco los análisis ni las tareas de Google: traen su identidad o la clave de su trabajo (ADR-058). */
+const DIRECT = ["/v1/jobs/", "/v1/tasks/"];
+
 function isDirect(route: string | undefined): boolean {
-  return route !== undefined && (PROBES.has(route) || route.startsWith("/v1/jobs/"));
+  return (
+    route !== undefined && (PROBES.has(route) || DIRECT.some((prefix) => route.startsWith(prefix)))
+  );
+}
+
+/** Sustituye a los temporizadores en Cloud Run, que no trabaja entre peticiones (ADR-058, P5 y P6). */
+export interface CloudTasksOptions {
+  readonly createTask: CreateTask;
+  readonly verifyTask: VerifyIdentity;
 }
 
 export interface JobsOptions {
@@ -73,7 +86,9 @@ export interface JobsOptions {
   readonly launcher: JobLauncher;
   /** Con un lanzador de la nube, quién puede pedir la clave de un trabajo. */
   readonly verifyIdentity?: VerifyIdentity | undefined;
-  /** Cada cuánto se busca código nuevo (ADR-057); sin valor o con 0, nunca. */
+  /** En la nube, quién avisa de cuándo trabajar; sin él, los temporizadores de este proceso. */
+  readonly tasks?: CloudTasksOptions | undefined;
+  /** Cada cuánto se busca código nuevo (ADR-057); sin valor o con 0, nunca. En la nube no se usa. */
   readonly refreshMs?: number | undefined;
 }
 
@@ -105,6 +120,60 @@ export interface AppOptions {
 function toGithubClient(github: GithubConfig | GithubClient, webOrigin: string): GithubClient {
   if ("listRepositories" in github) return github;
   return githubClient({ ...github, redirectUri: `${webOrigin}/api/v1/github/callback` });
+}
+
+interface JobsContext {
+  readonly graphMaxBytes: number;
+  readonly rateLimit: { readonly write: number; readonly read: number };
+  readonly webhookSecret: string | undefined;
+}
+
+/** Cola, repaso y avisos de GitHub. En local van con temporizadores; en la nube, con tareas. */
+function registerJobs(
+  app: FastifyInstance,
+  db: Db,
+  { opener, launcher, verifyIdentity, tasks, refreshMs = 0 }: JobsOptions,
+  { graphMaxBytes, rateLimit: rate, webhookSecret }: JobsContext,
+): Dispatcher {
+  const onError = (err: unknown) => app.log.error({ err }, "fallo en la cola de análisis");
+  const cloud =
+    tasks === undefined
+      ? undefined
+      : createCloudDispatcher({ db, launcher, onError, createTask: tasks.createTask });
+  const dispatcher = cloud ?? createDispatcher({ db, launcher, onError });
+  const refresher = createRefresher({
+    db,
+    opener,
+    dispatcher,
+    everyMs: refreshMs,
+    onError: (err) => app.log.error({ err }, "fallo al buscar código nuevo"),
+  });
+  // `preClose` va antes de cerrar la base, donde se apunta que los trabajos vuelven a la cola.
+  app.addHook("preClose", dispatcher.close);
+  app.addHook("preClose", async () => refresher.close());
+
+  let { check } = refresher;
+  if (cloud === undefined || tasks === undefined) {
+    // Con la API ya escuchando: los procesos la necesitan. Recoge lo que quedó a medias.
+    app.addHook("onListen", dispatcher.wake);
+    if (refreshMs > 0) app.addHook("onListen", async () => refresher.start());
+  } else {
+    app.register(taskRoutes, { db, dispatcher: cloud, check, ...tasks });
+    check = (filter) => tasks.createTask({ path: REFRESH_PATH, body: filter });
+  }
+  app.register(workerRoutes, {
+    prefix: "/v1/jobs",
+    db,
+    opener,
+    verifyIdentity,
+    dispatcher,
+    graphMaxBytes,
+    rateLimit: rate,
+  });
+  if (webhookSecret !== undefined) {
+    app.register(webhookRoutes, { prefix: "/v1/github", secret: webhookSecret, check });
+  }
+  return dispatcher;
 }
 
 export function buildApp(
@@ -201,42 +270,11 @@ export function buildApp(
   const dispatcher =
     github === undefined || jobs === undefined
       ? undefined
-      : createDispatcher({
-          db,
-          launcher: jobs.launcher,
-          onError: (err) => app.log.error({ err }, "fallo en la cola de análisis"),
+      : registerJobs(app, db, jobs, {
+          graphMaxBytes: config.graphMaxBytes,
+          rateLimit: rate,
+          webhookSecret,
         });
-  if (dispatcher !== undefined && jobs !== undefined) {
-    app.register(workerRoutes, {
-      prefix: "/v1/jobs",
-      db,
-      opener: jobs.opener,
-      verifyIdentity: jobs.verifyIdentity,
-      graphMaxBytes: config.graphMaxBytes,
-      rateLimit: rate,
-    });
-    // Con la API ya escuchando: los procesos la necesitan. Recoge lo que quedó a medias.
-    app.addHook("onListen", async () => dispatcher.wake());
-    // `preClose` va antes de cerrar la base, donde se apunta que los trabajos vuelven a la cola.
-    app.addHook("preClose", dispatcher.close);
-    const { refreshMs = 0 } = jobs;
-    const refresher = createRefresher({
-      db,
-      opener: jobs.opener,
-      dispatcher,
-      everyMs: refreshMs,
-      onError: (err) => app.log.error({ err }, "fallo al buscar código nuevo"),
-    });
-    if (refreshMs > 0) app.addHook("onListen", async () => refresher.start());
-    app.addHook("preClose", async () => refresher.close());
-    if (webhookSecret !== undefined) {
-      app.register(webhookRoutes, {
-        prefix: "/v1/github",
-        secret: webhookSecret,
-        check: refresher.check,
-      });
-    }
-  }
   app.register(v1Routes, {
     prefix: "/v1/workspaces/:workspaceId",
     db,
