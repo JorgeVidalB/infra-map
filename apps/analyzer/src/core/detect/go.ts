@@ -14,7 +14,7 @@ import type { Tech } from "@infra-map/graph-schema";
 import { makeId } from "../ids.ts";
 import { parseGoMod, type GoModule } from "../manifest/go-mod.ts";
 import { compare } from "../repo/reader.ts";
-import { isSafeName } from "../secrets.ts";
+import { isSafeName } from "@infra-map/override/secrets";
 import { goModuleBase, type TechCatalog, type TechInfo, type TechMatch } from "../tech/catalog.ts";
 import { inferContainerKind, versionDescribesTech } from "../tech/kind.ts";
 import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";

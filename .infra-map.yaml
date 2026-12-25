@@ -14,3 +14,7 @@ nodes:
     name: Contrato graph.json
     description: Esquema, tipos y validador que comparten el analizador y la web.
     tech: [{ name: TypeBox }]
+  - id: app:packages/override
+    name: Correcciones del mapa
+    description: Lee y cambia .infra-map.yaml, y busca secretos en los textos.
+    tech: [{ name: TypeBox }, { name: YAML }]

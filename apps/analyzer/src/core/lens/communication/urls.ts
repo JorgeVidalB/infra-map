@@ -11,7 +11,7 @@
  *
  * Recorrido lineal; las expresiones no tienen cuantificadores anidados.
  */
-import { hasRandomRun, looksLikeSecret } from "../../secrets.ts";
+import { hasRandomRun, looksLikeSecret } from "@infra-map/override/secrets";
 import { DYNAMIC } from "../syntax.ts";
 
 export type Scheme = "http" | "https" | "ws" | "wss";

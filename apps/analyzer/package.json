@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@infra-map/graph-schema": "workspace:*",
+    "@infra-map/override": "workspace:*",
     "@specfy/stack-analyser": "1.27.6",
     "@tree-sitter-grammars/tree-sitter-kotlin": "1.1.0",
     "commander": "^15.1.0",

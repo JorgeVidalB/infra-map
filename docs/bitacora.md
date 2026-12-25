@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-25 · Fase 11 · Tarea 11.1: cambiar `.infra-map.yaml` sin perder nada
+
+- PR #98 y #99 (tarea 7.6) fusionados en `develop`.
+- Diseño F1–F8 aprobado ([ADR-060](decisiones/060-editar-desde-el-mapa.md)): corregir el mapa desde la web,
+  siempre por PR y con una segunda GitHub App.
+- Paquete nuevo `packages/override`: la lectura del archivo sale del analizador y se añade cambiarlo en su
+  sitio, sin tocar comentarios ni formato. Ninguna biblioteca nueva.
+- **Siguiente:** la API de la 11.1 (segunda app, propuesta y su estado) y, después, la web.
+
+## 2026-12-25 · Versión v0.5.0
+
+- v0.5.0 publicada el 2026-12-25 (PR #97, `main` en `f13f810`, hasta el PR #91); clics comprobados en
+  producción.
+- Los PR #92 y siguientes van en la próxima versión.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.6: el estado en la web
 
 - La lista de proyectos y la parte de arriba del mapa dicen si las comprobaciones de GitHub pasaron, qué

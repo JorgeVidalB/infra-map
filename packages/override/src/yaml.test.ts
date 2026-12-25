@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FAKE_SECRET } from "../../test/fixtures.ts";
+import { FAKE_SECRET } from "./fake-secret.ts";
 import { parseYaml } from "./yaml.ts";
 
 describe("parseYaml (ADR-015, E1)", () => {

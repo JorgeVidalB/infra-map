@@ -6,7 +6,7 @@
  *   donde está no basta. En la duda se sigue avisando.
  */
 import type { RepoFile } from "../../repo/reader.ts";
-import { SECRET_SHAPES, type SecretShape } from "../../secrets.ts";
+import { SECRET_SHAPES, type SecretShape } from "@infra-map/override/secrets";
 import { isTemplateFile, WORKFLOWS_DIR } from "./files.ts";
 
 /** Dónde aparece el secreto genérico, si es un sitio de ejemplo o de desarrollo. */

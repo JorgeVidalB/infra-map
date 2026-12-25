@@ -17,11 +17,11 @@
 import type { Edge, Tech } from "@infra-map/graph-schema";
 import { compare } from "../repo/reader.ts";
 import { makeId, ROOT_ID } from "../ids.ts";
-import { isSafeName } from "../secrets.ts";
+import { isSafeName } from "@infra-map/override/secrets";
+import { safeVersion } from "@infra-map/override/version";
 import {
   parsePackageJson,
   parsePackageManager,
-  safeVersion,
   type PackageJson,
 } from "../manifest/package-json.ts";
 import { isNpmName, type TechCatalog, type TechMatch } from "../tech/catalog.ts";

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-25T05:00:13.678Z",
+    "generatedAt": "2026-12-25T18:16:54.109Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -198,6 +198,29 @@
       "location": {
         "repo": "infra-map",
         "path": "packages/graph-schema/"
+      }
+    },
+    {
+      "id": "app:packages/override",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "Correcciones del mapa",
+      "description": "Lee y cambia .infra-map.yaml, y busca secretos en los textos.",
+      "tech": [
+        {
+          "name": "NodeJS"
+        },
+        {
+          "name": "TypeBox"
+        },
+        {
+          "name": "YAML"
+        }
+      ],
+      "location": {
+        "repo": "infra-map",
+        "path": "packages/override/"
       }
     },
     {
@@ -400,12 +423,22 @@
       "kind": "import"
     },
     {
+      "from": "app:apps/analyzer",
+      "to": "app:packages/override",
+      "kind": "import"
+    },
+    {
       "from": "app:apps/api",
       "to": "app:packages/graph-schema",
       "kind": "import"
     },
     {
       "from": "app:apps/web",
+      "to": "app:packages/graph-schema",
+      "kind": "import"
+    },
+    {
+      "from": "app:packages/override",
       "to": "app:packages/graph-schema",
       "kind": "import"
     },
@@ -497,30 +530,6 @@
       }
     },
     {
-      "nodeId": "app:apps/analyzer",
-      "lens": "security",
-      "severity": "info",
-      "message": "Credencial de relleno: URL con usuario y contraseña",
-      "ruleId": "security/secret-url-credentials",
-      "location": {
-        "repo": "infra-map",
-        "path": "apps/analyzer/src/core/secrets.ts",
-        "line": 14
-      }
-    },
-    {
-      "nodeId": "app:apps/analyzer",
-      "lens": "security",
-      "severity": "info",
-      "message": "Credencial de relleno: URL con usuario y contraseña",
-      "ruleId": "security/secret-url-credentials",
-      "location": {
-        "repo": "infra-map",
-        "path": "apps/analyzer/src/core/secrets.ts",
-        "line": 99
-      }
-    },
-    {
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
@@ -558,6 +567,30 @@
       "severity": "ok",
       "message": "Autenticación: jose (JWT)",
       "ruleId": "security/auth-library"
+    },
+    {
+      "nodeId": "app:packages/override",
+      "lens": "security",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "infra-map",
+        "path": "packages/override/src/secrets.ts",
+        "line": 14
+      }
+    },
+    {
+      "nodeId": "app:packages/override",
+      "lens": "security",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
+      "ruleId": "security/secret-url-credentials",
+      "location": {
+        "repo": "infra-map",
+        "path": "packages/override/src/secrets.ts",
+        "line": 99
+      }
     },
     {
       "nodeId": "system",
@@ -812,7 +845,7 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 230,
+        "files": 234,
         "status": "analyzed"
       },
       {

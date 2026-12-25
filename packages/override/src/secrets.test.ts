@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FAKE_SECRET } from "../test/fixtures.ts";
+import { FAKE_SECRET } from "./fake-secret.ts";
 import { hasRandomRun, isSafeName, looksLikeSecret, RANDOM_RUN_MIN } from "./secrets.ts";
 
 /** Une las partes en tiempo de ejecución: así gitleaks no ve un secreto en el código fuente. */
