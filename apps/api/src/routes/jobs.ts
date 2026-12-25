@@ -10,6 +10,7 @@ import {
   claimJob,
   completeJob,
   failJob,
+  issueJobKey,
   type JobKey,
   listJobs,
   noteLostAccess,
@@ -18,6 +19,7 @@ import {
 } from "../db/jobs.ts";
 import { DomainError } from "../domain/errors.ts";
 import { ingestGraph } from "../domain/ingest.ts";
+import type { VerifyIdentity } from "../google/identity.ts";
 import type { RepositoryOpener } from "../github/repository.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
@@ -27,6 +29,7 @@ import {
   ClaimJobBody,
   FailJobBody,
   isUuid,
+  IssuedJobKey,
   JobList,
   JobParams,
   NoContent,
@@ -98,6 +101,8 @@ export const jobRoutes: FastifyPluginAsyncTypebox<JobRoutesOptions> = async (
 export interface WorkerRoutesOptions {
   readonly db: Db;
   readonly opener: RepositoryOpener;
+  /** Análisis en la nube: comprueba la identidad de sus contenedores. En local no hay esa ruta. */
+  readonly verifyIdentity?: VerifyIdentity | undefined;
   readonly graphMaxBytes: number;
   readonly rateLimit: RateLimit;
 }
@@ -117,10 +122,44 @@ function keyOf(request: FastifyRequest): JobKey {
  */
 export const workerRoutes: FastifyPluginAsyncTypebox<WorkerRoutesOptions> = async (
   app,
-  { db, opener, graphMaxBytes, rateLimit },
+  { db, opener, verifyIdentity, graphMaxBytes, rateLimit },
 ) => {
   const config = { rateLimit: { max: rateLimit.write, timeWindow: MINUTE_MS } };
+  if (verifyIdentity !== undefined) await app.register(keyRoute, { db, verifyIdentity, config });
+  await app.register(processRoutes, { db, opener, graphMaxBytes, config });
+};
 
+type RouteConfig = { readonly rateLimit: { readonly max: number; readonly timeWindow: number } };
+
+/** La clave de un trabajo, para quien demuestra ser un contenedor de análisis (ADR-058, P4). */
+const keyRoute: FastifyPluginAsyncTypebox<{
+  db: Db;
+  verifyIdentity: VerifyIdentity;
+  config: RouteConfig;
+}> = async (app, { db, verifyIdentity, config }) => {
+  app.post(
+    "/:jobId/key",
+    {
+      config,
+      schema: { hide: true, params: JobParams, response: { 200: IssuedJobKey } },
+    },
+    async (request, reply) => {
+      reply.header("cache-control", "no-store");
+      const token = /^Bearer (\S{1,4096})$/.exec(request.headers.authorization ?? "")?.[1];
+      if (token === undefined || !(await verifyIdentity(token))) throw new HttpError(401);
+      const secret = await issueJobKey(db, request.params.jobId);
+      if (secret === undefined) throw new DomainError("not_found");
+      return { secret };
+    },
+  );
+};
+
+const processRoutes: FastifyPluginAsyncTypebox<{
+  db: Db;
+  opener: RepositoryOpener;
+  graphMaxBytes: number;
+  config: RouteConfig;
+}> = async (app, { db, opener, graphMaxBytes, config }) => {
   // Antes de leer el cuerpo, para no aceptar un mapa de quien no trae clave.
   app.addHook("preParsing", async (request, _reply, payload) => {
     keyOf(request);

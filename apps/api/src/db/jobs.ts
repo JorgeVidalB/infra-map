@@ -461,6 +461,28 @@ async function findHeld(db: Db, key: JobKey) {
   return row;
 }
 
+/**
+ * Da al contenedor de un trabajo su clave (ADR-058, P4), en lugar de la que creó el reparto, que no
+ * llega a salir de la API. Solo mientras nadie lo haya empezado; después, `undefined`.
+ */
+export async function issueJobKey(db: Db, jobId: string): Promise<string | undefined> {
+  const secret = randomSecret();
+  const issued = await withScope(db, { queue: true }, (tx) =>
+    tx
+      .update(analysisJob)
+      .set({ secretHash: sha256Hex(secret) })
+      .where(
+        and(
+          eq(analysisJob.id, jobId),
+          eq(analysisJob.state, "running"),
+          isNull(analysisJob.claimedAt),
+        ),
+      )
+      .returning({ id: analysisJob.id }),
+  );
+  return issued.length === 0 ? undefined : secret;
+}
+
 /** Entrega el trabajo a su proceso, una sola vez. */
 export async function claimJob(db: Db, key: JobKey): Promise<JobTarget | undefined> {
   const held = await findHeld(db, key);

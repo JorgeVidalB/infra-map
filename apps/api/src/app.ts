@@ -12,6 +12,7 @@ import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
 import { type GithubClient, githubClient } from "./github/client.ts";
 import type { RepositoryOpener } from "./github/repository.ts";
+import type { VerifyIdentity } from "./google/identity.ts";
 import { HttpError } from "./http-error.ts";
 import { createDispatcher } from "./jobs/dispatcher.ts";
 import type { JobLauncher } from "./jobs/launcher.ts";
@@ -60,11 +61,18 @@ function loggedRequest(request: FastifyRequest) {
 }
 
 /** Rutas que no pasan por el Worker: la sonda de Cloud Run y la comprobación tras el deploy. */
-const DIRECT_ROUTES = new Set(["/health", "/ready"]);
+const PROBES = new Set(["/health", "/ready"]);
+
+/** Los contenedores de análisis tampoco: traen su identidad o la clave de su trabajo (ADR-058, P4). */
+function isDirect(route: string | undefined): boolean {
+  return route !== undefined && (PROBES.has(route) || route.startsWith("/v1/jobs/"));
+}
 
 export interface JobsOptions {
   readonly opener: RepositoryOpener;
   readonly launcher: JobLauncher;
+  /** Con un lanzador de la nube, quién puede pedir la clave de un trabajo. */
+  readonly verifyIdentity?: VerifyIdentity | undefined;
   /** Cada cuánto se busca código nuevo (ADR-057); sin valor o con 0, nunca. */
   readonly refreshMs?: number | undefined;
 }
@@ -154,7 +162,7 @@ export function buildApp(
   if (gatewayKeys.length > 0) {
     const fromGateway = gatewayCheck(gatewayKeys);
     app.addHook("onRequest", async (request) => {
-      if (DIRECT_ROUTES.has(request.routeOptions.url ?? "")) return;
+      if (isDirect(request.routeOptions.url)) return;
       // 404 y no 401: quien llega directo no aprende que hay una puerta.
       if (!fromGateway(request)) throw new HttpError(404);
       request.gatewayIp = forwardedIp(request);
@@ -203,6 +211,7 @@ export function buildApp(
       prefix: "/v1/jobs",
       db,
       opener: jobs.opener,
+      verifyIdentity: jobs.verifyIdentity,
       graphMaxBytes: config.graphMaxBytes,
       rateLimit: rate,
     });

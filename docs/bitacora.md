@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.9: análisis en Cloud Run Jobs
+
+- La API puede lanzar cada análisis en su propio contenedor de Cloud Run
+  ([ADR-058](decisiones/058-publicar-en-la-nube.md), P3 y P4). El contenedor demuestra quién es con la
+  identidad de Google y recibe a cambio la clave de su trabajo.
+- Imagen propia del análisis, construida y escaneada en cada PR. Dependencia nueva, aprobada: `jose`.
+- Probado con Google simulado, y el proceso construido analizó este repo con los permisos de Node.
+- **Pendiente:** probarlo con Google real en el entorno `dev`, cuando se active.
+- **Siguiente:** esperas, reintentos y repaso con Cloud Tasks y Cloud Scheduler.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.9: única entrada a la API
 
 - Jorge eligió el nombre **Mapavivo** y el dominio `mapavivo.com` (aún sin comprar) y aprobó el diseño

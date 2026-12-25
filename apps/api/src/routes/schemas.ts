@@ -318,6 +318,8 @@ export const ClaimedJob = Type.Object({
   commit: Type.String(),
 });
 
+export const IssuedJobKey = Type.Object({ secret: Type.String() });
+
 /** Lo que puede contar un proceso; los demás motivos los pone la API. */
 export const FailJobBody = Type.Object(
   { code: Type.Enum(["github", "too_large", "timeout", "internal"]) },

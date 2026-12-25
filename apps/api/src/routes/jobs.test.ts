@@ -33,6 +33,9 @@ const VERSION = (JSON.parse(EXAMPLE) as { schemaVersion: string }).schemaVersion
 const COMMIT = "c".repeat(40);
 const OPENED = { ok: true, token: "permiso", fullName: "nova/web", commit: COMMIT } as const;
 
+/** El token de identidad que aquí se da por bueno; el de verdad se prueba en `google/`. */
+const IDENTITY = "identidad.de.google";
+
 interface Process extends LaunchedJob {
   /** El proceso acaba. */
   readonly end: (how?: JobEnd) => void;
@@ -65,6 +68,7 @@ beforeEach(() => {
         open: async () => opened,
         discard: async (token) => void discarded.push(token),
       },
+      verifyIdentity: async (token) => token === IDENTITY,
       launcher: {
         run: (job, signal) =>
           new Promise((resolve) => {
@@ -581,4 +585,42 @@ it("sin configurar, lo dice y no se puede pedir", async () => {
   const list = await call(team.owner, "GET", `${team.workspaceId}/jobs`);
   expect(list.json()).toStrictEqual({ enabled: false, items: [] });
   expect((await request(team, projectId)).statusCode).toBe(404);
+});
+
+function askKey(jobId: string, token = IDENTITY) {
+  return app.inject({
+    method: "POST",
+    url: `/v1/jobs/${jobId}/key`,
+    headers: { authorization: `Bearer ${token}` },
+  });
+}
+
+describe("la clave de un contenedor de la nube (ADR-058, P4)", () => {
+  it("la recibe con su identidad y sirve para hacer el trabajo", async () => {
+    const team = await newTeam();
+    await request(team, await connected(team));
+    const { jobId, secret: unused, end } = await launched();
+    const issued = await askKey(jobId);
+    expect(issued.statusCode).toBe(200);
+    expect(issued.headers["cache-control"]).toBe("no-store");
+    const { secret } = issued.json() as { secret: string };
+    expect((await work({ jobId, secret: unused }, "claim")).statusCode).toBe(404);
+    // En la nube, el lanzamiento acaba enseguida y el trabajo sigue.
+    end("launched");
+    expect((await work({ jobId, secret }, "claim")).statusCode).toBe(200);
+    // Ya empezado, nadie más la recibe.
+    expect((await askKey(jobId)).statusCode).toBe(404);
+    expect((await work({ jobId, secret }, "result", EXAMPLE)).statusCode).toBe(204);
+    expect(await jobsOf(team)).toMatchObject([{ state: "done", error: null }]);
+  });
+
+  it("sin la identidad, 401; sin un trabajo esperando, 404", async () => {
+    const team = await newTeam();
+    await request(team, await connected(team));
+    const { jobId } = await launched();
+    expect((await askKey(jobId, "otra.identidad")).statusCode).toBe(401);
+    const none = await app.inject({ method: "POST", url: `/v1/jobs/${jobId}/key` });
+    expect(none.statusCode).toBe(401);
+    expect((await askKey(crypto.randomUUID())).statusCode).toBe(404);
+  });
 });

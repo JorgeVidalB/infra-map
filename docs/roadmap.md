@@ -266,7 +266,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Web: aviso de mapa nuevo y volver a conectar. _(2026-12-25)_
 - [ ] 7.9 Preparar la publicación como Mapavivo ([ADR-058](decisiones/058-publicar-en-la-nube.md)). Va antes que la 7.6.
   - [x] Worker que reenvía `/api` y API con una única entrada. _(2026-12-25)_
-  - [ ] Análisis en Cloud Run Jobs, con la identidad de Google.
+  - [x] Análisis en Cloud Run Jobs, con la identidad de Google. _(2026-12-25)_
   - [ ] Cloud Tasks para las esperas y Cloud Scheduler para el repaso.
   - [ ] Borrar la cuenta y el workspace.
   - [ ] Nombre Mapavivo en la web.

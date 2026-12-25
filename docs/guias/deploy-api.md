@@ -20,17 +20,18 @@ El deploy de la API solo corre con la variable del repo `API_DEPLOY=true`.
 
 ## Nombres fijos (iguales en los dos proyectos)
 
-| Recurso                    | Nombre                                                          |
-| -------------------------- | --------------------------------------------------------------- |
-| Región                     | `europe-west3`                                                  |
-| Artifact Registry (Docker) | `infra-map` → imagen `api`                                      |
-| Servicio de Cloud Run      | `infra-map-api` (público)                                       |
-| Job de Cloud Run           | `infra-map-migrate`                                             |
-| Cuenta de deploy           | `deploy@<proyecto>.iam.gserviceaccount.com`                     |
-| Cuenta del servicio        | `api-runtime@<proyecto>.iam.gserviceaccount.com`                |
-| Cuenta de las migraciones  | `migrate-runtime@<proyecto>.iam.gserviceaccount.com`            |
-| Secretos (Secret Manager)  | `api-database-url`, `api-gateway-keys` y `migrate-database-url` |
-| Federación OIDC            | pool `github`, proveedor `github-actions`                       |
+| Recurso                    | Nombre                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Región                     | `europe-west3`                                                                                                                                     |
+| Artifact Registry (Docker) | `infra-map` → imágenes `api` y `analyzer`                                                                                                          |
+| Servicio de Cloud Run      | `infra-map-api` (público)                                                                                                                          |
+| Job de Cloud Run           | `infra-map-migrate` e `infra-map-analyze`                                                                                                          |
+| Cuenta de deploy           | `deploy@<proyecto>.iam.gserviceaccount.com`                                                                                                        |
+| Cuenta del servicio        | `api-runtime@<proyecto>.iam.gserviceaccount.com`                                                                                                   |
+| Cuenta de las migraciones  | `migrate-runtime@<proyecto>.iam.gserviceaccount.com`                                                                                               |
+| Cuenta de los análisis     | `analyze-runtime@<proyecto>.iam.gserviceaccount.com`                                                                                               |
+| Secretos (Secret Manager)  | `api-database-url`, `api-gateway-keys`, `migrate-database-url`, `github-app-client-secret`, `github-app-private-key` y `github-app-webhook-secret` |
+| Federación OIDC            | pool `github`, proveedor `github-actions`                                                                                                          |
 
 Cada entorno tiene **su propio proyecto**: la cuenta de deploy de `dev` no puede tocar
 producción.
@@ -38,10 +39,13 @@ producción.
 ## Permisos
 
 - `deploy`: `roles/run.developer` en el proyecto, `roles/artifactregistry.writer` en el
-  repositorio `infra-map` y `roles/iam.serviceAccountUser` solo sobre `api-runtime` y
-  `migrate-runtime`. Solo GitHub Actions puede usarla, desde este repo
+  repositorio `infra-map` y `roles/iam.serviceAccountUser` solo sobre `api-runtime`,
+  `migrate-runtime` y `analyze-runtime`. Solo GitHub Actions puede usarla, desde este repo
   (`repository_id` 1484135783) y su Environment, con `roles/iam.workloadIdentityUser`.
 - `api-runtime`: `roles/secretmanager.secretAccessor` solo sobre `api-database-url` y `api-gateway-keys`.
+- `api-runtime`, además: `roles/run.jobsExecutorWithOverrides` solo sobre el job `infra-map-analyze`, y
+  `secretAccessor` sobre los tres secretos `github-app-*`.
+- `analyze-runtime`: ningún permiso. Es solo la identidad de los contenedores de análisis.
 - `migrate-runtime`: `roles/secretmanager.secretAccessor` solo sobre `migrate-database-url`.
 - Ninguna cuenta tiene claves JSON.
 
@@ -60,13 +64,14 @@ Un proyecto `infra-map` en AWS `eu-central-1` (Fráncfort), con Postgres 17 y do
 
 ## Variables de GitHub (no son secretos)
 
-| Dónde                    | Variable           | Valor                                                                                      |
-| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------ |
-| Repo                     | `API_DEPLOY`       | `true` cuando todo lo demás exista                                                         |
-| Environment `dev`        | `GCP_PROJECT`      | id del proyecto de `dev`                                                                   |
-| Environment `dev`        | `GCP_WIF_PROVIDER` | `projects/<número>/locations/global/workloadIdentityPools/github/providers/github-actions` |
-| Environment `dev`        | `WEB_ORIGIN`       | `https://dev.mapavivo.com`                                                                 |
-| Environment `production` | las mismas tres    | con los valores de producción                                                              |
+| Dónde                    | Variable                    | Valor                                                                                      |
+| ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------ |
+| Repo                     | `API_DEPLOY`                | `true` cuando todo lo demás exista                                                         |
+| Environment `dev`        | `GCP_PROJECT`               | id del proyecto de `dev`                                                                   |
+| Environment `dev`        | `GCP_WIF_PROVIDER`          | `projects/<número>/locations/global/workloadIdentityPools/github/providers/github-actions` |
+| Environment `dev`        | `WEB_ORIGIN`                | `https://dev.mapavivo.com`                                                                 |
+| Environment `dev`        | `APP_CLIENT_ID`, `APP_SLUG` | Client ID y nombre de la GitHub App de ese entorno                                         |
+| Environment `production` | las mismas cinco            | con los valores de producción                                                              |
 
 ## La web delante de la API ([ADR-058](../decisiones/058-publicar-en-la-nube.md))
 
@@ -89,4 +94,6 @@ deja solo la nueva y despliega otra vez.
   plan.
 - **Cambiar una contraseña:** `ALTER ROLE … PASSWORD` en la rama de Neon y nueva versión del
   secreto en Secret Manager. El siguiente deploy (o una nueva revisión) la recoge.
+- **Imágenes antiguas:** la del análisis es grande y Artifact Registry solo guarda gratis 0,5 GB. Pon una
+  política de limpieza que conserve las 2 últimas de cada una.
 - **Coste:** hay un presupuesto de 5 € al mes con avisos al 50 % y al 100 %.

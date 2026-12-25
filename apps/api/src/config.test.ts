@@ -195,7 +195,7 @@ describe("análisis en segundo plano", () => {
   it("necesita las dos rutas, absolutas, y GitHub", () => {
     expect(loadConfig(JOBS).jobs).toStrictEqual({
       privateKeyFile: "/claves/app.pem",
-      workerPath: "/app/worker/main.mjs",
+      launcher: { kind: "local", workerPath: "/app/worker/main.mjs" },
       refreshMinutes: 5,
     });
     for (const name of ["GITHUB_APP_PRIVATE_KEY_FILE", "ANALYSIS_WORKER_PATH"]) {
@@ -205,6 +205,32 @@ describe("análisis en segundo plano", () => {
     const { DATABASE_URL, GITHUB_APP_PRIVATE_KEY_FILE } = JOBS;
     expect(configError(() => loadConfig({ DATABASE_URL, GITHUB_APP_PRIVATE_KEY_FILE }))).toContain(
       "GITHUB_APP_CLIENT_ID",
+    );
+  });
+
+  it("en la nube, un trabajo de Cloud Run y su cuenta, sin programa local", () => {
+    const cloud = {
+      ...JOBS,
+      ANALYSIS_WORKER_PATH: "",
+      ANALYSIS_JOB: "projects/proyecto-dev/locations/europe-west3/jobs/infra-map-analyze",
+      ANALYSIS_JOB_ACCOUNT: "analyze-runtime@proyecto-dev.iam.gserviceaccount.com",
+    };
+    expect(loadConfig(cloud).jobs?.launcher).toStrictEqual({
+      kind: "cloud",
+      job: cloud.ANALYSIS_JOB,
+      account: cloud.ANALYSIS_JOB_ACCOUNT,
+      audience: "https://web.example.com",
+    });
+    const bad = {
+      ANALYSIS_WORKER_PATH: "/app/worker/main.mjs",
+      ANALYSIS_JOB: "projects/x/../y",
+      ANALYSIS_JOB_ACCOUNT: "alguien@example.com",
+    };
+    for (const [name, value] of Object.entries(bad)) {
+      expect(configError(() => loadConfig({ ...cloud, [name]: value }))).toContain(name);
+    }
+    expect(configError(() => loadConfig({ ...cloud, ANALYSIS_JOB_ACCOUNT: "" }))).toContain(
+      "ANALYSIS_JOB_ACCOUNT",
     );
   });
 
