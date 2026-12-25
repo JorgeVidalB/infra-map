@@ -1,8 +1,13 @@
+import { createPrivateKey, type KeyObject } from "node:crypto";
+import { readFileSync } from "node:fs";
 import process from "node:process";
 
 import { buildApp } from "./app.ts";
-import { ConfigError, loadConfig } from "./config.ts";
+import { type Config, ConfigError, loadConfig } from "./config.ts";
 import { createDatabase } from "./db/client.ts";
+import { assertRlsApplies, RlsError } from "./db/scope.ts";
+import { repositoryOpener } from "./github/repository.ts";
+import { localLauncher } from "./jobs/launcher.ts";
 
 // Punto de entrada del servidor (ADR-032). Toda la lógica está en `buildApp`, que se prueba sin
 // abrir puertos.
@@ -10,17 +15,45 @@ import { createDatabase } from "./db/client.ts";
 // Un error de configuración ya viene sin valores; de cualquier otro solo se muestra su código
 // (por ejemplo, EADDRINUSE).
 function startupMessage(error: unknown): string {
-  if (error instanceof ConfigError) return error.message;
+  if (error instanceof ConfigError || error instanceof RlsError) return error.message;
   const code = error instanceof Error && "code" in error ? String(error.code) : "";
   return /^[A-Z0-9_]{1,40}$/.test(code) ? `no se pudo arrancar (${code})` : "no se pudo arrancar";
+}
+
+function loadPrivateKey(file: string): KeyObject {
+  try {
+    return createPrivateKey(readFileSync(file));
+  } catch {
+    // Sin el error original: podría citar la ruta o el contenido.
+    throw new ConfigError("GITHUB_APP_PRIVATE_KEY_FILE no es un archivo con una clave privada");
+  }
+}
+
+function loadJobs({ github, jobs, port }: Config) {
+  if (github === undefined || jobs === undefined) return undefined;
+  return {
+    opener: repositoryOpener({
+      clientId: github.clientId,
+      privateKey: loadPrivateKey(jobs.privateKeyFile),
+    }),
+    launcher: localLauncher({
+      workerPath: jobs.workerPath,
+      apiUrl: `http://127.0.0.1:${port}`,
+    }),
+    refreshMs: jobs.refreshMinutes * 60_000,
+  };
 }
 
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const database = createDatabase(config.databaseUrl);
+  await assertRlsApplies(database.db);
   const app = buildApp(config, database.db, {
-    corsOrigins: config.corsOrigins,
     trustProxyHops: config.trustProxyHops,
+    login: config.login,
+    github: config.github,
+    webhookSecret: config.github?.webhookSecret,
+    jobs: loadJobs(config),
   });
   app.addHook("onClose", database.close);
 

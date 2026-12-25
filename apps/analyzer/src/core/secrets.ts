@@ -6,6 +6,8 @@
  * no una garantía. Las expresiones no tienen cuantificadores anidados ni alternativas que se
  * solapen, así que su coste es lineal en el tamaño del texto.
  */
+import type { SecretShapeId } from "@infra-map/graph-schema/alert-rules";
+
 /**
  * Forma de secreto con nombre, para la lente de seguridad (ADR-029, S2). `severity`: `error` si
  * la forma basta para saber que es un secreto real; `warn` si suele ser un valor de desarrollo
@@ -13,7 +15,7 @@
  */
 export interface SecretShape {
   /** Va en `ruleId` (`security/secret-<id>`). */
-  id: string;
+  id: SecretShapeId;
   /** Nombre visible, en el mensaje del hallazgo. */
   label: string;
   severity: "warn" | "error";

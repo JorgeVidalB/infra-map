@@ -232,6 +232,24 @@ describe("lente de seguridad (tarea 5.3, ADR-029)", () => {
     expect(messages).toContain("Posible secreto en el código: URL con usuario y contraseña");
   });
 
+  it("ruido (ADR-048): lo que no puede ser un secreto baja a info, también en un .env", async () => {
+    const local = fake("postgres://", "app:Kd03mZq7", "@localhost:5432/app");
+    const cssClass = fake("sk", "-loading-indicator-container");
+    const { graph } = await run({
+      ...WEB,
+      ".env": `A=${local}\nB=${DB_URL}\n`,
+      "web/src/config.ts": `// ${local}\n// ${DB_URL}\nconst css = "${cssClass}";\n`,
+    });
+    expect(summary(graph)).toEqual([
+      "security/env-file@.env: warn",
+      "security/secret-sk-api-key@web/src/config.ts:3 info",
+      "security/secret-url-credentials@.env:1 info",
+      "security/secret-url-credentials@.env:2 warn",
+      "security/secret-url-credentials@web/src/config.ts:1 info",
+      "security/secret-url-credentials@web/src/config.ts:2 warn",
+    ]);
+  });
+
   it("un .env que git ignora no se abre: queda un hallazgo info (ADR-041, R5)", async () => {
     const { graph } = await run({
       ...WEB,

@@ -15,13 +15,28 @@ let database: TestDatabase;
 let db: Db;
 
 async function newTenant(name: string): Promise<{ workspaceId: string; projectId: string }> {
-  const [user] = await db.insert(schema.appUser).values({}).returning();
-  const [ws] = await db.insert(schema.workspace).values({ ownerId: user!.id, name }).returning();
+  const [ws] = await db.insert(schema.workspace).values({ name }).returning();
   const [proj] = await db
     .insert(schema.project)
     .values({ workspaceId: ws!.id, name: "Nova Store" })
     .returning();
   return { workspaceId: ws!.id, projectId: proj!.id };
+}
+
+async function newUser(email = "ana@example.com"): Promise<string> {
+  const [user] = await db.insert(schema.appUser).values({ email }).returning();
+  return user!.id;
+}
+
+function passkeyRow(credentialId: string) {
+  return {
+    name: "Llave",
+    credentialId,
+    publicKey: "clave",
+    counter: 0,
+    transports: [],
+    backedUp: false,
+  };
 }
 
 function run(
@@ -50,7 +65,7 @@ async function constraintOf(promise: PromiseLike<unknown>): Promise<string> {
 }
 
 beforeAll(async () => {
-  database = await testDatabase();
+  database = await testDatabase({ as: "owner" });
   db = database.db;
 });
 
@@ -59,16 +74,25 @@ afterAll(async () => {
 });
 
 describe("migraciones", () => {
-  it("crean las seis tablas", async () => {
+  it("crean todas las tablas", async () => {
     const result = (await db.execute(
       sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
     )) as unknown as { rows: { table_name: string }[] };
     expect(result.rows.map((row) => row.table_name)).toStrictEqual([
+      "analysis_job",
       "analysis_run",
       "api_token",
       "app_user",
+      "github_offer",
+      "github_repository",
+      "invitation",
+      "membership",
+      "passkey",
+      "passkey_challenge",
       "project",
+      "recovery_code",
       "repository",
+      "user_session",
       "workspace",
     ]);
   });
@@ -108,11 +132,12 @@ describe("aislamiento entre workspaces", () => {
     expect([left.length, repos.length]).toStrictEqual([0, 0]);
   });
 
-  it("no se puede borrar un usuario que es dueño de un workspace", async () => {
-    const [user] = await db.insert(schema.appUser).values({}).returning();
-    await db.insert(schema.workspace).values({ ownerId: user!.id, name: "C" });
-    const remove = db.delete(schema.appUser).where(eq(schema.appUser.id, user!.id));
-    expect(await constraintOf(remove)).toBe("workspace_owner_id_app_user_id_fk");
+  it("no se puede borrar a una persona que es miembro de un workspace", async () => {
+    const { workspaceId } = await newTenant("C");
+    const userId = await newUser();
+    await db.insert(schema.membership).values({ workspaceId, userId, role: "owner" });
+    const remove = db.delete(schema.appUser).where(eq(schema.appUser.id, userId));
+    expect(await constraintOf(remove)).toBe("membership_user_id_app_user_id_fk");
   });
 });
 
@@ -156,6 +181,54 @@ describe("restricciones", () => {
       .insert(schema.project)
       .values({ workspaceId: a.workspaceId, name: "Nova Store" });
     expect(await constraintOf(insert)).toBe("project_workspace_id_name_key");
+  });
+});
+
+describe("personas", () => {
+  it.each(["Ana@example.com", "sin-arroba", "a b@example.com", `${"a".repeat(250)}@b.co`])(
+    "rechaza el correo %#",
+    async (email) => {
+      const insert = db.insert(schema.appUser).values({ email });
+      expect(await constraintOf(insert)).toBe("app_user_email_format");
+    },
+  );
+
+  it("dos personas pueden tener el mismo correo, pero no la misma llave", async () => {
+    const [a, b] = [await newUser(), await newUser()];
+    const key = passkeyRow("llave_1");
+    await db.insert(schema.passkey).values({ ...key, userId: a });
+    const again = db.insert(schema.passkey).values({ ...key, userId: b });
+    expect(await constraintOf(again)).toBe("passkey_credential_id_key");
+  });
+
+  it("rechaza un rol desconocido", async () => {
+    const { workspaceId } = await newTenant("A");
+    const insert = db
+      .insert(schema.membership)
+      .values({ workspaceId, userId: await newUser(), role: "admin" as schema.Role });
+    expect(await constraintOf(insert)).toBe("membership_role_valid");
+  });
+
+  it("borrar a una persona borra sus sesiones, llaves y códigos", async () => {
+    const userId = await newUser();
+    await db.insert(schema.passkey).values({ ...passkeyRow("llave_borrar"), userId });
+    await db.insert(schema.recoveryCode).values({ userId, codeHash: "d".repeat(64) });
+    await db.insert(schema.userSession).values({
+      userId,
+      sessionHash: "c".repeat(64),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await db.delete(schema.appUser).where(eq(schema.appUser.id, userId));
+    const sessions = await db
+      .select()
+      .from(schema.userSession)
+      .where(eq(schema.userSession.userId, userId));
+    const keys = await db.select().from(schema.passkey).where(eq(schema.passkey.userId, userId));
+    const codes = await db
+      .select()
+      .from(schema.recoveryCode)
+      .where(eq(schema.recoveryCode.userId, userId));
+    expect([sessions.length, keys.length, codes.length]).toStrictEqual([0, 0, 0]);
   });
 });
 

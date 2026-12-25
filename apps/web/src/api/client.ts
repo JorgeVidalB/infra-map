@@ -1,117 +1,195 @@
 /**
- * Cliente del worker de la API en el hilo principal (ADR-034, D2 y D7). Hay uno por página: el
- * token vive en ese worker mientras la pestaña está abierta.
+ * Cliente de la API en el hilo principal (ADR-053, L8, y ADR-054): la sesión y las acciones de las
+ * pantallas. De la sesión solo sabe quién es la persona; la cookie no se puede leer desde aquí.
  *
- * El hilo principal no guarda el token: lo manda una vez y solo recuerda si hay sesión
- * (`connected`), para mostrar el formulario o la lista.
+ * Si alguna petición responde que ya no hay sesión, lo recuerda y las pantallas piden entrar.
  */
 import { useSyncExternalStore } from "react";
-import type { ApiRequestBody, ApiResponse, ApiResult, ProjectItem } from "./protocol.ts";
+import { type ApiErrorCode, type ApiResult } from "./errors.ts";
+import { apiDone, apiJson, type ApiRequest } from "./http.ts";
+import * as parse from "./parse.ts";
+import type { Role } from "./parse.ts";
+import { askPasskey, createPasskey } from "./passkeys.ts";
 
-export interface ApiClient {
-  /** Manda el token al worker. `false` si no tiene el formato de un token de Infra Map. */
-  setToken: (token: string) => Promise<boolean>;
-  signOut: () => Promise<void>;
-  projects: (workspaceId: string) => Promise<ApiResult<ProjectItem[]>>;
-  /**
-   * Puerto para el worker del grafo: por él pide un grafo y recibe el texto sin pasar por este
-   * hilo. Cada puerto sirve una sola petición.
-   */
-  graphPort: () => MessagePort;
-  isConnected: () => boolean;
-  /** La API rechazó el último token (401): el formulario lo dice al volver a pedirlo. */
-  wasRejected: () => boolean;
-  subscribe: (listener: () => void) => () => void;
+/** Hasta 1000 repositorios, con nombres largos. */
+const OFFERS_MAX_BYTES = 512 * 1024;
+
+export type SessionState =
+  | { status: "loading" }
+  /** La web está publicada sin API: solo se ofrece el visor. */
+  | { status: "unavailable" }
+  | { status: "out" }
+  | { status: "in"; account: parse.Account }
+  | { status: "failed"; error: ApiErrorCode };
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+/** Pide un reto a la API y que el dispositivo lo firme. */
+async function ceremony(
+  path: string,
+  ask: (options: Record<string, unknown>) => Promise<ApiResult<unknown>>,
+): Promise<ApiResult<unknown>> {
+  const options = await apiJson(`${path}/options`, parse.parseOptions, { method: "POST" });
+  return options.ok ? ask(options.value) : options;
 }
 
-/** Crea el cliente sobre un worker (o, en los tests, sobre cualquier objeto con la misma forma). */
-export function createApiClient(
-  worker: Pick<Worker, "postMessage" | "addEventListener">,
-): ApiClient {
-  const pending = new Map<number, (response: ApiResponse) => void>();
-  const listeners = new Set<() => void>();
-  let nextId = 0;
-  let connected = false;
-  let rejected = false;
+function inWorkspace(workspaceId: string, path: string): string {
+  return `/workspaces/${workspaceId}${path}`;
+}
 
-  const setConnected = (value: boolean) => {
-    if (value === connected) return;
-    connected = value;
+export function createApiClient() {
+  const listeners = new Set<() => void>();
+  let state: SessionState = { status: "loading" };
+  let started = false;
+
+  const setState = (next: SessionState) => {
+    state = next;
     for (const listener of listeners) listener();
   };
 
-  const failAll = () => {
-    for (const [id, resolve] of pending) resolve({ id, type: "error" });
-    pending.clear();
-    setConnected(false);
+  const refresh = async () => {
+    const result = await apiJson("/auth/session", parse.parseAccount);
+    if (result.ok) setState({ status: "in", account: result.value });
+    else if (result.error === "unauthorized") setState({ status: "out" });
+    else if (result.error === "unavailable") setState({ status: "unavailable" });
+    else setState({ status: "failed", error: result.error });
   };
 
-  worker.addEventListener("message", (event: MessageEvent<ApiResponse>) => {
-    const resolve = pending.get(event.data.id);
-    pending.delete(event.data.id);
-    resolve?.(event.data);
-  });
-  worker.addEventListener("error", failAll);
-  worker.addEventListener("messageerror", failAll);
+  /** Peticiones con sesión: un 401 significa que ha terminado. */
+  const watch = async <T>(request: Promise<ApiResult<T>>): Promise<ApiResult<T>> => {
+    const result = await request;
+    if (!result.ok && result.error === "unauthorized") setState({ status: "out" });
+    return result;
+  };
+  const json = <T>(path: string, parser: (data: unknown) => T | undefined, request?: ApiRequest) =>
+    watch(apiJson(path, parser, request));
+  const done = (path: string, request: ApiRequest) => watch(apiDone(path, request));
 
-  const request = (body: ApiRequestBody, transfer: Transferable[] = []) =>
-    new Promise<ApiResponse>((resolve) => {
-      const id = ++nextId;
-      pending.set(id, resolve);
-      worker.postMessage({ ...body, id }, transfer);
-    });
+  /** Tras entrar, se lee de nuevo quién es. */
+  const thenRefresh = async <T>(result: ApiResult<T>): Promise<ApiResult<T>> => {
+    if (result.ok) await refresh();
+    return result;
+  };
 
   return {
-    setToken: async (token) => {
-      const response = await request({ type: "auth", token });
-      const ok = response.type === "auth" && response.ok;
-      rejected = false;
-      setConnected(ok);
-      return ok;
+    session: {
+      get: () => state,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        if (!started) {
+          started = true;
+          void refresh();
+        }
+        return () => void listeners.delete(listener);
+      },
+      refresh,
     },
-    signOut: async () => {
-      setConnected(false);
-      await request({ type: "signOut" });
+
+    login: async (): Promise<ApiResult<true>> => {
+      const credential = await ceremony("/auth/login", askPasskey);
+      if (!credential.ok) return credential;
+      const body = { credential: credential.value };
+      return thenRefresh(await apiDone("/auth/login", { method: "POST", body }));
     },
-    projects: async (workspaceId) => {
-      const response = await request({ type: "projects", workspaceId });
-      if (response.type !== "projects") return { ok: false, error: "network" };
-      // Un token rechazado se borra en el worker: aquí se vuelve a pedir.
-      const { result } = response;
-      if (!result.ok && (result.error === "unauthorized" || result.error === "no_token")) {
-        rejected = result.error === "unauthorized";
-        setConnected(false);
-      }
+    recover: async (code: string) =>
+      thenRefresh(await apiDone("/auth/recovery", { method: "POST", body: { code } })),
+    logout: async (everywhere = false) => {
+      const result = await done(`/auth/logout${everywhere ? "-all" : ""}`, { method: "POST" });
+      if (result.ok) setState({ status: "out" });
       return result;
     },
-    graphPort: () => {
-      const channel = new MessageChannel();
-      void request({ type: "connect", port: channel.port1 }, [channel.port1]);
-      return channel.port2;
+
+    /** Deja el secreto del enlace en una cookie que la web no puede leer. */
+    keepInvitation: (secret: string) =>
+      apiDone("/auth/invitation", { method: "PUT", body: { secret } }),
+    receivedInvitation: () => apiJson("/auth/invitation", parse.parseReceivedInvitation),
+    acceptInvitation: async () =>
+      thenRefresh(
+        await json("/auth/invitation/accept", parse.parseWorkspaceId, { method: "POST" }),
+      ),
+    signUp: async (person: { name: string; keyName: string }) => {
+      const credential = await ceremony("/auth/signup", createPasskey);
+      if (!credential.ok) return credential;
+      const { name, keyName } = person;
+      const body = { keyName, credential: credential.value, ...(name === "" ? {} : { name }) };
+      return thenRefresh(
+        await apiJson("/auth/signup", parse.parseSignup, { method: "POST", body }),
+      );
     },
-    isConnected: () => connected,
-    wasRejected: () => rejected,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+
+    passkeys: () => json("/auth/passkeys", parse.parsePasskeys),
+    addPasskey: async (keyName: string): Promise<ApiResult<true>> => {
+      const credential = await watch(ceremony("/auth/passkeys", createPasskey));
+      if (!credential.ok) return credential;
+      const body = { keyName, credential: credential.value };
+      return done("/auth/passkeys", { method: "POST", body });
     },
+    deletePasskey: (id: string) => done(`/auth/passkeys/${id}`, { method: "DELETE" }),
+    renewRecoveryCodes: () =>
+      json("/auth/recovery-codes", parse.parseRecoveryCodes, { method: "POST" }),
+
+    projects: (ws: string) => json(inWorkspace(ws, "/projects"), parse.parseProjects),
+    /** Para siempre, con todos sus mapas. */
+    deleteProject: (ws: string, id: string) =>
+      done(inWorkspace(ws, `/projects/${id}`), { method: "DELETE" }),
+
+    /** El id del último mapa de un proyecto, en una lista de uno o ninguno. */
+    lastAnalysis: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/analyses?limit=1`), parse.parseAnalysisIds),
+    /** Los análisis en segundo plano, y si la API los hace. */
+    jobs: (ws: string) => json(inWorkspace(ws, "/jobs"), parse.parseJobs),
+    requestAnalysis: (ws: string, projectId: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/jobs`), { method: "POST" }),
+
+    /** Los repositorios de GitHub conectados, y si la API tiene GitHub configurado. */
+    github: (ws: string) => json(inWorkspace(ws, "/github/repositories"), parse.parseGithub),
+    /** Los que esta persona puede conectar, según lo último que dijo GitHub. */
+    githubOffers: (ws: string) =>
+      json(inWorkspace(ws, "/github/available"), parse.parseGithubOffers, {
+        maxBytes: OFFERS_MAX_BYTES,
+      }),
+    /** Devuelve la dirección de GitHub a la que ir; con `install`, a elegir repositorios. */
+    startGithub: (ws: string, install: boolean) =>
+      json(inWorkspace(ws, "/github/connect"), parse.parseGithubUrl, {
+        method: "POST",
+        body: { install },
+      }),
+    connectRepository: (ws: string, githubId: number, projectId?: string) =>
+      done(inWorkspace(ws, "/github/repositories"), {
+        method: "POST",
+        body: { githubId, ...(projectId === undefined ? {} : { projectId }) },
+      }),
+    disconnectRepository: (ws: string, id: string) =>
+      done(inWorkspace(ws, `/github/repositories/${id}`), { method: "DELETE" }),
+
+    members: (ws: string) => json(inWorkspace(ws, "/members"), parse.parseMembers),
+    setRole: (ws: string, userId: string, role: Role) =>
+      done(inWorkspace(ws, `/members/${userId}`), { method: "PATCH", body: { role } }),
+    removeMember: (ws: string, userId: string) =>
+      done(inWorkspace(ws, `/members/${userId}`), { method: "DELETE" }),
+    invitations: (ws: string) => json(inWorkspace(ws, "/invitations"), parse.parseInvitations),
+    /** Devuelve el enlace, que solo se ve una vez. */
+    invite: (ws: string, email: string, role: Role) => {
+      const body = { email, role };
+      return json(inWorkspace(ws, "/invitations"), parse.parseInvitationUrl, {
+        method: "POST",
+        body,
+      });
+    },
+    revokeInvitation: (ws: string, id: string) =>
+      done(inWorkspace(ws, `/invitations/${id}`), { method: "DELETE" }),
+    tokens: (ws: string) => json(inWorkspace(ws, "/tokens"), parse.parseTokens),
+    /** Devuelve el token, que solo se ve una vez. */
+    createToken: (ws: string, token: { name: string; canWrite: boolean; days: number }) => {
+      const scopes = token.canWrite ? ["read", "write"] : ["read"];
+      const body = { name: token.name, scopes, days: token.days };
+      return json(inWorkspace(ws, "/tokens"), parse.parseNewToken, { method: "POST", body });
+    },
+    revokeToken: (ws: string, id: string) =>
+      done(inWorkspace(ws, `/tokens/${id}`), { method: "DELETE" }),
   };
 }
 
-let shared: ApiClient | undefined;
-
-/** El cliente de la página, creado la primera vez que se pide. */
-export function getApiClient(): ApiClient {
-  shared ??= createApiClient(
-    new Worker(new URL("./api.worker.ts", import.meta.url), {
-      type: "module",
-      name: "infra-map-api",
-    }),
-  );
-  return shared;
-}
-
-/** Si el worker de la API tiene un token aceptado (para elegir entre formulario y contenido). */
-export function useApiConnected(client: ApiClient): boolean {
-  return useSyncExternalStore(client.subscribe, client.isConnected);
+export function useSession(client: ApiClient): SessionState {
+  return useSyncExternalStore(client.session.subscribe, client.session.get);
 }

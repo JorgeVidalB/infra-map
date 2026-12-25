@@ -1,17 +1,26 @@
 import { STATUS_CODES } from "node:http";
 
-import cors from "@fastify/cors";
+import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
-import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 
-import type { Config } from "./config.ts";
+import type { Config, GithubConfig, LoginConfig } from "./config.ts";
 import type { Db } from "./db/database.ts";
 import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
+import { type GithubClient, githubClient } from "./github/client.ts";
+import type { RepositoryOpener } from "./github/repository.ts";
 import { HttpError } from "./http-error.ts";
+import { createDispatcher } from "./jobs/dispatcher.ts";
+import type { JobLauncher } from "./jobs/launcher.ts";
+import { createRefresher } from "./jobs/refresher.ts";
+import { authRoutes } from "./routes/auth.ts";
+import { githubReturnRoutes } from "./routes/github.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { workerRoutes } from "./routes/jobs.ts";
 import { v1Routes } from "./routes/v1.ts";
+import { webhookRoutes } from "./routes/webhook.ts";
 
 // Límites de la API (ADR-032, A5). El de los grafos va en su ruta (ADR-033, B4).
 export const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -39,9 +48,22 @@ function rateLimited(): HttpError {
   return new HttpError(429);
 }
 
-// CORS para la web (ADR-034, D4): solo lectura, sin cookies. La web manda el token en
-// `Authorization` y `If-None-Match` para el ETag del grafo.
-const CORS_MAX_AGE_SECONDS = 600;
+// Lo que se registra de cada petición. Sin la query, por si algún día lleva datos.
+function loggedRequest(request: FastifyRequest) {
+  return {
+    method: request.method,
+    url: request.url.replace(/\?.*$/s, ""),
+    host: request.host,
+    remoteAddress: request.ip,
+  };
+}
+
+export interface JobsOptions {
+  readonly opener: RepositoryOpener;
+  readonly launcher: JobLauncher;
+  /** Cada cuánto se busca código nuevo (ADR-057); sin valor o con 0, nunca. */
+  readonly refreshMs?: number | undefined;
+}
 
 export interface AppOptions {
   // Peticiones por minuto y por IP (ADR-033, B7). Los tests suben el límite.
@@ -49,12 +71,26 @@ export interface AppOptions {
   // Se llama antes de registrar las rutas, en el contexto raíz (por ejemplo, el generador de
   // OpenAPI, que tiene que ver todas las rutas).
   readonly beforeRoutes?: ((app: FastifyInstance) => void) | undefined;
-  // Orígenes exactos que pueden leer la API desde un navegador; vacío, sin CORS (ADR-034, D4).
-  readonly corsOrigins?: readonly string[] | undefined;
   // Proxies de confianza (ADR-035, E10); 0, no se lee `X-Forwarded-For`.
   readonly trustProxyHops?: number | undefined;
+  // Login de personas (ADR-054); sin él no hay rutas /v1/auth y las cookies no se leen.
+  readonly login?: LoginConfig | undefined;
+  // GitHub App (ADR-055); necesita el login. Los tests pasan un cliente simulado.
+  readonly github?: GithubConfig | GithubClient | undefined;
+  // Firma de los avisos de GitHub (ADR-057); necesita `jobs`. Sin ella, la ruta no existe.
+  readonly webhookSecret?: string | undefined;
+  // Análisis en segundo plano (ADR-056); necesita GitHub.
+  readonly jobs?: JobsOptions | undefined;
+  // Destino del registro; la salida estándar por defecto (los tests lo leen).
+  readonly logStream?: NodeJS.WritableStream | undefined;
   // Plazo de la comprobación de la base en `/ready` (los tests lo bajan).
   readonly readyTimeoutMs?: number | undefined;
+}
+
+/** Vuelta de GitHub: la ruta de la API vista desde la web, que la sirve bajo `/api`. */
+function toGithubClient(github: GithubConfig | GithubClient, webOrigin: string): GithubClient {
+  if ("listRepositories" in github) return github;
+  return githubClient({ ...github, redirectUri: `${webOrigin}/api/v1/github/callback` });
 }
 
 export function buildApp(
@@ -63,15 +99,21 @@ export function buildApp(
   {
     beforeRoutes,
     rateLimit: rate = DEFAULT_RATE_LIMIT,
-    corsOrigins = [],
     trustProxyHops = 0,
     readyTimeoutMs,
+    login,
+    github: githubOption,
+    webhookSecret,
+    jobs,
+    logStream,
   }: AppOptions = {},
 ): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.logLevel,
+      ...(logStream === undefined ? {} : { stream: logStream }),
       // Las cabeceras no se registran por defecto; esto cubre cualquier serializador futuro.
+      serializers: { req: loggedRequest },
       redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
     },
     bodyLimit: BODY_LIMIT_BYTES,
@@ -101,19 +143,6 @@ export function buildApp(
 
   beforeRoutes?.(app);
 
-  if (corsOrigins.length > 0) {
-    app.register(cors, {
-      // Comparación exacta con la lista; un origen que no está no recibe cabeceras CORS.
-      origin: [...corsOrigins],
-      methods: ["GET"],
-      allowedHeaders: ["Authorization", "If-None-Match"],
-      exposedHeaders: ["ETag"],
-      credentials: false,
-      maxAge: CORS_MAX_AGE_SECONDS,
-      strictPreflight: true,
-    });
-  }
-
   // Límite de peticiones por IP (ADR-033, B7), en memoria: solo en las rutas que lo configuran.
   app.register(rateLimit, { global: false, errorResponseBuilder: rateLimited });
 
@@ -122,11 +151,69 @@ export function buildApp(
     readsPerMinute: rate.read,
     ...(readyTimeoutMs === undefined ? {} : { readyTimeoutMs }),
   });
+  const github =
+    login === undefined || githubOption === undefined
+      ? undefined
+      : toGithubClient(githubOption, login.webOrigin);
+  if (login !== undefined) {
+    app.register(cookie);
+    app.register(authRoutes, { prefix: "/v1/auth", db, ...login, rateLimit: rate });
+    if (github !== undefined) {
+      app.register(githubReturnRoutes, {
+        prefix: "/v1/github",
+        db,
+        github,
+        ...login,
+        rateLimit: rate,
+      });
+    }
+  }
+  const dispatcher =
+    github === undefined || jobs === undefined
+      ? undefined
+      : createDispatcher({
+          db,
+          launcher: jobs.launcher,
+          onError: (err) => app.log.error({ err }, "fallo en la cola de análisis"),
+        });
+  if (dispatcher !== undefined && jobs !== undefined) {
+    app.register(workerRoutes, {
+      prefix: "/v1/jobs",
+      db,
+      opener: jobs.opener,
+      graphMaxBytes: config.graphMaxBytes,
+      rateLimit: rate,
+    });
+    // Con la API ya escuchando: los procesos la necesitan. Recoge lo que quedó a medias.
+    app.addHook("onListen", async () => dispatcher.wake());
+    // `preClose` va antes de cerrar la base, donde se apunta que los trabajos vuelven a la cola.
+    app.addHook("preClose", dispatcher.close);
+    const { refreshMs = 0 } = jobs;
+    const refresher = createRefresher({
+      db,
+      opener: jobs.opener,
+      dispatcher,
+      everyMs: refreshMs,
+      onError: (err) => app.log.error({ err }, "fallo al buscar código nuevo"),
+    });
+    if (refreshMs > 0) app.addHook("onListen", async () => refresher.start());
+    app.addHook("preClose", async () => refresher.close());
+    if (webhookSecret !== undefined) {
+      app.register(webhookRoutes, {
+        prefix: "/v1/github",
+        secret: webhookSecret,
+        check: refresher.check,
+      });
+    }
+  }
   app.register(v1Routes, {
     prefix: "/v1/workspaces/:workspaceId",
     db,
     graphMaxBytes: config.graphMaxBytes,
     rateLimit: rate,
+    webOrigin: login?.webOrigin,
+    github,
+    dispatcher,
   });
 
   return app;

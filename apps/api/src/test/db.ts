@@ -16,33 +16,68 @@ import { MIGRATIONS_DIR } from "../paths.ts";
 // `TEST_DATABASE_URL` (job `api-postgres` de la CI). Con Postgres real los archivos corren en serie
 // (vitest.config.ts) y cada uno empieza con la base vacía.
 
+//
+// `db` es la conexión de la API: el rol `infra_map_app`, sujeto a RLS como en producción (ADR-053).
+// `asOwner` ejecuta algo como dueño del esquema, para preparar o mirar datos sin RLS.
+
 export interface TestDatabase {
   readonly db: Db;
+  readonly asOwner: <T>(run: (owner: Db) => Promise<T>) => Promise<T>;
   readonly close: () => Promise<void>;
 }
 
-export interface TestDatabaseOptions {
-  /** SQL antes de migrar (por ejemplo, crear el rol de la API para probar sus permisos). */
-  readonly beforeMigrate?: ((db: Db) => Promise<unknown>) | undefined;
+/** Con "owner", `db` es la del dueño: para los tests de las restricciones del esquema. */
+type Role = "app" | "owner";
+
+// En Postgres real el rol es del clúster y puede venir de otro archivo de tests.
+const CREATE_APP_ROLE = sql`
+  do $$ begin
+    create role infra_map_app nologin;
+  exception when duplicate_object then null;
+  end $$`;
+
+async function realPostgres(url: string, as: Role): Promise<TestDatabase> {
+  const ownerPool = new Pool({ connectionString: url, max: 4 });
+  const owner = drizzlePg(ownerPool, { schema });
+  await owner.execute(sql`drop schema if exists drizzle cascade`);
+  await owner.execute(sql`drop schema public cascade`);
+  await owner.execute(sql`create schema public`);
+  await owner.execute(CREATE_APP_ROLE);
+  await migratePg(owner, { migrationsFolder: MIGRATIONS_DIR });
+  const appPool = new Pool({ connectionString: url, max: 4, options: "-c role=infra_map_app" });
+  return {
+    db: as === "owner" ? owner : drizzlePg(appPool, { schema }),
+    asOwner: (run) => run(owner),
+    close: async () => {
+      await appPool.end();
+      await ownerPool.end();
+    },
+  };
 }
 
-export async function testDatabase({
-  beforeMigrate,
-}: TestDatabaseOptions = {}): Promise<TestDatabase> {
-  const url = process.env["TEST_DATABASE_URL"];
-  if (url !== undefined && url !== "") {
-    const pool = new Pool({ connectionString: url, max: 4 });
-    const db = drizzlePg(pool, { schema });
-    await db.execute(sql`drop schema if exists drizzle cascade`);
-    await db.execute(sql`drop schema public cascade`);
-    await db.execute(sql`create schema public`);
-    await beforeMigrate?.(db);
-    await migratePg(db, { migrationsFolder: MIGRATIONS_DIR });
-    return { db, close: () => pool.end() };
-  }
+// PGlite tiene una sola conexión: se cambia de rol en ella.
+async function pglite(as: Role): Promise<TestDatabase> {
   const client = new PGlite();
   const db = drizzleLite(client, { schema });
-  await beforeMigrate?.(db);
+  await db.execute(CREATE_APP_ROLE);
   await migrateLite(db, { migrationsFolder: MIGRATIONS_DIR });
-  return { db, close: () => client.close() };
+  if (as === "owner") return { db, asOwner: (run) => run(db), close: () => client.close() };
+  await db.execute(sql`set role infra_map_app`);
+  return {
+    db,
+    asOwner: async (run) => {
+      await db.execute(sql`reset role`);
+      try {
+        return await run(db);
+      } finally {
+        await db.execute(sql`set role infra_map_app`);
+      }
+    },
+    close: () => client.close(),
+  };
+}
+
+export function testDatabase({ as = "app" }: { as?: Role } = {}): Promise<TestDatabase> {
+  const url = process.env["TEST_DATABASE_URL"];
+  return url === undefined || url === "" ? pglite(as) : realPostgres(url, as);
 }

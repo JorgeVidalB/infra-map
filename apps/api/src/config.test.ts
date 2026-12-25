@@ -23,9 +23,25 @@ describe("loadConfig", () => {
       logLevel: "info",
       databaseUrl: SECRET_URL,
       graphMaxBytes: 5 * 1024 * 1024,
-      corsOrigins: [],
       trustProxyHops: 0,
+      login: undefined,
+      github: undefined,
+      jobs: undefined,
     });
+  });
+
+  it("el login solo necesita el origen de la web, con dominio", () => {
+    expect(loadConfig(DB).login).toBeUndefined();
+    const origins = ["http://localhost:5173", "https://web.example.com"];
+    for (const webOrigin of origins) {
+      expect(loadConfig({ ...DB, WEB_ORIGIN: webOrigin }).login).toStrictEqual({ webOrigin });
+    }
+    const bad = ["valor-malo/", "http://web.example.com", "https://203.0.113.7", "http://[::1]:80"];
+    for (const value of [...bad, "http://127.0.0.1:5173"]) {
+      const message = configError(() => loadConfig({ ...DB, WEB_ORIGIN: value }));
+      expect(message).toContain("WEB_ORIGIN");
+      expect(message).not.toContain(value);
+    }
   });
 
   it("lee TRUST_PROXY_HOPS de 0 a 3", () => {
@@ -37,18 +53,6 @@ describe("loadConfig", () => {
     }
   });
 
-  it("lee CORS_ORIGINS como orígenes exactos sin repetir", () => {
-    const env = {
-      ...DB,
-      CORS_ORIGINS:
-        "https://infra-map.example.com, http://localhost:4173,https://infra-map.example.com",
-    };
-    expect(loadConfig(env).corsOrigins).toStrictEqual([
-      "https://infra-map.example.com",
-      "http://localhost:4173",
-    ]);
-  });
-
   it.each([
     "*",
     "https://*.example.com",
@@ -58,10 +62,9 @@ describe("loadConfig", () => {
     "ftp://example.com",
     "https://usuario:clave@example.com",
     "null",
-    Array.from({ length: 11 }, (_, i) => `https://w${i}.example.com`).join(","),
-  ])("rechaza CORS_ORIGINS=%s sin citarlo", (value) => {
-    const message = configError(() => loadConfig({ ...DB, CORS_ORIGINS: value }));
-    expect(message).toContain("CORS_ORIGINS");
+  ])("rechaza WEB_ORIGIN=%s sin citarlo", (value) => {
+    const message = configError(() => loadConfig({ ...DB, WEB_ORIGIN: value }));
+    expect(message).toContain("WEB_ORIGIN");
     expect(message).not.toContain(value);
   });
 
@@ -110,6 +113,42 @@ describe("loadConfig", () => {
   });
 });
 
+describe("GitHub App", () => {
+  const GITHUB = {
+    ...DB,
+    WEB_ORIGIN: "http://localhost:5173",
+    GITHUB_APP_CLIENT_ID: "Iv23.prueba",
+    GITHUB_APP_CLIENT_SECRET: "secreto-de-prueba-de-la-app",
+    GITHUB_APP_SLUG: "infra-map-dev",
+  };
+
+  it("sin configurar, no hay", () => {
+    expect(loadConfig(DB).github).toBeUndefined();
+  });
+
+  it("lee las tres variables", () => {
+    expect(loadConfig(GITHUB).github).toStrictEqual({
+      clientId: "Iv23.prueba",
+      clientSecret: "secreto-de-prueba-de-la-app",
+      slug: "infra-map-dev",
+    });
+  });
+
+  it.each([
+    ["GITHUB_APP_CLIENT_ID", ""],
+    ["GITHUB_APP_CLIENT_SECRET", "corto"],
+    ["GITHUB_APP_SLUG", "../otra"],
+  ])("rechaza %s=%j sin citarlo", (name, value) => {
+    expect(configError(() => loadConfig({ ...GITHUB, [name]: value }))).toBe(
+      `${name} falta o no tiene un formato válido`,
+    );
+  });
+
+  it("exige el login", () => {
+    expect(configError(() => loadConfig({ ...GITHUB, WEB_ORIGIN: "" }))).toMatch(/WEB_ORIGIN/);
+  });
+});
+
 describe("loadDatabaseUrl", () => {
   it("acepta postgres:// y postgresql://", () => {
     expect(loadDatabaseUrl({ DATABASE_URL: SECRET_URL })).toBe(SECRET_URL);
@@ -123,5 +162,56 @@ describe("loadDatabaseUrl", () => {
     expect(
       configError(() => loadDatabaseUrl({ DATABASE_URL: "mysql://u:s3cr3t-value@h/db" })),
     ).not.toContain("s3cr3t");
+  });
+});
+
+describe("análisis en segundo plano", () => {
+  const JOBS = {
+    ...DB,
+    WEB_ORIGIN: "https://web.example.com",
+    GITHUB_APP_CLIENT_ID: "Iv23.prueba",
+    GITHUB_APP_CLIENT_SECRET: "secreto-de-prueba-de-la-app",
+    GITHUB_APP_SLUG: "infra-map-dev",
+    GITHUB_APP_PRIVATE_KEY_FILE: "/claves/app.pem",
+    ANALYSIS_WORKER_PATH: "/app/worker/main.mjs",
+  };
+
+  it("necesita las dos rutas, absolutas, y GitHub", () => {
+    expect(loadConfig(JOBS).jobs).toStrictEqual({
+      privateKeyFile: "/claves/app.pem",
+      workerPath: "/app/worker/main.mjs",
+      refreshMinutes: 5,
+    });
+    for (const name of ["GITHUB_APP_PRIVATE_KEY_FILE", "ANALYSIS_WORKER_PATH"]) {
+      expect(configError(() => loadConfig({ ...JOBS, [name]: "" }))).toContain(name);
+      expect(configError(() => loadConfig({ ...JOBS, [name]: "relativa" }))).toContain(name);
+    }
+    const { DATABASE_URL, GITHUB_APP_PRIVATE_KEY_FILE } = JOBS;
+    expect(configError(() => loadConfig({ DATABASE_URL, GITHUB_APP_PRIVATE_KEY_FILE }))).toContain(
+      "GITHUB_APP_CLIENT_ID",
+    );
+  });
+
+  const refresh = (value: string) =>
+    loadConfig({ ...JOBS, ANALYSIS_REFRESH_MINUTES: value }).jobs?.refreshMinutes;
+
+  it("cada cuánto se busca código nuevo", () => {
+    expect(refresh("0")).toBe(0);
+    expect(refresh("1440")).toBe(1440);
+    for (const value of ["1441", "-1", "1.5", "cinco"]) {
+      expect(configError(() => refresh(value))).toContain("ANALYSIS_REFRESH_MINUTES");
+    }
+  });
+
+  const secret = (value: string) =>
+    loadConfig({ ...JOBS, GITHUB_APP_WEBHOOK_SECRET: value }).github?.webhookSecret;
+
+  it("la firma de los avisos es opcional, pero no corta", () => {
+    expect(secret("")).toBeUndefined();
+    expect(secret("a".repeat(32))).toBe("a".repeat(32));
+    for (const value of ["corta", "a ".repeat(20)]) {
+      expect(configError(() => secret(value))).toContain("GITHUB_APP_WEBHOOK_SECRET");
+      expect(configError(() => secret(value))).not.toContain(value);
+    }
   });
 });

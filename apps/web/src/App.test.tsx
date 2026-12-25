@@ -27,6 +27,11 @@ function chooseFile(file: File) {
   fireEvent.change(input, { target: { files: [file] } });
 }
 
+/** Pasa del informe, que se abre primero (tarea 6B.1), al mapa. */
+async function openMap() {
+  fireEvent.click(await screen.findByRole("button", { name: "Mapa" }));
+}
+
 /** Barra lateral (tarea 4.5). */
 const sidebar = () => within(screen.getByRole("complementary", { name: "Proyecto" }));
 
@@ -46,6 +51,7 @@ describe("App (tareas 4.1 y 4.2)", () => {
     const { container } = renderApp();
     chooseFile(asFile(example));
     expect(await screen.findByRole("heading", { name: "Nova Store" })).toBeInTheDocument();
+    await openMap();
     expect(await screen.findByText("Clientes")).toBeInTheDocument();
     expect(screen.getByText("Nivel 1 · Sistema")).toBeInTheDocument();
     expect(container.querySelectorAll(".react-flow__node")).toHaveLength(5);
@@ -62,6 +68,7 @@ describe("App (tareas 4.1 y 4.2)", () => {
   it("entra en un nodo de nivel 1, ve el nivel 2 y vuelve a subir", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: /Infra Map/ }));
+    await openMap();
     const system = await screen.findByRole("button", { name: /infra-map.*Entrar/ });
     fireEvent.click(system);
     expect(await screen.findByText("Analizador (CLI)")).toBeInTheDocument();
@@ -100,6 +107,7 @@ describe("App (tareas 4.1 y 4.2)", () => {
   it("pinta el texto del grafo como texto en el lienzo, nunca como HTML (ADR-009)", async () => {
     const { container } = renderApp();
     chooseFile(asFile(hostileGraph()));
+    await openMap();
     expect(await screen.findByText('<img src=x onerror="alert(1)">')).toBeInTheDocument();
     // En el lienzo y en el stack de la barra lateral (tarea 4.5).
     expect(screen.getAllByText("<script>alert(1)</script>").length).toBeGreaterThan(0);
@@ -125,6 +133,7 @@ const trail = () => within(screen.getByRole("navigation", { name: "Ruta" }));
 async function openNovaStore() {
   renderApp();
   fireEvent.click(screen.getByRole("button", { name: /Nova Store/ }));
+  await openMap();
   await level("Nivel 1 · Sistema");
 }
 
@@ -242,7 +251,9 @@ describe("zoom por niveles (tarea 4.3)", () => {
     await level("Nivel 2 · Contenedores");
     await goBack();
     await level("Nivel 1 · Sistema");
-    // Antes del ejemplo estaba la pantalla de carga.
+    // Antes del mapa estaba el informe y, antes del ejemplo, la pantalla de carga.
+    await goBack();
+    expect(await screen.findByRole("region", { name: "Estado del proyecto" })).toBeInTheDocument();
     await goBack();
     expect(await screen.findByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
   });
@@ -250,6 +261,7 @@ describe("zoom por niveles (tarea 4.3)", () => {
   it("con un archivo, la URL no lleva el grafo pero 'atrás' funciona", async () => {
     renderApp();
     chooseFile(asFile(example));
+    await openMap();
     await level("Nivel 1 · Sistema");
     await enter("nova");
     await level("Nivel 2 · Contenedores");
@@ -280,9 +292,9 @@ describe("parámetros de URL hostiles (tarea 4.3, ADR-009)", () => {
   const corrected: [string, string][] = [
     ["?ejemplo=nova-store&vista=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "?ejemplo=nova-store"],
     ["?ejemplo=nova-store&vista=javascript:alert(1)", "?ejemplo=nova-store"],
-    ["?ejemplo=nova-store&vista=no-existe", "?ejemplo=nova-store"],
+    ["?ejemplo=nova-store&vista=no-existe", "?ejemplo=nova-store&pantalla=mapa"],
     [`?ejemplo=nova-store&vista=${"a".repeat(201)}`, "?ejemplo=nova-store"],
-    ["?ejemplo=nova-store&vista=router", "?ejemplo=nova-store"],
+    ["?ejemplo=nova-store&vista=router", "?ejemplo=nova-store&pantalla=mapa"],
     ["?ejemplo=nova-store&vista=web&otro=1", "?ejemplo=nova-store&vista=web"],
   ];
 
@@ -446,6 +458,7 @@ describe("panel de detalle (tarea 4.4)", () => {
   it("pinta el texto del grafo como texto en el panel (ADR-009)", async () => {
     const { container } = renderApp();
     chooseFile(asFile(hostileGraph()));
+    await openMap();
     await level("Nivel 1 · Sistema");
     await select("stripe");
     expect(
@@ -470,6 +483,7 @@ describe("App: barra lateral (tarea 4.5)", () => {
   it("muestra el proyecto, sus repos con ref @ commit y los nodos por tipo (B1, B2)", async () => {
     renderApp();
     chooseFile(asFile(example));
+    await openMap();
     await screen.findByText("Clientes");
     const side = sidebar();
     expect(side.getByRole("heading", { name: "Proyecto" })).toBeInTheDocument();
@@ -484,6 +498,7 @@ describe("App: barra lateral (tarea 4.5)", () => {
   it("enlaza el repo con su URL en otra pestaña y sin referrer (B2, ADR-009)", async () => {
     renderApp();
     chooseFile(asFile(withRepoUrl()));
+    await openMap();
     await screen.findByText("Clientes");
     const link = sidebar().getByRole("link", { name: "nova-web" });
     expect(link).toHaveAttribute("href", "https://example.com/nova-web");
@@ -494,6 +509,7 @@ describe("App: barra lateral (tarea 4.5)", () => {
   it("muestra 24 tecnologías y +N despliega el resto (B3)", async () => {
     renderApp();
     chooseFile(asFile(example));
+    await openMap();
     await screen.findByText("Clientes");
     const side = sidebar();
     const heading = side.getByRole("heading", { name: /^Stack detectado · \d+$/ });
@@ -510,6 +526,7 @@ describe("App: barra lateral (tarea 4.5)", () => {
   it("en pantallas estrechas se pliega y despliega con un botón (B5)", async () => {
     renderApp();
     chooseFile(asFile(example));
+    await openMap();
     await screen.findByText("Clientes");
     const toggle = sidebar().getByRole("button", { name: "Ver proyecto, repos y stack" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -597,9 +614,10 @@ describe("selector de lentes (tarea 5.4, ADR-030)", () => {
     cleanup();
     history.replaceState(null, "", "/?ejemplo=nova-store&lente=%3Cscript%3E");
     renderApp();
+    await openMap();
     await level("Nivel 1 · Sistema");
     expect(lensButton(/^Todo/)).toHaveAttribute("aria-pressed", "true");
-    expect(location.search).toBe("?ejemplo=nova-store");
+    expect(location.search).toBe("?ejemplo=nova-store&pantalla=mapa");
   });
 
   it("el panel solo muestra los hallazgos de la lente (W5)", async () => {
@@ -620,8 +638,86 @@ describe("selector de lentes (tarea 5.4, ADR-030)", () => {
   it("marca las lentes sin datos en el grafo", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: /Infra Map/ }));
+    await openMap();
     await level("Nivel 1 · Sistema");
     expect(lensButton(/^Seguridad/)).not.toHaveTextContent("sin datos");
     expect(lensButton(/^Comunicación/)).toHaveTextContent("(sin datos)");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tarea 6B.1: informe en lenguaje simple (ADR-047)
+// ---------------------------------------------------------------------------
+
+/** Nova Store con un solo hallazgo, sobre `redis`. */
+function withFinding(finding: Record<string, unknown>): File {
+  const graph = JSON.parse(example) as Record<string, unknown>;
+  graph.findings = [{ nodeId: "redis", lens: "security", ...finding }];
+  return asFile(JSON.stringify(graph));
+}
+
+const reportStatus = () => screen.findByRole("region", { name: "Estado del proyecto" });
+
+describe("informe (tarea 6B.1)", () => {
+  it("se abre primero, con el semáforo en texto y el primer problema desplegado", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /Nova Store/ }));
+    expect(within(await reportStatus()).getByRole("heading")).toHaveTextContent(
+      /^Tienes \d+ problemas$/,
+    );
+    const list = within(screen.getByRole("region", { name: "Qué arreglar" }));
+    const open = list.getAllByRole("group").map((item) => item.hasAttribute("open"));
+    expect(open[0]).toBe(true);
+    expect(open.slice(1)).not.toContain(true);
+    await waitFor(() => expect(location.search).toBe("?ejemplo=nova-store"));
+  });
+
+  it("lleva del problema al nodo en el mapa y 'atrás' vuelve al informe", async () => {
+    renderApp();
+    chooseFile(
+      withFinding({ severity: "error", ruleId: "security/jwt-hardcoded-secret", message: "Clave" }),
+    );
+    expect(within(await reportStatus()).getByRole("heading")).toHaveTextContent(
+      "Tienes 1 problema",
+    );
+    expect(screen.getByText("Cómo se arregla")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Ver en el mapa/ }));
+    await level("Nivel 2 · Contenedores");
+    expect(await screen.findByTestId("node-redis")).toBeInTheDocument();
+    expect(await screen.findByText("Clave")).toBeInTheDocument();
+    await goBack();
+    expect(await reportStatus()).toBeInTheDocument();
+  });
+
+  it("pinta como texto el mensaje de una regla sin ficha (ADR-009)", async () => {
+    const { container } = renderApp();
+    const message = '<img src=x onerror="alert(1)">';
+    chooseFile(withFinding({ severity: "warn", ruleId: "otra/regla", message }));
+    await reportStatus();
+    expect(screen.getAllByText(message).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Aún no tenemos una explicación sencilla/)).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("sin problemas ni cobertura no promete nada", async () => {
+    renderApp();
+    chooseFile(withFinding({ severity: "ok", message: "Todo bien" }));
+    expect(within(await reportStatus()).getByRole("heading")).toHaveTextContent(
+      "No podemos asegurar que todo esté bien",
+    );
+    expect(screen.getByRole("region", { name: "Lo que no pudimos revisar" })).toBeInTheDocument();
+  });
+
+  it("Esc no cambia la vista del mapa desde el informe", async () => {
+    history.replaceState(null, "", "/?ejemplo=nova-store&vista=nova");
+    renderApp();
+    await level("Nivel 2 · Contenedores");
+    fireEvent.click(screen.getByRole("button", { name: "Informe" }));
+    await reportStatus();
+    // La pestaña anterior se desmonta: el foco pasa a la nueva, no se pierde.
+    expect(screen.getByRole("button", { name: "Informe" })).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await openMap();
+    expect(await level("Nivel 2 · Contenedores")).toBeInTheDocument();
   });
 });

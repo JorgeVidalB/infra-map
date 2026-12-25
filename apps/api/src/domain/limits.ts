@@ -14,3 +14,46 @@ export const READ_RATE_PER_MINUTE = 600;
 // Tokens: caducidad por defecto y máxima, en días.
 export const TOKEN_DEFAULT_DAYS = 90;
 export const TOKEN_MAX_DAYS = 365;
+
+// Sesiones de la web, en días (ADR-053, L2).
+export const SESSION_IDLE_DAYS = 7;
+export const SESSION_MAX_DAYS = 30;
+
+// Llaves de acceso (ADR-054): por persona, vida del reto y códigos de recuperación.
+export const MAX_PASSKEYS_PER_USER = 10;
+export const CHALLENGE_MINUTES = 5;
+export const RECOVERY_CODES = 10;
+export const ADMIN_RECOVERY_HOURS = 24;
+// Cambiar cómo se entra exige haber entrado hace poco.
+export const RECENT_LOGIN_MINUTES = 10;
+
+// Invitaciones (ADR-053, L6): caducidad en días y pendientes a la vez por workspace.
+export const INVITATION_DAYS = 7;
+export const MAX_PENDING_INVITATIONS = 50;
+
+// GitHub (ADR-055): vida de la lista de repositorios que se pueden conectar y su tamaño máximo.
+export const GITHUB_OFFER_MINUTES = 60;
+export const MAX_GITHUB_OFFERS = 1000;
+
+// Tokens activos por workspace.
+export const MAX_TOKENS_PER_WORKSPACE = 50;
+
+// Análisis en segundo plano (ADR-056, J6). El proceso se corta solo a los 10 minutos; a quien no
+// responde se le mata un poco después, y un trabajo sin noticias se da por perdido más tarde aún.
+export const MAX_RUNNING_JOBS = 4;
+export const MAX_RUNNING_JOBS_PER_WORKSPACE = 2;
+export const MAX_JOB_ATTEMPTS = 3;
+export const JOB_KILL_MS = 10.5 * 60_000;
+export const JOB_LEASE_MINUTES = 12;
+// Espera antes de cada reintento: por el número de intentos ya hechos.
+export const JOB_RETRY_SECONDS = 20;
+
+// Actualizar solo (ADR-057, K1 y K3): descanso entre dos análisis automáticos de un proyecto y cada
+// cuánto se pregunta a GitHub si hay código nuevo.
+export const AUTO_ANALYSIS_PAUSE_MINUTES = 5;
+export const DEFAULT_REFRESH_MINUTES = 5;
+export const REFRESH_MINUTES_CEILING = 1440;
+// Avisos de GitHub: GitHub admite hasta 25 MB, y lo que no quepa lo recoge el repaso. Llama desde pocas
+// direcciones, así que el límite por IP y minuto es más alto que el de las personas.
+export const WEBHOOK_MAX_BYTES = 5 * 1024 * 1024;
+export const WEBHOOK_RATE_PER_MINUTE = 1200;

@@ -8,10 +8,9 @@ const CONFIG = { logLevel: "silent", graphMaxBytes: 64 * 1024 } as const;
 let database: TestDatabase;
 const apps: ReturnType<typeof buildApp>[] = [];
 
-function newApp(corsOrigins: readonly string[] = []): ReturnType<typeof buildApp> {
+function newApp(): ReturnType<typeof buildApp> {
   const app = buildApp(CONFIG, database.db, {
     rateLimit: { write: 100_000, read: 100_000 },
-    corsOrigins,
   });
   apps.push(app);
   return app;
@@ -91,58 +90,6 @@ describe("errores", () => {
     const response = await app.inject({ method: "GET", url: "/falla" });
     expect(response.statusCode).toBe(500);
     expect(response.body).toBe('{"error":"internal_server_error"}');
-  });
-});
-
-describe("CORS (ADR-034, D4)", () => {
-  const WEB = "https://infra-map.example.com";
-  const GRAPH_URL = "/v1/workspaces/11111111-2222-4333-8444-555555555555/projects";
-
-  function preflight(origin: string, method = "GET") {
-    return newApp([WEB]).inject({
-      method: "OPTIONS",
-      url: GRAPH_URL,
-      headers: {
-        origin,
-        "access-control-request-method": method,
-        "access-control-request-headers": "authorization,if-none-match",
-      },
-    });
-  }
-
-  it("responde el preflight de un origen permitido solo con GET", async () => {
-    const response = await preflight(WEB);
-    expect(response.statusCode).toBe(204);
-    expect(response.headers["access-control-allow-origin"]).toBe(WEB);
-    expect(response.headers["access-control-allow-methods"]).toBe("GET");
-    expect(response.headers["access-control-allow-headers"]).toBe("Authorization, If-None-Match");
-    expect(response.headers["access-control-max-age"]).toBe("600");
-    expect(response.headers["access-control-allow-credentials"]).toBeUndefined();
-  });
-
-  it("no da cabeceras CORS a otro origen", async () => {
-    const response = await preflight("https://otra-web.example.com");
-    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
-  });
-
-  it("expone el ETag y deja leer un 401 al origen permitido", async () => {
-    const response = await newApp([WEB]).inject({
-      method: "GET",
-      url: GRAPH_URL,
-      headers: { origin: WEB },
-    });
-    expect(response.statusCode).toBe(401);
-    expect(response.headers["access-control-allow-origin"]).toBe(WEB);
-    expect(response.headers["access-control-expose-headers"]).toBe("ETag");
-  });
-
-  it("sin orígenes configurados no hay CORS", async () => {
-    const response = await newApp().inject({
-      method: "GET",
-      url: GRAPH_URL,
-      headers: { origin: WEB },
-    });
-    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
 });
 

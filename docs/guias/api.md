@@ -6,11 +6,17 @@ referencia completa en [`docs/api/openapi.json`](../api/openapi.json).
 
 ## Arrancar en local
 
-Necesitas un Postgres (por ejemplo, en Docker) y su cadena de conexión en `DATABASE_URL`:
+Necesitas un Postgres (por ejemplo, en Docker) y dos roles: el dueño de la base, que migra, y
+`infra_map_app`, con el que se conecta la API. Créalo **antes** de migrar, con tu contraseña:
+
+```sql
+create role infra_map_app login password '…';
+```
 
 ```sh
-export DATABASE_URL=postgresql://…            # en .env o en la sesión, nunca en el repo
-pnpm --filter @infra-map/api db:migrate       # aplica las migraciones
+# Las cadenas de conexión, en la sesión y nunca en el repo.
+DATABASE_URL=<la del dueño> pnpm --filter @infra-map/api db:migrate
+export DATABASE_URL=<la de infra_map_app>
 pnpm --filter @infra-map/api admin bootstrap --workspace "Mi equipo"
 pnpm --filter @infra-map/api dev              # http://127.0.0.1:3000
 ```
@@ -18,14 +24,115 @@ pnpm --filter @infra-map/api dev              # http://127.0.0.1:3000
 `bootstrap` muestra el id del workspace y un token `im_…` **una sola vez**. Guárdalo en un gestor
 de secretos.
 
-| Variable           | Por defecto         | Qué es                                                   |
-| ------------------ | ------------------- | -------------------------------------------------------- |
-| `DATABASE_URL`     | —                   | Obligatoria. `postgres://` o `postgresql://`             |
-| `HOST`, `PORT`     | `127.0.0.1`, `3000` | Dónde escucha                                            |
-| `LOG_LEVEL`        | `info`              | `fatal` … `trace` o `silent`                             |
-| `GRAPH_MAX_BYTES`  | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB) |
-| `CORS_ORIGINS`     | —                   | Orígenes exactos de la web, separados por comas (≤ 10)   |
-| `TRUST_PROXY_HOPS` | `0`                 | Proxies de confianza delante (1 en Cloud Run)            |
+| Variable                                                              | Por defecto         | Qué es                                                      |
+| --------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------- |
+| `DATABASE_URL`                                                        | —                   | Obligatoria. `postgres://` o `postgresql://`                |
+| `HOST`, `PORT`                                                        | `127.0.0.1`, `3000` | Dónde escucha                                               |
+| `LOG_LEVEL`                                                           | `info`              | `fatal` … `trace` o `silent`                                |
+| `GRAPH_MAX_BYTES`                                                     | 5 MiB               | Tamaño máximo de un `graph.json` subido (1 KiB – 50 MiB)    |
+| `TRUST_PROXY_HOPS`                                                    | `0`                 | Proxies de confianza delante (1 en Cloud Run)               |
+| `WEB_ORIGIN`                                                          | —                   | Login: origen exacto de la web, con dominio                 |
+| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG` | —                   | Conectar repositorios: las tres o ninguna, con `WEB_ORIGIN` |
+
+La API no arranca con el dueño de las tablas ni con un superusuario, porque se saltarían RLS
+([ADR-053](../decisiones/053-login-sesiones-roles.md)).
+
+## Login en local
+
+Con llaves de acceso ([ADR-054](../decisiones/054-llaves-de-acceso.md)). Basta
+`WEB_ORIGIN=http://localhost:5173` (con `localhost`, no con `127.0.0.1`); sin ella, la API solo acepta
+tokens. La web de desarrollo reenvía `/api` a la API en `127.0.0.1:3000`:
+
+```sh
+WEB_ORIGIN=http://localhost:5173 pnpm --filter @infra-map/api dev
+pnpm --filter @infra-map/web dev              # http://localhost:5173
+```
+
+Con `vite preview` (que usa la CSP de producción), el origen es `http://localhost:4173`.
+
+| Ruta bajo `/v1/auth`                   | Qué hace                                                      |
+| -------------------------------------- | ------------------------------------------------------------- |
+| `POST /signup/options` y `/signup`     | Alta con la invitación guardada; devuelve los códigos una vez |
+| `POST /login/options` y `/login`       | Entrar (cookie de 30 días; 7 sin uso)                         |
+| `POST /recovery`                       | Entrar con un código de recuperación                          |
+| `GET /session`                         | La persona y sus workspaces con su rol                        |
+| `GET /passkeys`                        | Sus llaves y cuántos códigos le quedan                        |
+| `POST /passkeys/options` y `/passkeys` | Añadir una llave (\*)                                         |
+| `DELETE /passkeys/<id>`                | Borrar una llave y cerrar las demás sesiones (\*)             |
+| `POST /recovery-codes`                 | Cambiar todos los códigos (\*)                                |
+| `POST /logout` y `/logout-all`         | Cerrar esta sesión, o todas                                   |
+
+(\*) Exige haber entrado hace menos de 10 minutos; si no, 403 `recent_login_required`.
+
+Si alguien pierde sus llaves y sus códigos, comprueba quién es y dale un enlace de 24 horas. Abre todos
+sus workspaces:
+
+```sh
+WEB_ORIGIN=http://localhost:5173 pnpm --filter @infra-map/api admin recover \
+  --workspace-id <id> --email <correo>        # o --user-id <id>
+```
+
+## Personas y permisos
+
+Se entra a un workspace solo con invitación. Al primer dueño lo invita el comando `admin`; al resto,
+un dueño desde la web:
+
+```sh
+WEB_ORIGIN=http://localhost:5173 pnpm --filter @infra-map/api admin invite \
+  --workspace-id <id> --email <correo>        # --role owner por defecto
+```
+
+El enlace se muestra una vez, sirve una vez, caduca a los 7 días y lo puede usar quien lo tenga: envíalo solo a esa persona.
+
+| Ruta bajo `/v1/workspaces/<id>`                         | Quién | Qué hace                              |
+| ------------------------------------------------------- | ----- | ------------------------------------- |
+| `GET /members`, `PATCH` y `DELETE /members/<user-id>`   | Dueño | Ver, cambiar el rol y quitar          |
+| `GET` y `POST /invitations`, `DELETE /invitations/<id>` | Dueño | Ver, invitar y anular                 |
+| `GET` y `POST /tokens`, `DELETE /tokens/<id>`           | Dueño | Ver, crear y revocar tokens de la CLI |
+| `DELETE /projects/<id>`                                 | Dueño | Borrar un proyecto para siempre       |
+
+Solo con sesión: un token `im_…` no puede gestionar nada de esto. Al quitar a un dueño, revoca los
+tokens que conozca. La persona invitada usa `PUT` y `GET /v1/auth/invitation`; si ya tiene cuenta,
+`POST /v1/auth/invitation/accept`.
+
+## Conectar repositorios de GitHub
+
+Con una GitHub App de solo lectura ([ADR-055](../decisiones/055-conectar-github.md), que trae sus
+ajustes). El secreto de cliente va en la sesión, nunca en el repo.
+
+| Ruta bajo `/v1/workspaces/<id>/github` | Quién   | Qué hace                                           |
+| -------------------------------------- | ------- | -------------------------------------------------- |
+| `GET /repositories`                    | Miembro | Lo conectado, y si la API tiene GitHub configurado |
+| `POST /connect`                        | Dueño   | Da la dirección de GitHub a la que ir              |
+| `GET /available`                       | Dueño   | Lo que puede conectar, durante una hora            |
+| `POST /repositories`                   | Dueño   | Conecta uno a un proyecto, nuevo si no se indica   |
+| `DELETE /repositories/<conexión>`      | Dueño   | Desconecta; el proyecto se conserva                |
+
+GitHub devuelve el navegador a `/v1/github/callback` y `/v1/github/setup`.
+
+## Analizar en segundo plano
+
+Con la conexión de GitHub configurada, dos rutas absolutas más ([ADR-056](../decisiones/056-analisis-automatico.md)):
+
+```sh
+pnpm --filter @infra-map/analyzer build
+export GITHUB_APP_PRIVATE_KEY_FILE=/ruta/a/la-app.pem   # fuera del repo
+export ANALYSIS_WORKER_PATH="$PWD/apps/analyzer/dist/worker/main.mjs"
+```
+
+| Ruta bajo `/v1/workspaces/<id>` | Quién          | Qué hace                                               |
+| ------------------------------- | -------------- | ------------------------------------------------------ |
+| `GET /jobs`                     | Miembro        | Estado del último análisis de cada proyecto            |
+| `POST /projects/<id>/jobs`      | Dueño o editor | Pide analizar su repositorio; conectar ya lo pide solo |
+
+La API busca código nuevo al arrancar y cada 5 minutos, y actualiza los mapas sola
+([ADR-057](../decisiones/057-actualizar-solo.md)). `ANALYSIS_REFRESH_MINUTES` cambia ese tiempo (de 1 a
+1440); con `0` no busca.
+
+`GITHUB_APP_WEBHOOK_SECRET` (de 32 a 255 caracteres) activa `POST /v1/github/webhook`, donde GitHub
+avisa de los cambios al momento. Solo sirve con la API publicada: en local, déjala sin poner.
+
+Sin esas variables, `GET /jobs` responde `enabled: false` y los mapas solo se suben con la CLI.
 
 ## Usarla
 
@@ -67,23 +174,19 @@ En la CI, el token va en un secreto del repositorio y se pasa solo como variable
     INFRA_MAP_TOKEN: ${{ secrets.INFRA_MAP_TOKEN }}
 ```
 
-## Leer desde la web
+## Pantallas de la web
 
-La web lee el último grafo de cada proyecto con un token de **lectura** ([ADR-034](../decisiones/034-web-lee-api.md)):
+| Ruta                                     | Qué es                                                      |
+| ---------------------------------------- | ----------------------------------------------------------- |
+| `/invitacion#…`                          | Crear la cuenta o aceptar con la que ya se tiene            |
+| `/recuperar`                             | Entrar con un código                                        |
+| `/cuenta`                                | Llaves, códigos y sesiones                                  |
+| `/w`, `/w/<id>` y `/w/<id>/p/<proyecto>` | Mis workspaces, sus proyectos y el último grafo de cada uno |
+| `/w/<id>/equipo`                         | Miembros, invitaciones y tokens (solo dueños)               |
+| `/w/<id>/repositorios`                   | Repositorios de GitHub: ver, conectar y desconectar         |
 
-```sh
-# API: deja leer a la web de vite preview.
-CORS_ORIGINS=http://localhost:4173 pnpm --filter @infra-map/api dev
-# Web: el origen de la API entra en el build y en connect-src de la CSP.
-VITE_API_ORIGIN=http://127.0.0.1:3000 pnpm --filter @infra-map/web build
-pnpm --filter @infra-map/web preview
-```
-
-- Rutas: `/w/<workspace-id>` (pegar el token y ver los proyectos) y
-  `/w/<workspace-id>/p/<project-id>` (el último grafo, con `?vista=&nodo=&lente=`).
-- El token solo vive en la memoria de la pestaña: al recargar se vuelve a pedir. Usa un token
-  `read` de caducidad corta (`admin token … --scopes read --days 7`).
-- Sin `VITE_API_ORIGIN`, la web no ofrece la API y su CSP es la de siempre.
+La web pregunta al abrirse si hay API en su mismo origen. Si no la hay, como en el visor publicado, no
+ofrece entrar.
 
 ## Tokens
 
@@ -97,7 +200,8 @@ pnpm --filter @infra-map/api admin revoke --workspace-id <id> --token-id <token-
 
 ## Cambiar el esquema o las rutas
 
-- Esquema: edita `src/db/schema.ts`, ejecuta `db:generate`, revisa el SQL y versiónalo.
+- Esquema: edita `src/db/schema.ts`, ejecuta `db:generate`, revisa el SQL y versiónalo. Una tabla
+  nueva necesita su política RLS y su fila en `src/db/rls.test.ts`.
 - Rutas: después de cambiarlas, `pnpm --filter @infra-map/api openapi` (un test lo comprueba).
 - Tests con Postgres real: `TEST_DATABASE_URL=postgresql://… pnpm --filter @infra-map/api test`
   (borra y recrea el esquema `public` de esa base: usa una base solo para tests).

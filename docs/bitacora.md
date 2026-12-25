@@ -5,6 +5,226 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.5: la web se pone al día sola (cierra la 7.5)
+
+- PR #85 (la API busca código nuevo, `d115523`) y PR #86 (avisos de GitHub y permiso retirado,
+  `f310a6a`) fusionados en `develop`.
+- Con un mapa abierto, avisa si hay uno más nuevo y no lo cambia sin permiso. La lista dice cuándo se
+  analizarán los cambios y deja adelantarlo.
+- Si en GitHub quitaron el permiso, lo explica y un dueño lo vuelve a conectar a su mismo proyecto.
+- `GET /jobs` añade `startsAt`. Sin migración ni dependencias nuevas.
+- PR #87 (web) fusionado en `develop` (`1b8227b`).
+- Probado en el Mac con GitHub real: al arrancar, la API encontró el código nuevo de
+  `JorgeVidalB/infra-map` y lo analizó sola en unos 4 s, sin errores.
+- Con la API ya en marcha, el código del PR #88 se analizó solo en menos de 2 minutos.
+- «Conectar GitHub» explica la pantalla de autorización de GitHub y la frase «Act on your behalf», que
+  desconcertaba en la prueba.
+- Probado con GitHub real: un repositorio privado (mapa en unos 3 s) y uno vacío (dice que no tiene
+  código). Tras subirle código se analiza solo; esto último, solo con tests.
+- Corregido lo que encontró la prueba: los nodos del mapa no respondían al ratón (React Flow se lo
+  quitaba; los tests no lo veían porque lanzan el clic directamente), «1 relaciones», el instante de
+  «Todavía no se ha analizado» al conectar y qué hacer con un repositorio vacío.
+- PR #89 (esos arreglos, `d004636`) y PR #90 (elegir repositorios antes de autorizar, `9aa1f87`)
+  fusionados en `develop`.
+- **Prueba final de Jorge con GitHub real:** los clics funcionan; el aviso de mapa nuevo salió unos 2
+  minutos después de cambiar el código y conserva la vista; GitHub pidió autorizar una sola vez; al
+  quitar el permiso de un repositorio, la web lo explica.
+- Corregido tras ella: una lista ya abierta también se entera del permiso retirado, y sus textos valen
+  para un proyecto sin mapa.
+- **Sin probar con GitHub real:** volver a conectar un repositorio al que quitaron el permiso.
+- Producción (`v0.4.0`) aún tiene el fallo de los clics: se corrige con la próxima versión.
+- **Siguiente:** publicar para clientes (dominio y Google Cloud) o la 7.6.
+
+## 2026-12-25 · Fase 7 · Tarea 7.5: avisos de GitHub y permiso retirado
+
+- La API recibe los avisos firmados de GitHub y pregunta al momento por los repositorios afectados
+  ([ADR-057](decisiones/057-actualizar-solo.md)). La ruta no existe sin su clave.
+- Si en GitHub quitan el repositorio, se conserva el mapa y un dueño lo puede volver a conectar a su
+  mismo proyecto; si suspenden la app, se reanuda sola.
+- Migración `0008_permiso_retirado`. Ninguna dependencia nueva.
+- **Pendiente:** los avisos reales se prueban al publicar; en local GitHub no llega.
+- **Siguiente:** la web de la 7.5.
+
+## 2026-12-25 · Fase 7 · Tarea 7.5: la API busca código nuevo
+
+- PR #84 fusionado en `develop` (`6683626`): la 7.4 queda cerrada.
+- Diseño de la 7.5 aprobado, K1–K8 ([ADR-057](decisiones/057-actualizar-solo.md)).
+- La API pregunta a GitHub cada 5 minutos por el último commit de cada repositorio conectado y analiza
+  los que cambiaron, con un descanso de 5 minutos por proyecto. Con 200 mapas, el nuevo sustituye al
+  más antiguo.
+- Migración `0007_actualizar_solo`. Ninguna dependencia nueva.
+- **Pendiente:** probar con GitHub real, al terminar la 7.5: subir código, un repositorio privado y
+  un análisis que falle.
+- **Siguiente:** los avisos de GitHub y el permiso retirado; después, la web.
+
+## 2026-12-25 · Fase 7 · Tarea 7.4: la web del análisis (cierra la 7.4)
+
+- PR #82 (borrar proyectos, `83278c3`) y PR #83 (análisis en la API, `39cf1aa`) fusionados en
+  `develop`.
+- La lista de proyectos y la de repositorios muestran el estado de cada análisis y se ponen al día
+  solas. Botones "Analizar ahora", "Analizar de nuevo" y "Reintentar" para dueños y editores.
+- Un proyecto sin mapa se abre solo cuando termina su primer análisis. Un workspace vacío invita a
+  conectar un repositorio.
+- **Probado por Jorge con GitHub real** en su Mac, con la clave de la app de desarrollo: este repo se
+  analizó en unos 6 segundos y el mapa se puso al día solo (21 nodos, 15 aristas y 26 hallazgos).
+- Tras esa prueba, el botón de analizar va junto a su estado, lejos de "Borrar".
+- **Pendiente:** probar con GitHub real un repositorio privado y uno que falle.
+- **Siguiente:** 7.5, analizar de nuevo con cada push.
+
+## 2026-12-25 · Fase 7 · Tarea 7.4: análisis en segundo plano en la API
+
+- Conectar un repositorio deja pedido su análisis. La API lanza un proceso aparte que descarga el
+  código, lo analiza y sube el mapa ([ADR-056](decisiones/056-analisis-automatico.md), J3 y J5–J9).
+- Migración `0006_analisis_en_segundo_plano`. Ninguna dependencia nueva.
+- Probado con un GitHub simulado, con PGlite y con Postgres 16. El proceso construido analizó la
+  descarga real de este repo con los permisos de Node: mismos archivos que `git archive`.
+- **Siguiente:** los estados y los botones en la web.
+
+## 2026-12-25 · Fase 7 · Tarea 7.4: borrar proyectos
+
+- 7.3 probada con GitHub real: Jorge instaló la app de desarrollo y conectó un repositorio en su Mac.
+- Diseño de la 7.4 aprobado, J1–J9 ([ADR-056](decisiones/056-analisis-automatico.md)).
+- Un dueño puede borrar un proyecto escribiendo su nombre. Es definitivo y se lleva sus análisis y su
+  conexión; GitHub no se toca. Sin migración ni dependencias nuevas.
+- **Siguiente:** la cola y el análisis en la API; después, los estados en la web.
+
+## 2026-12-24 · Fase 7 · Tarea 7.3: la web para conectar GitHub (cierra la 7.3)
+
+- Pantalla `/w/<id>/repositorios`: todos ven lo conectado; un dueño va a GitHub, elige, conecta y
+  desconecta. Sin GitHub configurado en la API, no se ofrece.
+- La web solo sale hacia direcciones de `https://github.com` que da la API.
+- Probado en Chromium con la API y Postgres reales, la CSP de producción y un GitHub simulado, en
+  claro, oscuro, 1000 y 390 px.
+- **Pendiente:** crear la app de desarrollo en GitHub y probar con ella.
+- **Siguiente:** 7.4, analizar en segundo plano.
+
+## 2026-12-24 · Fase 7 · Tarea 7.3: conectar GitHub en la API
+
+- PR #78 (web del login) fusionado en `develop` (`ff1976d`): la 7.2 queda cerrada.
+- Un dueño puede conectar repositorios de GitHub a sus proyectos. El permiso de la persona se usa una
+  vez y se anula; no se guarda ninguna clave ([ADR-055](decisiones/055-conectar-github.md)).
+- Migración `0005_repositorios_github`. Ninguna dependencia nueva.
+- Probado con un GitHub simulado, con PGlite y con Postgres 16.
+- **Pendiente:** crear la app de desarrollo en GitHub y probar con ella.
+- **Siguiente:** la web de la 7.3; después, la 7.4 (analizar en segundo plano).
+
+## 2026-12-24 · Fase 7 · Un workspace vacío explica qué hacer
+
+- PR #78 (la web del login) fusionado en `develop` (`ff1976d`). Jorge lo probó en su Mac y entró.
+- Al entrar no vio ningún mapa, porque su workspace estaba vacío. La pantalla lo explica ahora en
+  palabras sencillas, con un botón a un mapa de ejemplo y la guía para quien programa.
+- **Pendiente:** que se pueda conectar un repo desde la web, sin comandos (7.3).
+
+## 2026-12-24 · Fase 7 · Tarea 7.2: la web del login (cierra la 7.2)
+
+- PR #77 (llaves de acceso en la API) fusionado en `develop` (`3274a18`).
+- Pantallas de entrar, invitación, recuperación, cuenta, workspaces y equipo. La web usa `/api` en su
+  mismo origen con la cookie; desaparecen el formulario del token, el worker de la API, CORS y
+  `VITE_API_ORIGIN` ([ADR-053](decisiones/053-login-sesiones-roles.md), L8 y L9).
+- Sale la dependencia `@fastify/cors`; no entra ninguna.
+- Probado con la API y Postgres reales en Chromium, con la CSP de producción, en claro, oscuro, 800 y
+  390 px, y un dispositivo virtual.
+- El visor publicado no cambia: sin API detrás, no ofrece entrar.
+- **Pendiente:** probar con un móvil y un lector de huellas reales; para publicar el login, el Worker
+  que reenvía `/api` (ADR-052, N3) y el dominio; tag `v0.4.0` en `main`.
+- **Siguiente:** 7.3, GitHub App para conectar repos.
+
+## 2026-12-24 · Fase 7 · Tarea 7.2: login propio con llaves de acceso
+
+- PR #76 (miembros, invitaciones y tokens) fusionado en `develop` (`96a4c0b`).
+- **Cambio de rumbo:** Jorge no quiere depender de terceros. Sale WorkOS y entran las llaves de
+  acceso, sin contraseñas ([ADR-054](decisiones/054-llaves-de-acceso.md)).
+- La API permite darse de alta con la invitación, entrar, gestionar llaves y códigos, y recuperar el
+  acceso (`admin recover`). Migración `0004_llaves_de_acceso`.
+- Dependencia nueva: `@simplewebauthn/server` 14.2.1.
+- Tests de la API: 231 en verde con PGlite y con Postgres 16. Probado además el servidor compilado
+  con Chromium y su dispositivo virtual: alta, entrada, pérdida de la llave y recuperación.
+- **Pendiente:** elegir el dominio antes de registrar clientes; tag `v0.4.0` en `main`.
+- **Siguiente:** la web: entrar, workspaces, miembros, llaves e invitaciones.
+
+## 2026-12-24 · Fase 7 · Tarea 7.2, PR 3 de 4: miembros, invitaciones y tokens
+
+- PR #75 (login y sesiones) fusionado en `develop` (`e455dca`).
+- El dueño gestiona desde la API miembros, invitaciones y tokens; siempre queda un dueño. La
+  invitación es un enlace de un solo uso, de 7 días y ligado a un correo
+  ([ADR-053](decisiones/053-login-sesiones-roles.md)).
+- `admin invite` da el primer dueño a un workspace.
+- Tests de la API: 209 en verde con PGlite y con Postgres 16.
+- **Pendiente:** probar con WorkOS de verdad (hace falta su cuenta de pruebas); tag `v0.4.0` en
+  `main`.
+- **Siguiente:** la web: entrar, workspaces, miembros e invitaciones.
+
+## 2026-12-24 · Fase 7 · Tarea 7.2, PR 2 de 4: login y sesiones
+
+- PR #74 (tablas y RLS) fusionado en `develop` (`d1fe327`).
+- `/v1/auth`: entrar con WorkOS (`state`, PKCE y clave), vuelta, sesión en curso, salir y cerrar todas.
+  Las rutas de workspace aceptan también la sesión, según el rol
+  ([ADR-053](decisiones/053-login-sesiones-roles.md)).
+- Dependencia nueva: `@fastify/cookie` 11.1.6.
+- Tests de la API: 184 en verde con PGlite y con Postgres 16, con un proveedor simulado.
+- **Pendiente:** probar con WorkOS de verdad (hace falta su cuenta de pruebas); tag `v0.4.0` en
+  `main`.
+- **Siguiente:** miembros, invitaciones y tokens.
+
+## 2026-12-24 · Fase 7 · Tarea 7.2, PR 1 de 4: tablas y RLS
+
+- PR #73 (7.1) fusionado en `develop` (`75d47f9`).
+- **Diseño L1–L10 aprobado**, con registro solo con invitación
+  ([ADR-053](decisiones/053-login-sesiones-roles.md)).
+- Migración `0003_personas_y_rls`: cuentas, sesiones, miembros e invitaciones; `owner_id` pasa a ser
+  un rol; RLS en las diez tablas. Las consultas pasan por `withScope`, y la API no arranca con un rol
+  que se salte RLS.
+- Los tests de la API usan ahora el rol `infra_map_app`. 148 en verde con PGlite y con Postgres 16;
+  la migración se probó sobre una base anterior con datos.
+- Corregido: `db:migrate` apuntaba a un archivo que no existe.
+- **Pendiente:** cuenta de WorkOS (entorno de pruebas) para el PR 2; tag `v0.4.0` en `main`.
+- **Siguiente:** login con WorkOS y sesiones.
+
+## 2026-12-24 · Fase 7 · Tarea 7.1: autenticación, cola, GitHub App y nube
+
+- PR #72 (6B.2) fusionado en `develop` (`448f24b`).
+- **Jorge aprobó las cuatro recomendaciones:** WorkOS AuthKit con sesión propia
+  ([ADR-049](decisiones/049-autenticacion.md)), cola en Postgres y un contenedor por análisis
+  ([ADR-050](decisiones/050-cola-worker.md)), GitHub App de solo lectura
+  ([ADR-051](decisiones/051-github-app.md)) y Cloud Run, Neon y Cloudflare
+  ([ADR-052](decisiones/052-nube-definitiva.md)). Solo documentación; no se contrató nada.
+- Hace falta un dominio propio antes de publicar el login: `workers.dev` y `run.app` son sitios
+  distintos para el navegador.
+- **Pendiente:** el uso de un LLM sigue sin decidir (su propio ADR); tag `v0.4.0` en `main`.
+- **Siguiente:** diseño de la 7.2 (login, sesiones, roles y RLS), en local.
+
+## 2026-12-24 · Fase 6B · Tarea 6B.2: falsos positivos de "posible secreto"
+
+- PR #70 (6B.1) fusionado en `develop` (`a6d464d`).
+- **Diseño S1–S6 aprobado** ([ADR-048](decisiones/048-falsos-positivos-secretos.md)): bajan a
+  `info` las contraseñas de relleno, los hosts locales y las claves de proveedor cuyo texto descarta
+  que sean reales (cambia R2 del ADR-041).
+- Este repo y los 5 reales: de 5 avisos de "posible secreto" (todos falsos) a 0.
+- **Pendiente:** fusionar el PR de esta tarea en `develop`; tag `v0.4.0` en `main`.
+- **Siguiente:** los ADRs de la 7.1.
+
+## 2026-12-24 · Mantenimiento · Alerta de `npm-check-updates`
+
+- Alerta moderada de Dependabot (GHSA-xm8c-hvjf-c5q9): la gramática de Kotlin arrastraba
+  `npm-check-updates` 17 sin usarla. Un override la quita del árbol
+  ([ADR-046](decisiones/046-gramaticas-por-lenguaje.md), nota). `pnpm audit` queda sin avisos.
+- La actualización de seguridad de Dependabot fallaba porque la gramática fija el rango ^17.
+- **Pendiente:** lo mismo que en la entrada siguiente.
+
+## 2026-12-24 · Fase 6B · Tarea 6B.1: informe con semáforo
+
+- PR #69 (`develop → main`, cierre de la 6A) fusionado.
+- **Diseño F1–F8 aprobado** ([ADR-047](decisiones/047-informe-semaforo.md)): pestaña "Informe", que
+  se abre primero, con el semáforo, los problemas agrupados por regla, cómo se arregla cada uno y
+  quién lo hace. Se calcula en el worker con un catálogo fijo; sin cambio de contrato, sin
+  dependencias nuevas y sin IA.
+- `@infra-map/graph-schema/alert-rules`: una regla que avisa y no tiene ficha no compila.
+- Repos reales: 1 en rojo, 1 en amarillo y 3 en verde con mejoras. Comprobado en Chromium con la CSP
+  de producción, claro y oscuro, a 390, 800 y 1280 px.
+- **Pendiente:** tag `v0.4.0` en `main`; falsos positivos de "posible secreto" en el código del
+  propio detector (3 en el ejemplo de este repo), que el informe hereda.
+- **Siguiente:** afinar esos falsos positivos o los ADRs de la 7.1.
+
 ## 2026-12-21 · Fase 6A · Tarea 6A.6: Kotlin (cierra la 6A)
 
 - PR #67 (Rust) fusionado en `develop` (`e550f2d`).

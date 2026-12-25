@@ -1,114 +1,581 @@
 import example from "@infra-map/graph-schema/examples/nova-store.graph.json?raw";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiClient } from "./api/client.ts";
-import { inThreadApiClient, TEST_ORIGIN } from "./api/test-api.ts";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApiClient } from "./api/client.ts";
 import { createAppRouter } from "./router.tsx";
+import { failure, stubApi, stubPasskeys, type Routes } from "./test-api.ts";
 import { createLocalService } from "./worker/service.ts";
 
 const WS = "11111111-2222-4333-8444-555555555555";
 const PROJECT = "66666666-7777-4888-9999-aaaaaaaaaaaa";
+const ANA = "aaaaaaaa-0000-4000-8000-000000000001";
+const BEA = "bbbbbbbb-0000-4000-8000-000000000002";
+const SECRET = "s".repeat(43);
 const TOKEN = `im_${"t".repeat(43)}`;
-const PROJECTS = JSON.stringify({ items: [{ id: PROJECT, name: "Nova Store", createdAt: "x" }] });
+const CODES = ["ABCD-0123-WXYZ-7777", "ABCD-0123-WXYZ-8888"];
+const DATE = "2027-01-02T12:00:00.000Z";
 
-function fakeApi(status = 200) {
-  return vi.fn<typeof fetch>(async (url) => {
-    const path = String(url).slice(TEST_ORIGIN.length);
-    if (status !== 200) return new Response("", { status });
-    if (path === `/v1/workspaces/${WS}/projects`) return new Response(PROJECTS);
-    if (path === `/v1/workspaces/${WS}/projects/${PROJECT}/graph`) return new Response(example);
-    return new Response("", { status: 404 });
-  });
+function account(role = "owner") {
+  return {
+    user: { id: ANA, email: "ana@example.com", name: "Ana" },
+    workspaces: [{ id: WS, name: "Equipo", role }],
+  };
 }
 
-function renderAt(path: string, api: ApiClient | undefined) {
-  // La ruta también va a `window.location`: el visor lee la query de ahí (History API).
+const MEMBERS = {
+  items: [
+    { userId: ANA, email: "ana@example.com", name: "Ana", role: "owner", since: DATE },
+    { userId: BEA, email: "bea@example.com", name: null, role: "viewer", since: DATE },
+  ],
+};
+const KEYS = {
+  items: [{ id: ANA, name: "Mi Mac", backedUp: true, createdAt: DATE, lastUsedAt: null }],
+  recoveryCodesLeft: 2,
+};
+
+function signedIn(extra: Routes = {}): Routes {
+  return {
+    "GET /auth/session": account(),
+    [`GET /workspaces/${WS}/projects`]: { items: [{ id: PROJECT, name: "Nova Store" }] },
+    [`GET /workspaces/${WS}/projects/${PROJECT}/graph`]: example,
+    [`GET /workspaces/${WS}/members`]: MEMBERS,
+    [`GET /workspaces/${WS}/invitations`]: { items: [] },
+    [`GET /workspaces/${WS}/tokens`]: { items: [] },
+    "GET /auth/passkeys": KEYS,
+    ...extra,
+  };
+}
+
+const SIGNED_OUT: Routes = { "GET /auth/session": failure(401) };
+
+function renderAt(path: string) {
+  // La ruta también va a `window.location`: el visor y los enlaces con `#` leen de ahí.
   history.replaceState(null, "", path);
   const router = createAppRouter(
-    { api, createService: createLocalService },
+    { api: createApiClient(), createService: createLocalService },
     createMemoryHistory({ initialEntries: [path] }),
   );
-  return render(<RouterProvider router={router} />);
+  render(<RouterProvider router={router} />);
+  return router;
 }
 
-async function connect() {
-  fireEvent.change(await screen.findByLabelText("Token"), { target: { value: TOKEN } });
-  fireEvent.click(screen.getByRole("button", { name: "Conectar" }));
+function click(name: string | RegExp) {
+  fireEvent.click(screen.getByRole("button", { name }));
 }
 
 beforeEach(() => {
   history.replaceState(null, "", "/");
+  stubPasskeys();
 });
 
-describe("rutas (ADR-034, D5)", () => {
-  it("la portada ofrece abrir un workspace solo si el build tiene API", async () => {
-    const { unmount } = renderAt("/", undefined);
-    expect(await screen.findByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("O abre un workspace de la API")).toBeNull();
-    unmount();
-    renderAt("/", inThreadApiClient(fakeApi()));
-    expect(await screen.findByLabelText("O abre un workspace de la API")).toBeInTheDocument();
-  });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-  it("valida el id del workspace antes de navegar", async () => {
-    renderAt("/", inThreadApiClient(fakeApi()));
-    fireEvent.change(await screen.findByLabelText("O abre un workspace de la API"), {
-      target: { value: "../admin" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
-    expect(await screen.findByText(/es un UUID/)).toBeInTheDocument();
-  });
-
-  it.each([`/w/no-es-uuid`, `/w/${WS}/p/x`, "/otra"])("%s no existe", async (path) => {
-    renderAt(path, inThreadApiClient(fakeApi()));
-    expect(
-      await screen.findByRole("heading", { name: "Esta página no existe" }),
-    ).toBeInTheDocument();
-  });
-
-  it("sin API en el build, /w/… no existe", async () => {
-    renderAt(`/w/${WS}`, undefined);
-    expect(
-      await screen.findByRole("heading", { name: "Esta página no existe" }),
-    ).toBeInTheDocument();
-  });
-
-  it("pide el token, lo vacía del campo y lista los proyectos", async () => {
-    const fetchMock = fakeApi();
-    renderAt(`/w/${WS}`, inThreadApiClient(fetchMock));
-    await connect();
-    expect(await screen.findByRole("link", { name: /Nova Store/ })).toHaveAttribute(
-      "href",
-      `/w/${WS}/p/${PROJECT}`,
+describe("portada", () => {
+  it("sin API, es solo el visor", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(
+        async () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } }),
+      ),
     );
-    expect(document.body.innerHTML).not.toContain(TOKEN);
-    expect(sessionStorage.length + localStorage.length).toBe(0);
+    renderAt("/");
+    expect(await screen.findByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Sesión" })).toBeNull();
   });
 
-  it("si la API rechaza el token, lo vuelve a pedir y lo dice", async () => {
-    renderAt(`/w/${WS}`, inThreadApiClient(fakeApi(401)));
-    await connect();
-    expect(await screen.findByText(/La API rechazó el token/)).toBeInTheDocument();
+  it("con API ofrece entrar, o los enlaces de la sesión", async () => {
+    stubApi(SIGNED_OUT);
+    renderAt("/");
+    expect(await screen.findByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/w");
   });
 
-  it("abre el último grafo del proyecto con la vista de la URL", async () => {
-    const api = inThreadApiClient(fakeApi());
-    await api.setToken(TOKEN);
-    renderAt(`/w/${WS}/p/${PROJECT}?vista=nova&nodo=web`, api);
+  it("salir cierra la sesión", async () => {
+    const calls = stubApi(signedIn({ "POST /auth/logout": undefined }));
+    renderAt("/");
+    await screen.findByRole("link", { name: "Mis workspaces" });
+    click("Salir");
+    expect(await screen.findByRole("link", { name: "Entrar" })).toBeInTheDocument();
+    expect(calls.map((call) => call.route)).toContain("POST /auth/logout");
+  });
+});
+
+describe("rutas", () => {
+  it.each(["/w/no-es-uuid", `/w/${WS}/p/x`, "/otra", `/w/${PROJECT}`, `/w/${PROJECT}/equipo`])(
+    "%s no existe",
+    async (path) => {
+      stubApi(signedIn());
+      renderAt(path);
+      expect(
+        await screen.findByRole("heading", { name: "Esta página no existe" }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("un proyecto se abre con la vista de la URL", async () => {
+    stubApi(signedIn());
+    renderAt(`/w/${WS}/p/${PROJECT}?vista=nova&nodo=web`);
     expect(await screen.findByRole("heading", { name: "Nova Store" })).toBeInTheDocument();
     expect(await screen.findByText("Nivel 2 · Contenedores")).toBeInTheDocument();
-    expect(location.pathname).toBe(`/w/${WS}/p/${PROJECT}`);
     expect(location.search).toBe("?vista=nova&nodo=web");
   });
 
-  it("un fallo de la API se explica sin citar la respuesta", async () => {
-    const api = inThreadApiClient(fakeApi(403));
-    await api.setToken(TOKEN);
-    renderAt(`/w/${WS}/p/${PROJECT}`, api);
+  it("un fallo al abrir el proyecto se explica sin citar la respuesta", async () => {
+    const graph = `GET /workspaces/${WS}/projects/${PROJECT}/graph`;
+    stubApi(signedIn({ [graph]: failure(404) }));
+    renderAt(`/w/${WS}/p/${PROJECT}`);
     expect(
       await screen.findByRole("heading", { name: "No se pudo abrir el proyecto" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("el token no tiene permiso de lectura")).toBeInTheDocument();
+    expect(
+      screen.getByText(/no tienes acceso o todavía no tiene ningún análisis/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("entrar", () => {
+  it("pide la llave en la misma dirección y sigue donde se quería ir", async () => {
+    const routes: Routes = {
+      ...signedIn(),
+      ...SIGNED_OUT,
+      "POST /auth/login/options": { challenge: "x" },
+      "POST /auth/login": undefined,
+    };
+    const calls = stubApi(routes);
+    renderAt(`/w/${WS}`);
+    await screen.findByRole("heading", { name: "Entrar" });
+    routes["GET /auth/session"] = account();
+    click("Entrar con mi llave");
+    expect(await screen.findByRole("link", { name: "Nova Store" })).toBeInTheDocument();
+    const login = calls.find((call) => call.route === "POST /auth/login");
+    expect(login?.body).toStrictEqual({ credential: { id: "llave" } });
+  });
+
+  it("cancelar o una llave desconocida se explican", async () => {
+    const routes = {
+      ...SIGNED_OUT,
+      "POST /auth/login/options": { challenge: "x" },
+      "POST /auth/login": failure(401),
+    };
+    stubApi(routes);
+    renderAt("/w");
+    await screen.findByRole("heading", { name: "Entrar" });
+    click("Entrar con mi llave");
+    expect(await screen.findByText(/No reconocemos esa llave/)).toBeInTheDocument();
+    stubPasskeys({ cancel: true });
+    click("Entrar con mi llave");
+    expect(await screen.findByText(/No se completó/)).toBeInTheDocument();
+  });
+
+  it("si la sesión termina, vuelve a pedir entrar", async () => {
+    stubApi(signedIn({ [`GET /workspaces/${WS}/projects`]: failure(401) }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByRole("heading", { name: "Entrar" })).toBeInTheDocument();
+  });
+
+  it("si la API falla, se puede reintentar", async () => {
+    const routes: Routes = { "GET /auth/session": failure(500) };
+    stubApi(routes);
+    renderAt("/w");
+    await screen.findByRole("heading", { name: "No se pudo comprobar tu sesión" });
+    Object.assign(routes, signedIn());
+    click("Reintentar");
+    expect(await screen.findByRole("link", { name: /Equipo/ })).toBeInTheDocument();
+  });
+});
+
+describe("invitación", () => {
+  const invited: Routes = {
+    "PUT /auth/invitation": undefined,
+    "GET /auth/invitation": {
+      email: "ana@example.com",
+      workspace: { name: "Equipo" },
+      role: "editor",
+    },
+  };
+
+  it("quita el secreto de la URL, crea la cuenta y enseña los códigos antes de seguir", async () => {
+    const routes: Routes = {
+      ...signedIn(),
+      ...invited,
+      ...SIGNED_OUT,
+      "POST /auth/signup/options": { challenge: "x" },
+      "POST /auth/signup": { workspaceId: WS, recoveryCodes: CODES },
+    };
+    const calls = stubApi(routes);
+    renderAt(`/invitacion#${SECRET}`);
+    fireEvent.change(await screen.findByLabelText("Tu nombre (opcional)"), {
+      target: { value: " Ana " },
+    });
+    expect(location.href).not.toContain(SECRET);
+    expect(document.body.innerHTML).not.toContain(SECRET);
+    routes["GET /auth/session"] = account();
+    click("Crear mi cuenta");
+    expect(await screen.findByLabelText("Tus códigos nuevos")).toHaveTextContent(CODES[0]!);
+    expect(calls.find((call) => call.route === "PUT /auth/invitation")?.body).toStrictEqual({
+      secret: SECRET,
+    });
+    expect(calls.find((call) => call.route === "POST /auth/signup")?.body).toMatchObject({
+      name: "Ana",
+      credential: { id: "llave" },
+    });
+    click("Ya los he guardado");
+    expect(await screen.findByRole("link", { name: "Nova Store" })).toBeInTheDocument();
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it("con sesión, se acepta con esa cuenta", async () => {
+    const accept = "POST /auth/invitation/accept";
+    stubApi(signedIn({ ...invited, [accept]: { workspaceId: WS } }));
+    renderAt("/invitacion");
+    fireEvent.click(await screen.findByRole("button", { name: "Aceptar como ana@example.com" }));
+    expect(await screen.findByRole("link", { name: "Nova Store" })).toBeInTheDocument();
+  });
+
+  it.each(["#corto", `#${SECRET}`])("un enlace que no vale (%s) lo dice", async (hash) => {
+    stubApi({ ...SIGNED_OUT, "PUT /auth/invitation": undefined });
+    renderAt(`/invitacion${hash}`);
+    expect(await screen.findByText(/La invitación no vale/)).toBeInTheDocument();
+  });
+});
+
+describe("recuperar", () => {
+  it("rellena el código del enlace, lo quita de la URL y lleva a la cuenta", async () => {
+    const routes: Routes = { ...signedIn(), ...SIGNED_OUT, "POST /auth/recovery": undefined };
+    const calls = stubApi(routes);
+    renderAt(`/recuperar#${CODES[0]}`);
+    expect(await screen.findByLabelText("Código")).toHaveValue(CODES[0]);
+    expect(location.hash).toBe("");
+    routes["GET /auth/session"] = account();
+    click("Entrar con el código");
+    expect(await screen.findByRole("heading", { name: "Mi cuenta" })).toBeInTheDocument();
+    expect(calls.find((call) => call.route === "POST /auth/recovery")?.body).toStrictEqual({
+      code: CODES[0],
+    });
+  });
+
+  it("un código usado se explica", async () => {
+    stubApi({ ...SIGNED_OUT, "POST /auth/recovery": failure(401) });
+    renderAt("/recuperar");
+    fireEvent.change(await screen.findByLabelText("Código"), { target: { value: "x" } });
+    click("Entrar con el código");
+    expect(await screen.findByText("El código no vale o ya se usó.")).toBeInTheDocument();
+  });
+});
+
+describe("mi cuenta", () => {
+  it("si hace rato que se entró, pide la llave antes de añadir otra", async () => {
+    const routes = signedIn({
+      "POST /auth/passkeys/options": failure(403, "recent_login_required"),
+      "POST /auth/passkeys": undefined,
+      "POST /auth/login/options": { challenge: "x" },
+      "POST /auth/login": undefined,
+    });
+    const calls = stubApi(routes);
+    renderAt("/cuenta");
+    fireEvent.click(await screen.findByRole("button", { name: "Añadir una llave" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar" }));
+    await screen.findByText("Listo. Repite lo que querías hacer.");
+    routes["POST /auth/passkeys/options"] = { challenge: "x" };
+    click("Añadir una llave");
+    await vi.waitFor(() =>
+      expect(calls.map((call) => call.route)).toContain("POST /auth/passkeys"),
+    );
+  });
+
+  it("borrar pregunta antes, y la última llave no se borra", async () => {
+    const calls = stubApi(
+      signedIn({ [`DELETE /auth/passkeys/${ANA}`]: failure(409, "last_passkey") }),
+    );
+    renderAt("/cuenta");
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar Mi Mac" }));
+    expect(calls.some((call) => call.route.startsWith("DELETE"))).toBe(false);
+    click("Sí, borrar Mi Mac");
+    expect(await screen.findByText(/Es tu única llave/)).toBeInTheDocument();
+  });
+
+  it("los códigos nuevos se enseñan una vez", async () => {
+    stubApi(signedIn({ "POST /auth/recovery-codes": { recoveryCodes: CODES } }));
+    renderAt("/cuenta");
+    fireEvent.click(await screen.findByRole("button", { name: "Crear códigos nuevos" }));
+    expect(await screen.findByLabelText("Tus códigos nuevos")).toHaveTextContent(CODES[1]!);
+    click("Ya los he guardado");
+    expect(screen.queryByLabelText("Tus códigos nuevos")).toBeNull();
+  });
+});
+
+describe("workspace sin proyectos", () => {
+  const empty = { [`GET /workspaces/${WS}/projects`]: { items: [] } };
+
+  it("explica qué falta y abre un mapa de ejemplo", async () => {
+    stubApi(signedIn(empty));
+    renderAt(`/w/${WS}`);
+    const link = await screen.findByRole("link", { name: "Ver un mapa de ejemplo" });
+    expect(link).toHaveAttribute("href", "/?ejemplo=nova-store&pantalla=mapa");
+    expect(screen.getByRole("link", { name: /Cómo subir un análisis/ })).toBeInTheDocument();
+  });
+
+  it("a un lector no le ofrece subir nada", async () => {
+    stubApi(signedIn({ ...empty, "GET /auth/session": account("viewer") }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/en cuanto alguien de tu equipo lo suba/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Cómo subir un análisis/ })).toBeNull();
+  });
+});
+
+describe("borrar un proyecto", () => {
+  const DELETE = `DELETE /workspaces/${WS}/projects/${PROJECT}`;
+
+  it("pide escribir el nombre y luego lo quita de la lista", async () => {
+    const answers = signedIn({ [DELETE]: undefined });
+    const calls = stubApi(answers);
+    renderAt(`/w/${WS}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar Nova Store" }));
+    const field = screen.getByLabelText(/Escribe el nombre/);
+    const confirm = screen.getByRole("button", { name: "Borrar para siempre" });
+    fireEvent.change(field, { target: { value: "nova" } });
+    expect(confirm).toBeDisabled();
+    fireEvent.submit(field);
+    expect(calls.map((call) => call.route)).not.toContain(DELETE);
+    fireEvent.change(field, { target: { value: "Nova Store" } });
+    answers[`GET /workspaces/${WS}/projects`] = { items: [] };
+    fireEvent.click(confirm);
+    expect(await screen.findByText("Aquí aún no hay ningún mapa")).toBeInTheDocument();
+    expect(calls.map((call) => call.route)).toContain(DELETE);
+  });
+
+  it("si falla, lo explica y el proyecto sigue", async () => {
+    stubApi(signedIn({ [DELETE]: failure(500) }));
+    renderAt(`/w/${WS}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar Nova Store" }));
+    fireEvent.change(screen.getByLabelText(/Escribe el nombre/), {
+      target: { value: "Nova Store" },
+    });
+    click("Borrar para siempre");
+    expect(await screen.findByRole("alert")).toHaveTextContent("La API ha fallado");
+    expect(screen.getByRole("link", { name: "Nova Store" })).toBeInTheDocument();
+    click("Cancelar");
+    expect(screen.queryByLabelText(/Escribe el nombre/)).toBeNull();
+  });
+
+  it("quien no es dueño no puede", async () => {
+    stubApi(signedIn({ "GET /auth/session": account("editor") }));
+    renderAt(`/w/${WS}`);
+    await screen.findByRole("link", { name: "Nova Store" });
+    expect(screen.queryByRole("button", { name: "Borrar Nova Store" })).toBeNull();
+  });
+});
+
+const jobs = (...items: object[]) => ({ enabled: true, items });
+
+describe("análisis en segundo plano", () => {
+  const JOBS = `GET /workspaces/${WS}/jobs`;
+  const REQUEST = `POST /workspaces/${WS}/projects/${PROJECT}/jobs`;
+  const GRAPH = `GET /workspaces/${WS}/projects/${PROJECT}/graph`;
+  const job = (state: string, extra = {}) => ({
+    projectId: PROJECT,
+    state,
+    error: null,
+    unchanged: false,
+    createdAt: DATE,
+    startsAt: state === "queued" ? "2026-01-02T12:00:00.000Z" : null,
+    finishedAt: state === "queued" || state === "running" ? null : DATE,
+    ...extra,
+  });
+  const GITHUB = {
+    [`GET /workspaces/${WS}/github/repositories`]: {
+      enabled: true,
+      items: [
+        {
+          id: ANA,
+          githubId: 1,
+          fullName: "nova/store",
+          access: "ok",
+          project: { id: PROJECT, name: "Nova Store" },
+          connectedAt: DATE,
+        },
+      ],
+    },
+  };
+
+  it("se pide con un botón y el estado se pone al día solo", async () => {
+    const answers = signedIn({ ...GITHUB, [JOBS]: jobs(), [REQUEST]: undefined });
+    const calls = stubApi(answers);
+    renderAt(`/w/${WS}`);
+    const button = await screen.findByRole("button", { name: "Analizar ahora: Nova Store" });
+    answers[JOBS] = jobs(job("running"));
+    fireEvent.click(button);
+    expect(await screen.findByText("Analizando el código…")).toBeInTheDocument();
+    expect(calls.map((call) => call.route)).toContain(REQUEST);
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+    answers[JOBS] = jobs(job("done"));
+    expect(await screen.findByText(/Mapa actualizado/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analizar de nuevo: Nova Store" })).toBeEnabled();
+  }, 10_000);
+
+  it("durante el descanso dice cuándo se analizará y deja adelantarlo", async () => {
+    const startsAt = new Date(Date.now() + 4 * 60_000).toISOString();
+    const answers = signedIn({
+      ...GITHUB,
+      [JOBS]: jobs(job("queued", { startsAt })),
+      [REQUEST]: undefined,
+    });
+    const calls = stubApi(answers);
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/Hay cambios en el código/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Analizar ahora: Nova Store" }));
+    await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(REQUEST));
+  });
+
+  it("sin permiso en GitHub, un dueño ve cómo volver a conectar", async () => {
+    const path = `GET /workspaces/${WS}/github/repositories`;
+    const [item] = GITHUB[path]!.items;
+    const lost = { [path]: { enabled: true, items: [{ ...item, access: "removed" }] } };
+    stubApi(signedIn({ ...lost, [JOBS]: jobs(job("done")) }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/nos quitaron el permiso/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver a conectar" })).toHaveAttribute(
+      "href",
+      `/w/${WS}/repositorios`,
+    );
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+  });
+
+  describe("con un mapa abierto", () => {
+    const LAST = `GET /workspaces/${WS}/projects/${PROJECT}/analyses?limit=1`;
+    const MINUTE_MS = 60_000;
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("avisa de que hay uno nuevo y no lo cambia hasta que se pide", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const answers = signedIn({ [GRAPH]: example, [LAST]: { items: [{ id: ANA }] } });
+      const calls = stubApi(answers);
+      const opened = () => calls.filter((call) => call.route === GRAPH).length;
+      renderAt(`/w/${WS}/p/${PROJECT}`);
+      await screen.findByRole("button", { name: "Informe" });
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      expect(screen.queryByText(/un mapa más nuevo/)).toBeNull();
+
+      answers[LAST] = { items: [{ id: BEA }] };
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      expect(await screen.findByText(/un mapa más nuevo/)).toBeInTheDocument();
+      expect(opened()).toBe(1);
+      click("Ver el mapa nuevo");
+      await vi.waitFor(() => expect(opened()).toBe(2));
+      await screen.findByRole("button", { name: "Informe" });
+      expect(screen.queryByText(/un mapa más nuevo/)).toBeNull();
+    });
+  });
+
+  it("un fallo se explica y se puede reintentar", async () => {
+    stubApi(signedIn({ ...GITHUB, [JOBS]: jobs(job("failed", { error: "no_access" })) }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/GitHub ya no nos deja leer/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar: Nova Store" })).toBeInTheDocument();
+  });
+
+  it("un lector ve el estado, sin botones", async () => {
+    const session = { "GET /auth/session": account("viewer") };
+    stubApi(signedIn({ ...GITHUB, ...session, [JOBS]: jobs(job("done", { unchanged: true })) }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/el código no ha cambiado/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+  });
+
+  it("sin repositorio, o si la API no analiza, no se ofrece", async () => {
+    const off = { enabled: false, items: [] };
+    const calls = stubApi(signedIn({ ...GITHUB, [JOBS]: off }));
+    renderAt(`/w/${WS}`);
+    await screen.findByRole("link", { name: "Repositorios de GitHub" });
+    await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(JOBS));
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+  });
+
+  it("un proyecto sin mapa se abre solo cuando termina su análisis", async () => {
+    const answers = signedIn({ ...GITHUB, [JOBS]: jobs(job("queued")), [GRAPH]: failure(404) });
+    stubApi(answers);
+    renderAt(`/w/${WS}/p/${PROJECT}`);
+    expect(await screen.findByText(/En espera/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    answers[JOBS] = jobs(job("done"));
+    answers[GRAPH] = example;
+    const report = await screen.findByRole("button", { name: "Informe" }, { timeout: 5000 });
+    expect(report).toBeInTheDocument();
+  }, 10_000);
+
+  it("un workspace vacío invita a conectar un repositorio", async () => {
+    const empty = { [`GET /workspaces/${WS}/projects`]: { items: [] } };
+    stubApi(signedIn({ ...GITHUB, ...empty, [JOBS]: jobs() }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByRole("link", { name: "Conectar un repositorio" })).toHaveAttribute(
+      "href",
+      `/w/${WS}/repositorios`,
+    );
+  });
+});
+
+describe("equipo", () => {
+  it("quien no es dueño no lo ve", async () => {
+    stubApi(signedIn({ "GET /auth/session": account("editor") }));
+    renderAt(`/w/${WS}`);
+    await screen.findByRole("link", { name: "Nova Store" });
+    expect(screen.queryByRole("link", { name: /Equipo/ })).toBeNull();
+  });
+
+  it("cambia un rol y quita a un miembro", async () => {
+    const bea = `/workspaces/${WS}/members/${BEA}`;
+    const calls = stubApi(signedIn({ [`PATCH ${bea}`]: undefined, [`DELETE ${bea}`]: undefined }));
+    renderAt(`/w/${WS}/equipo`);
+    fireEvent.change(await screen.findByLabelText("Rol de bea@example.com"), {
+      target: { value: "editor" },
+    });
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual({ route: `PATCH ${bea}`, body: { role: "editor" } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar bea@example.com" }));
+    click("Sí, quitar bea@example.com");
+    await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(`DELETE ${bea}`));
+  });
+
+  it("el único dueño no puede dejar de serlo", async () => {
+    const ana = `PATCH /workspaces/${WS}/members/${ANA}`;
+    stubApi(signedIn({ [ana]: failure(409, "last_owner") }));
+    renderAt(`/w/${WS}/equipo`);
+    fireEvent.change(await screen.findByLabelText("Rol de ana@example.com"), {
+      target: { value: "viewer" },
+    });
+    expect(await screen.findByText("Tiene que quedar al menos un dueño.")).toBeInTheDocument();
+  });
+
+  it("invita y enseña el enlace una vez", async () => {
+    const url = `${location.origin}/invitacion#${SECRET}`;
+    const calls = stubApi(signedIn({ [`POST /workspaces/${WS}/invitations`]: { url } }));
+    renderAt(`/w/${WS}/equipo`);
+    const panel = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    fireEvent.change(panel.getByLabelText("Correo"), { target: { value: "eva@example.com" } });
+    fireEvent.click(panel.getByRole("button", { name: "Crear invitación" }));
+    expect(await panel.findByLabelText("Enlace de invitación")).toHaveTextContent(url);
+    expect(calls).toContainEqual({
+      route: `POST /workspaces/${WS}/invitations`,
+      body: { email: "eva@example.com", role: "viewer" },
+    });
+  });
+
+  it("crea un token y lo enseña una vez", async () => {
+    const calls = stubApi(signedIn({ [`POST /workspaces/${WS}/tokens`]: { token: TOKEN } }));
+    renderAt(`/w/${WS}/equipo`);
+    const panel = within(await screen.findByRole("region", { name: "Tokens para la CLI" }));
+    fireEvent.change(panel.getByLabelText("Nombre"), { target: { value: "ci" } });
+    fireEvent.click(panel.getByRole("button", { name: "Crear token" }));
+    expect(await panel.findByLabelText("Token")).toHaveTextContent(TOKEN);
+    expect(calls).toContainEqual({
+      route: `POST /workspaces/${WS}/tokens`,
+      body: { name: "ci", scopes: ["read", "write"], days: 90 },
+    });
   });
 });

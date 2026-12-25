@@ -757,8 +757,8 @@
     {
       "nodeId": "system",
       "lens": "security",
-      "severity": "warn",
-      "message": "Posible secreto en un archivo .env: URL con usuario y contraseña",
+      "severity": "info",
+      "message": "Credencial de relleno: URL con usuario y contraseña",
       "ruleId": "security/secret-url-credentials",
       "location": {
         "repo": "full-stack-fastapi-template",

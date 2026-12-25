@@ -9,6 +9,7 @@ import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
 import type { CoverageData } from "../graph/coverage.ts";
 import type { NodeDetail } from "../graph/detail.ts";
 import type { LaidOutView } from "../graph/layout.ts";
+import type { ReportData } from "../graph/report.ts";
 import type { SidebarData } from "../graph/sidebar.ts";
 import type { GraphSummaryData } from "../graph/summary.ts";
 
@@ -16,10 +17,10 @@ export type LoadSource =
   | { type: "file"; file: File }
   | { type: "example"; id: string }
   /**
-   * Último grafo de un proyecto de la API (ADR-034, D7). El texto llega por `port` desde el worker
-   * de la API, que es quien tiene el token.
+   * Último grafo de un proyecto de la API. Lo descarga este worker, con la cookie de la sesión: el
+   * texto no pasa por el hilo principal (ADR-053, L8).
    */
-  | { type: "api"; workspaceId: string; projectId: string; port: MessagePort };
+  | { type: "api"; workspaceId: string; projectId: string };
 
 /** Lo que la interfaz necesita del grafo cargado, sin sus nodos. */
 export interface GraphInfo {
@@ -40,6 +41,8 @@ export interface GraphInfo {
    * `coverage` (anterior a 0.5.0 o hecho a mano).
    */
   coverage?: CoverageData | undefined;
+  /** Semáforo y problemas en lenguaje simple (tarea 6B.1, ADR-047), calculados al cargar. */
+  report: ReportData;
 }
 
 export type LoadResult =

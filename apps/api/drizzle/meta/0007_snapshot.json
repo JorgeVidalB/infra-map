@@ -1,0 +1,1668 @@
+{
+  "id": "26cc74fa-ccc0-4372-af6e-e6621dc7424e",
+  "prevId": "3d272137-bb6f-4445-b17d-7ee67af2c2f4",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.analysis_job": {
+      "name": "analysis_job",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unchanged": {
+          "name": "unchanged",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "again": {
+          "name": "again",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "secret_hash": {
+          "name": "secret_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commit_sha": {
+          "name": "commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "run_after": {
+          "name": "run_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "analysis_job_state_run_after_idx": {
+          "name": "analysis_job_state_run_after_idx",
+          "columns": [
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "run_after",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "analysis_job_repository_fk": {
+          "name": "analysis_job_repository_fk",
+          "tableFrom": "analysis_job",
+          "tableTo": "github_repository",
+          "columnsFrom": ["workspace_id", "project_id"],
+          "columnsTo": ["workspace_id", "project_id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "analysis_job_secret_hash_key": {
+          "name": "analysis_job_secret_hash_key",
+          "nullsNotDistinct": false,
+          "columns": ["secret_hash"]
+        },
+        "analysis_job_workspace_id_project_id_key": {
+          "name": "analysis_job_workspace_id_project_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["workspace_id", "project_id"]
+        }
+      },
+      "policies": {
+        "analysis_job_workspace": {
+          "name": "analysis_job_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"analysis_job\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "analysis_job_queue_read": {
+          "name": "analysis_job_queue_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "current_setting('app.queue', true) = 'on'"
+        },
+        "analysis_job_queue_update": {
+          "name": "analysis_job_queue_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": ["public"],
+          "using": "current_setting('app.queue', true) = 'on'"
+        },
+        "analysis_job_lookup": {
+          "name": "analysis_job_lookup",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "\"analysis_job\".\"secret_hash\" = nullif(current_setting('app.secret_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "analysis_job_state_valid": {
+          "name": "analysis_job_state_valid",
+          "value": "\"analysis_job\".\"state\" in ('queued', 'running', 'done', 'failed')"
+        },
+        "analysis_job_error_valid": {
+          "name": "analysis_job_error_valid",
+          "value": "\"analysis_job\".\"error\" in ('no_access', 'empty', 'too_large', 'timeout', 'github', 'history_full', 'internal')"
+        },
+        "analysis_job_error_present": {
+          "name": "analysis_job_error_present",
+          "value": "(\"analysis_job\".\"state\" = 'failed') = (\"analysis_job\".\"error\" is not null)"
+        },
+        "analysis_job_attempts_range": {
+          "name": "analysis_job_attempts_range",
+          "value": "\"analysis_job\".\"attempts\" between 0 and 100"
+        },
+        "analysis_job_secret_hash_format": {
+          "name": "analysis_job_secret_hash_format",
+          "value": "\"analysis_job\".\"secret_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "analysis_job_commit_sha_format": {
+          "name": "analysis_job_commit_sha_format",
+          "value": "\"analysis_job\".\"commit_sha\" ~ '^[0-9a-f]{40}([0-9a-f]{24})?$'"
+        },
+        "analysis_job_running_present": {
+          "name": "analysis_job_running_present",
+          "value": "(\"analysis_job\".\"state\" = 'running') = (\"analysis_job\".\"secret_hash\" is not null) and (\"analysis_job\".\"state\" = 'running') = (\"analysis_job\".\"lease_until\" is not null)"
+        },
+        "analysis_job_finished_present": {
+          "name": "analysis_job_finished_present",
+          "value": "(\"analysis_job\".\"state\" in ('done', 'failed')) = (\"analysis_job\".\"finished_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.analysis_run": {
+      "name": "analysis_run",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "schema_version": {
+          "name": "schema_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "graph": {
+          "name": "graph",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commit_sha": {
+          "name": "commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "analysis_run_workspace_project_created_idx": {
+          "name": "analysis_run_workspace_project_created_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "analysis_run_project_fk": {
+          "name": "analysis_run_project_fk",
+          "tableFrom": "analysis_run",
+          "tableTo": "project",
+          "columnsFrom": ["workspace_id", "project_id"],
+          "columnsTo": ["workspace_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "analysis_run_workspace": {
+          "name": "analysis_run_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"analysis_run\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "analysis_run_schema_version_format": {
+          "name": "analysis_run_schema_version_format",
+          "value": "\"analysis_run\".\"schema_version\" ~ '^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$'"
+        },
+        "analysis_run_size_bytes_range": {
+          "name": "analysis_run_size_bytes_range",
+          "value": "\"analysis_run\".\"size_bytes\" between 1 and 52428800"
+        },
+        "analysis_run_commit_sha_format": {
+          "name": "analysis_run_commit_sha_format",
+          "value": "\"analysis_run\".\"commit_sha\" ~ '^[0-9a-f]{40}([0-9a-f]{24})?$'"
+        },
+        "analysis_run_sha256_format": {
+          "name": "analysis_run_sha256_format",
+          "value": "\"analysis_run\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "analysis_run_graph_object": {
+          "name": "analysis_run_graph_object",
+          "value": "jsonb_typeof(\"analysis_run\".\"graph\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.api_token": {
+      "name": "api_token",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "api_token_workspace_id_idx": {
+          "name": "api_token_workspace_id_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "api_token_workspace_id_workspace_id_fk": {
+          "name": "api_token_workspace_id_workspace_id_fk",
+          "tableFrom": "api_token",
+          "tableTo": "workspace",
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "api_token_token_hash_key": {
+          "name": "api_token_token_hash_key",
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
+        }
+      },
+      "policies": {
+        "api_token_workspace": {
+          "name": "api_token_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"api_token\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "api_token_lookup": {
+          "name": "api_token_lookup",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "\"api_token\".\"token_hash\" = nullif(current_setting('app.secret_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "api_token_name_length": {
+          "name": "api_token_name_length",
+          "value": "char_length(\"api_token\".\"name\") between 1 and 100"
+        },
+        "api_token_token_hash_format": {
+          "name": "api_token_token_hash_format",
+          "value": "\"api_token\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "api_token_scopes_valid": {
+          "name": "api_token_scopes_valid",
+          "value": "cardinality(\"api_token\".\"scopes\") >= 1 and \"api_token\".\"scopes\" <@ array['read', 'write']::text[]"
+        },
+        "api_token_expires_after_created": {
+          "name": "api_token_expires_after_created",
+          "value": "\"api_token\".\"expires_at\" > \"api_token\".\"created_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.app_user": {
+      "name": "app_user",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "app_user_self": {
+          "name": "app_user_self",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"app_user\".\"id\" = nullif(current_setting('app.user_id', true), '')::uuid"
+        },
+        "app_user_members": {
+          "name": "app_user_members",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "exists (select 1 from \"membership\" m where m.user_id = \"app_user\".\"id\" and m.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
+      "checkConstraints": {
+        "app_user_email_format": {
+          "name": "app_user_email_format",
+          "value": "char_length(\"app_user\".\"email\") <= 254 and \"app_user\".\"email\" = lower(\"app_user\".\"email\") and \"app_user\".\"email\" ~ '^[^[:space:]@]+@[^[:space:]@]+$'"
+        },
+        "app_user_name_length": {
+          "name": "app_user_name_length",
+          "value": "char_length(\"app_user\".\"name\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.github_offer": {
+      "name": "github_offer",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "github_id": {
+          "name": "github_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "installation_id": {
+          "name": "installation_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_name": {
+          "name": "full_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "private": {
+          "name": "private",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "github_offer_expires_at_idx": {
+          "name": "github_offer_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "github_offer_membership_fk": {
+          "name": "github_offer_membership_fk",
+          "tableFrom": "github_offer",
+          "tableTo": "membership",
+          "columnsFrom": ["workspace_id", "user_id"],
+          "columnsTo": ["workspace_id", "user_id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "github_offer_pkey": {
+          "name": "github_offer_pkey",
+          "columns": ["workspace_id", "user_id", "github_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "github_offer_current": {
+          "name": "github_offer_current",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "(\"github_offer\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid and \"github_offer\".\"user_id\" = nullif(current_setting('app.user_id', true), '')::uuid) or \"github_offer\".\"expires_at\" <= now()",
+          "withCheck": "\"github_offer\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid and \"github_offer\".\"user_id\" = nullif(current_setting('app.user_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "github_offer_ids_positive": {
+          "name": "github_offer_ids_positive",
+          "value": "\"github_offer\".\"github_id\" > 0 and \"github_offer\".\"installation_id\" > 0"
+        },
+        "github_offer_full_name_format": {
+          "name": "github_offer_full_name_format",
+          "value": "\"github_offer\".\"full_name\" ~ '^[A-Za-z0-9_-]{1,100}/[A-Za-z0-9._-]{1,100}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.github_repository": {
+      "name": "github_repository",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "github_id": {
+          "name": "github_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "installation_id": {
+          "name": "installation_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_name": {
+          "name": "full_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seen_commit_sha": {
+          "name": "seen_commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "connected_by": {
+          "name": "connected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "github_repository_connected_by_idx": {
+          "name": "github_repository_connected_by_idx",
+          "columns": [
+            {
+              "expression": "connected_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "github_repository_connected_by_app_user_id_fk": {
+          "name": "github_repository_connected_by_app_user_id_fk",
+          "tableFrom": "github_repository",
+          "tableTo": "app_user",
+          "columnsFrom": ["connected_by"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "github_repository_project_fk": {
+          "name": "github_repository_project_fk",
+          "tableFrom": "github_repository",
+          "tableTo": "project",
+          "columnsFrom": ["workspace_id", "project_id"],
+          "columnsTo": ["workspace_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "github_repository_workspace_id_project_id_key": {
+          "name": "github_repository_workspace_id_project_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["workspace_id", "project_id"]
+        },
+        "github_repository_workspace_id_github_id_key": {
+          "name": "github_repository_workspace_id_github_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["workspace_id", "github_id"]
+        }
+      },
+      "policies": {
+        "github_repository_workspace": {
+          "name": "github_repository_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"github_repository\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "github_repository_queue_read": {
+          "name": "github_repository_queue_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "current_setting('app.queue', true) = 'on'"
+        }
+      },
+      "checkConstraints": {
+        "github_repository_ids_positive": {
+          "name": "github_repository_ids_positive",
+          "value": "\"github_repository\".\"github_id\" > 0 and \"github_repository\".\"installation_id\" > 0"
+        },
+        "github_repository_full_name_format": {
+          "name": "github_repository_full_name_format",
+          "value": "\"github_repository\".\"full_name\" ~ '^[A-Za-z0-9_-]{1,100}/[A-Za-z0-9._-]{1,100}$'"
+        },
+        "github_repository_seen_commit_sha_format": {
+          "name": "github_repository_seen_commit_sha_format",
+          "value": "\"github_repository\".\"seen_commit_sha\" ~ '^[0-9a-f]{40}([0-9a-f]{24})?$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.invitation": {
+      "name": "invitation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invited_by": {
+          "name": "invited_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "invitation_workspace_id_idx": {
+          "name": "invitation_workspace_id_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invitation_invited_by_idx": {
+          "name": "invitation_invited_by_idx",
+          "columns": [
+            {
+              "expression": "invited_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invitation_workspace_id_workspace_id_fk": {
+          "name": "invitation_workspace_id_workspace_id_fk",
+          "tableFrom": "invitation",
+          "tableTo": "workspace",
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "invitation_invited_by_app_user_id_fk": {
+          "name": "invitation_invited_by_app_user_id_fk",
+          "tableFrom": "invitation",
+          "tableTo": "app_user",
+          "columnsFrom": ["invited_by"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invitation_token_hash_key": {
+          "name": "invitation_token_hash_key",
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
+        }
+      },
+      "policies": {
+        "invitation_workspace": {
+          "name": "invitation_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"invitation\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "invitation_lookup": {
+          "name": "invitation_lookup",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "\"invitation\".\"token_hash\" = nullif(current_setting('app.secret_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "invitation_email_format": {
+          "name": "invitation_email_format",
+          "value": "char_length(\"invitation\".\"email\") <= 254 and \"invitation\".\"email\" = lower(\"invitation\".\"email\") and \"invitation\".\"email\" ~ '^[^[:space:]@]+@[^[:space:]@]+$'"
+        },
+        "invitation_role_valid": {
+          "name": "invitation_role_valid",
+          "value": "\"invitation\".\"role\" in ('owner', 'editor', 'viewer')"
+        },
+        "invitation_token_hash_format": {
+          "name": "invitation_token_hash_format",
+          "value": "\"invitation\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "invitation_expires_after_created": {
+          "name": "invitation_expires_after_created",
+          "value": "\"invitation\".\"expires_at\" > \"invitation\".\"created_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.membership": {
+      "name": "membership",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "membership_user_id_idx": {
+          "name": "membership_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "membership_workspace_id_workspace_id_fk": {
+          "name": "membership_workspace_id_workspace_id_fk",
+          "tableFrom": "membership",
+          "tableTo": "workspace",
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "membership_user_id_app_user_id_fk": {
+          "name": "membership_user_id_app_user_id_fk",
+          "tableFrom": "membership",
+          "tableTo": "app_user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "membership_pkey": {
+          "name": "membership_pkey",
+          "columns": ["workspace_id", "user_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "membership_workspace": {
+          "name": "membership_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"membership\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "membership_self": {
+          "name": "membership_self",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "\"membership\".\"user_id\" = nullif(current_setting('app.user_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "membership_role_valid": {
+          "name": "membership_role_valid",
+          "value": "\"membership\".\"role\" in ('owner', 'editor', 'viewer')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.passkey": {
+      "name": "passkey",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credential_id": {
+          "name": "credential_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "public_key": {
+          "name": "public_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counter": {
+          "name": "counter",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transports": {
+          "name": "transports",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "backed_up": {
+          "name": "backed_up",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "passkey_user_id_idx": {
+          "name": "passkey_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "passkey_user_id_app_user_id_fk": {
+          "name": "passkey_user_id_app_user_id_fk",
+          "tableFrom": "passkey",
+          "tableTo": "app_user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "passkey_credential_id_key": {
+          "name": "passkey_credential_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["credential_id"]
+        }
+      },
+      "policies": {
+        "passkey_self": {
+          "name": "passkey_self",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"passkey\".\"user_id\" = nullif(current_setting('app.user_id', true), '')::uuid"
+        },
+        "passkey_lookup": {
+          "name": "passkey_lookup",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "\"passkey\".\"credential_id\" = nullif(current_setting('app.credential_id', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "passkey_name_length": {
+          "name": "passkey_name_length",
+          "value": "char_length(\"passkey\".\"name\") between 1 and 100"
+        },
+        "passkey_credential_id_format": {
+          "name": "passkey_credential_id_format",
+          "value": "\"passkey\".\"credential_id\" ~ '^[A-Za-z0-9_-]+$'"
+        },
+        "passkey_public_key_format": {
+          "name": "passkey_public_key_format",
+          "value": "\"passkey\".\"public_key\" ~ '^[A-Za-z0-9_-]+$'"
+        },
+        "passkey_counter_range": {
+          "name": "passkey_counter_range",
+          "value": "\"passkey\".\"counter\" between 0 and 4294967295"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.passkey_challenge": {
+      "name": "passkey_challenge",
+      "schema": "",
+      "columns": {
+        "challenge_hash": {
+          "name": "challenge_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "passkey_challenge_expires_at_idx": {
+          "name": "passkey_challenge_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "passkey_challenge_current": {
+          "name": "passkey_challenge_current",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"passkey_challenge\".\"challenge_hash\" = nullif(current_setting('app.secret_hash', true), '') or \"passkey_challenge\".\"expires_at\" <= now()",
+          "withCheck": "\"passkey_challenge\".\"challenge_hash\" = nullif(current_setting('app.secret_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "passkey_challenge_hash_format": {
+          "name": "passkey_challenge_hash_format",
+          "value": "\"passkey_challenge\".\"challenge_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "passkey_challenge_purpose_valid": {
+          "name": "passkey_challenge_purpose_valid",
+          "value": "\"passkey_challenge\".\"purpose\" in ('login', 'signup', 'add')"
+        },
+        "passkey_challenge_user_id_present": {
+          "name": "passkey_challenge_user_id_present",
+          "value": "(\"passkey_challenge\".\"purpose\" = 'login') = (\"passkey_challenge\".\"user_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.project": {
+      "name": "project",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "project_workspace_id_workspace_id_fk": {
+          "name": "project_workspace_id_workspace_id_fk",
+          "tableFrom": "project",
+          "tableTo": "workspace",
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "project_workspace_id_id_key": {
+          "name": "project_workspace_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["workspace_id", "id"]
+        },
+        "project_workspace_id_name_key": {
+          "name": "project_workspace_id_name_key",
+          "nullsNotDistinct": false,
+          "columns": ["workspace_id", "name"]
+        }
+      },
+      "policies": {
+        "project_workspace": {
+          "name": "project_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"project\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "project_name_length": {
+          "name": "project_name_length",
+          "value": "char_length(\"project\".\"name\") between 1 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recovery_code": {
+      "name": "recovery_code",
+      "schema": "",
+      "columns": {
+        "code_hash": {
+          "name": "code_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "recovery_code_user_id_idx": {
+          "name": "recovery_code_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recovery_code_user_id_app_user_id_fk": {
+          "name": "recovery_code_user_id_app_user_id_fk",
+          "tableFrom": "recovery_code",
+          "tableTo": "app_user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "recovery_code_self": {
+          "name": "recovery_code_self",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"recovery_code\".\"user_id\" = nullif(current_setting('app.user_id', true), '')::uuid"
+        },
+        "recovery_code_lookup": {
+          "name": "recovery_code_lookup",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "\"recovery_code\".\"code_hash\" = nullif(current_setting('app.secret_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "recovery_code_hash_format": {
+          "name": "recovery_code_hash_format",
+          "value": "\"recovery_code\".\"code_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.repository": {
+      "name": "repository",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "repository_project_fk": {
+          "name": "repository_project_fk",
+          "tableFrom": "repository",
+          "tableTo": "project",
+          "columnsFrom": ["workspace_id", "project_id"],
+          "columnsTo": ["workspace_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "repository_workspace_id_project_id_name_key": {
+          "name": "repository_workspace_id_project_id_name_key",
+          "nullsNotDistinct": false,
+          "columns": ["workspace_id", "project_id", "name"]
+        }
+      },
+      "policies": {
+        "repository_workspace": {
+          "name": "repository_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"repository\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "repository_name_length": {
+          "name": "repository_name_length",
+          "value": "char_length(\"repository\".\"name\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.user_session": {
+      "name": "user_session",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_hash": {
+          "name": "session_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "user_session_user_id_idx": {
+          "name": "user_session_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "user_session_user_id_app_user_id_fk": {
+          "name": "user_session_user_id_app_user_id_fk",
+          "tableFrom": "user_session",
+          "tableTo": "app_user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "user_session_session_hash_key": {
+          "name": "user_session_session_hash_key",
+          "nullsNotDistinct": false,
+          "columns": ["session_hash"]
+        }
+      },
+      "policies": {
+        "user_session_self": {
+          "name": "user_session_self",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"user_session\".\"user_id\" = nullif(current_setting('app.user_id', true), '')::uuid"
+        },
+        "user_session_lookup": {
+          "name": "user_session_lookup",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "\"user_session\".\"session_hash\" = nullif(current_setting('app.secret_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "user_session_session_hash_format": {
+          "name": "user_session_session_hash_format",
+          "value": "\"user_session\".\"session_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "user_session_expires_after_created": {
+          "name": "user_session_expires_after_created",
+          "value": "\"user_session\".\"expires_at\" > \"user_session\".\"created_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.workspace": {
+      "name": "workspace",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "workspace_current": {
+          "name": "workspace_current",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"workspace\".\"id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "workspace_member": {
+          "name": "workspace_member",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["public"],
+          "using": "exists (select 1 from \"membership\" m where m.workspace_id = \"workspace\".\"id\" and m.user_id = nullif(current_setting('app.user_id', true), '')::uuid)"
+        }
+      },
+      "checkConstraints": {
+        "workspace_name_length": {
+          "name": "workspace_name_length",
+          "value": "char_length(\"workspace\".\"name\") between 1 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

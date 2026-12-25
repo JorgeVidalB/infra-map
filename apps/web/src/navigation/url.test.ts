@@ -9,13 +9,20 @@ import {
   searchFor,
 } from "./url.ts";
 
+const ON_MAP = { node: undefined, lens: undefined, screen: "map" } as const;
+
 describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
   it("abre un ejemplo de la lista con su vista", () => {
     expect(readUrl("?ejemplo=nova-store&vista=auth")).toEqual({
       example: "nova-store",
       view: "auth",
+      screen: "map",
     });
-    expect(readUrl("?ejemplo=infra-map")).toEqual({ example: "infra-map", view: ROOT_VIEW });
+    expect(readUrl("?ejemplo=infra-map")).toEqual({
+      example: "infra-map",
+      view: ROOT_VIEW,
+      screen: "report",
+    });
   });
 
   it("sin ejemplo de la lista no abre nada, ni la vista", () => {
@@ -30,7 +37,7 @@ describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
       "?ejemplo=Nova-Store",
       "?ejemplo=nova-store%00",
     ]) {
-      expect(readUrl(search)).toEqual({ example: undefined, view: ROOT_VIEW });
+      expect(readUrl(search)).toEqual({ example: undefined, view: ROOT_VIEW, screen: "report" });
     }
   });
 
@@ -70,6 +77,23 @@ describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
     expect(readUrl("?lente=seguridad").lens).toBeUndefined();
   });
 
+  it("la pestaña: el informe, salvo que el enlace lleve a algo del mapa (6B.1, F7)", () => {
+    const cases: [string, string][] = [
+      ["", "report"],
+      ["&pantalla=mapa", "map"],
+      ["&pantalla=informe", "report"],
+      ["&pantalla=%3Cb%3E", "report"],
+      ["&vista=nova", "map"],
+      ["&nodo=redis", "map"],
+      ["&lente=datos", "map"],
+      ["&vista=nova&pantalla=informe", "report"],
+      ["&vista=../x", "report"],
+    ];
+    for (const [search, expected] of cases) {
+      expect(readUrl(`?ejemplo=nova-store${search}`).screen).toBe(expected);
+    }
+  });
+
   it("si un parámetro se repite, cuenta el primero", () => {
     expect(readUrl("?ejemplo=nova-store&ejemplo=infra-map").example).toBe("nova-store");
   });
@@ -77,47 +101,68 @@ describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
 
 describe("searchFor", () => {
   it("omite la vista raíz y codifica los ids", () => {
-    expect(searchFor("nova-store", ROOT_VIEW)).toBe("?ejemplo=nova-store");
-    expect(searchFor("infra-map", "app:apps/web")).toBe(
+    expect(searchFor("nova-store", { ...ON_MAP, view: ROOT_VIEW })).toBe(
+      "?ejemplo=nova-store&pantalla=mapa",
+    );
+    expect(searchFor("infra-map", { ...ON_MAP, view: "app:apps/web" })).toBe(
       "?ejemplo=infra-map&vista=app%3Aapps%2Fweb",
     );
-    expect(readUrl(searchFor("infra-map", "app:apps/web")).view).toBe("app:apps/web");
+    expect(readUrl(searchFor("infra-map", { ...ON_MAP, view: "app:apps/web" })).view).toBe(
+      "app:apps/web",
+    );
   });
 
   it("añade el nodo seleccionado", () => {
-    expect(searchFor("nova-store", "nova", "redis")).toBe(
+    expect(searchFor("nova-store", { ...ON_MAP, view: "nova", node: "redis" })).toBe(
       "?ejemplo=nova-store&vista=nova&nodo=redis",
     );
   });
 
   it("añade la lente con su nombre en español (tarea 5.4)", () => {
-    expect(searchFor("nova-store", ROOT_VIEW, undefined, "communication")).toBe(
+    expect(searchFor("nova-store", { ...ON_MAP, view: ROOT_VIEW, lens: "communication" })).toBe(
       "?ejemplo=nova-store&lente=comunicacion",
     );
-    expect(readUrl(searchFor("nova-store", "nova", "redis", "data"))).toEqual({
+    expect(
+      readUrl(
+        searchFor("nova-store", { view: "nova", node: "redis", lens: "data", screen: "map" }),
+      ),
+    ).toEqual({
       example: "nova-store",
       view: "nova",
       node: "redis",
       lens: "data",
+      screen: "map",
     });
   });
 
+  it("con el informe abierto no lleva la vista, el nodo ni la lente (6B.1, F7)", () => {
+    const target = { view: "nova", node: "redis", lens: "data", screen: "report" } as const;
+    expect(searchFor("nova-store", target)).toBe("?ejemplo=nova-store");
+    expect(routeSearchFor(target)).toBe("");
+  });
+
   it("un archivo no va en la URL", () => {
-    expect(searchFor(undefined, "web")).toBe("");
-    expect(searchFor(undefined, "web", undefined, "security")).toBe("");
+    expect(searchFor(undefined, { ...ON_MAP, view: "web" })).toBe("");
+    expect(searchFor(undefined, { ...ON_MAP, view: "web", lens: "security" })).toBe("");
   });
 });
 
 describe("history.state", () => {
   it("guarda y lee el grafo y la vista", () => {
-    const state = historyState({ graph: "p:1", view: "web" });
-    expect(readHistoryState(state)).toEqual({ graph: "p:1", view: "web" });
-    const withNode = historyState({ graph: "p:1", view: "nova", node: "redis" });
-    expect(readHistoryState(withNode)).toEqual({ graph: "p:1", view: "nova", node: "redis" });
-    // Un nodo con otra forma se descarta; la entrada sigue valiendo.
+    const state = historyState({ graph: "p:1", view: "web", screen: "report" });
+    expect(readHistoryState(state)).toEqual({ graph: "p:1", view: "web", screen: "report" });
+    const withNode = historyState({ graph: "p:1", view: "nova", node: "redis", screen: "map" });
+    expect(readHistoryState(withNode)).toEqual({
+      graph: "p:1",
+      view: "nova",
+      node: "redis",
+      screen: "map",
+    });
+    // Un nodo con otra forma se descarta y sin pestaña es el mapa; la entrada sigue valiendo.
     expect(readHistoryState({ infraMap: { graph: "p:1", view: "nova", node: "root" } })).toEqual({
       graph: "p:1",
       view: "nova",
+      screen: "map",
     });
   });
 
@@ -142,16 +187,20 @@ describe("rutas de la API (ADR-034, D5)", () => {
       view: "nova",
       node: "web",
       lens: "data",
+      screen: "map",
     });
     expect(readViewParams("?vista=../etc&nodo=%3Cb%3E&lente=x&ejemplo=nova-store")).toStrictEqual({
       view: ROOT_VIEW,
       node: undefined,
       lens: undefined,
+      screen: "report",
     });
   });
 
-  it("escribe la query sin ejemplo, y vacía en la raíz", () => {
-    expect(routeSearchFor(ROOT_VIEW)).toBe("");
-    expect(routeSearchFor("nova", "web", "data")).toBe("?vista=nova&nodo=web&lente=datos");
+  it("escribe la query sin ejemplo", () => {
+    expect(routeSearchFor({ ...ON_MAP, view: ROOT_VIEW })).toBe("?pantalla=mapa");
+    expect(routeSearchFor({ view: "nova", node: "web", lens: "data", screen: "map" })).toBe(
+      "?vista=nova&nodo=web&lente=datos",
+    );
   });
 });

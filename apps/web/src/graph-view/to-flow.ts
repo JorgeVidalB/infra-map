@@ -59,6 +59,8 @@ function toFlowNode(node: PlacedNode, data: InfraNodeData): InfraFlowNode {
     selectable: false,
     // El foco lo recibe el botón "entrar" del nodo, no el contenedor de React Flow.
     focusable: false,
+    // Sin arrastrar ni seleccionar, React Flow quita el ratón al nodo entero, y con él a su botón.
+    style: { pointerEvents: "all" },
   };
 }
 

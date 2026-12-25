@@ -1,18 +1,23 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
   check,
   foreignKey,
   index,
   integer,
   jsonb,
+  pgPolicy,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
 
-// Modelo de datos de la fase 6 (ADR-005 y ADR-032, A7–A10).
+// Modelo de datos (ADR-005 y ADR-032, A7–A10; personas, roles y RLS, ADR-053).
 //
 // - Todas las tablas de un workspace llevan `workspace_id`, y sus índices empiezan por él.
 // - Las tablas hijas apuntan a su proyecto con una clave compuesta (workspace_id, project_id): un
@@ -20,6 +25,9 @@ import {
 // - Cada análisis guarda su graph.json entero e inmutable en JSONB. Las tablas node, edge y finding
 //   se derivarán cuando haya consultas que las necesiten.
 // - Los ids son UUID v4 generados por Postgres (`gen_random_uuid()`).
+// - Todas las tablas tienen RLS: el rol de la API solo ve las filas del ámbito que fija `withScope`
+//   (scope.ts). Una tabla nueva necesita su política, o la API no verá ninguna fila (un test exige
+//   que todas tengan RLS). El dueño del esquema no está sujeto: solo migra y administra.
 
 // Nombres visibles: de 1 a 100 caracteres. El formato fino lo valida la API.
 const NAME_MAX = 100;
@@ -28,32 +36,250 @@ export const REPOSITORY_NAME_MAX = 200;
 // El mismo máximo que acepta el validador del contrato (DEFAULT_MAX_BYTES en graph-schema).
 export const GRAPH_MAX_BYTES = 50 * 1024 * 1024;
 
+const SHA256_HEX = sql.raw("'^[0-9a-f]{64}$'");
+// SHA-1 o, en repositorios nuevos, SHA-256.
+const COMMIT_SHA = sql.raw("'^[0-9a-f]{40}([0-9a-f]{24})?$'");
+const BASE64URL_KEY = sql.raw("'^[A-Za-z0-9_-]+$'");
+
+// Correo ya en minúsculas; el formato fino lo valida la API.
+const PERSON_NAME_MAX = 200;
+function emailCheck(column: AnyPgColumn) {
+  return sql`char_length(${column}) <= 254 and ${column} = lower(${column}) and ${column} ~ '^[^[:space:]@]+@[^[:space:]@]+$'`;
+}
+
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
-// Solo un identificador: la autenticación (diferida a la 7.1) añadirá sus columnas o una tabla de
-// identidades que apunte aquí. Así `owner_id` tiene una clave foránea real desde el inicio.
-export const appUser = pgTable("app_user", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  createdAt: createdAt(),
-});
+// Ámbito de la transacción (scope.ts). Sin fijar, o vacío, vale NULL y ninguna fila coincide.
+const scopeWorkspace = sql.raw("nullif(current_setting('app.workspace_id', true), '')::uuid");
+const scopeUser = sql.raw("nullif(current_setting('app.user_id', true), '')::uuid");
+const scopeSecret = sql.raw("nullif(current_setting('app.secret_hash', true), '')");
+const scopeQueue = sql.raw("current_setting('app.queue', true) = 'on'");
+const scopeCredential = sql.raw("nullif(current_setting('app.credential_id', true), '')");
+
+// Leer y escribir solo filas del workspace en curso (sin `withCheck`, `using` vale para las dos).
+function inWorkspace(name: string, column: AnyPgColumn) {
+  return pgPolicy(name, { using: sql`${column} = ${scopeWorkspace}` });
+}
+
+// Personas con cuenta. El correo es el de su invitación, en minúsculas: una etiqueta sin verificar,
+// que no es única ni sirve para entrar (ADR-054, P3).
+export const appUser = pgTable(
+  "app_user",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    name: text("name"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("app_user_email_format", emailCheck(t.email)),
+    check(
+      "app_user_name_length",
+      sql`char_length(${t.name}) between 1 and ${sql.raw(String(PERSON_NAME_MAX))}`,
+    ),
+    pgPolicy("app_user_self", { using: sql`${t.id} = ${scopeUser}` }),
+    // La lista de miembros: las personas del workspace en curso, solo lectura.
+    pgPolicy("app_user_members", {
+      for: "select",
+      using: sql`exists (select 1 from "membership" m where m.user_id = ${t.id} and m.workspace_id = ${scopeWorkspace})`,
+    }),
+  ],
+);
+
+// Llaves de acceso de una persona (ADR-054). Solo la clave pública: con esta tabla no se puede entrar.
+export const passkey = pgTable(
+  "passkey",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    // Los dos en base64url. WebAuthn limita el identificador a 1023 bytes.
+    credentialId: text("credential_id").notNull().unique("passkey_credential_id_key"),
+    publicKey: text("public_key").notNull(),
+    // Contador de usos de la llave; muchas lo dejan siempre en 0.
+    counter: bigint("counter", { mode: "number" }).notNull(),
+    // Cómo se habla con la llave (usb, internal, hybrid…): pistas para el navegador.
+    transports: text("transports").array().notNull(),
+    // Copiada en la cuenta de la persona (iCloud, Google…): no se pierde con el dispositivo.
+    backedUp: boolean("backed_up").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("passkey_user_id_idx").on(t.userId),
+    check(
+      "passkey_name_length",
+      sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,
+    ),
+    check("passkey_credential_id_format", sql`${t.credentialId} ~ ${BASE64URL_KEY}`),
+    check("passkey_public_key_format", sql`${t.publicKey} ~ ${BASE64URL_KEY}`),
+    check("passkey_counter_range", sql`${t.counter} between 0 and 4294967295`),
+    pgPolicy("passkey_self", { using: sql`${t.userId} = ${scopeUser}` }),
+    // Al entrar solo se conoce la llave.
+    pgPolicy("passkey_lookup", {
+      for: "select",
+      using: sql`${t.credentialId} = ${scopeCredential}`,
+    }),
+  ],
+);
+
+// Reto de un solo uso que firma la llave: sin él, una respuesta copiada serviría otra vez. Se guarda
+// su hash y se borra al usarlo.
+export const CHALLENGE_PURPOSES = ["login", "signup", "add"] as const;
+export type ChallengePurpose = (typeof CHALLENGE_PURPOSES)[number];
+
+export const passkeyChallenge = pgTable(
+  "passkey_challenge",
+  {
+    challengeHash: text("challenge_hash").primaryKey(),
+    purpose: text("purpose").notNull().$type<ChallengePurpose>(),
+    // Persona de la llave nueva. Sin clave foránea: en el alta todavía no existe.
+    userId: uuid("user_id"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("passkey_challenge_expires_at_idx").on(t.expiresAt),
+    check("passkey_challenge_hash_format", sql`${t.challengeHash} ~ ${SHA256_HEX}`),
+    check("passkey_challenge_purpose_valid", sql`${t.purpose} in ('login', 'signup', 'add')`),
+    check(
+      "passkey_challenge_user_id_present",
+      sql`(${t.purpose} = 'login') = (${t.userId} is null)`,
+    ),
+    // Los caducados los ve cualquier ámbito, para que cada petición nueva los limpie.
+    pgPolicy("passkey_challenge_current", {
+      using: sql`${t.challengeHash} = ${scopeSecret} or ${t.expiresAt} <= now()`,
+      withCheck: sql`${t.challengeHash} = ${scopeSecret}`,
+    }),
+  ],
+);
+
+// Códigos de un solo uso para entrar sin llave. Solo su SHA-256; usarlo es borrar la fila.
+export const recoveryCode = pgTable(
+  "recovery_code",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+    // Vacío en los que guarda la persona; con fecha en los que da el comando `admin`.
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("recovery_code_user_id_idx").on(t.userId),
+    check("recovery_code_hash_format", sql`${t.codeHash} ~ ${SHA256_HEX}`),
+    pgPolicy("recovery_code_self", { using: sql`${t.userId} = ${scopeUser}` }),
+    pgPolicy("recovery_code_lookup", {
+      for: "select",
+      using: sql`${t.codeHash} = ${scopeSecret}`,
+    }),
+  ],
+);
+
+// Sesión de la web (ADR-049, U3). Solo el SHA-256 del identificador que va en la cookie. Cerrar
+// sesión borra la fila. `expires_at` es el límite absoluto; la inactividad se mide con
+// `last_used_at`.
+export const userSession = pgTable(
+  "user_session",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    sessionHash: text("session_hash").notNull().unique("user_session_session_hash_key"),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("user_session_user_id_idx").on(t.userId),
+    check("user_session_session_hash_format", sql`${t.sessionHash} ~ ${SHA256_HEX}`),
+    check("user_session_expires_after_created", sql`${t.expiresAt} > ${t.createdAt}`),
+    pgPolicy("user_session_self", { using: sql`${t.userId} = ${scopeUser}` }),
+    pgPolicy("user_session_lookup", {
+      for: "select",
+      using: sql`${t.sessionHash} = ${scopeSecret}`,
+    }),
+  ],
+);
 
 export const workspace = pgTable(
   "workspace",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    // Borrar un usuario no borra en cascada sus workspaces: es una decisión explícita.
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => appUser.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
     createdAt: createdAt(),
   },
   (t) => [
-    index("workspace_owner_id_idx").on(t.ownerId),
     check(
       "workspace_name_length",
       sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,
     ),
+    inWorkspace("workspace_current", t.id),
+    pgPolicy("workspace_member", {
+      for: "select",
+      using: sql`exists (select 1 from "membership" m where m.workspace_id = ${t.id} and m.user_id = ${scopeUser})`,
+    }),
+  ],
+);
+
+// Miembros y su rol (ADR-049, U5). Es la única fuente de quién es dueño.
+export const ROLES = ["owner", "editor", "viewer"] as const;
+export type Role = (typeof ROLES)[number];
+const ROLE_LIST = sql.raw("('owner', 'editor', 'viewer')");
+
+export const membership = pgTable(
+  "membership",
+  {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    // Borrar a una persona exige sacarla antes de sus workspaces: podría ser la única dueña.
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "restrict" }),
+    role: text("role").notNull().$type<Role>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "membership_pkey", columns: [t.workspaceId, t.userId] }),
+    index("membership_user_id_idx").on(t.userId),
+    check("membership_role_valid", sql`${t.role} in ${ROLE_LIST}`),
+    inWorkspace("membership_workspace", t.workspaceId),
+    // Mis workspaces: cada persona ve sus propias filas, sin poder cambiarlas.
+    pgPolicy("membership_self", { for: "select", using: sql`${t.userId} = ${scopeUser}` }),
+  ],
+);
+
+// Invitación de un solo uso. El correo dice para quién es; quien tiene el enlace la acepta. Solo se guarda el SHA-256 del enlace; revocarla es
+// borrar la fila.
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: text("role").notNull().$type<Role>(),
+    tokenHash: text("token_hash").notNull().unique("invitation_token_hash_key"),
+    // Vacío si la creó el comando `admin`.
+    invitedBy: uuid("invited_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("invitation_workspace_id_idx").on(t.workspaceId),
+    index("invitation_invited_by_idx").on(t.invitedBy),
+    check("invitation_email_format", emailCheck(t.email)),
+    check("invitation_role_valid", sql`${t.role} in ${ROLE_LIST}`),
+    check("invitation_token_hash_format", sql`${t.tokenHash} ~ ${SHA256_HEX}`),
+    check("invitation_expires_after_created", sql`${t.expiresAt} > ${t.createdAt}`),
+    inWorkspace("invitation_workspace", t.workspaceId),
+    pgPolicy("invitation_lookup", { for: "select", using: sql`${t.tokenHash} = ${scopeSecret}` }),
   ],
 );
 
@@ -71,6 +297,7 @@ export const project = pgTable(
     // Destino de las claves compuestas de las tablas hijas.
     unique("project_workspace_id_id_key").on(t.workspaceId, t.id),
     unique("project_workspace_id_name_key").on(t.workspaceId, t.name),
+    inWorkspace("project_workspace", t.workspaceId),
     check(
       "project_name_length",
       sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,
@@ -94,10 +321,90 @@ export const repository = pgTable(
       foreignColumns: [project.workspaceId, project.id],
     }).onDelete("cascade"),
     unique("repository_workspace_id_project_id_name_key").on(t.workspaceId, t.projectId, t.name),
+    inWorkspace("repository_workspace", t.workspaceId),
     check(
       "repository_name_length",
       sql`char_length(${t.name}) between 1 and ${sql.raw(String(REPOSITORY_NAME_MAX))}`,
     ),
+  ],
+);
+
+// GitHub (ADR-055). El id de GitHub no cambia aunque el repositorio se renombre; el nombre completo
+// (`dueño/repo`) solo se muestra.
+const GITHUB_FULL_NAME = sql.raw("'^[A-Za-z0-9_-]{1,100}/[A-Za-z0-9._-]{1,100}$'");
+const githubId = () => bigint("github_id", { mode: "number" }).notNull();
+const installationId = () => bigint("installation_id", { mode: "number" }).notNull();
+const quoted = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+
+export const REPOSITORY_ACCESS = ["ok", "suspended", "removed"] as const;
+export type RepositoryAccessState = (typeof REPOSITORY_ACCESS)[number];
+
+// Repositorio de GitHub conectado a un proyecto: como mucho uno por proyecto, y una vez por
+// workspace. `repository` guarda otra cosa: los nombres que aparecen en los grafos subidos.
+export const githubRepository = pgTable(
+  "github_repository",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    githubId: githubId(),
+    installationId: installationId(),
+    fullName: text("full_name").notNull(),
+    // Último commit que se intentó analizar, aunque fallara (ADR-057): uno igual no es código nuevo.
+    seenCommitSha: text("seen_commit_sha"),
+    // Permiso en GitHub, según la última vez que se preguntó (ADR-057, K5). De `removed` solo se sale
+    // si un dueño conecta el repositorio otra vez.
+    access: text("access").notNull().default("ok").$type<RepositoryAccessState>(),
+    connectedBy: uuid("connected_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "github_repository_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    unique("github_repository_workspace_id_project_id_key").on(t.workspaceId, t.projectId),
+    unique("github_repository_workspace_id_github_id_key").on(t.workspaceId, t.githubId),
+    index("github_repository_connected_by_idx").on(t.connectedBy),
+    check("github_repository_ids_positive", sql`${t.githubId} > 0 and ${t.installationId} > 0`),
+    check("github_repository_full_name_format", sql`${t.fullName} ~ ${GITHUB_FULL_NAME}`),
+    check("github_repository_access_valid", sql`${t.access} in (${quoted(REPOSITORY_ACCESS)})`),
+    check("github_repository_seen_commit_sha_format", sql`${t.seenCommitSha} ~ ${COMMIT_SHA}`),
+    inWorkspace("github_repository_workspace", t.workspaceId),
+    // El repaso pregunta por los de todos los workspaces, sin poder cambiarlos.
+    pgPolicy("github_repository_queue_read", { for: "select", using: scopeQueue }),
+  ],
+);
+
+// Repositorios que GitHub confirmó que una persona puede ver: lo único que puede conectar. Dura una
+// hora y solo la ve esa persona en ese workspace; si sale de él, se borra.
+export const githubOffer = pgTable(
+  "github_offer",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    githubId: githubId(),
+    installationId: installationId(),
+    fullName: text("full_name").notNull(),
+    private: boolean("private").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "github_offer_pkey", columns: [t.workspaceId, t.userId, t.githubId] }),
+    foreignKey({
+      name: "github_offer_membership_fk",
+      columns: [t.workspaceId, t.userId],
+      foreignColumns: [membership.workspaceId, membership.userId],
+    }).onDelete("cascade"),
+    index("github_offer_expires_at_idx").on(t.expiresAt),
+    check("github_offer_ids_positive", sql`${t.githubId} > 0 and ${t.installationId} > 0`),
+    check("github_offer_full_name_format", sql`${t.fullName} ~ ${GITHUB_FULL_NAME}`),
+    // Las caducadas las ve cualquier ámbito, para que cada lista nueva las limpie.
+    pgPolicy("github_offer_current", {
+      using: sql`(${t.workspaceId} = ${scopeWorkspace} and ${t.userId} = ${scopeUser}) or ${t.expiresAt} <= now()`,
+      withCheck: sql`${t.workspaceId} = ${scopeWorkspace} and ${t.userId} = ${scopeUser}`,
+    }),
   ],
 );
 
@@ -113,6 +420,8 @@ export const analysisRun = pgTable(
     sizeBytes: integer("size_bytes").notNull(),
     // SHA-256 del graph.json recibido, en hexadecimal: detecta subidas repetidas.
     sha256: text("sha256").notNull(),
+    // Commit analizado, si lo analizó el servidor (ADR-056); vacío en lo que sube la CLI.
+    commitSha: text("commit_sha"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -135,8 +444,92 @@ export const analysisRun = pgTable(
       "analysis_run_size_bytes_range",
       sql`${t.sizeBytes} between 1 and ${sql.raw(String(GRAPH_MAX_BYTES))}`,
     ),
+    check("analysis_run_commit_sha_format", sql`${t.commitSha} ~ ${COMMIT_SHA}`),
     check("analysis_run_sha256_format", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    inWorkspace("analysis_run_workspace", t.workspaceId),
     check("analysis_run_graph_object", sql`jsonb_typeof(${t.graph}) = 'object'`),
+  ],
+);
+
+// Análisis en segundo plano (ADR-056, J7): la cola y, a la vez, el estado que se ve en la web. Como
+// mucho una fila por proyecto: pedir otro análisis sustituye a la terminada. Cuelga del repositorio
+// conectado, así que desconectarlo o borrar el proyecto cancela el trabajo.
+export const JOB_STATES = ["queued", "running", "done", "failed"] as const;
+export type JobState = (typeof JOB_STATES)[number];
+
+/** Por qué falló. Siempre un código fijo: el texto lo pone la web. */
+export const JOB_ERRORS = [
+  // GitHub ya no deja leer el repositorio.
+  "no_access",
+  // No tiene ningún commit.
+  "empty",
+  "too_large",
+  "timeout",
+  // GitHub no respondió, o la descarga se cortó.
+  "github",
+  // El proyecto tenía el máximo de análisis guardados. Desde ADR-057 ya no ocurre; queda en filas
+  // antiguas.
+  "history_full",
+  "internal",
+] as const;
+export type JobError = (typeof JOB_ERRORS)[number];
+
+export const analysisJob = pgTable(
+  "analysis_job",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    state: text("state").notNull().default("queued").$type<JobState>(),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error").$type<JobError>(),
+    // Terminó sin mapa nuevo porque el código es el mismo.
+    unchanged: boolean("unchanged").notNull().default(false),
+    // Llegó código nuevo mientras corría: al terminar, vuelve a la cola (ADR-057).
+    again: boolean("again").notNull().default(false),
+    // SHA-256 de la clave de un solo uso del proceso; solo mientras corre.
+    secretHash: text("secret_hash").unique("analysis_job_secret_hash_key"),
+    // Commit que el proceso está analizando. Vacío hasta que pide el trabajo, cosa que hace una vez.
+    commitSha: text("commit_sha"),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    // En cola, no empieza antes de esto (reintentos y descanso entre análisis automáticos).
+    runAfter: timestamp("run_after", { withTimezone: true }).notNull().defaultNow(),
+    // Corriendo, pasado esto se da por perdido.
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      name: "analysis_job_repository_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [githubRepository.workspaceId, githubRepository.projectId],
+    }).onDelete("cascade"),
+    unique("analysis_job_workspace_id_project_id_key").on(t.workspaceId, t.projectId),
+    index("analysis_job_state_run_after_idx").on(t.state, t.runAfter),
+    check("analysis_job_state_valid", sql`${t.state} in (${quoted(JOB_STATES)})`),
+    check("analysis_job_error_valid", sql`${t.error} in (${quoted(JOB_ERRORS)})`),
+    check("analysis_job_error_present", sql`(${t.state} = 'failed') = (${t.error} is not null)`),
+    check("analysis_job_attempts_range", sql`${t.attempts} between 0 and 100`),
+    check("analysis_job_secret_hash_format", sql`${t.secretHash} ~ ${SHA256_HEX}`),
+    check("analysis_job_commit_sha_format", sql`${t.commitSha} ~ ${COMMIT_SHA}`),
+    check(
+      "analysis_job_running_present",
+      sql`(${t.state} = 'running') = (${t.secretHash} is not null) and (${t.state} = 'running') = (${t.leaseUntil} is not null)`,
+    ),
+    check(
+      "analysis_job_finished_present",
+      sql`(${t.state} in ('done', 'failed')) = (${t.finishedAt} is not null)`,
+    ),
+    inWorkspace("analysis_job_workspace", t.workspaceId),
+    // Quien reparte la cola la ve entera, pero no puede crear ni borrar trabajos.
+    pgPolicy("analysis_job_queue_read", { for: "select", using: scopeQueue }),
+    pgPolicy("analysis_job_queue_update", { for: "update", using: scopeQueue }),
+    // El proceso solo conoce su clave.
+    pgPolicy("analysis_job_lookup", {
+      for: "select",
+      using: sql`${t.secretHash} = ${scopeSecret}`,
+    }),
   ],
 );
 
@@ -161,6 +554,8 @@ export const apiToken = pgTable(
   },
   (t) => [
     index("api_token_workspace_id_idx").on(t.workspaceId),
+    inWorkspace("api_token_workspace", t.workspaceId),
+    pgPolicy("api_token_lookup", { for: "select", using: sql`${t.tokenHash} = ${scopeSecret}` }),
     check(
       "api_token_name_length",
       sql`char_length(${t.name}) between 1 and ${sql.raw(String(NAME_MAX))}`,

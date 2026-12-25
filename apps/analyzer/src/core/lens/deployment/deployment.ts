@@ -14,7 +14,8 @@
  *
  * Los mensajes son fijos o llevan nombres de las listas propias y números: nunca texto del repo.
  */
-import type { Edge, Finding, Severity, Tech } from "@infra-map/graph-schema";
+import type { Edge, Finding, Tech } from "@infra-map/graph-schema";
+import type { AlertRuleId } from "@infra-map/graph-schema/alert-rules";
 import { containers, ownerOf, type Container } from "../../code/scan.ts";
 import type { NodeDraft } from "../../detect/types.ts";
 import type { Diagnostics } from "../../diagnostics.ts";
@@ -24,7 +25,7 @@ import { safeVersion } from "../../manifest/package-json.ts";
 import { compare, type RepoFile } from "../../repo/reader.ts";
 import type { TechCatalog } from "../../tech/catalog.ts";
 import { loadStackAnalyserCatalog } from "../../tech/stack-analyser.ts";
-import type { Lens, LensContext, LensResult } from "../types.ts";
+import type { Lens, LensContext, LensResult, RuleVerdict } from "../types.ts";
 import { finalBase, finalUser, readDockerfile, type BaseImage } from "./dockerfile.ts";
 import { deploymentFile, type DeploymentFile } from "./files.ts";
 import {
@@ -45,14 +46,12 @@ export interface DeploymentLensOptions {
   loadCatalog?: () => Promise<TechCatalog>;
 }
 
-interface Hit {
+type Hit = RuleVerdict & {
   owner: string;
-  ruleId: string;
-  severity: Severity;
   message: string;
   path?: string | undefined;
   line?: number | undefined;
-}
+};
 
 interface Deploy {
   from: string;
@@ -201,37 +200,39 @@ function dockerfileHits(
 ): Hit[] {
   const facts = readDockerfile(text);
   if (facts === undefined) return [];
-  const hit = (ruleId: string, severity: Severity, message: string, line?: number): Hit => ({
+  const warning = (ruleId: AlertRuleId, message: string, line?: number): Hit => ({
     owner,
     ruleId,
-    severity,
+    severity: "warn",
     message,
     path: filePath,
     line,
   });
   const stages = facts.stages.length;
   const hits: Hit[] = [
-    hit(
-      "deployment/dockerfile",
-      "ok",
-      `Dockerfile: ${describeBase(finalBase(facts.stages), catalog)}${stages > 1 ? ` · ${stages} etapas` : ""}`,
-    ),
+    {
+      owner,
+      ruleId: "deployment/dockerfile",
+      severity: "ok",
+      message: `Dockerfile: ${describeBase(finalBase(facts.stages), catalog)}${stages > 1 ? ` · ${stages} etapas` : ""}`,
+      path: filePath,
+    },
   ];
   const unpinned = facts.stages.find((s) => isUnpinned(s.base));
   if (unpinned) {
     const message = "Imagen base sin versión fija (latest o sin etiqueta)";
-    hits.push(hit("deployment/docker-unpinned", "warn", message, unpinned.line));
+    hits.push(warning("deployment/docker-unpinned", message, unpinned.line));
   }
   if (finalUser(facts.stages) === "root") {
-    hits.push(hit("deployment/docker-root", "warn", "El contenedor corre como root (sin USER)"));
+    hits.push(warning("deployment/docker-root", "El contenedor corre como root (sin USER)"));
   }
   for (const line of facts.addUrlLines) {
     const message = "ADD descarga una URL sin verificarla: mejor RUN con checksum";
-    hits.push(hit("deployment/docker-add-url", "warn", message, line));
+    hits.push(warning("deployment/docker-add-url", message, line));
   }
   for (const line of facts.pipeShellLines) {
     const message = "Descarga y ejecuta un script sin verificarlo (curl | sh)";
-    hits.push(hit("deployment/docker-pipe-shell", "warn", message, line));
+    hits.push(warning("deployment/docker-pipe-shell", message, line));
   }
   return hits;
 }
@@ -260,12 +261,11 @@ function workflow(text: string, filePath: string, input: Visit, state: State): v
   const facts = readWorkflow(text);
   if (facts === undefined) return;
   const { system, owners } = input;
-  const hit = (ruleId: string, severity: Severity, message: string, line?: number) =>
-    state.hits.push({ owner: system, ruleId, severity, message, path: filePath, line });
+  const hit = (verdict: RuleVerdict, message: string, line?: number) =>
+    state.hits.push({ ...verdict, owner: system, message, path: filePath, line });
   const triggers = facts.triggers.length > 0 ? ` (${facts.triggers.join(", ")})` : "";
   hit(
-    "deployment/workflow",
-    "ok",
+    { ruleId: "deployment/workflow", severity: "ok" },
     `GitHub Actions: ${plural(facts.jobs, "job", "jobs")}${triggers}`,
   );
   // `pull_request_target` corre con secretos ante PRs de forks: es grave si además hace checkout
@@ -275,21 +275,25 @@ function workflow(text: string, filePath: string, input: Visit, state: State): v
     if (facts.checksOut) {
       const message =
         "pull_request_target con checkout: puede ejecutar código de forks con secretos";
-      hit("deployment/pull-request-target", "error", message, line);
+      hit({ ruleId: "deployment/pull-request-target", severity: "error" }, message, line);
     } else {
       const message = "Workflow con pull_request_target: corre con secretos ante PRs de forks";
-      hit("deployment/pull-request-target", "warn", message, line);
+      hit({ ruleId: "deployment/pull-request-target", severity: "warn" }, message, line);
     }
   }
   if (facts.missingPermissions) {
     const message = "Workflow sin permissions: el token tiene los permisos por defecto";
-    hit("deployment/workflow-permissions", "warn", message);
+    hit({ ruleId: "deployment/workflow-permissions", severity: "warn" }, message);
   }
   if (facts.unpinnedActions > 0) {
     const count = plural(facts.unpinnedActions, "acción", "acciones");
-    hit("deployment/unpinned-action", "warn", `${count} de terceros sin fijar por SHA`);
+    hit(
+      { ruleId: "deployment/unpinned-action", severity: "warn" },
+      `${count} de terceros sin fijar por SHA`,
+    );
   }
-  if (facts.pushesImage) hit("deployment/image-push", "ok", "Publica una imagen de contenedor");
+  if (facts.pushesImage)
+    hit({ ruleId: "deployment/image-push", severity: "ok" }, "Publica una imagen de contenedor");
   for (const { target, directory, service: key } of facts.deployments) {
     const from = directoryOwner(directory, owners) ?? system;
     const service = key === undefined ? undefined : input.catalog.byKey(key)?.name;

@@ -2,7 +2,14 @@
 // Se valida al arrancar: si algo falta o no es válido, la API no arranca. Los errores nombran la
 // variable, nunca su valor (puede ser un secreto).
 
-import { DEFAULT_GRAPH_MAX_BYTES, GRAPH_MAX_BYTES_CEILING } from "./domain/limits.ts";
+import path from "node:path";
+
+import {
+  DEFAULT_GRAPH_MAX_BYTES,
+  DEFAULT_REFRESH_MINUTES,
+  GRAPH_MAX_BYTES_CEILING,
+  REFRESH_MINUTES_CEILING,
+} from "./domain/limits.ts";
 
 export const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -13,10 +20,37 @@ export interface Config {
   readonly logLevel: LogLevel;
   readonly databaseUrl: string;
   readonly graphMaxBytes: number;
-  /** Orígenes de la web que pueden leer la API desde el navegador (ADR-034, D4). */
-  readonly corsOrigins: readonly string[];
   /** Proxies de confianza delante de la API (ADR-035, E10): 1 en Cloud Run. */
   readonly trustProxyHops: number;
+  /** Login de personas (ADR-053); sin configurar, la API solo acepta tokens. */
+  readonly login: LoginConfig | undefined;
+  /** GitHub App (ADR-055); sin configurar, no se pueden conectar repositorios. */
+  readonly github: GithubConfig | undefined;
+  /** Análisis en segundo plano (ADR-056); sin configurar, los mapas solo se suben. */
+  readonly jobs: JobsConfig | undefined;
+}
+
+export interface JobsConfig {
+  /** Archivo con la clave privada de la GitHub App. */
+  readonly privateKeyFile: string;
+  /** Programa del proceso de análisis, ya construido. */
+  readonly workerPath: string;
+  /** Cada cuántos minutos se busca código nuevo (ADR-057); 0, nunca. */
+  readonly refreshMinutes: number;
+}
+
+export interface GithubConfig {
+  readonly clientId: string;
+  readonly clientSecret: string;
+  /** Nombre de la app en su dirección: `github.com/apps/<slug>`. */
+  readonly slug: string;
+  /** Firma de los avisos de GitHub (ADR-057); sin ella no se reciben. */
+  readonly webhookSecret?: string | undefined;
+}
+
+export interface LoginConfig {
+  /** Origen de la web: su dominio es el de las llaves, y es el `Origin` exigido en los cambios. */
+  readonly webOrigin: string;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -68,10 +102,8 @@ function parseGraphMaxBytes(value: string | undefined): number {
   return bytes;
 }
 
-// Orígenes exactos para CORS (ADR-034, D4), separados por comas. Vacío por defecto: sin CORS.
-// Cada uno es un origen tal cual (`https://host[:puerto]`), sin ruta ni barra final; http solo en
-// localhost. Nada de comodines: un `*` o un patrón abriría la API a cualquier web.
-const MAX_CORS_ORIGINS = 10;
+// Un origen exacto (`https://host[:puerto]`), sin ruta, barra final ni comodines; http solo en
+// localhost.
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function isWebOrigin(value: string): boolean {
@@ -80,18 +112,6 @@ function isWebOrigin(value: string): boolean {
   // `URL` admite hosts como `*.example.com`: solo letras, dígitos, puntos y guiones (o IPv6).
   if (url.origin !== value || !/^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])$/.test(url.hostname)) return false;
   return url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname));
-}
-
-function parseCorsOrigins(value: string | undefined): readonly string[] {
-  if (value === undefined || value.trim() === "") return [];
-  const origins = value.split(",").map((origin) => origin.trim());
-  if (origins.length > MAX_CORS_ORIGINS || !origins.every(isWebOrigin)) {
-    throw new ConfigError(
-      `CORS_ORIGINS debe ser una lista de hasta ${MAX_CORS_ORIGINS} orígenes exactos ` +
-        "(https://host[:puerto]; http solo en localhost), separados por comas",
-    );
-  }
-  return [...new Set(origins)];
 }
 
 // Saltos de proxy de confianza (ADR-035, E10). 0 por defecto: no se lee `X-Forwarded-For`. En
@@ -107,15 +127,108 @@ function parseTrustProxyHops(value: string | undefined): number {
   return hops;
 }
 
+/** Origen de la web. Lo usan el login y los enlaces de invitación de `admin`. */
+export function loadWebOrigin(env: Env): string {
+  const value = env["WEB_ORIGIN"] ?? "";
+  if (!isWebOrigin(value)) {
+    throw new ConfigError("WEB_ORIGIN debe ser un origen exacto (https; http solo en localhost)");
+  }
+  return value;
+}
+
+// Login (ADR-054): basta el origen de la web. Las llaves de acceso quedan ligadas a su dominio, y
+// WebAuthn no admite una IP: en local, `localhost`.
+function parseLogin(env: Env): LoginConfig | undefined {
+  if ((env["WEB_ORIGIN"] ?? "") === "") return undefined;
+  const webOrigin = loadWebOrigin(env);
+  const { hostname } = new URL(webOrigin);
+  if (hostname.startsWith("[") || /^[0-9.]+$/.test(hostname)) {
+    throw new ConfigError("WEB_ORIGIN debe usar un dominio o localhost, no una IP");
+  }
+  return { webOrigin };
+}
+
+// GitHub App (ADR-055): las tres variables o ninguna. Conectar exige la sesión de un dueño, así que
+// también hace falta el login.
+const GITHUB_PATTERNS = {
+  GITHUB_APP_CLIENT_ID: /^[A-Za-z0-9._-]{1,100}$/,
+  GITHUB_APP_CLIENT_SECRET: /^[A-Za-z0-9_-]{20,255}$/,
+  GITHUB_APP_SLUG: /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/,
+} as const;
+
+// Opcional: en local GitHub no puede llamar. Un secreto corto se podría adivinar.
+function parseWebhookSecret(env: Env): Pick<GithubConfig, "webhookSecret"> {
+  const value = env["GITHUB_APP_WEBHOOK_SECRET"] ?? "";
+  if (value === "") return {};
+  if (!/^[\x21-\x7e]{32,255}$/.test(value)) {
+    throw new ConfigError(
+      "GITHUB_APP_WEBHOOK_SECRET debe tener de 32 a 255 caracteres, sin espacios",
+    );
+  }
+  return { webhookSecret: value };
+}
+
+function parseGithub(env: Env, login: LoginConfig | undefined): GithubConfig | undefined {
+  const names = Object.keys(GITHUB_PATTERNS) as (keyof typeof GITHUB_PATTERNS)[];
+  if (names.every((name) => (env[name] ?? "") === "")) return undefined;
+  if (login === undefined) throw new ConfigError("GITHUB_APP_CLIENT_ID exige WEB_ORIGIN");
+  const read = (name: keyof typeof GITHUB_PATTERNS): string => {
+    const value = env[name] ?? "";
+    if (!GITHUB_PATTERNS[name].test(value)) {
+      throw new ConfigError(`${name} falta o no tiene un formato válido`);
+    }
+    return value;
+  };
+  return {
+    clientId: read("GITHUB_APP_CLIENT_ID"),
+    clientSecret: read("GITHUB_APP_CLIENT_SECRET"),
+    slug: read("GITHUB_APP_SLUG"),
+    ...parseWebhookSecret(env),
+  };
+}
+
+function parseRefreshMinutes(value: string | undefined): number {
+  if (value === undefined || value === "") return DEFAULT_REFRESH_MINUTES;
+  const minutes = /^[0-9]{1,4}$/.test(value) ? Number(value) : Number.NaN;
+  if (!(minutes <= REFRESH_MINUTES_CEILING)) {
+    throw new ConfigError(
+      `ANALYSIS_REFRESH_MINUTES debe ser un entero de 0 a ${REFRESH_MINUTES_CEILING}`,
+    );
+  }
+  return minutes;
+}
+
+// Análisis en segundo plano (ADR-056): las dos rutas o ninguna. Solo se guardan las rutas; la clave se
+// lee al arrancar.
+function parseJobs(env: Env, github: GithubConfig | undefined): JobsConfig | undefined {
+  const names = ["GITHUB_APP_PRIVATE_KEY_FILE", "ANALYSIS_WORKER_PATH"] as const;
+  if (names.every((name) => (env[name] ?? "") === "")) return undefined;
+  if (github === undefined) throw new ConfigError(`${names[0]} exige GITHUB_APP_CLIENT_ID`);
+  const read = (name: (typeof names)[number]): string => {
+    const value = env[name] ?? "";
+    if (!path.isAbsolute(value)) throw new ConfigError(`${name} debe ser una ruta absoluta`);
+    return value;
+  };
+  return {
+    privateKeyFile: read(names[0]),
+    workerPath: read(names[1]),
+    refreshMinutes: parseRefreshMinutes(env["ANALYSIS_REFRESH_MINUTES"]),
+  };
+}
+
 export function loadConfig(env: Env): Config {
+  const login = parseLogin(env);
+  const github = parseGithub(env, login);
   return {
     host: parseHost(env["HOST"]),
     port: parsePort(env["PORT"]),
     logLevel: parseLogLevel(env["LOG_LEVEL"]),
     databaseUrl: loadDatabaseUrl(env),
     graphMaxBytes: parseGraphMaxBytes(env["GRAPH_MAX_BYTES"]),
-    corsOrigins: parseCorsOrigins(env["CORS_ORIGINS"]),
     trustProxyHops: parseTrustProxyHops(env["TRUST_PROXY_HOPS"]),
+    login,
+    github,
+    jobs: parseJobs(env, github),
   };
 }
 

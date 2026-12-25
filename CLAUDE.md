@@ -48,6 +48,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     de las variables de entorno solo lee el nombre y nunca abre un `.env` con valores. Código con tree-sitter en WASM: `src/core/code/parser.ts` es el
     único sitio que importa `web-tree-sitter` (ADR-027); reglas como datos en `rules.ts`. Un
     lenguaje con gramática va en el registro `src/core/code/languages.ts` (ADR-046).
+  - `src/worker/` (ADR-056): el proceso de un análisis en segundo plano: descarga con su propio lector de
+    `tar`, analiza y sube el mapa. Es lo único de aquí que descarga código.
   - Override del usuario con `.infra-map.yaml`.
   - Cobertura (`src/core/report/`, ADR-038): tras el ensamblado, qué no se entendió (lenguajes por
     tabla, manifiestos sin leer, archivos saltados). Un lenguaje o manifiesto nuevo actualiza
@@ -58,23 +60,36 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/worker/`: el servicio del grafo (protocolo con ids de petición, `parseRequest`,
     `isTrustedOrigin`).
   - `src/graph/`: lógica pura que corre en el worker (vistas, layout, detalle, barra lateral,
-    resumen).
+    resumen, informe). El informe (ADR-047) toma los textos de `report-cards.ts`; una regla nueva
+    que avise va en `graph-schema/src/alert-rules.ts` y necesita su ficha, o no compila.
   - `src/graph-view/`: el único sitio donde se usa React Flow.
-  - `src/api/`: el worker de la API (ADR-034), que guarda el token de lectura solo en memoria y
-    pasa el grafo al worker del grafo por un `MessagePort`; `VITE_API_ORIGIN` fija su origen en
-    el build.
-  - `src/components/`: `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`, `ConnectForm`,
-    `ProjectList`.
-  - `src/router.tsx`: TanStack Router con rutas en código (`/`, `/w/$workspaceId`,
-    `/w/$workspaceId/p/$projectId`); solo elige la pantalla.
-  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=` con la History API, todo validado.
+  - `src/api/`: la API en el mismo origen, `/api` (ADR-053, L8): `http.ts` (peticiones con la
+    cookie), `parse.ts` (toda respuesta se comprueba), `client.ts` (sesión y acciones) y
+    `passkeys.ts` (llaves con la API del navegador). Sin API detrás, la web es solo el visor.
+  - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`; piezas
+    comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta, equipo y
+    repositorios de GitHub.
+  - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
+  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
-- `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033); CORS solo para `CORS_ORIGINS`
-  (ADR-034); `/health` sin base y `/ready` con ella; `Dockerfile` desde la raíz (ADR-035).
+- `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033), sin CORS; `/health` sin base y `/ready` con ella; `Dockerfile` desde la raíz (ADR-035).
   - `buildApp` en `src/app.ts` (tests con `app.inject`); rutas en `src/routes/v1.ts` bajo
     `/v1/workspaces/:workspaceId`; dominio sin Fastify en `src/domain/`; repositorios en `src/db/`,
     que exigen `workspaceId`.
-  - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados con `admin`; un recurso de
+  - RLS en todas las tablas (ADR-053): toda consulta pasa por `withScope` (`src/db/scope.ts`); una
+    tabla nueva necesita su política y su fila en `rls.test.ts`. La API se conecta como
+    `infra_map_app`, nunca como dueño.
+  - Login propio con llaves de acceso (ADR-054): `src/auth/webauthn.ts` es el único sitio que
+    importa `@simplewebauthn/server`; cookies `__Host-` en `src/auth/cookies.ts`; rutas en
+    `src/routes/auth.ts` y `passkeys.ts`. Un cambio con cookie exige `requireSameOrigin`; cambiar
+    llaves o códigos, además, una sesión de menos de 10 minutos.
+    Permisos por rol en `src/routes/identity.ts`; lo que solo hace un dueño, en `manage.ts`.
+  - Cola de análisis (ADR-056): `src/db/jobs.ts` (tabla `analysis_job`), `src/jobs/dispatcher.ts` (reparto)
+    y `src/jobs/launcher.ts` (un proceso por análisis, sin entorno ni acceso a claves).
+    `src/jobs/refresher.ts` busca código nuevo y `src/routes/webhook.ts` recibe los avisos de GitHub (ADR-057).
+  - GitHub (ADR-055): `src/github/` es el único sitio que habla con GitHub; el permiso de una
+    persona se usa una vez y se anula, nunca se guarda. El `installation_id` de una URL no se lee.
+  - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
     otro workspace responde 404.
   - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`
     aparte, nunca al arrancar). Tras cambiar rutas, `openapi` (un test lo comprueba).
@@ -125,16 +140,14 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
   ningún valor libre llega al grafo sin un formato estricto; los errores del parser no se propagan.
 - **Web:** el texto del grafo se pinta siempre como texto (nunca `dangerouslySetInnerHTML`); los
   enlaces pasan por `safeUrl` (solo http y https); los errores no citan el contenido; la CSP
-  (`apps/web/public/_headers`) es estricta y solo se amplía con el origen exacto de la API en
-  `connect-src` (`VITE_API_ORIGIN`, ADR-034); los workers validan el origen y la forma de cada
-  mensaje; la URL y `history.state` son entrada no confiable; el token nunca va a la URL ni al
-  almacenamiento del navegador.
+  (`apps/web/public/_headers`) es estricta; los workers validan el origen y la forma de cada
+  mensaje; la URL y `history.state` son entrada no confiable; la sesión va solo en su cookie `HttpOnly`, y ningún
+  secreto va a la query ni al almacenamiento del navegador (los enlaces lo llevan tras `#`).
 
 ## Arquitectura web (ADR-022)
 
 - El worker es el dueño del grafo; al hilo principal solo llegan `GraphInfo` y `LaidOutView` (más
-  `NodeDetail` cuando se pide). Un grafo de la API llega del worker de la API por un
-  `MessagePort`, sin pasar por el hilo principal (ADR-034).
+  `NodeDetail` cuando se pide). Un grafo de la API lo descarga ese mismo worker (ADR-053, L8).
 - El hilo principal solo importa valores de `@infra-map/graph-schema/constants`.
 - Aristas rectas y nodos de tamaño fijo.
 
@@ -221,7 +234,14 @@ toca.
 - **`CONTEXTO.local.md`:** al cerrar cada sesión, actualiza su Estado, su Siguiente paso y una
   línea del Registro. Nunca lo añadas a git.
 
+## Decisiones de la fase 7
+
+Login propio con llaves de acceso, sin terceros (ADR-053 y ADR-054; hecho en local, sin publicar), cola en Postgres con un contenedor por análisis
+(ADR-050), GitHub App de solo lectura (ADR-051) y Cloud Run, Neon y Cloudflare (ADR-052). Se
+programan y prueban en local; contratar o activar cualquier servicio pide permiso.
+
 ## Decisiones diferidas (no las tomes tú)
 
-Autenticación, cola o worker de servidor, GitHub App, LLM (fuera del analizador hasta su ADR en la
-7.1; el análisis de código es AST con tree-sitter, ADR-027). Prepara las opciones con pros, contras, coste, privacidad del código y seguridad, y deja decidir al usuario.
+LLM: fuera del analizador hasta su propio ADR (el análisis de código es AST con tree-sitter,
+ADR-027). Prepara las opciones con pros, contras, coste, privacidad del código y seguridad, y deja
+decidir al usuario.

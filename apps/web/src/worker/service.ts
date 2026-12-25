@@ -9,7 +9,8 @@
 import { parseGraphJson, type Graph, type ValidationResult } from "@infra-map/graph-schema";
 import { LENSES } from "@infra-map/graph-schema/constants";
 import { isUuid } from "../api/ids.ts";
-import { API_ERROR_MESSAGES } from "../api/protocol.ts";
+import { ERROR_MESSAGES } from "../api/errors.ts";
+import { fetchGraph } from "../api/http.ts";
 import { buildDetail } from "../graph/detail.ts";
 import { EXAMPLES } from "../graph/examples.ts";
 import { layoutView, type LaidOutView } from "../graph/layout.ts";
@@ -17,6 +18,7 @@ import { isLens, LENS_EDGE_KINDS } from "../graph/lenses.ts";
 import { readGraphFile } from "../graph/read-graph-file.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
 import { buildCoverage } from "../graph/coverage.ts";
+import { buildReport } from "../graph/report.ts";
 import { buildSidebar } from "../graph/sidebar.ts";
 import { summarize } from "../graph/summary.ts";
 import { buildView, indexGraph, type GraphIndex } from "../graph/views.ts";
@@ -29,7 +31,6 @@ import {
   type WorkerRequest,
   type WorkerResponse,
 } from "./protocol.ts";
-import { requestGraph } from "./api-source.ts";
 
 export { isTrustedOrigin } from "./origin.ts";
 
@@ -60,25 +61,22 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
   if (source.type === "example" && typeof source.id === "string") {
     return { id, type: "load", source: { type: "example", id: source.id } };
   }
-  if (
-    source.type === "api" &&
-    isUuid(source.workspaceId) &&
-    isUuid(source.projectId) &&
-    source.port instanceof MessagePort
-  ) {
-    const { workspaceId, projectId, port } = source;
-    return { id, type: "load", source: { type: "api", workspaceId, projectId, port } };
+  if (source.type === "api" && isUuid(source.workspaceId) && isUuid(source.projectId)) {
+    const { workspaceId, projectId } = source;
+    return { id, type: "load", source: { type: "api", workspaceId, projectId } };
   }
   return undefined;
 }
 
+const NO_GRAPH = "no existe, no tienes acceso o todavía no tiene ningún análisis";
+
 async function read(source: LoadSource): Promise<ValidationResult | LoadResult> {
   if (source.type === "file") return readGraphFile(source.file);
   if (source.type === "api") {
-    const response = await requestGraph(source.port, source.workspaceId, source.projectId);
-    return response.ok
-      ? parseGraphJson(response.value)
-      : failure(API_ERROR_MESSAGES[response.error]);
+    const response = await fetchGraph(source.workspaceId, source.projectId);
+    if (response.ok) return parseGraphJson(response.value);
+    // Un proyecto recién conectado a GitHub aún no tiene ninguno.
+    return failure(response.error === "not_found" ? NO_GRAPH : ERROR_MESSAGES[response.error]);
   }
   // Solo ejemplos de la lista: el id no se usa para construir ninguna ruta.
   const example = EXAMPLES.find((candidate) => candidate.id === source.id);
@@ -94,7 +92,8 @@ function lensesWithData(graph: Graph): GraphInfo["lenses"] {
   );
 }
 
-function infoOf(graph: Graph): GraphInfo {
+function infoOf(index: GraphIndex): GraphInfo {
+  const { graph } = index;
   const { project, analysis } = graph;
   return {
     project: {
@@ -109,6 +108,7 @@ function infoOf(graph: Graph): GraphInfo {
     sidebar: buildSidebar(graph),
     lenses: lensesWithData(graph),
     coverage: buildCoverage(graph),
+    report: buildReport(index),
   };
 }
 
@@ -136,7 +136,7 @@ export function createLocalService(): GraphService {
       if (!result.ok) return { ok: false, errors: result.errors, warnings: result.warnings };
       if ("info" in result) return result;
       index = indexGraph(result.graph);
-      return { ok: true, info: infoOf(result.graph), warnings: result.warnings };
+      return { ok: true, info: infoOf(index), warnings: result.warnings };
     },
     view: async (viewId) => {
       if (!index) return undefined;

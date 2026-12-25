@@ -14,7 +14,7 @@
  * Severidades según S5 (ver `rules.ts`). Los mensajes son fijos o llevan solo nombres de las
  * listas propias (catálogo, ajustes de Django, formas de secreto).
  */
-import type { Finding, Severity } from "@infra-map/graph-schema";
+import type { Finding } from "@infra-map/graph-schema";
 import { codeLanguage } from "../../code/files.ts";
 import { CODE_LANGUAGES, family, type CodeLanguage } from "../../code/languages.ts";
 import type { Capture, CodeParser, CodeQuery, SyntaxNode } from "../../code/parser.ts";
@@ -42,11 +42,12 @@ import {
   resolveFileImports,
   unquote,
 } from "../syntax.ts";
-import type { Lens, LensResult } from "../types.ts";
+import type { Lens, LensResult, RuleVerdict } from "../types.ts";
 import { isConfigFile, isLocalEnvFile } from "./files.ts";
 import { ignoredFiles } from "./gitignore.ts";
 import {
-  hasOnlyPlaceholderCredentials,
+  credentialNoise,
+  isFalseKey,
   isGenericShape,
   noiseContext,
   type NoiseContext,
@@ -80,14 +81,12 @@ export interface SecurityLensOptions {
 }
 
 /** Algo encontrado, antes de convertirlo en hallazgo. */
-interface Hit {
+type Hit = RuleVerdict & {
   owner: string;
-  ruleId: string;
-  severity: Severity;
   message: string;
   path?: string | undefined;
   line?: number | undefined;
-}
+};
 
 export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
   const limits: CodeLimits = { ...DEFAULT_CODE_LIMITS, ...options.limits };
@@ -219,16 +218,15 @@ function textHits({ file, owner, text }: TextFile): Hit[] {
       path: file.path,
     });
   }
-  let line = 0;
-  for (const content of text.split("\n")) {
-    line++;
+  const lines = text.split("\n");
+  for (const [index, content] of lines.entries()) {
     for (const shape of secretShapesIn(content)) {
       hits.push({
         owner,
-        ruleId: `security/secret-${shape.id}`,
-        ...secretVerdict(shape, content, { localEnv, context, code }),
+        ruleId: `security/secret-${shape.id}` as const,
+        ...secretVerdict(shape, lines, index, { localEnv, context, code }),
         path: file.path,
-        line,
+        line: index + 1,
       });
     }
     if (hits.length > MAX_SECRETS_PER_FILE) break;
@@ -242,27 +240,35 @@ interface SecretPlace {
   code: boolean;
 }
 
-/** Severidad y mensaje de un secreto según su forma y dónde está (S5 y ADR-041). */
+/** Severidad y mensaje de un secreto según su forma, su texto y dónde está (S5, ADR-041 y 048). */
 function secretVerdict(
   shape: SecretShape,
-  content: string,
+  lines: readonly string[],
+  index: number,
   { localEnv, context, code }: SecretPlace,
 ): Pick<Hit, "severity" | "message"> {
+  // Lo que por su texto no es un riesgo no lo es en ningún archivo, tampoco en un `.env`.
+  if (shape.id === "url-credentials") {
+    const noise = credentialNoise(lines[index] ?? "");
+    if (noise === "relleno") {
+      return { severity: "info", message: `Credencial de relleno: ${shape.label}` };
+    }
+    if (noise === "local") {
+      return { severity: "info", message: `Credencial local o de ejemplo: ${shape.label}` };
+    }
+  } else if (isFalseKey(shape, lines, index)) {
+    return { severity: "info", message: `Parece un ejemplo, no una clave real: ${shape.label}` };
+  }
   // En un `.env` local, un secreto es lo esperable: el riesgo es que esté versionado (S5).
   if (localEnv) {
     return { severity: "warn", message: `Posible secreto en un archivo .env: ${shape.label}` };
   }
-  if (isGenericShape(shape)) {
-    // R3: contraseña de relleno en cualquier archivo. R2: genérico en un sitio de ejemplo.
-    if (shape.id === "url-credentials" && hasOnlyPlaceholderCredentials(content)) {
-      return { severity: "info", message: `Credencial de relleno: ${shape.label}` };
-    }
-    if (context !== undefined) {
-      return {
-        severity: "info",
-        message: `Credencial de ejemplo o de desarrollo (${context}): ${shape.label}`,
-      };
-    }
+  // R2: genérico en un sitio de ejemplo.
+  if (isGenericShape(shape) && context !== undefined) {
+    return {
+      severity: "info",
+      message: `Credencial de ejemplo o de desarrollo (${context}): ${shape.label}`,
+    };
   }
   // R4: en el código suele ser un valor por defecto, que también se despliega.
   const where = code ? " en el código" : "";

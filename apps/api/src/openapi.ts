@@ -18,15 +18,29 @@ function registerSwagger(app: FastifyInstance): void {
         description: 'API de Infra Map (ADR-032 y ADR-033). Errores: `{ "error": "<código>" }`.',
       },
       components: {
-        securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } },
+        securitySchemes: {
+          bearerAuth: { type: "http", scheme: "bearer" },
+          cookieAuth: { type: "apiKey", in: "cookie", name: "__Host-im_session" },
+        },
       },
     },
   });
 }
 
+function unused(): Promise<never> {
+  return Promise.reject(new Error("no se usa"));
+}
+
 export async function generateOpenapi(): Promise<unknown> {
   const app = buildApp({ logLevel: "silent", graphMaxBytes: DEFAULT_GRAPH_MAX_BYTES }, {} as Db, {
     beforeRoutes: registerSwagger,
+    login: { webOrigin: "https://example.com" },
+    github: { clientId: "ejemplo", clientSecret: "ejemplo", slug: "ejemplo" },
+    // Solo para que existan sus rutas: aquí no se lanza nada.
+    jobs: {
+      opener: { open: unused, discard: unused },
+      launcher: { run: unused },
+    },
   });
   await app.ready();
   const spec = app.swagger();

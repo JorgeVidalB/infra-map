@@ -2,18 +2,28 @@ import type {
   FastifyPluginAsyncTypebox,
   TypeBoxTypeProvider,
 } from "@fastify/type-provider-typebox";
-import type { FastifyReply } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { readSession } from "../auth/cookies.ts";
+import { requireSameOrigin } from "../auth/same-origin.ts";
 import { bearerToken, hashToken } from "../auth/token.ts";
 import { addAnalysis, listAnalyses, readGraph } from "../db/analyses.ts";
 import type { Db } from "../db/database.ts";
 import { createProject, getProject, listProjects } from "../db/projects.ts";
-import type { TokenScope } from "../db/schema.ts";
-import { findActiveToken, type TokenIdentity } from "../db/tokens.ts";
+import { resumeSession } from "../db/sessions.ts";
+import { findActiveToken } from "../db/tokens.ts";
+import { findRole } from "../db/users.ts";
 import { DomainError } from "../domain/errors.ts";
 import { ingestGraph } from "../domain/ingest.ts";
+import type { GithubClient } from "../github/client.ts";
 import { HttpError } from "../http-error.ts";
+import type { Dispatcher } from "../jobs/dispatcher.ts";
+import { githubRoutes } from "./github.ts";
+import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
+import { jobRoutes } from "./jobs.ts";
+import { manageRoutes } from "./manage.ts";
 import {
+  isUuid,
   AnalysisList,
   AnalysisParams,
   CreateProjectBody,
@@ -27,64 +37,94 @@ import {
 } from "./schemas.ts";
 
 // Rutas /v1/workspaces/:workspaceId/… (ADR-033, B3). El workspace va en la URL para cuando un
-// usuario tenga varios; hoy debe coincidir con el del token o la respuesta es 404.
-
-declare module "fastify" {
-  interface FastifyRequest {
-    identity: TokenIdentity | undefined;
-  }
-  interface FastifyContextConfig {
-    scope?: TokenScope;
-  }
-}
+// usuario tenga varios. Se entra con un token `im_…` de ese workspace (CLI y CI) o con la sesión de
+// un miembro (web, ADR-053); si no corresponde, la respuesta es 404.
 
 export interface V1Options {
   readonly db: Db;
   readonly graphMaxBytes: number;
+  /** Origen de la web; sin él no hay login y las cookies no cuentan. */
+  readonly webOrigin?: string | undefined;
+  /** Sin él no se pueden conectar repositorios de GitHub. */
+  readonly github?: GithubClient | undefined;
+  /** Sin él no se analiza en segundo plano. */
+  readonly dispatcher?: Dispatcher | undefined;
   readonly rateLimit: { readonly write: number; readonly read: number };
 }
 
 const MINUTE_MS = 60_000;
 
-const SECURITY = [{ bearerAuth: [] }];
-
-function identityOf(request: { identity: TokenIdentity | undefined }): TokenIdentity {
-  if (request.identity === undefined) throw new HttpError(401);
-  return request.identity;
-}
+const SECURITY = [{ bearerAuth: [] }, { cookieAuth: [] }];
+const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   app,
-  { db, graphMaxBytes, rateLimit },
+  { db, graphMaxBytes, webOrigin, github, dispatcher, rateLimit },
 ) => {
   const WRITE = {
-    scope: "write",
+    permission: "write",
     rateLimit: { max: rateLimit.write, timeWindow: MINUTE_MS },
   } as const;
   const READ = {
-    scope: "read",
+    permission: "read",
     rateLimit: { max: rateLimit.read, timeWindow: MINUTE_MS },
   } as const;
 
   app.decorateRequest("identity", undefined);
 
-  // Autenticación en `preParsing`: después del límite de peticiones (onRequest) y antes de leer el
-  // cuerpo, para no aceptar 5 MiB de quien no tiene token.
-  app.addHook("preParsing", async (request, reply, payload) => {
-    const token = bearerToken(request.headers.authorization);
+  const fromToken = async (header: string, workspaceId: string): Promise<Identity | undefined> => {
+    const token = bearerToken(header);
     const identity = token === undefined ? undefined : await findActiveToken(db, hashToken(token));
+    if (identity === undefined) return undefined;
+    // Un workspace ajeno (o un id mal formado) responde como si no existiera.
+    if (workspaceId !== identity.workspaceId) throw new DomainError("not_found");
+    return { workspaceId, permissions: identity.scopes };
+  };
+
+  const fromSession = async (
+    request: FastifyRequest,
+    origin: string,
+    workspaceId: string,
+  ): Promise<Identity | undefined> => {
+    const secret = readSession(request);
+    if (secret === undefined) return undefined;
+    if (!SAFE_METHODS.has(request.method)) requireSameOrigin(request, origin);
+    const session = await resumeSession(db, secret);
+    if (session === undefined) return undefined;
+    if (!isUuid(workspaceId)) throw new DomainError("not_found");
+    const role = await findRole(db, session.userId, workspaceId);
+    if (role === undefined) throw new DomainError("not_found");
+    return { workspaceId, permissions: ROLE_PERMISSIONS[role], userId: session.userId };
+  };
+
+  // Quién hace la petición, o `undefined` si no se sabe (401). Con `Authorization`, la cookie no
+  // cuenta.
+  const identify = (request: FastifyRequest, workspaceId: string) => {
+    const header = request.headers.authorization;
+    if (header !== undefined) return fromToken(header, workspaceId);
+    return webOrigin === undefined ? undefined : fromSession(request, webOrigin, workspaceId);
+  };
+
+  // Autenticación en `preParsing`: después del límite de peticiones (onRequest) y antes de leer el
+  // cuerpo, para no aceptar 5 MiB de quien no tiene acceso.
+  app.addHook("preParsing", async (request, reply, payload) => {
+    const { workspaceId = "" } = request.params as { workspaceId?: string };
+    const identity = await identify(request, workspaceId);
     if (identity === undefined) {
       reply.header("www-authenticate", 'Bearer realm="infra-map"');
       throw new HttpError(401);
     }
-    // Un workspace ajeno (o un id mal formado) responde como si no existiera.
-    const { workspaceId } = request.params as { workspaceId?: string };
-    if (workspaceId !== identity.workspaceId) throw new DomainError("not_found");
-    const scope = request.routeOptions.config.scope;
-    if (scope !== undefined && !identity.scopes.includes(scope)) throw new HttpError(403);
+    const { permission } = request.routeOptions.config;
+    if (permission !== undefined && !identity.permissions.includes(permission)) {
+      throw new HttpError(403);
+    }
     request.identity = identity;
     return payload;
   });
+
+  if (webOrigin !== undefined) await app.register(manageRoutes, { db, webOrigin, rateLimit });
+  await app.register(githubRoutes, { prefix: "/github", db, github, dispatcher, rateLimit });
+  await app.register(jobRoutes, { db, dispatcher, rateLimit });
 
   app.post(
     "/projects",
@@ -156,7 +196,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   );
 
   const sendGraph = async (
-    request: { identity: TokenIdentity | undefined; headers: Record<string, unknown> },
+    request: { identity: Identity | undefined; headers: Record<string, unknown> },
     reply: FastifyReply,
     projectId: string,
     analysisId?: string,

@@ -1,12 +1,23 @@
-import { Type } from "typebox";
+import { type TProperties, Type } from "typebox";
+
+import { TOKEN_MAX_DAYS } from "../domain/limits.ts";
+import { JOB_ERRORS, JOB_STATES, REPOSITORY_ACCESS } from "../db/schema.ts";
 
 // Esquemas de las rutas /v1 (ADR-033). Generan la validación de Fastify y el OpenAPI (B9).
 
 const UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+const UUID = new RegExp(UUID_PATTERN);
+export const isUuid = (value: string): boolean => UUID.test(value);
 const Uuid = Type.String({ pattern: UUID_PATTERN });
 // Sin caracteres de control ni espacios al principio o al final. Ajv compila los patrones con la
 // bandera `u`, así que `\p{Cc}` funciona.
 const NAME_PATTERN = "^[^\\s\\p{Cc}](?:[^\\p{Cc}]*[^\\s\\p{Cc}])?$";
+
+const RoleSchema = Type.Union([
+  Type.Literal("owner"),
+  Type.Literal("editor"),
+  Type.Literal("viewer"),
+]);
 
 export const WorkspaceParams = Type.Object({ workspaceId: Uuid });
 export const ProjectParams = Type.Object({ workspaceId: Uuid, projectId: Uuid });
@@ -47,3 +58,268 @@ export const InvalidGraph = Type.Object({
   error: Type.Literal("invalid_graph"),
   issues: Type.Array(Type.Object({ path: Type.String(), message: Type.String() })),
 });
+
+export const Account = Type.Object({
+  user: Type.Object({
+    id: Type.String(),
+    email: Type.String(),
+    name: Type.Union([Type.String(), Type.Null()]),
+  }),
+  workspaces: Type.Array(
+    Type.Object({
+      id: Type.String(),
+      name: Type.String(),
+      role: RoleSchema,
+    }),
+  ),
+});
+
+// Respuestas de `navigator.credentials` en JSON (WebAuthn, `toJSON()`). Lo que no está aquí se
+// descarta antes de llegar a la ruta.
+const Base64Url = (maxLength: number) =>
+  Type.String({ minLength: 1, maxLength, pattern: "^[A-Za-z0-9_-]+$" });
+const CREDENTIAL_ID_MAX = 1364;
+const Extensions = Type.Object({}, { additionalProperties: false });
+const credential = <T extends TProperties>(response: T) =>
+  Type.Object(
+    {
+      id: Base64Url(CREDENTIAL_ID_MAX),
+      rawId: Base64Url(CREDENTIAL_ID_MAX),
+      type: Type.Literal("public-key"),
+      clientExtensionResults: Extensions,
+      response: Type.Object(response, { additionalProperties: false }),
+    },
+    { additionalProperties: false },
+  );
+
+const NewCredential = credential({
+  clientDataJSON: Base64Url(4096),
+  attestationObject: Base64Url(16_384),
+  transports: Type.Optional(
+    Type.Array(Type.String({ pattern: "^[a-z-]{1,20}$" }), { maxItems: 7, uniqueItems: true }),
+  ),
+});
+
+const Name = Type.String({ minLength: 1, maxLength: 100, pattern: NAME_PATTERN });
+
+/** Opciones de WebAuthn: las genera la librería y el navegador las entiende tal cual. */
+export const PasskeyOptions = Type.Object({}, { additionalProperties: true });
+
+export const LoginBody = Type.Object(
+  {
+    credential: credential({
+      clientDataJSON: Base64Url(4096),
+      authenticatorData: Base64Url(4096),
+      signature: Base64Url(2048),
+      userHandle: Type.Optional(Base64Url(128)),
+    }),
+  },
+  { additionalProperties: false },
+);
+
+export const AddPasskeyBody = Type.Object(
+  { keyName: Name, credential: NewCredential },
+  { additionalProperties: false },
+);
+
+export const SignupBody = Type.Object(
+  { name: Type.Optional(Name), keyName: Name, credential: NewCredential },
+  { additionalProperties: false },
+);
+
+export const RecoveryCodes = Type.Object({ recoveryCodes: Type.Array(Type.String()) });
+
+export const SignupResult = Type.Object({
+  workspaceId: Type.String(),
+  recoveryCodes: Type.Array(Type.String()),
+});
+
+export const RecoveryBody = Type.Object(
+  { code: Type.String({ minLength: 1, maxLength: 64 }) },
+  { additionalProperties: false },
+);
+
+export const PasskeyParams = Type.Object({ passkeyId: Uuid });
+
+export const PasskeyList = Type.Object({
+  items: Type.Array(
+    Type.Object({
+      id: Type.String(),
+      name: Type.String(),
+      backedUp: Type.Boolean(),
+      createdAt: Type.String({ format: "date-time" }),
+      lastUsedAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
+    }),
+  ),
+  recoveryCodesLeft: Type.Integer(),
+});
+
+export const NoContent = Type.Null();
+
+export const MemberParams = Type.Object({ workspaceId: Uuid, userId: Uuid });
+export const InvitationParams = Type.Object({ workspaceId: Uuid, invitationId: Uuid });
+export const TokenParams = Type.Object({ workspaceId: Uuid, tokenId: Uuid });
+
+export const MemberList = Type.Object({
+  items: Type.Array(
+    Type.Object({
+      userId: Type.String(),
+      email: Type.String(),
+      name: Type.Union([Type.String(), Type.Null()]),
+      role: RoleSchema,
+      since: Type.String({ format: "date-time" }),
+    }),
+  ),
+});
+
+export const SetRoleBody = Type.Object({ role: RoleSchema }, { additionalProperties: false });
+
+const Invitation = Type.Object({
+  id: Type.String(),
+  email: Type.String(),
+  role: RoleSchema,
+  createdAt: Type.String({ format: "date-time" }),
+  expiresAt: Type.String({ format: "date-time" }),
+});
+
+export const InvitationList = Type.Object({ items: Type.Array(Invitation) });
+
+// El correo de la persona invitada: una etiqueta. Solo ASCII visible.
+export const EMAIL_PATTERN = "^[!-?A-~]{1,64}@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+$";
+
+export const CreateInvitationBody = Type.Object(
+  { email: Type.String({ maxLength: 254, pattern: EMAIL_PATTERN }), role: RoleSchema },
+  { additionalProperties: false },
+);
+
+export const CreatedInvitation = Type.Object({ invitation: Invitation, url: Type.String() });
+
+export const InvitationSecretBody = Type.Object(
+  { secret: Type.String({ pattern: "^[A-Za-z0-9_-]{43}$" }) },
+  { additionalProperties: false },
+);
+
+export const ReceivedInvitation = Type.Object({
+  email: Type.String(),
+  workspace: Type.Object({ name: Type.String() }),
+  role: RoleSchema,
+});
+
+export const AcceptedInvitation = Type.Object({ workspaceId: Type.String() });
+
+const Scopes = Type.Array(Type.Union([Type.Literal("read"), Type.Literal("write")]), {
+  minItems: 1,
+  maxItems: 2,
+  uniqueItems: true,
+});
+
+export const TokenList = Type.Object({
+  items: Type.Array(
+    Type.Object({
+      id: Type.String(),
+      name: Type.String(),
+      scopes: Scopes,
+      createdAt: Type.String({ format: "date-time" }),
+      expiresAt: Type.String({ format: "date-time" }),
+    }),
+  ),
+});
+
+export const CreateTokenBody = Type.Object(
+  {
+    name: Type.String({ minLength: 1, maxLength: 100, pattern: NAME_PATTERN }),
+    scopes: Scopes,
+    days: Type.Optional(Type.Integer({ minimum: 1, maximum: TOKEN_MAX_DAYS })),
+  },
+  { additionalProperties: false },
+);
+
+export const CreatedToken = Type.Object({
+  id: Type.String(),
+  token: Type.String(),
+  expiresAt: Type.String({ format: "date-time" }),
+});
+
+// GitHub (ADR-055). Los ids de GitHub caben en un entero seguro.
+const GithubId = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+
+export const ConnectionParams = Type.Object({ workspaceId: Uuid, connectionId: Uuid });
+
+const Connection = Type.Object({
+  id: Type.String(),
+  githubId: GithubId,
+  fullName: Type.String(),
+  /** `removed`: en GitHub quitaron la app o el repositorio, y hay que conectarlo otra vez. */
+  access: Type.Enum(REPOSITORY_ACCESS),
+  project: Type.Object({ id: Type.String(), name: Type.String() }),
+  connectedAt: Type.String({ format: "date-time" }),
+});
+
+export const ConnectionList = Type.Object({
+  /** Si esta API tiene una GitHub App configurada. */
+  enabled: Type.Boolean(),
+  items: Type.Array(Connection),
+});
+
+export const StartGithubBody = Type.Object(
+  { install: Type.Boolean() },
+  { additionalProperties: false },
+);
+
+export const StartedGithub = Type.Object({ url: Type.String() });
+
+export const OfferList = Type.Object({
+  items: Type.Array(
+    Type.Object({
+      githubId: GithubId,
+      fullName: Type.String(),
+      private: Type.Boolean(),
+      connected: Type.Boolean(),
+    }),
+  ),
+});
+
+export const ConnectBody = Type.Object(
+  { githubId: GithubId, projectId: Type.Optional(Uuid) },
+  { additionalProperties: false },
+);
+
+export const ConnectedRepository = Connection;
+
+// Análisis en segundo plano (ADR-056).
+export const JobParams = Type.Object({ jobId: Type.String() });
+
+export const JobList = Type.Object({
+  /** Si esta API puede analizar repositorios. */
+  enabled: Type.Boolean(),
+  items: Type.Array(
+    Type.Object({
+      projectId: Type.String(),
+      state: Type.Enum(JOB_STATES),
+      error: Type.Union([Type.Enum(JOB_ERRORS), Type.Null()]),
+      /** Terminó sin mapa nuevo: el código es el mismo que en el último. */
+      unchanged: Type.Boolean(),
+      createdAt: Type.String({ format: "date-time" }),
+      /** En cola, cuándo puede empezar. Pedirlo a mano se salta esa espera. */
+      startsAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
+      finishedAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
+    }),
+  ),
+});
+
+export const ClaimJobBody = Type.Object(
+  { schemaVersion: Type.String({ pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$" }) },
+  { additionalProperties: false },
+);
+
+export const ClaimedJob = Type.Object({
+  token: Type.String(),
+  fullName: Type.String(),
+  commit: Type.String(),
+});
+
+/** Lo que puede contar un proceso; los demás motivos los pone la API. */
+export const FailJobBody = Type.Object(
+  { code: Type.Enum(["github", "too_large", "timeout", "internal"]) },
+  { additionalProperties: false },
+);

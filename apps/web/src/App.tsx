@@ -13,18 +13,22 @@
  * - Tarea 6.4 (ADR-034): con `remote`, abre el último grafo de un proyecto de la API. La ruta
  *   (`/w/…/p/…`) identifica el grafo; la vista, el nodo y la lente van en `?vista=&nodo=&lente=`
  *   como con un ejemplo. El router solo cambia de pantalla: dentro del visor, la History API.
+ * - Tarea 6B.1 (ADR-047, F7): pestañas "Informe" y "Mapa". Se abre el informe, salvo que el enlace
+ *   lleve a una vista, un nodo o una lente. Cambiar de pestaña añade una entrada al historial.
  */
 import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { GraphLoader } from "./components/GraphLoader.tsx";
 import { ValidationErrors } from "./components/ValidationErrors.tsx";
 import { DetailPanel } from "./components/DetailPanel.tsx";
+import { ReportView } from "./components/ReportView.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { ViewHeader } from "./components/ViewHeader.tsx";
 import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
 import { ALL_LENSES, type LensFilter } from "./graph/lenses.ts";
+import type { ReportPlace } from "./graph/report.ts";
 import { LENS_LABELS } from "./graph/summary.ts";
 import { ROOT_VIEW } from "./graph/views.ts";
 import { GraphCanvas } from "./graph-view/index.ts";
@@ -35,6 +39,7 @@ import {
   readViewParams,
   routeSearchFor,
   searchFor,
+  type Screen,
 } from "./navigation/url.ts";
 import { createWorkerService } from "./worker/client.ts";
 import type { GraphInfo, GraphService, LoadSource } from "./worker/protocol.ts";
@@ -139,10 +144,13 @@ function initialState(remote: boolean): ViewState {
   return example ? { status: "loading", source: exampleSource(example) } : { status: "idle" };
 }
 
-/** Lente que pide la URL (validada por `readUrl` o `readViewParams`). */
+/** Vista, nodo, lente y pestaña que pide la URL (validados). */
+function urlTarget(remote: boolean) {
+  return remote ? readViewParams(location.search) : readUrl(location.search);
+}
+
 function urlLens(remote: boolean): LensFilter {
-  const { lens } = remote ? readViewParams(location.search) : readUrl(location.search);
-  return lens ?? ALL_LENSES;
+  return urlTarget(remote).lens ?? ALL_LENSES;
 }
 
 /** La lente como parámetro: "Todo" no va en la URL. */
@@ -159,28 +167,35 @@ function cleanUrl(mode: "push" | "replace") {
 export interface RemoteProject {
   workspaceId: string;
   projectId: string;
-  /** Puerto hacia el worker de la API, que tiene el token: por él llega el grafo. */
-  graphPort: () => MessagePort;
   /** Cerrar el grafo: vuelve a la lista de proyectos. */
   onClose: () => void;
+  /** Aviso sobre el mapa abierto, bajo la cabecera. */
+  notice?: ReactNode;
+  /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
+  renderProblem?: (problem: ReactNode) => ReactNode;
 }
 
 interface AppProps {
   /** Crea el servicio del grafo. Por defecto, un Web Worker; los tests usan el propio hilo. */
   createService?: () => GraphService;
   remote?: RemoteProject | undefined;
-  /** Abrir un workspace de la API desde la pantalla de carga (solo si el build tiene API). */
-  onWorkspace?: ((workspaceId: string) => void) | undefined;
+  /** Enlaces de la sesión, en la cabecera: los pinta el router. */
+  nav?: ReactNode;
 }
 
-export function App({ createService = createWorkerService, remote, onWorkspace }: AppProps) {
+export function App({ createService = createWorkerService, remote, nav }: AppProps) {
   const isRemote = remote !== undefined;
+  const showProblem = (problem: ReactNode) => remote?.renderProblem?.(problem) ?? problem;
   const [state, setState] = useState<ViewState>(() => initialState(isRemote));
   const [lens, setLens] = useState<LensFilter>(() => urlLens(isRemote));
+  const [screen, setScreen] = useState<Screen>(() => urlTarget(isRemote).screen);
   // Ruta del proyecto: si "atrás" lleva a otra, cambia de pantalla el router, no este visor.
   const remotePath = useRef(location.pathname);
   // Copia para las funciones asíncronas, que escriben la URL tras un `await`.
   const lensRef = useRef<LensFilter>(lens);
+  const screenRef = useRef<Screen>(screen);
+  // Tras cambiar de pestaña, el foco va a la nueva: la anterior se desmonta con su botón.
+  const [focusTab, setFocusTab] = useState(false);
   const service = useRef<GraphService | undefined>(undefined);
   // Solo cuenta la última petición: las respuestas de cargas o vistas anteriores se descartan.
   const loadRequest = useRef(0);
@@ -197,12 +212,15 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
   const writeHistory = (mode: HistoryMode, viewId: string, node: string | undefined) => {
     const graph = graphKey.current;
     if (mode === "none" || graph === undefined) return;
-    const lensValue = lensParam(lensRef.current);
-    const search = isRemote
-      ? routeSearchFor(viewId, node, lensValue)
-      : searchFor(exampleId.current, viewId, node, lensValue);
+    const target = {
+      view: viewId,
+      node,
+      lens: lensParam(lensRef.current),
+      screen: screenRef.current,
+    };
+    const search = isRemote ? routeSearchFor(target) : searchFor(exampleId.current, target);
     const url = `${location.pathname}${search}`;
-    const entry = historyState({ graph, view: viewId, node });
+    const entry = historyState({ graph, view: viewId, node, screen: screenRef.current });
     if (mode === "push") history.pushState(entry, "", url);
     else history.replaceState(entry, "", url);
   };
@@ -239,7 +257,7 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
     );
     // Si el nodo pedido no estaba en la vista, la URL se corrige también desde "atrás". Lo mismo si
     // la entrada tenía otra lente: "atrás" no cambia la lente elegida (W3).
-    const inUrl = isRemote || exampleId.current !== undefined;
+    const inUrl = screenRef.current === "map" && (isRemote || exampleId.current !== undefined);
     const otherLens = inUrl && urlLens(isRemote) !== lensRef.current;
     const corrected =
       mode === "none" && ((restore !== undefined && restore.node !== selected) || otherLens);
@@ -258,6 +276,29 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
     if (state.status === "ready" && state.view) {
       writeHistory("replace", state.view.id, state.selected);
     }
+  };
+
+  const applyScreen = (next: Screen) => {
+    screenRef.current = next;
+    setScreen(next);
+  };
+
+  /** Cambia de pestaña con una entrada nueva: "atrás" vuelve a la anterior (F7). */
+  const changeScreen = (next: Screen) => {
+    if (next === screenRef.current) return;
+    applyScreen(next);
+    setFocusTab(true);
+    // Sin vista todavía, la entrada la escribe la carga en curso, ya con esta pestaña.
+    if (state.status === "ready" && state.view) writeHistory("push", state.view.id, state.selected);
+  };
+
+  /** Del informe al mapa, con el nodo seleccionado y sin una lente que esconda el problema. */
+  const showPlace = (place: ReportPlace) => {
+    applyScreen("map");
+    setFocusTab(true);
+    lensRef.current = ALL_LENSES;
+    setLens(ALL_LENSES);
+    void openView(place.viewId, "push", true, { node: place.nodeId });
   };
 
   /** Selecciona un nodo (o quita la selección) sin añadir entradas al historial (D2, D5). */
@@ -336,17 +377,19 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
     const target = readViewParams(location.search);
     void load(
       REMOTE_SOURCE,
-      { type: "api", workspaceId, projectId, port: project.graphPort() },
+      { type: "api", workspaceId, projectId },
       { view: target.view, ...(target.node === undefined ? {} : { node: target.node }), mode },
     );
   };
 
   const onFile = (file: File) => {
     const source = file.name || "El archivo";
+    applyScreen("report");
     setState({ status: "loading", source });
     void load(source, { type: "file", file }, { mode: "push" });
   };
   const onExample = (example: GraphExample) => {
+    applyScreen("report");
     setState({ status: "loading", source: exampleSource(example) });
     loadExample(example, { view: ROOT_VIEW }, "push");
   };
@@ -360,6 +403,7 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
     graphKey.current = undefined;
     exampleId.current = undefined;
     shownView.current = undefined;
+    setFocusTab(false);
     setState({ status: "idle" });
   };
   const reset = () => {
@@ -375,8 +419,9 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
 
   /** Abre lo que pide la URL. Es entrada no confiable: `readUrl` la valida (N4, ADR-009). */
   const openFromUrl = () => {
+    if (remote && location.pathname !== remotePath.current) return;
+    applyScreen(urlTarget(isRemote).screen);
     if (remote) {
-      if (location.pathname !== remotePath.current) return;
       setState({ status: "loading", source: REMOTE_SOURCE });
       loadRemote(remote, "replace");
       return;
@@ -412,17 +457,20 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
     const open = service.current !== undefined && graphKey.current !== undefined;
     // Una entrada del grafo abierto (también de un archivo, que no va en la URL).
     if (open && entry !== undefined && entry.graph === graphKey.current) {
+      applyScreen(entry.screen);
       void openView(entry.view, "none", true, { node: entry.node });
       return;
     }
     // Otra entrada del mismo proyecto de la API: tampoco hace falta volver a cargarlo.
     if (open && remote && location.pathname === remotePath.current) {
       const params = readViewParams(location.search);
+      applyScreen(params.screen);
       void openView(params.view, "replace", true, { node: params.node });
       return;
     }
     // El mismo ejemplo de otra carga de la página: no hace falta volver a cargarlo.
     if (open && target.example !== undefined && target.example === exampleId.current) {
+      applyScreen(target.screen);
       void openView(target.view, "replace", true, { node: target.node });
       return;
     }
@@ -434,11 +482,12 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
     return () => window.removeEventListener("popstate", listener);
   }, []);
 
-  // Esc sube un nivel (N3).
+  // Esc sube un nivel (N3); en el informe no hay niveles.
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (state.status !== "ready" || state.view?.parentView === undefined) return;
+    if (screen !== "map") return;
     if (ignoresEscape(event.target)) return;
     event.preventDefault();
     navigate(state.view.parentView);
@@ -451,13 +500,35 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
 
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
-      <AppHeader />
-      {state.status === "ready" ? (
+      <AppHeader nav={nav} />
+      {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
+      {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
+      {state.status === "ready" && screen === "report" ? (
+        <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
+          <ViewHeader
+            screen="report"
+            focusTab={focusTab}
+            onScreenChange={changeScreen}
+            info={state.info}
+            warnings={state.warnings}
+            onClose={reset}
+          />
+          <ReportView
+            key={state.graph}
+            report={state.info.report}
+            coverage={state.info.coverage}
+            onShowPlace={showPlace}
+          />
+        </main>
+      ) : state.status === "ready" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4 lg:flex-row lg:overflow-hidden">
           {/* Desde `lg`, columna fija a la izquierda; en pantallas estrechas, plegada arriba (B5). */}
           <Sidebar key={state.graph} info={state.info} />
           <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
             <ViewHeader
+              screen="map"
+              focusTab={focusTab}
+              onScreenChange={changeScreen}
               info={state.info}
               warnings={state.warnings}
               view={state.view}
@@ -498,21 +569,22 @@ export function App({ createService = createWorkerService, remote, onWorkspace }
       ) : (
         <main className="flex flex-1 flex-col items-center justify-center gap-6 overflow-auto p-6">
           {state.status === "invalid" ? (
-            <ValidationErrors
-              source={state.source}
-              errors={state.errors}
-              onBack={reset}
-              {...(remote
-                ? { title: "No se pudo abrir el proyecto", backLabel: "Volver a los proyectos" }
-                : {})}
-            />
+            showProblem(
+              <ValidationErrors
+                source={state.source}
+                errors={state.errors}
+                onBack={reset}
+                {...(remote
+                  ? { title: "No se pudo abrir el proyecto", backLabel: "Volver a los proyectos" }
+                  : {})}
+              />,
+            )
           ) : (
             <>
               <GraphLoader
                 onFile={onFile}
                 onExample={onExample}
                 busy={state.status === "loading"}
-                onWorkspace={onWorkspace}
               />
               {state.status === "loading" && (
                 <p role="status" className="text-sm text-muted">

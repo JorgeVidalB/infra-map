@@ -60,15 +60,15 @@ Un proyecto `infra-map` en AWS `eu-central-1` (Fráncfort), con Postgres 17 y do
 
 ## Variables de GitHub (no son secretos)
 
-| Dónde                    | Variable                | Valor                                                                                      |
-| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------ |
-| Repo                     | `API_DEPLOY`            | `true` cuando todo lo demás exista                                                         |
-| Repo                     | `API_ORIGIN_DEV`        | `https://infra-map-api-<número del proyecto dev>.europe-west3.run.app`                     |
-| Repo                     | `API_ORIGIN_PRODUCTION` | Igual, con el número del proyecto de producción                                            |
-| Environment `dev`        | `GCP_PROJECT`           | id del proyecto de `dev`                                                                   |
-| Environment `dev`        | `GCP_WIF_PROVIDER`      | `projects/<número>/locations/global/workloadIdentityPools/github/providers/github-actions` |
-| Environment `dev`        | `CORS_ORIGINS`          | `https://infra-map-dev.<subdominio>.workers.dev`                                           |
-| Environment `production` | las mismas tres         | con los valores de producción                                                              |
+| Dónde                    | Variable           | Valor                                                                                      |
+| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------ |
+| Repo                     | `API_DEPLOY`       | `true` cuando todo lo demás exista                                                         |
+| Environment `dev`        | `GCP_PROJECT`      | id del proyecto de `dev`                                                                   |
+| Environment `dev`        | `GCP_WIF_PROVIDER` | `projects/<número>/locations/global/workloadIdentityPools/github/providers/github-actions` |
+| Environment `production` | las mismas dos     | con los valores de producción                                                              |
+
+La web ya no lleva el origen de la API en su build. Para publicar el login falta el Worker que reenvía
+`/api` ([ADR-052](../decisiones/052-nube-definitiva.md), N3) y `WEB_ORIGIN` en la API.
 
 ## Operación
 

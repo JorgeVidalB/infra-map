@@ -18,6 +18,7 @@ import { safeUrl } from "../graph/safe-url.ts";
 import { KIND_LABELS } from "../graph/summary.ts";
 import type { GraphInfo } from "../worker/protocol.ts";
 import { CoverageGaps } from "./CoverageGaps.tsx";
+import { plural } from "./plural.ts";
 
 /** Etiquetas del stack visibles antes de pulsar "+N". */
 export const STACK_PREVIEW = 24;
@@ -38,10 +39,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   );
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 function Repo({ repo }: { repo: SidebarRepo }) {
