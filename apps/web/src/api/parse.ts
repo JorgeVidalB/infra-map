@@ -73,6 +73,31 @@ export interface ProjectChecks {
   checks: Check[];
 }
 
+const PROPOSAL_STATES = ["creating", "open", "merged", "closed"] as const;
+
+/** La última propuesta de cambios de un proyecto (ADR-060). */
+export interface Proposal {
+  projectId: string;
+  state: (typeof PROPOSAL_STATES)[number];
+  /** El PR; sin él mientras se crea. */
+  url: string | undefined;
+  /** Cuántas piezas cambia. */
+  changes: number;
+  checks: Check[];
+  /** Quién la hizo, si sigue en el workspace. */
+  author: string | undefined;
+  createdAt: Date;
+  checkedAt: Date;
+}
+
+export interface Editing {
+  /** Si la API puede proponer cambios. */
+  enabled: boolean;
+  /** Proyectos en los que GitHub nos da permiso. */
+  projects: string[];
+  items: Proposal[];
+}
+
 /** Un repositorio de GitHub que esta persona puede conectar. */
 export interface GithubOffer {
   githubId: number;
@@ -260,6 +285,26 @@ export function parseChecks(
   const items = parseCheckItems(data);
   if (!isRecord(data) || typeof data.enabled !== "boolean" || !items) return undefined;
   return { enabled: data.enabled, items };
+}
+
+const parseProposals = parseItems((item): Proposal | undefined => {
+  const { projectId, edits } = item;
+  const state = PROPOSAL_STATES.find((value) => value === item.state);
+  const checks = parseList(item.checks, parseCheck);
+  const createdAt = date(item.createdAt);
+  const checkedAt = date(item.checkedAt);
+  if (!isUuid(projectId) || !state || !Array.isArray(edits)) return undefined;
+  if (!checks || !createdAt || !checkedAt) return undefined;
+  const [url, author] = [text(item.url), text(item.author)];
+  return { projectId, state, url, changes: edits.length, checks, author, createdAt, checkedAt };
+});
+
+export function parseEditing(data: unknown): Editing | undefined {
+  const items = parseProposals(data);
+  if (!isRecord(data) || typeof data.enabled !== "boolean" || !items) return undefined;
+  const { enabled, projects } = data;
+  if (!Array.isArray(projects) || projects.length > ITEMS_MAX) return undefined;
+  return projects.every(isUuid) ? { enabled, projects, items } : undefined;
 }
 
 export function parseGithub(

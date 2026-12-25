@@ -1,5 +1,5 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../api/client.ts";
 import { leaveTo } from "../navigation/external.ts";
@@ -283,5 +283,48 @@ describe("quién y cuándo", () => {
     open("");
     await screen.findByRole("link", { name: "Tienda" });
     expect(screen.queryByRole("link", { name: "Repositorios de GitHub" })).toBeNull();
+  });
+});
+
+const editing = (projects: string[]) => ({ enabled: true, projects, items: [] });
+
+describe("activar los cambios del mapa (ADR-060)", () => {
+  const EDITING = `GET /workspaces/${WS}/proposals`;
+  const connected = { [`GET ${API}/repositories`]: { enabled: true, items: [CONNECTION] } };
+
+  it("un dueño va a GitHub por la otra app", async () => {
+    const calls = stubApi(
+      routes({ ...connected, [EDITING]: editing([]), [`POST ${API}/edits`]: { url: AUTHORIZE } }),
+    );
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Dar permiso en GitHub" }));
+    await vi.waitFor(() => expect(leaveTo).toHaveBeenCalledWith(AUTHORIZE));
+    expect(calls).toContainEqual({ route: `POST ${API}/edits`, body: { install: true } });
+  });
+
+  it("al volver dice dónde está activado, o por qué no", async () => {
+    const answers = routes({ ...connected, [EDITING]: editing([PROJECT.id]) });
+    stubApi(answers);
+    open("/repositorios?cambios=listo");
+    expect(await screen.findByText("Activado en nova/web.")).toBeInTheDocument();
+    cleanup();
+    answers[EDITING] = editing([]);
+    open("/repositorios?cambios=listo");
+    expect(await screen.findByText(/no nos ha dado permiso/)).toBeInTheDocument();
+    cleanup();
+    open("/repositorios?cambios=cancelado");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No diste permiso");
+  });
+
+  it("no lo ve un editor, ni nadie si la API no lo ofrece", async () => {
+    const calls = stubApi(routes({ ...connected, [EDITING]: editing([]) }, "editor"));
+    open();
+    await screen.findByText("nova/web");
+    expect(calls.map((call) => call.route)).not.toContain(EDITING);
+    cleanup();
+    stubApi(routes({ ...connected, [EDITING]: { enabled: false, projects: [], items: [] } }));
+    open();
+    await screen.findByRole("heading", { name: "Conectar un repositorio" });
+    expect(screen.queryByRole("heading", { name: /Corregir los mapas/ })).toBeNull();
   });
 });

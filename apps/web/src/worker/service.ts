@@ -70,11 +70,16 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
 
 const NO_GRAPH = "no existe, no tienes acceso o todavía no tiene ningún análisis";
 
-async function read(source: LoadSource): Promise<ValidationResult | LoadResult> {
+type ReadResult = (ValidationResult | LoadResult) & { analysisId?: string | undefined };
+
+async function read(source: LoadSource): Promise<ReadResult> {
   if (source.type === "file") return readGraphFile(source.file);
   if (source.type === "api") {
     const response = await fetchGraph(source.workspaceId, source.projectId);
-    if (response.ok) return parseGraphJson(response.value);
+    if (response.ok) {
+      const { text, analysisId } = response.value;
+      return { ...parseGraphJson(text), analysisId };
+    }
     // Un proyecto recién conectado a GitHub aún no tiene ninguno.
     return failure(response.error === "not_found" ? NO_GRAPH : ERROR_MESSAGES[response.error]);
   }
@@ -126,7 +131,7 @@ export function createLocalService(): GraphService {
     load: async (source) => {
       index = undefined;
       views = new Map();
-      let result: ValidationResult | LoadResult;
+      let result: ReadResult;
       try {
         result = await read(source);
       } catch {
@@ -136,7 +141,11 @@ export function createLocalService(): GraphService {
       if (!result.ok) return { ok: false, errors: result.errors, warnings: result.warnings };
       if ("info" in result) return result;
       index = indexGraph(result.graph);
-      return { ok: true, info: infoOf(index), warnings: result.warnings };
+      return {
+        ok: true,
+        info: { ...infoOf(index), analysisId: result.analysisId },
+        warnings: result.warnings,
+      };
     },
     view: async (viewId) => {
       if (!index) return undefined;

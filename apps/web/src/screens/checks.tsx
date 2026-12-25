@@ -59,7 +59,10 @@ interface Summary {
   url?: string | undefined;
 }
 
-function summarize({ allowed, checks }: ProjectChecks): Summary {
+export function summarizeChecks({
+  allowed,
+  checks,
+}: Pick<ProjectChecks, "allowed" | "checks">): Summary {
   if (!allowed) {
     return {
       tone: "text-muted",
@@ -112,7 +115,7 @@ export function ChecksStatus({
 }) {
   const { busy, error, run } = useAction();
   const item = checks.of(project.id);
-  const summary = item && summarize(item);
+  const summary = item && summarizeChecks(item);
   const url = safeUrl(summary?.url);
   const update = async () => {
     await run(() => client.updateChecks(workspaceId, project.id));

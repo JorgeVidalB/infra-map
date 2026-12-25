@@ -95,7 +95,10 @@ describe("peticiones a la API (ADR-053, L8)", () => {
     const mock = stub(reply(200, "{}"));
     expect(await fetchGraph("../x", PROJECT)).toStrictEqual({ ok: false, error: "not_found" });
     expect(mock).not.toHaveBeenCalled();
-    expect(await fetchGraph(WS, PROJECT)).toStrictEqual({ ok: true, value: "{}" });
+    expect(await fetchGraph(WS, PROJECT)).toStrictEqual({
+      ok: true,
+      value: { text: "{}", analysisId: undefined },
+    });
     expect(mock.mock.calls[0]?.[0]).toBe(`/api/v1/workspaces/${WS}/projects/${PROJECT}/graph`);
   });
 });

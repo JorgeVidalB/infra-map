@@ -4,7 +4,8 @@
  * - `/invitacion` y `/recuperar`: alta con un enlace y entrada con un código (ADR-054);
  * - `/cuenta`: llaves, códigos y sesiones;
  * - `/w`, `/w/$workspaceId` y `/w/$workspaceId/equipo`: mis workspaces, sus proyectos y su equipo;
- * - `/w/$workspaceId/repositorios`: los de GitHub, con `?github=` al volver de allí (ADR-055);
+ * - `/w/$workspaceId/repositorios`: los de GitHub, con `?github=` o `?cambios=` al volver de allí
+ *   (ADR-055 y ADR-060);
  * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=`.
  *
  * Lo que exige sesión pide entrar en la misma dirección: no hay vueltas que validar.
@@ -37,6 +38,7 @@ import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
+import { useMapEditor } from "./screens/proposals.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
 import { ROLE_NAMES } from "./screens/roles.ts";
@@ -499,7 +501,7 @@ const repositoriesRoute = createRoute({
   component: function RepositoriesPage() {
     const { api } = repositoriesRoute.useRouteContext();
     const { workspaceId } = repositoriesRoute.useParams();
-    const { github } = repositoriesRoute.useSearch() as Record<string, string | undefined>;
+    const { github, cambios } = repositoriesRoute.useSearch() as Record<string, string | undefined>;
     return (
       <RequireSession api={api}>
         {({ workspaces }) => {
@@ -517,6 +519,7 @@ const repositoriesRoute = createRoute({
                 isOwner={workspace.role === "owner"}
                 canAnalyze={workspace.role !== "viewer"}
                 outcome={github}
+                editingOutcome={cambios}
                 renderProject={(project) => (
                   <Link
                     to="/w/$workspaceId/p/$projectId"
@@ -535,63 +538,107 @@ const repositoriesRoute = createRoute({
   },
 });
 
+/** El visor con el último mapa de un proyecto, sus avisos y sus cambios. */
+function ProjectViewer({
+  api,
+  createService,
+  workspaceId,
+  projectId,
+  role,
+}: {
+  api: ApiClient;
+  createService: RouterContext["createService"];
+  workspaceId: string;
+  projectId: string;
+  role: Role | undefined;
+}) {
+  const navigate = useNavigate();
+  // Cambia al terminar un análisis que se esperaba o al pedir el mapa nuevo: el visor se abre otra vez,
+  // en la misma vista de la URL.
+  const [opened, setOpened] = useState(0);
+  const reopen = useCallback(() => setOpened((count) => count + 1), []);
+  const canRequest = role !== undefined && role !== "viewer";
+  const { result: github } = useConnections(api, workspaceId);
+  const editor = useMapEditor({
+    client: api,
+    workspaceId,
+    projectId,
+    canPropose: canRequest,
+    connected:
+      github?.ok === true &&
+      github.value.items.some((item) => item.project.id === projectId && item.access === "ok"),
+    activateLink:
+      role === "owner" ? (
+        <Link
+          to="/w/$workspaceId/repositorios"
+          params={{ workspaceId }}
+          className="text-accent underline"
+        >
+          Activarlo en Repositorios
+        </Link>
+      ) : undefined,
+  });
+  return (
+    <App
+      key={opened}
+      {...(createService ? { createService } : {})}
+      nav={<SessionNav api={api} />}
+      remote={{
+        workspaceId,
+        projectId,
+        onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
+        notice: (
+          <>
+            <ProjectChecksNotice
+              client={api}
+              workspaceId={workspaceId}
+              project={{ id: projectId, name: "este proyecto" }}
+              canRequest={canRequest}
+              canApprove={role === "owner"}
+            />
+            <NewMapNotice
+              client={api}
+              workspaceId={workspaceId}
+              projectId={projectId}
+              onOpen={reopen}
+            />
+          </>
+        ),
+        ...(editor ? { editor } : {}),
+        renderProblem: (problem) => (
+          <PendingAnalysis
+            problem={problem}
+            api={api}
+            workspaceId={workspaceId}
+            projectId={projectId}
+            canRequest={canRequest}
+            onReady={reopen}
+          />
+        ),
+      }}
+    />
+  );
+}
+
 const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$workspaceId/p/$projectId",
   component: function ProjectScreen() {
     const { api, createService } = projectRoute.useRouteContext();
     const { workspaceId, projectId } = projectRoute.useParams();
-    const navigate = useNavigate();
-    // Cambia al terminar un análisis que se esperaba o al pedir el mapa nuevo: el visor se abre otra vez,
-    // en la misma vista de la URL.
-    const [opened, setOpened] = useState(0);
-    const reopen = useCallback(() => setOpened((count) => count + 1), []);
     if (!isUuid(workspaceId) || !isUuid(projectId)) return <NotFound />;
     return (
       <RequireSession api={api}>
-        {({ workspaces }) => {
-          const role = workspaces.find((item) => item.id === workspaceId)?.role;
-          const canRequest = role !== undefined && role !== "viewer";
-          return (
-            <App
-              key={`${workspaceId}/${projectId}/${opened}`}
-              {...(createService ? { createService } : {})}
-              nav={<SessionNav api={api} />}
-              remote={{
-                workspaceId,
-                projectId,
-                onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
-                notice: (
-                  <>
-                    <ProjectChecksNotice
-                      client={api}
-                      workspaceId={workspaceId}
-                      project={{ id: projectId, name: "este proyecto" }}
-                      canRequest={canRequest}
-                      canApprove={role === "owner"}
-                    />
-                    <NewMapNotice
-                      client={api}
-                      workspaceId={workspaceId}
-                      projectId={projectId}
-                      onOpen={reopen}
-                    />
-                  </>
-                ),
-                renderProblem: (problem) => (
-                  <PendingAnalysis
-                    problem={problem}
-                    api={api}
-                    workspaceId={workspaceId}
-                    projectId={projectId}
-                    canRequest={canRequest}
-                    onReady={reopen}
-                  />
-                ),
-              }}
-            />
-          );
-        }}
+        {({ workspaces }) => (
+          <ProjectViewer
+            key={`${workspaceId}/${projectId}`}
+            api={api}
+            createService={createService}
+            workspaceId={workspaceId}
+            projectId={projectId}
+            role={workspaces.find((item) => item.id === workspaceId)?.role}
+          />
+        )}
       </RequireSession>
     );
   },

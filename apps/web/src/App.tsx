@@ -26,6 +26,7 @@ import { ReportView } from "./components/ReportView.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { ViewHeader } from "./components/ViewHeader.tsx";
 import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
+import type { NodeDetail } from "./graph/detail.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
 import { ALL_LENSES, type LensFilter } from "./graph/lenses.ts";
 import type { ReportPlace } from "./graph/report.ts";
@@ -171,6 +172,11 @@ export interface RemoteProject {
   onClose: () => void;
   /** Aviso sobre el mapa abierto, bajo la cabecera. */
   notice?: ReactNode;
+  /** Cambios del mapa (ADR-060): en la ficha de cada pieza y, el resumen, bajo la cabecera. */
+  editor?: {
+    renderEdit: (detail: NodeDetail) => ReactNode;
+    renderSummary: (analysisId: string) => ReactNode;
+  };
   /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
   renderProblem?: (problem: ReactNode) => ReactNode;
 }
@@ -498,11 +504,16 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
     return () => document.removeEventListener("keydown", listener);
   }, []);
 
+  // Sin saber de qué análisis es el mapa no se puede proponer nada.
+  const analysisId = state.status === "ready" ? state.info.analysisId : undefined;
+  const editor = analysisId === undefined ? undefined : remote?.editor;
+
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
       <AppHeader nav={nav} />
       {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
       {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
+      {analysisId !== undefined && editor?.renderSummary(analysisId)}
       {state.status === "ready" && screen === "report" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
           <ViewHeader
@@ -560,6 +571,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
                   lens={lens}
                   loadDetail={loadDetail}
                   onEnter={navigate}
+                  renderEdit={editor?.renderEdit}
                 />
               )}
             </div>
