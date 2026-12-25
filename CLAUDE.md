@@ -103,6 +103,9 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - Tests con PGlite; el job `api-postgres` los repite contra Postgres.
 - `packages/graph-schema`: contrato `graph.json` (TypeBox), validador y constantes
   (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado.
+- `packages/override`: lee y cambia `.infra-map.yaml` (ADR-060), y guarda lo que comparten el analizador y
+  la API: `secrets.ts`, `yaml.ts` (lectura con límites) y `version.ts`. `edit.ts` cambia el texto en su
+  sitio y comprueba el resultado volviéndolo a leer.
 - `.github/deploy/`: wrangler con su propio `package.json`, lockfile, `pnpm-workspace.yaml` y
   `.npmrc`, fuera del monorepo; `wrangler.jsonc` (assets con SPA y el script de `apps/edge`).
 - `.github/workflows/ci.yml`: `check` (formato, lint, tipos, tests y build; sube el artefacto

@@ -1,0 +1,51 @@
+# ADR-060: Editar desde el mapa
+
+- **Estado:** Aceptada
+- **Fecha:** 2026-12-25
+
+## Contexto
+
+La fase 11 permite cambiar un producto desde el visor, y que cada cambio llegue al repositorio como PR. La
+tarea 11.1 empieza por lo de menos riesgo: corregir el propio mapa. La GitHub App actual es de solo lectura
+([ADR-051](051-github-app.md)).
+
+## Opciones consideradas
+
+| Tema                 | Opción                                                                      | A favor                                    | En contra                                     |
+| -------------------- | --------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------- |
+| Por dónde empezar    | **Corregir el mapa** (elegida)                                              | No toca el código del cliente              | Aún no cambia el producto                     |
+| Por dónde empezar    | Cambiar código                                                              | Más valor                                  | Más riesgo sin haber probado el camino        |
+| Dónde guardarlo      | **`.infra-map.yaml`** ([ADR-019](019-override-infra-map-yaml.md)) (elegida) | Vive con el código y se revisa             | Se ve al aceptar el PR                        |
+| Dónde guardarlo      | En nuestra base                                                             | Se ve al momento                           | El cliente no lo tiene ni lo revisa           |
+| Permiso de escritura | **Una segunda GitHub App** (elegida)                                        | Quien solo mira nunca da permiso de cambio | Dos apps que instalar                         |
+| Permiso de escritura | Ampliar la actual                                                           | Una sola app                               | Todos los clientes tendrían que dar escritura |
+| Cambiar el archivo   | **Cambiar el texto en su sitio** (elegida)                                  | Lo demás queda igual, byte a byte          | Más código propio                             |
+| Cambiar el archivo   | Que lo escriba la biblioteca `yaml`                                         | Menos código                               | Cambia el formato de líneas que nadie pidió   |
+
+## Decisión
+
+Diseño F1–F8 aprobado por Jorge el 2026-12-25.
+
+- **F1 Qué se edita:** el nombre y la descripción de una pieza, u ocultarla.
+- **F2 Dónde se guarda:** en el `.infra-map.yaml` del repositorio.
+- **F3 Permiso:** una segunda GitHub App con `contents: write` y `pull_requests: write`, sin `workflows`.
+- **F4 Cómo llega:** siempre una rama nueva y un PR, nunca la rama principal.
+- **F5 Quién lo acepta:** el cliente, en GitHub.
+- **F6 Quién propone:** dueños y editores. Solo un dueño instala la app.
+- **F7 Varios cambios** de un proyecto van juntos en una sola propuesta.
+- **F8 Sin IA.**
+
+### Detalles
+
+- **Un paquete común:** `packages/override` lee y cambia el archivo. Lo usan el analizador y la API, así que
+  lo que la API acepta es lo que el analizador lee, con las mismas reglas de texto y de secretos.
+- **Cambiar el archivo:** `yaml` solo dice dónde está cada valor. Al terminar, el archivo se vuelve a leer: si
+  el cambio no surte efecto o cambió algo más (un alias compartido, una entrada mal escrita), no se propone
+  nada.
+
+## Consecuencias
+
+- Los permisos de GitHub no limitan archivos ni ramas: que solo se escriba `.infra-map.yaml`, y solo en ramas
+  `infra-map/…`, lo garantiza nuestro código.
+- El mapa muestra el cambio cuando el cliente acepta el PR.
+- `yaml` pasa a ser dependencia de la API.
