@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-25 · Fase 11 · Tarea 11.1: corregir el mapa desde la web
+
+- La ficha de cada pieza tiene «Editar»: nombre, descripción u ocultarla. Los cambios se juntan, se ve el
+  antes y el después, y salen en una sola propuesta ([ADR-060](decisiones/060-editar-desde-el-mapa.md)).
+- El mapa cuenta cómo va el PR y sus comprobaciones. Un dueño lo activa en «Repositorios de GitHub».
+- Probado con la API simulada en Chromium: temas claro y oscuro, 800 px y la CSP de producción.
+- **Pendiente:** crear la app de desarrollo y probarlo con GitHub real.
+- **Siguiente:** 11.2, arreglar avisos desde el informe.
+
 ## 2026-12-25 · Fase 11 · Tarea 11.1: proponer cambios desde la API
 
 - La API abre un PR que solo cambia `.infra-map.yaml`, con una segunda GitHub App, y guarda quién lo propuso y
