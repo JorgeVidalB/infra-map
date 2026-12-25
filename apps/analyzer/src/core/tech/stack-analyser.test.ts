@@ -132,9 +132,11 @@ describe("catálogo de stack-analyser (ADR-013)", () => {
   it("responde rápido con la entrada máxima (las reglas son expresiones regulares)", async () => {
     const catalog = await loadStackAnalyserCatalog();
     const names = Array.from({ length: MAX_DEPENDENCY_NAMES }, (_, i) => `${"a".repeat(200)}-${i}`);
-    const start = performance.now();
+    // CPU y no reloj: en la CI, los demás tests en paralelo lo duplicaban sin que cambiara el trabajo.
+    const start = process.cpuUsage();
     catalog.fromDependencies("npm", names);
-    expect(performance.now() - start).toBeLessThan(2000);
+    const { user, system } = process.cpuUsage(start);
+    expect((user + system) / 1000).toBeLessThan(2000);
   });
 });
 
