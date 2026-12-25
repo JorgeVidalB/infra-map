@@ -317,6 +317,24 @@ describe("el proceso", () => {
     expect((await work(process, "failure", { code: "x", detalle: "y" })).statusCode).toBe(400);
   });
 
+  it.each([
+    ["no_access", "removed"],
+    ["suspended", "suspended"],
+  ] as const)("si GitHub dice %s, el repositorio queda %s", async (problem, access) => {
+    opened = { ok: false, problem };
+    const { team, projectId, process } = await newRun();
+    await work(process, "claim");
+    process.end();
+    expect(await jobsOf(team)).toMatchObject([{ state: "failed", error: "no_access" }]);
+    const [repo] = await database.asOwner((owner) =>
+      owner.select().from(githubRepository).where(eq(githubRepository.projectId, projectId)),
+    );
+    expect(repo?.access).toBe(access);
+    // Quitado, solo sirve conectarlo otra vez; suspendido, se puede pedir.
+    const status = access === "removed" ? 404 : 202;
+    expect((await request(team, projectId)).statusCode).toBe(status);
+  });
+
   it.each(["no_access", "empty"] as const)(
     "si GitHub dice %s, no se reintenta",
     async (problem) => {

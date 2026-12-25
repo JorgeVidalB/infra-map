@@ -44,6 +44,8 @@ export interface GithubConfig {
   readonly clientSecret: string;
   /** Nombre de la app en su dirección: `github.com/apps/<slug>`. */
   readonly slug: string;
+  /** Firma de los avisos de GitHub (ADR-057); sin ella no se reciben. */
+  readonly webhookSecret?: string | undefined;
 }
 
 export interface LoginConfig {
@@ -154,6 +156,18 @@ const GITHUB_PATTERNS = {
   GITHUB_APP_SLUG: /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/,
 } as const;
 
+// Opcional: en local GitHub no puede llamar. Un secreto corto se podría adivinar.
+function parseWebhookSecret(env: Env): Pick<GithubConfig, "webhookSecret"> {
+  const value = env["GITHUB_APP_WEBHOOK_SECRET"] ?? "";
+  if (value === "") return {};
+  if (!/^[\x21-\x7e]{32,255}$/.test(value)) {
+    throw new ConfigError(
+      "GITHUB_APP_WEBHOOK_SECRET debe tener de 32 a 255 caracteres, sin espacios",
+    );
+  }
+  return { webhookSecret: value };
+}
+
 function parseGithub(env: Env, login: LoginConfig | undefined): GithubConfig | undefined {
   const names = Object.keys(GITHUB_PATTERNS) as (keyof typeof GITHUB_PATTERNS)[];
   if (names.every((name) => (env[name] ?? "") === "")) return undefined;
@@ -169,6 +183,7 @@ function parseGithub(env: Env, login: LoginConfig | undefined): GithubConfig | u
     clientId: read("GITHUB_APP_CLIENT_ID"),
     clientSecret: read("GITHUB_APP_CLIENT_SECRET"),
     slug: read("GITHUB_APP_SLUG"),
+    ...parseWebhookSecret(env),
   };
 }
 

@@ -1,0 +1,2 @@
+ALTER TABLE "github_repository" ADD COLUMN "access" text DEFAULT 'ok' NOT NULL;--> statement-breakpoint
+ALTER TABLE "github_repository" ADD CONSTRAINT "github_repository_access_valid" CHECK ("github_repository"."access" in ('ok', 'suspended', 'removed'));

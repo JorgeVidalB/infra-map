@@ -12,6 +12,7 @@ import {
   failJob,
   type JobKey,
   listJobs,
+  noteLostAccess,
   requestAnalysis,
   startCommit,
 } from "../db/jobs.ts";
@@ -146,7 +147,12 @@ export const workerRoutes: FastifyPluginAsyncTypebox<WorkerRoutesOptions> = asyn
       const opened = await opener.open(target);
       if (!opened.ok) {
         request.log.warn({ problem: opened.problem }, "github no dejó leer el repositorio");
-        await failJob(db, target, opened.problem, { retry: opened.problem === "github" });
+        const { problem } = opened;
+        const lost = problem === "no_access" || problem === "suspended";
+        await failJob(db, target, lost ? "no_access" : problem, { retry: problem === "github" });
+        if (lost) {
+          await noteLostAccess(db, target, problem === "suspended" ? "suspended" : "removed");
+        }
         return reply.status(204).send(null);
       }
       const { token, fullName, commit } = opened;

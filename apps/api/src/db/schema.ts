@@ -334,6 +334,10 @@ export const repository = pgTable(
 const GITHUB_FULL_NAME = sql.raw("'^[A-Za-z0-9_-]{1,100}/[A-Za-z0-9._-]{1,100}$'");
 const githubId = () => bigint("github_id", { mode: "number" }).notNull();
 const installationId = () => bigint("installation_id", { mode: "number" }).notNull();
+const quoted = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+
+export const REPOSITORY_ACCESS = ["ok", "suspended", "removed"] as const;
+export type RepositoryAccessState = (typeof REPOSITORY_ACCESS)[number];
 
 // Repositorio de GitHub conectado a un proyecto: como mucho uno por proyecto, y una vez por
 // workspace. `repository` guarda otra cosa: los nombres que aparecen en los grafos subidos.
@@ -348,6 +352,9 @@ export const githubRepository = pgTable(
     fullName: text("full_name").notNull(),
     // Último commit que se intentó analizar, aunque fallara (ADR-057): uno igual no es código nuevo.
     seenCommitSha: text("seen_commit_sha"),
+    // Permiso en GitHub, según la última vez que se preguntó (ADR-057, K5). De `removed` solo se sale
+    // si un dueño conecta el repositorio otra vez.
+    access: text("access").notNull().default("ok").$type<RepositoryAccessState>(),
     connectedBy: uuid("connected_by").references(() => appUser.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -362,6 +369,7 @@ export const githubRepository = pgTable(
     index("github_repository_connected_by_idx").on(t.connectedBy),
     check("github_repository_ids_positive", sql`${t.githubId} > 0 and ${t.installationId} > 0`),
     check("github_repository_full_name_format", sql`${t.fullName} ~ ${GITHUB_FULL_NAME}`),
+    check("github_repository_access_valid", sql`${t.access} in (${quoted(REPOSITORY_ACCESS)})`),
     check("github_repository_seen_commit_sha_format", sql`${t.seenCommitSha} ~ ${COMMIT_SHA}`),
     inWorkspace("github_repository_workspace", t.workspaceId),
     // El repaso pregunta por los de todos los workspaces, sin poder cambiarlos.
@@ -465,8 +473,6 @@ export const JOB_ERRORS = [
   "internal",
 ] as const;
 export type JobError = (typeof JOB_ERRORS)[number];
-
-const quoted = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
 
 export const analysisJob = pgTable(
   "analysis_job",

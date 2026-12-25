@@ -1,7 +1,7 @@
 import { type TProperties, Type } from "typebox";
 
 import { TOKEN_MAX_DAYS } from "../domain/limits.ts";
-import { JOB_ERRORS, JOB_STATES } from "../db/schema.ts";
+import { JOB_ERRORS, JOB_STATES, REPOSITORY_ACCESS } from "../db/schema.ts";
 
 // Esquemas de las rutas /v1 (ADR-033). Generan la validación de Fastify y el OpenAPI (B9).
 
@@ -249,6 +249,8 @@ const Connection = Type.Object({
   id: Type.String(),
   githubId: GithubId,
   fullName: Type.String(),
+  /** `removed`: en GitHub quitaron la app o el repositorio, y hay que conectarlo otra vez. */
+  access: Type.Enum(REPOSITORY_ACCESS),
   project: Type.Object({ id: Type.String(), name: Type.String() }),
   connectedAt: Type.String({ format: "date-time" }),
 });

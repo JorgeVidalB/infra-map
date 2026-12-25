@@ -1,5 +1,11 @@
 import type { Db } from "../db/database.ts";
-import { listWatched, noteCommit, type WatchedRepository } from "../db/jobs.ts";
+import {
+  listWatched,
+  noteCommit,
+  noteLostAccess,
+  type WatchedRepository,
+  type WatchFilter,
+} from "../db/jobs.ts";
 import type { RepositoryOpener } from "../github/repository.ts";
 import type { Dispatcher } from "./dispatcher.ts";
 
@@ -13,6 +19,8 @@ const PARALLEL = 4;
 export interface Refresher {
   /** Repasa ahora y, después, cada cierto tiempo. */
   readonly start: () => void;
+  /** Pregunta ahora solo por algunos: los de un aviso de GitHub. No falla. */
+  readonly check: (filter: WatchFilter) => Promise<void>;
   readonly close: () => void;
 }
 
@@ -35,23 +43,27 @@ export function createRefresher({
   let timer: NodeJS.Timeout | undefined;
   let closed = false;
 
-  const check = async (repo: WatchedRepository) => {
+  const checkOne = async (repo: WatchedRepository) => {
     const opened = await opener.open(repo);
-    // Sin acceso, vacío o GitHub caído: se vuelve a mirar en el próximo repaso.
-    if (!opened.ok) return;
+    if (!opened.ok) {
+      const { problem } = opened;
+      if (closed || problem === "empty" || problem === "github") return;
+      await noteLostAccess(db, repo, problem === "suspended" ? "suspended" : "removed");
+      return;
+    }
     await opener.discard(opened.token);
     // Al cerrar no se espera a GitHub, y la base puede estar ya cerrada.
     if (!closed && (await noteCommit(db, repo, opened.commit))) dispatcher.wake();
   };
 
-  const checkAll = async () => {
-    const pending = (await listWatched(db)).values();
+  const checkAll = async (filter?: WatchFilter) => {
+    const pending = (await listWatched(db, filter)).values();
     const next = async () => {
       for (const repo of pending) {
         if (closed) return;
         try {
           // oxlint-disable-next-line no-await-in-loop -- de uno en uno; en paralelo van las filas
-          await check(repo);
+          await checkOne(repo);
         } catch (error) {
           // El fallo de uno no deja a los demás sin repasar.
           if (!closed) onError(error);
@@ -61,19 +73,24 @@ export function createRefresher({
     await Promise.all(Array.from({ length: PARALLEL }, next));
   };
 
+  const check = async (filter?: WatchFilter) => {
+    try {
+      await checkAll(filter);
+    } catch (error) {
+      if (!closed) onError(error);
+    }
+  };
+
   const start = () => {
-    void checkAll()
-      .catch((error: unknown) => {
-        if (!closed) onError(error);
-      })
-      .then(() => {
-        // `unref`: no mantiene viva la API por sí solo.
-        if (!closed) timer = setTimeout(start, everyMs).unref();
-      });
+    void check().then(() => {
+      // `unref`: no mantiene viva la API por sí solo.
+      if (!closed) timer = setTimeout(start, everyMs).unref();
+    });
   };
 
   return {
     start,
+    check,
     close: () => {
       closed = true;
       clearTimeout(timer);

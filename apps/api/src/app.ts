@@ -20,6 +20,7 @@ import { githubReturnRoutes } from "./routes/github.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { workerRoutes } from "./routes/jobs.ts";
 import { v1Routes } from "./routes/v1.ts";
+import { webhookRoutes } from "./routes/webhook.ts";
 
 // Límites de la API (ADR-032, A5). El de los grafos va en su ruta (ADR-033, B4).
 export const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -76,6 +77,8 @@ export interface AppOptions {
   readonly login?: LoginConfig | undefined;
   // GitHub App (ADR-055); necesita el login. Los tests pasan un cliente simulado.
   readonly github?: GithubConfig | GithubClient | undefined;
+  // Firma de los avisos de GitHub (ADR-057); necesita `jobs`. Sin ella, la ruta no existe.
+  readonly webhookSecret?: string | undefined;
   // Análisis en segundo plano (ADR-056); necesita GitHub.
   readonly jobs?: JobsOptions | undefined;
   // Destino del registro; la salida estándar por defecto (los tests lo leen).
@@ -100,6 +103,7 @@ export function buildApp(
     readyTimeoutMs,
     login,
     github: githubOption,
+    webhookSecret,
     jobs,
     logStream,
   }: AppOptions = {},
@@ -184,16 +188,22 @@ export function buildApp(
     app.addHook("onListen", async () => dispatcher.wake());
     // `preClose` va antes de cerrar la base, donde se apunta que los trabajos vuelven a la cola.
     app.addHook("preClose", dispatcher.close);
-    if (jobs.refreshMs !== undefined && jobs.refreshMs > 0) {
-      const refresher = createRefresher({
-        db,
-        opener: jobs.opener,
-        dispatcher,
-        everyMs: jobs.refreshMs,
-        onError: (err) => app.log.error({ err }, "fallo al buscar código nuevo"),
+    const { refreshMs = 0 } = jobs;
+    const refresher = createRefresher({
+      db,
+      opener: jobs.opener,
+      dispatcher,
+      everyMs: refreshMs,
+      onError: (err) => app.log.error({ err }, "fallo al buscar código nuevo"),
+    });
+    if (refreshMs > 0) app.addHook("onListen", async () => refresher.start());
+    app.addHook("preClose", async () => refresher.close());
+    if (webhookSecret !== undefined) {
+      app.register(webhookRoutes, {
+        prefix: "/v1/github",
+        secret: webhookSecret,
+        check: refresher.check,
       });
-      app.addHook("onListen", async () => refresher.start());
-      app.addHook("preClose", async () => refresher.close());
     }
   }
   app.register(v1Routes, {

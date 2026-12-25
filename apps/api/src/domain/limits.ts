@@ -53,3 +53,7 @@ export const JOB_RETRY_SECONDS = 20;
 export const AUTO_ANALYSIS_PAUSE_MINUTES = 5;
 export const DEFAULT_REFRESH_MINUTES = 5;
 export const REFRESH_MINUTES_CEILING = 1440;
+// Avisos de GitHub: GitHub admite hasta 25 MB, y lo que no quepa lo recoge el repaso. Llama desde pocas
+// direcciones, así que el límite por IP y minuto es más alto que el de las personas.
+export const WEBHOOK_MAX_BYTES = 5 * 1024 * 1024;
+export const WEBHOOK_RATE_PER_MINUTE = 1200;

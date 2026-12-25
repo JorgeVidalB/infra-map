@@ -202,4 +202,16 @@ describe("análisis en segundo plano", () => {
       expect(configError(() => refresh(value))).toContain("ANALYSIS_REFRESH_MINUTES");
     }
   });
+
+  const secret = (value: string) =>
+    loadConfig({ ...JOBS, GITHUB_APP_WEBHOOK_SECRET: value }).github?.webhookSecret;
+
+  it("la firma de los avisos es opcional, pero no corta", () => {
+    expect(secret("")).toBeUndefined();
+    expect(secret("a".repeat(32))).toBe("a".repeat(32));
+    for (const value of ["corta", "a ".repeat(20)]) {
+      expect(configError(() => secret(value))).toContain("GITHUB_APP_WEBHOOK_SECRET");
+      expect(configError(() => secret(value))).not.toContain(value);
+    }
+  });
 });
