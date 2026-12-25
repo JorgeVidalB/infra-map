@@ -758,6 +758,22 @@
         }
       }
     },
+    "/v1/auth/account": {
+      "delete": {
+        "summary": "Borra la cuenta de la persona; no se puede deshacer",
+        "description": "409 `last_owner` si es el único dueño de un workspace; 403 `recent_login_required` si hay que volver a entrar.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/v1/auth/logout": {
       "post": {
         "summary": "Cierra esta sesión",
@@ -803,6 +819,33 @@
         "summary": "Vuelta de GitHub tras instalar la app o cambiar su acceso",
         "responses": {
           "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}": {
+      "delete": {
+        "summary": "Borra el workspace con todo lo que tiene; no se puede deshacer",
+        "description": "403 `recent_login_required` si hay que volver a entrar.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
             "description": "Default Response"
           }
         }

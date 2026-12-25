@@ -34,34 +34,29 @@ export async function listMembers(db: Db, workspaceId: string): Promise<MemberVi
 }
 
 // Cambia o quita a un miembro. Bloquea el workspace: dos dueños que se quitan a la vez no pueden
-// dejarlo sin ninguno.
-async function changeMember(
-  db: Db,
+// dejarlo sin ninguno. Necesita una transacción con el ámbito de ese workspace.
+async function lockForChange(
+  tx: Db,
   workspaceId: string,
   userId: string,
-  change: (tx: Db) => Promise<unknown>,
   keepsOwner: boolean,
 ): Promise<void> {
-  await withScope(db, { workspaceId }, async (tx) => {
-    await tx
-      .select({ id: workspace.id })
-      .from(workspace)
-      .where(eq(workspace.id, workspaceId))
-      .for("update");
-    const [member] = await tx
-      .select({ role: membership.role })
-      .from(membership)
-      .where(and(eq(membership.workspaceId, workspaceId), eq(membership.userId, userId)));
-    if (member === undefined) throw new DomainError("not_found");
-    if (member.role === "owner" && !keepsOwner) {
-      const [owners] = await tx
-        .select({ value: count() })
-        .from(membership)
-        .where(and(eq(membership.workspaceId, workspaceId), eq(membership.role, "owner")));
-      if ((owners?.value ?? 0) <= 1) throw new DomainError("last_owner");
-    }
-    await change(tx);
-  });
+  await tx
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId))
+    .for("update");
+  const [member] = await tx
+    .select({ role: membership.role })
+    .from(membership)
+    .where(and(eq(membership.workspaceId, workspaceId), eq(membership.userId, userId)));
+  if (member === undefined) throw new DomainError("not_found");
+  if (member.role !== "owner" || keepsOwner) return;
+  const [owners] = await tx
+    .select({ value: count() })
+    .from(membership)
+    .where(and(eq(membership.workspaceId, workspaceId), eq(membership.role, "owner")));
+  if ((owners?.value ?? 0) <= 1) throw new DomainError("last_owner");
 }
 
 export function setMemberRole(
@@ -70,18 +65,23 @@ export function setMemberRole(
   userId: string,
   role: Role,
 ): Promise<void> {
-  const change = (tx: Db) =>
-    tx
+  return withScope(db, { workspaceId }, async (tx) => {
+    await lockForChange(tx, workspaceId, userId, role === "owner");
+    await tx
       .update(membership)
       .set({ role })
       .where(and(eq(membership.workspaceId, workspaceId), eq(membership.userId, userId)));
-  return changeMember(db, workspaceId, userId, change, role === "owner");
+  });
+}
+
+/** Como `removeMember`, dentro de una transacción que ya tiene el ámbito del workspace. */
+export async function removeFrom(tx: Db, workspaceId: string, userId: string): Promise<void> {
+  await lockForChange(tx, workspaceId, userId, false);
+  await tx
+    .delete(membership)
+    .where(and(eq(membership.workspaceId, workspaceId), eq(membership.userId, userId)));
 }
 
 export function removeMember(db: Db, workspaceId: string, userId: string): Promise<void> {
-  const change = (tx: Db) =>
-    tx
-      .delete(membership)
-      .where(and(eq(membership.workspaceId, workspaceId), eq(membership.userId, userId)));
-  return changeMember(db, workspaceId, userId, change, false);
+  return withScope(db, { workspaceId }, (tx) => removeFrom(tx, workspaceId, userId));
 }
