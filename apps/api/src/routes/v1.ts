@@ -15,9 +15,11 @@ import { findActiveToken } from "../db/tokens.ts";
 import { findRole } from "../db/users.ts";
 import { DomainError } from "../domain/errors.ts";
 import { ingestGraph } from "../domain/ingest.ts";
+import type { ChecksReader } from "../github/checks.ts";
 import type { GithubClient } from "../github/client.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
+import { checkRoutes } from "./checks.ts";
 import { githubRoutes } from "./github.ts";
 import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
 import { jobRoutes } from "./jobs.ts";
@@ -49,6 +51,8 @@ export interface V1Options {
   readonly github?: GithubClient | undefined;
   /** Sin él no se analiza en segundo plano. */
   readonly dispatcher?: Dispatcher | undefined;
+  /** Sin él no se leen las comprobaciones de GitHub. */
+  readonly checks?: ChecksReader | undefined;
   readonly rateLimit: { readonly write: number; readonly read: number };
 }
 
@@ -59,7 +63,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   app,
-  { db, graphMaxBytes, webOrigin, github, dispatcher, rateLimit },
+  { db, graphMaxBytes, webOrigin, github, dispatcher, checks, rateLimit },
 ) => {
   const WRITE = {
     permission: "write",
@@ -126,6 +130,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   if (webOrigin !== undefined) await app.register(manageRoutes, { db, webOrigin, rateLimit });
   await app.register(githubRoutes, { prefix: "/github", db, github, dispatcher, rateLimit });
   await app.register(jobRoutes, { db, dispatcher, rateLimit });
+  await app.register(checkRoutes, { db, checks, rateLimit });
 
   app.post(
     "/projects",

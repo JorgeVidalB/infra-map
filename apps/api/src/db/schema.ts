@@ -538,6 +538,47 @@ export const analysisJob = pgTable(
 export const TOKEN_SCOPES = ["read", "write"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 
+// Último resultado de cada comprobación de GitHub Actions en la rama por defecto (ADR-059). Una fila por
+// repositorio conectado, sin historial: el estado cambia aunque el código no, así que no va en el mapa.
+export const CHECK_STATES = ["ok", "failed", "running", "stopped"] as const;
+export type CheckState = (typeof CHECK_STATES)[number];
+export interface RepositoryCheck {
+  /** Id del workflow en GitHub. */
+  readonly id: number;
+  readonly name: string;
+  readonly state: CheckState;
+  /** Id de la ejecución, para el enlace. */
+  readonly runId: number;
+  /** Cuándo cambió por última vez. */
+  readonly at: string;
+}
+
+export const repositoryChecks = pgTable(
+  "repository_checks",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    // Falso si la cuenta de GitHub no ha aprobado `actions: read`; entonces no hay comprobaciones.
+    allowed: boolean("allowed").notNull(),
+    items: jsonb("items").notNull().$type<readonly RepositoryCheck[]>(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "repository_checks_pkey", columns: [t.workspaceId, t.projectId] }),
+    foreignKey({
+      name: "repository_checks_repository_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [githubRepository.workspaceId, githubRepository.projectId],
+    }).onDelete("cascade"),
+    check(
+      "repository_checks_items_size",
+      sql`jsonb_typeof(${t.items}) = 'array' and pg_column_size(${t.items}) <= 16384`,
+    ),
+    inWorkspace("repository_checks_workspace", t.workspaceId),
+  ],
+);
+
 export const apiToken = pgTable(
   "api_token",
   {

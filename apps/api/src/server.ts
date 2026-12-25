@@ -6,6 +6,7 @@ import { buildApp } from "./app.ts";
 import { type CloudJobs, type Config, ConfigError, loadConfig, type LocalJobs } from "./config.ts";
 import { createDatabase } from "./db/client.ts";
 import { assertRlsApplies, RlsError } from "./db/scope.ts";
+import { checksReader } from "./github/checks.ts";
 import { repositoryOpener } from "./github/repository.ts";
 import { googleIdentity } from "./google/identity.ts";
 import { taskQueue } from "./google/tasks.ts";
@@ -50,11 +51,13 @@ function loadLauncher(launcher: LocalJobs | CloudJobs, port: number) {
 
 function loadJobs({ github, jobs, port }: Config) {
   if (github === undefined || jobs === undefined) return undefined;
+  const key = {
+    clientId: github.clientId,
+    privateKey: loadPrivateKey(jobs.privateKeyFile),
+  };
   return {
-    opener: repositoryOpener({
-      clientId: github.clientId,
-      privateKey: loadPrivateKey(jobs.privateKeyFile),
-    }),
+    opener: repositoryOpener(key),
+    checks: checksReader(key),
     ...loadLauncher(jobs.launcher, port),
     refreshMs: jobs.refreshMinutes * 60_000,
   };

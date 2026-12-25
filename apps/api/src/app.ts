@@ -11,6 +11,7 @@ import type { Db } from "./db/database.ts";
 import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
 import { type GithubClient, githubClient } from "./github/client.ts";
+import type { ChecksReader } from "./github/checks.ts";
 import type { RepositoryOpener } from "./github/repository.ts";
 import type { VerifyIdentity } from "./google/identity.ts";
 import { HttpError } from "./http-error.ts";
@@ -83,6 +84,8 @@ export interface CloudTasksOptions {
 
 export interface JobsOptions {
   readonly opener: RepositoryOpener;
+  /** Lee las comprobaciones de GitHub Actions (ADR-059); sin él, no se muestran. */
+  readonly checks?: ChecksReader | undefined;
   readonly launcher: JobLauncher;
   /** Con un lanzador de la nube, quién puede pedir la clave de un trabajo. */
   readonly verifyIdentity?: VerifyIdentity | undefined;
@@ -132,7 +135,7 @@ interface JobsContext {
 function registerJobs(
   app: FastifyInstance,
   db: Db,
-  { opener, launcher, verifyIdentity, tasks, refreshMs = 0 }: JobsOptions,
+  { opener, checks, launcher, verifyIdentity, tasks, refreshMs = 0 }: JobsOptions,
   { graphMaxBytes, rateLimit: rate, webhookSecret }: JobsContext,
 ): Dispatcher {
   const onError = (err: unknown) => app.log.error({ err }, "fallo en la cola de análisis");
@@ -144,6 +147,7 @@ function registerJobs(
   const refresher = createRefresher({
     db,
     opener,
+    checks,
     dispatcher,
     everyMs: refreshMs,
     onError: (err) => app.log.error({ err }, "fallo al buscar código nuevo"),
@@ -283,6 +287,7 @@ export function buildApp(
     webOrigin: login?.webOrigin,
     github,
     dispatcher,
+    checks: github === undefined ? undefined : jobs?.checks,
   });
 
   return app;
