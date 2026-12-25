@@ -133,6 +133,9 @@ export function createApiClient() {
     deleteProject: (ws: string, id: string) =>
       done(inWorkspace(ws, `/projects/${id}`), { method: "DELETE" }),
 
+    /** El id del último mapa de un proyecto, en una lista de uno o ninguno. */
+    lastAnalysis: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/analyses?limit=1`), parse.parseAnalysisIds),
     /** Los análisis en segundo plano, y si la API los hace. */
     jobs: (ws: string) => json(inWorkspace(ws, "/jobs"), parse.parseJobs),
     requestAnalysis: (ws: string, projectId: string) =>

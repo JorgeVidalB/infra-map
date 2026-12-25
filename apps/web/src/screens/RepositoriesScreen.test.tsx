@@ -20,6 +20,7 @@ const CONNECTION = {
   id: ID,
   githubId: 1,
   fullName: "nova/web",
+  access: "ok",
   project: PROJECT,
   connectedAt: DATE,
 };
@@ -100,6 +101,59 @@ describe("ir a GitHub", () => {
     stubApi(routes());
     open("/repositorios?github=listo");
     expect(await screen.findByText(/su dueño tenga que aprobar la app/)).toBeInTheDocument();
+  });
+});
+
+describe("si en GitHub nos quitaron el permiso (ADR-057, K5)", () => {
+  const LOST = { ...CONNECTION, access: "removed" };
+  const JOBS = { [`GET /workspaces/${WS}/jobs`]: { enabled: true, items: [] } };
+
+  it("se explica, y un dueño vuelve a GitHub desde ahí", async () => {
+    const connections = { enabled: true, items: [LOST] };
+    const calls = stubApi(routes({ ...JOBS, [`GET ${API}/repositories`]: connections }));
+    open();
+    expect(await screen.findByText(/nos quitaron el permiso/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Volver a dar acceso en GitHub" }));
+    await vi.waitFor(() => expect(leaveTo).toHaveBeenCalledWith(AUTHORIZE));
+    expect(calls).toContainEqual({ route: `POST ${API}/connect`, body: { install: true } });
+  });
+
+  it("al volver, el repositorio va a su proyecto de antes aunque haya otro elegido", async () => {
+    const answers = routes({
+      ...JOBS,
+      [`GET ${API}/repositories`]: { enabled: true, items: [LOST] },
+      [`GET ${API}/available`]: { items: [offer(1, "nova/web")] },
+      [`POST ${API}/repositories`]: CONNECTION,
+    });
+    const calls = stubApi(answers);
+    open();
+    expect(await screen.findByText(/vuelve a su proyecto, web/)).toBeInTheDocument();
+    await screen.findByRole("option", { name: "Tienda" });
+    fireEvent.change(screen.getByLabelText("Guardar su mapa en"), { target: { value: EMPTY.id } });
+    fireEvent.click(screen.getByRole("button", { name: "Conectar nova/web" }));
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual({
+        route: `POST ${API}/repositories`,
+        body: { githubId: 1, projectId: PROJECT.id },
+      }),
+    );
+  });
+
+  it("quien no es dueño lo ve, sin botón", async () => {
+    const connections = { enabled: true, items: [LOST] };
+    stubApi(routes({ ...JOBS, [`GET ${API}/repositories`]: connections }, "editor"));
+    open();
+    expect(await screen.findByText(/nos quitaron el permiso/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Volver a dar/ })).toBeNull();
+  });
+
+  it("con la app en pausa, dice que se reanudará sola", async () => {
+    const connections = { enabled: true, items: [{ ...CONNECTION, access: "suspended" }] };
+    stubApi(routes({ ...JOBS, [`GET ${API}/repositories`]: connections }));
+    open();
+    expect(await screen.findByText(/en pausa en GitHub/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Volver a dar/ })).toBeNull();
   });
 });
 

@@ -23,10 +23,16 @@ export interface Project {
   name: string;
 }
 
+/** Si GitHub deja leer un repositorio: `removed` exige conectarlo otra vez (ADR-057, K5). */
+const REPOSITORY_ACCESS = ["ok", "suspended", "removed"] as const;
+export type RepositoryAccess = (typeof REPOSITORY_ACCESS)[number];
+
 /** Un repositorio de GitHub conectado a un proyecto. */
 export interface GithubConnection {
   id: string;
+  githubId: number;
   fullName: string;
+  access: RepositoryAccess;
   project: Project;
   connectedAt: Date;
 }
@@ -44,7 +50,8 @@ export type JobError = (typeof JOB_ERRORS)[number];
 
 /** El último análisis en segundo plano de un proyecto (ADR-056). */
 export type Job = { projectId: string } & (
-  | { state: "queued" | "running" }
+  | { state: "queued"; startsAt: Date }
+  | { state: "running" }
   | { state: "done"; unchanged: boolean; finishedAt: Date }
   | { state: "failed"; error: JobError }
 );
@@ -173,19 +180,31 @@ function parseProject(item: Record<string, unknown>): Project | undefined {
 
 export const parseProjects = parseItems(parseProject);
 
+const isGithubId = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value);
+
+/** Los ids de los análisis de un proyecto, del más reciente al más antiguo. */
+export const parseAnalysisIds = parseItems(({ id }) => (isUuid(id) ? id : undefined));
+
 const parseConnections = parseItems((item): GithubConnection | undefined => {
   const fullName = text(item.fullName);
   const project = isRecord(item.project) ? parseProject(item.project) : undefined;
   const connectedAt = date(item.connectedAt);
-  return isUuid(item.id) && fullName && project && connectedAt
-    ? { id: item.id, fullName, project, connectedAt }
+  const access = REPOSITORY_ACCESS.find((value) => value === item.access);
+  const { id, githubId } = item;
+  return isUuid(id) && isGithubId(githubId) && fullName && access && project && connectedAt
+    ? { id, githubId, fullName, access, project, connectedAt }
     : undefined;
 });
 
 const parseJobItems = parseItems((item): Job | undefined => {
   const { projectId, state, unchanged } = item;
   if (!isUuid(projectId)) return undefined;
-  if (state === "queued" || state === "running") return { projectId, state };
+  if (state === "running") return { projectId, state };
+  if (state === "queued") {
+    const startsAt = date(item.startsAt);
+    return startsAt && { projectId, state, startsAt };
+  }
   if (state === "failed") {
     const error = JOB_ERRORS.find((code) => code === item.error);
     return error && { projectId, state, error };
@@ -213,9 +232,7 @@ export function parseGithub(
 export const parseGithubOffers = parseItems((item): GithubOffer | undefined => {
   const { githubId } = item;
   const fullName = text(item.fullName);
-  if (typeof githubId !== "number" || !Number.isSafeInteger(githubId) || !fullName) {
-    return undefined;
-  }
+  if (!isGithubId(githubId) || !fullName) return undefined;
   return {
     githubId,
     fullName,

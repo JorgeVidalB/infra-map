@@ -46,6 +46,8 @@ export interface JobView {
   readonly error: JobError | null;
   readonly unchanged: boolean;
   readonly createdAt: string;
+  /** En cola, cuándo puede empezar (el descanso de K3 o la espera de un reintento). */
+  readonly startsAt: string | null;
   readonly finishedAt: string | null;
 }
 
@@ -287,15 +289,17 @@ export async function listJobs(db: Db, workspaceId: string): Promise<JobView[]> 
         error: analysisJob.error,
         unchanged: analysisJob.unchanged,
         createdAt: analysisJob.createdAt,
+        runAfter: analysisJob.runAfter,
         finishedAt: analysisJob.finishedAt,
       })
       .from(analysisJob)
       .where(eq(analysisJob.workspaceId, workspaceId))
       .orderBy(asc(analysisJob.createdAt)),
   );
-  return rows.map(({ createdAt, finishedAt, ...rest }) =>
+  return rows.map(({ createdAt, runAfter, finishedAt, ...rest }) =>
     Object.assign(rest, {
       createdAt: createdAt.toISOString(),
+      startsAt: rest.state === "queued" ? runAfter.toISOString() : null,
       finishedAt: finishedAt?.toISOString() ?? null,
     }),
   );

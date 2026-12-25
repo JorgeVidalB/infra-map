@@ -1,8 +1,11 @@
-/** Análisis en segundo plano (ADR-056): su estado en palabras sencillas y el botón para pedirlo. */
-import { useCallback, useEffect, useState } from "react";
+/**
+ * Análisis en segundo plano (ADR-056): su estado en palabras sencillas y el botón para pedirlo. El mapa
+ * se actualiza solo (ADR-057): se avisa si GitHub ya no deja leer el código y si hay un mapa más nuevo.
+ */
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { ApiErrorCode } from "../api/errors.ts";
-import type { Job, JobError } from "../api/parse.ts";
+import type { Job, JobError, RepositoryAccess } from "../api/parse.ts";
 import { ErrorText, SMALL, useAction } from "../components/ui.tsx";
 
 const PROBLEMS: Record<JobError, string> = {
@@ -17,6 +20,18 @@ const PROBLEMS: Record<JobError, string> = {
 
 /** Cada cuánto se pregunta mientras hay algún análisis en marcha. */
 const POLL_MS = 3000;
+/** Y cuando no hay ninguno, por si llega código nuevo. Solo con la pestaña a la vista. */
+const IDLE_POLL_MS = 60_000;
+
+/** Llama a `check` cada cierto tiempo mientras la pestaña está a la vista. */
+function usePolling(check: () => void, everyMs: number) {
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) check();
+    }, everyMs);
+    return () => clearInterval(timer);
+  }, [check, everyMs]);
+}
 
 function isActive(job: Job | undefined): boolean {
   return job?.state === "queued" || job?.state === "running";
@@ -45,24 +60,40 @@ export function useAnalyses(client: ApiClient, workspaceId: string): Analyses {
     void load();
   }, [load]);
   const active = data.items.some(isActive);
-  useEffect(() => {
-    if (!active) return undefined;
-    const timer = setInterval(() => void load(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [active, load]);
+  const reload = useCallback(() => void load(), [load]);
+  usePolling(reload, active ? POLL_MS : IDLE_POLL_MS);
   return {
     enabled: data.enabled,
     of: (projectId) => data.items.find((job) => job.projectId === projectId),
-    reload: () => void load(),
+    reload,
   };
 }
 
+/** Sin permiso en GitHub no se analiza; el mapa que había se conserva. */
+const LOST: Record<Exclude<RepositoryAccess, "ok">, string> = {
+  removed:
+    "En GitHub nos quitaron el permiso para leer este repositorio. El mapa se conserva, pero ya no se actualiza.",
+  suspended:
+    "La app está en pausa en GitHub. El mapa volverá a actualizarse solo cuando la reactiven.",
+};
+
 const TIME = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
+
+const HOUR = new Intl.DateTimeFormat("es", { timeStyle: "short" });
+/** Con menos espera no compensa ofrecer el botón: ya va a empezar. */
+const RESTING_MS = 30_000;
+
+/** Espera al descanso entre dos análisis automáticos; pedirlo a mano se lo salta. */
+function isResting(job: Job | undefined): boolean {
+  return job?.state === "queued" && job.startsAt.getTime() - Date.now() > RESTING_MS;
+}
 
 function describe(job: Job): string {
   switch (job.state) {
     case "queued":
-      return "En espera para analizar el código…";
+      return isResting(job)
+        ? `Hay cambios en el código: se analizarán a las ${HOUR.format(job.startsAt)}`
+        : "En espera para analizar el código…";
     case "running":
       return "Analizando el código…";
     case "failed":
@@ -87,6 +118,8 @@ export function AnalysisStatus({
   project,
   analyses,
   canRequest,
+  access = "ok",
+  reconnect,
 }: {
   client: ApiClient;
   workspaceId: string;
@@ -95,14 +128,27 @@ export function AnalysisStatus({
   analyses: Analyses;
   /** Dueños y editores. */
   canRequest: boolean;
+  access?: RepositoryAccess | undefined;
+  /** Cómo volver a conectar el repositorio, si nos quitaron el permiso y la persona puede. */
+  reconnect?: ReactNode;
 }) {
   const { busy, error, run } = useAction();
   const job = analyses.of(project.id);
-  const action = job === undefined ? ACTIONS.none : isActive(job) ? undefined : actionOf(job);
+  const action = actionOf(job);
   const request = async () => {
     await run(() => client.requestAnalysis(workspaceId, project.id));
     analyses.reload();
   };
+  if (access !== "ok") {
+    return (
+      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+        <span role="status" className="min-w-0 text-err">
+          {LOST[access]}
+        </span>
+        {access === "removed" && reconnect}
+      </div>
+    );
+  }
   // El botón va pegado a su estado, a la izquierda: «Borrar» queda en el otro extremo de la fila.
   return (
     <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs">
@@ -132,6 +178,53 @@ const REQUEST_ERRORS: Partial<Record<ApiErrorCode, string>> = {
   not_found: "este proyecto ya no existe o no tiene repositorio",
 };
 
-function actionOf(job: Job): string {
+function actionOf(job: Job | undefined): string | undefined {
+  if (job === undefined || isResting(job)) return ACTIONS.none;
+  if (isActive(job)) return undefined;
   return job.state === "failed" ? ACTIONS.failed : ACTIONS.done;
+}
+
+/**
+ * Aviso de que hay un mapa más nuevo que el abierto (ADR-057, K6). No lo cambia solo: la persona
+ * perdería el punto que está mirando.
+ */
+export function NewMapNotice({
+  client,
+  workspaceId,
+  projectId,
+  onOpen,
+}: {
+  client: ApiClient;
+  workspaceId: string;
+  projectId: string;
+  onOpen: () => void;
+}) {
+  // El primero que se ve es el que se está abriendo.
+  const [ids, setIds] = useState<{ first: string; last: string } | undefined>(undefined);
+  const load = useCallback(async () => {
+    const result = await client.lastAnalysis(workspaceId, projectId);
+    const last = result.ok ? result.value[0] : undefined;
+    if (last !== undefined) setIds((seen) => ({ first: seen?.first ?? last, last }));
+  }, [client, workspaceId, projectId]);
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- solo cambia el estado tras el await
+    void load();
+  }, [load]);
+  usePolling(
+    useCallback(() => void load(), [load]),
+    IDLE_POLL_MS,
+  );
+  const isNew = ids !== undefined && ids.first !== ids.last;
+  return (
+    <div role="status">
+      {isNew && (
+        <p className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-accent px-3 py-2 text-sm">
+          Hay un mapa más nuevo de este proyecto.
+          <button type="button" className={SMALL} onClick={onOpen}>
+            Ver el mapa nuevo
+          </button>
+        </p>
+      )}
+    </div>
+  );
 }

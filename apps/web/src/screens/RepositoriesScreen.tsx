@@ -85,7 +85,7 @@ export function RepositoriesScreen({
       {isOwner && result?.ok && result.value.enabled && (
         <Connect
           // Al conectar o desconectar cambia lo que se puede elegir.
-          key={result.value.items.map((item) => item.id).join()}
+          key={result.value.items.map((item) => `${item.id}${item.access}`).join()}
           client={client}
           workspaceId={workspaceId}
           connections={result.value.items}
@@ -147,6 +147,8 @@ function Connected({
                 project={item.project}
                 analyses={analyses}
                 canRequest={canAnalyze}
+                access={item.access}
+                reconnect={isOwner && <Reconnect client={client} workspaceId={workspaceId} />}
               />
             )}
           </li>
@@ -155,7 +157,7 @@ function Connected({
       <ErrorText error={error} />
       <p className="text-xs text-muted">
         {analyses.enabled
-          ? "El mapa se crea solo al conectar. Si cambias el código, pide otro análisis."
+          ? "El mapa se crea al conectar y se actualiza solo cuando cambia el código de la rama principal."
           : "Aquí no se analizan solos: el mapa se sube con la CLI."}
         {isOwner && (
           <>
@@ -176,6 +178,28 @@ function Connected({
   );
 }
 
+/** Vuelve a pasar por GitHub: el permiso de antes ya no vale. */
+function useGithub({ client, workspaceId }: ScreenProps) {
+  const { busy, error, run } = useAction();
+  const go = async (install: boolean) => {
+    const url = await run(() => client.startGithub(workspaceId, install));
+    if (url !== undefined) leaveTo(url);
+  };
+  return { busy, error, go };
+}
+
+function Reconnect(props: ScreenProps) {
+  const { busy, error, go } = useGithub(props);
+  return (
+    <>
+      <button type="button" className={SMALL} disabled={busy} onClick={() => void go(true)}>
+        Volver a dar acceso en GitHub
+      </button>
+      <ErrorText error={error} />
+    </>
+  );
+}
+
 function Connect({
   client,
   workspaceId,
@@ -189,11 +213,7 @@ function Connect({
 }) {
   const load = useCallback(() => client.githubOffers(workspaceId), [client, workspaceId]);
   const { result } = useResource(load);
-  const { busy, error, run } = useAction();
-  const go = async (install: boolean) => {
-    const url = await run(() => client.startGithub(workspaceId, install));
-    if (url !== undefined) leaveTo(url);
-  };
+  const { busy, error, go } = useGithub({ client, workspaceId });
   const problem =
     outcome !== undefined && Object.hasOwn(PROBLEMS, outcome) ? PROBLEMS[outcome] : undefined;
   return (
@@ -274,6 +294,12 @@ function Offers({
   const [filter, setFilter] = useState("");
   const [projectId, setProjectId] = useState(NEW_PROJECT);
 
+  // Lo que nos quitaron vuelve a su proyecto, con su historial.
+  const lost = new Map(
+    connections
+      .filter((item) => item.access === "removed")
+      .map((item) => [item.githubId, item.project]),
+  );
   const taken = new Set(connections.map((item) => item.project.id));
   const free = projects?.ok ? projects.value.filter((project) => !taken.has(project.id)) : [];
   const wanted = filter.trim().toLowerCase();
@@ -282,7 +308,9 @@ function Offers({
   );
   const connect = async (githubId: number) => {
     const target = projectId === NEW_PROJECT ? undefined : projectId;
-    if (await run(() => client.connectRepository(workspaceId, githubId, target))) onChange();
+    const back = lost.get(githubId)?.id;
+    if (await run(() => client.connectRepository(workspaceId, githubId, back ?? target)))
+      onChange();
   };
 
   return (
@@ -333,6 +361,8 @@ function Offers({
                 <span className="font-medium">{offer.fullName}</span>
                 <span className="block text-xs text-muted">
                   {offer.isPrivate ? "Privado" : "Público"}
+                  {lost.has(offer.githubId) &&
+                    ` · vuelve a su proyecto, ${lost.get(offer.githubId)?.name}`}
                 </span>
               </span>
               <button

@@ -1866,6 +1866,7 @@
                           "error",
                           "unchanged",
                           "createdAt",
+                          "startsAt",
                           "finishedAt"
                         ],
                         "properties": {
@@ -1899,6 +1900,17 @@
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "startsAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "finishedAt": {
                             "anyOf": [

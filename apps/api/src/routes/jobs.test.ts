@@ -469,6 +469,8 @@ describe("código nuevo en GitHub (ADR-057)", () => {
     expect(await jobRow(projectId)).toMatchObject({ state: "done" });
     expect(await note(other, projectId, NEWER)).toBe(true);
     const waiting = await jobRow(projectId);
+    const [seen] = await jobsOf(other);
+    expect(Date.parse(String(seen?.["startsAt"]))).toBeGreaterThan(Date.now());
     expect(waiting?.state).toBe("queued");
     expect(waiting?.wait).toBeGreaterThan(PAUSE - 60);
     expect(waiting?.wait).toBeLessThanOrEqual(PAUSE);
