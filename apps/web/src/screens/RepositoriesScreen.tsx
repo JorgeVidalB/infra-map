@@ -55,10 +55,10 @@ export function RepositoriesScreen({
   const load = useCallback(() => client.github(workspaceId), [client, workspaceId]);
   const { result, reload } = useResource(load);
   const analyses = useAnalyses(client, workspaceId);
-  // Conectar un repositorio pide también su análisis.
-  const onChange = () => {
+  // Conectar un repositorio pide también su análisis: se lee antes para no decir que no lo tiene.
+  const onChange = async () => {
+    await analyses.reload();
     reload();
-    analyses.reload();
   };
   return (
     <>
@@ -74,7 +74,7 @@ export function RepositoriesScreen({
                 analyses={analyses}
                 canAnalyze={canAnalyze}
                 renderProject={renderProject}
-                onChange={onChange}
+                onChange={() => void onChange()}
               />
             ) : (
               <p className="text-sm text-muted">Esta instalación no tiene GitHub configurado.</p>
@@ -90,7 +90,7 @@ export function RepositoriesScreen({
           workspaceId={workspaceId}
           connections={result.value.items}
           outcome={outcome}
-          onChange={onChange}
+          onChange={() => void onChange()}
         />
       )}
     </>

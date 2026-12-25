@@ -10,7 +10,8 @@ import { ErrorText, SMALL, useAction } from "../components/ui.tsx";
 
 const PROBLEMS: Record<JobError, string> = {
   no_access: "GitHub ya no nos deja leer este repositorio. Revisa su permiso en GitHub.",
-  empty: "El repositorio todavía no tiene código.",
+  empty:
+    "El repositorio todavía no tiene código. Súbelo a su rama principal y el mapa se creará solo.",
   too_large: "El repositorio es demasiado grande para analizarlo.",
   timeout: "El análisis tardó demasiado y lo hemos parado.",
   github: "GitHub no respondió. Inténtalo otra vez en unos minutos.",
@@ -41,7 +42,7 @@ export interface Analyses {
   /** Si la API analiza repositorios. */
   enabled: boolean;
   of: (projectId: string) => Job | undefined;
-  reload: () => void;
+  reload: () => Promise<void>;
 }
 
 /** Los análisis de un workspace. Mientras alguno siga en marcha, se ponen al día solos. */
@@ -60,12 +61,12 @@ export function useAnalyses(client: ApiClient, workspaceId: string): Analyses {
     void load();
   }, [load]);
   const active = data.items.some(isActive);
-  const reload = useCallback(() => void load(), [load]);
-  usePolling(reload, active ? POLL_MS : IDLE_POLL_MS);
+  const poll = useCallback(() => void load(), [load]);
+  usePolling(poll, active ? POLL_MS : IDLE_POLL_MS);
   return {
     enabled: data.enabled,
     of: (projectId) => data.items.find((job) => job.projectId === projectId),
-    reload,
+    reload: load,
   };
 }
 
@@ -137,7 +138,7 @@ export function AnalysisStatus({
   const action = actionOf(job);
   const request = async () => {
     await run(() => client.requestAnalysis(workspaceId, project.id));
-    analyses.reload();
+    await analyses.reload();
   };
   if (access !== "ok") {
     return (
