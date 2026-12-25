@@ -5,8 +5,6 @@
 
 ---
 
-<<<<<<< HEAD
-
 ## 2026-12-25 · Fase 7 · Tarea 7.5: la web se pone al día sola (cierra la 7.5)
 
 - PR #85 (la API busca código nuevo, `d115523`) y PR #86 (avisos de GitHub y permiso retirado,
@@ -18,10 +16,6 @@
 - **Pendiente:** probar en el Mac con GitHub real: subir código, un repositorio privado y un análisis
   que falle.
 - **Siguiente:** publicar para clientes (dominio y Google Cloud) o la 7.6.
-
-=======
-
-> > > > > > > origin/develop
 
 ## 2026-12-25 · Fase 7 · Tarea 7.5: avisos de GitHub y permiso retirado
 

@@ -1,13 +1,6 @@
 # ADR-057: El mapa se actualiza solo
 
-<<<<<<< HEAD
-
 - **Estado:** Aceptada e implementada; falta probarla con GitHub real
-  \=======
-- **Estado:** Aceptada; en la API; falta la web (K6 y el botón de la K5) y probar con GitHub real
-
-> > > > > > > origin/develop
-
 - **Fecha:** 2026-12-25
 - **Concreta:** G2, G5 y G6 del [ADR-051](051-github-app.md) y Q3 del [ADR-050](050-cola-worker.md)
 
@@ -63,14 +56,9 @@ Diseño K1–K8 aprobado por Jorge el 2026-12-25.
   `GITHUB_APP_WEBHOOK_SECRET`. La firma se comprueba sobre los bytes recibidos y en tiempo constante;
   5 MB como mucho. Se usan `push`, `installation` e `installation_repositories`. Responde a los 7
   segundos aunque no haya terminado, porque GitHub da por fallido lo que tarda más de 10.
-  <<<<<<< HEAD
 - **Web:** mientras espera el descanso dice a qué hora se analizará y deja adelantarlo. Con un mapa
   abierto, pregunta cada minuto si hay uno más nuevo, solo con la pestaña a la vista; al abrirlo
   conserva la vista de la URL.
-  \=======
-
-> > > > > > > origin/develop
-
 - **Cambia G5:** un aviso solo despierta; el commit y el permiso se preguntan a GitHub. Uno repetido no
   cambia nada, así que no se guarda su número.
 
