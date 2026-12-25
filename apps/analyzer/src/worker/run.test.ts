@@ -93,7 +93,7 @@ describe("runJob", () => {
     for (const { url, authorization } of net.calls) {
       let expected: string | null = `Bearer ${JOB.secret}`;
       if (url === ARCHIVE) expected = null;
-      else if (url.startsWith("https://api.github.com")) expected = `Bearer ${CLAIM.token}`;
+      else if (new URL(url).origin === "https://api.github.com") expected = `Bearer ${CLAIM.token}`;
       expect([url, authorization]).toStrictEqual([url, expected]);
     }
     expect(JSON.stringify(net.bodyOf("result"))).not.toContain(CLAIM.token);
