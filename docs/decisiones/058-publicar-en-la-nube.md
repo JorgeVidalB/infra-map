@@ -1,6 +1,6 @@
 # ADR-058: Código para publicar en la nube
 
-- **Estado:** Aceptada (P1 a P6 implementadas; sin activar la nube)
+- **Estado:** Aceptada (P1 a P8 implementadas; sin activar la nube)
 - **Fecha:** 2026-12-25
 
 ## Contexto
@@ -89,6 +89,18 @@ Diseño P1–P9 aprobado por Jorge el 2026-12-25. Programarlo no activa ni contr
   P4. Una llamada repetida no duplica nada.
 - **Piezas:** una cola y un reloj por entorno, dentro de la capa gratuita (un millón de llamadas al mes y tres
   relojes por cuenta de facturación, a 2026-12-25). Sin dependencias: se usa la API REST de Google.
+
+### Detalles de P7 y P8
+
+- **Cuenta** (`DELETE /v1/auth/account`): borra a la persona, sus llaves, códigos y sesiones, la saca de sus
+  workspaces y quita su correo de las invitaciones de esos workspaces. Todo en una transacción: si es la única
+  dueña de alguno, responde `last_owner` y no cambia nada.
+- **Workspace** (`DELETE /v1/workspaces/:id`): se lleva proyectos, análisis, conexiones, miembros,
+  invitaciones y tokens. Las personas conservan su cuenta.
+- Las dos exigen una sesión de menos de 10 minutos. El nombre (o el correo) que hay que escribir lo comprueba
+  la web: evita un despiste, no es una barrera de seguridad.
+- La base permite volver atrás unos días, así que una copia puede durar ahí hasta 7. La app de GitHub la
+  desinstala su dueño en GitHub.
 
 ## Consecuencias
 

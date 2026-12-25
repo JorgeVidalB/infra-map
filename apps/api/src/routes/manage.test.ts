@@ -12,11 +12,14 @@ import { createProject } from "../db/projects.ts";
 import {
   analysisRun,
   apiToken,
+  appUser,
   githubRepository,
   invitation,
   membership,
   repository,
   type Role,
+  userSession,
+  workspace,
 } from "../db/schema.ts";
 import { createWorkspace } from "../db/workspaces.ts";
 import { ingestGraph } from "../domain/ingest.ts";
@@ -453,5 +456,135 @@ describe("tokens", () => {
     );
     const over = await call(owner, "POST", url, { name: "ci", scopes: ["read"] });
     expect(over.json()).toStrictEqual({ error: "quota_exceeded" });
+  });
+});
+
+/** Como si hubiera entrado hace rato. */
+const age = (person: Person) =>
+  database.asOwner((owner) =>
+    owner
+      .update(userSession)
+      .set({ createdAt: sql`now() - interval '10 minutes'` })
+      .where(eq(userSession.userId, person.userId)),
+  );
+
+const exists = (person: Person) =>
+  database.asOwner(
+    async (owner) => (await owner.$count(appUser, eq(appUser.id, person.userId))) > 0,
+  );
+
+describe("borrar el workspace", () => {
+  it("un dueño lo borra con todo, y sus personas siguen teniendo cuenta", async () => {
+    const { workspaceId, owner } = await newTeam();
+    const other = await newTeam();
+    const viewer = await join(workspaceId, "viewer");
+    const id = await newProject(workspaceId, "web");
+    await invite(owner, workspaceId, "eva@example.com");
+    expect((await call(owner, "DELETE", `/workspaces/${workspaceId}`)).statusCode).toBe(204);
+    expect(await rowsOf(id)).toStrictEqual([0, 0, 0]);
+    const left = await database.asOwner(async (db) => [
+      await db.$count(workspace, eq(workspace.id, workspaceId)),
+      await db.$count(membership, eq(membership.workspaceId, workspaceId)),
+      await db.$count(invitation, eq(invitation.workspaceId, workspaceId)),
+      await db.$count(workspace, eq(workspace.id, other.workspaceId)),
+    ]);
+    expect(left).toStrictEqual([0, 0, 0, 1]);
+    expect(await exists(viewer)).toBe(true);
+    expect((await call(owner, "GET", "/auth/session")).json()).toMatchObject({ workspaces: [] });
+  });
+
+  it("solo un dueño que entró hace poco, y desde la web", async () => {
+    const { workspaceId, owner } = await newTeam();
+    const editor = await join(workspaceId, "editor");
+    const outsider = (await newTeam()).owner;
+    const { token } = await createToken(database.db, {
+      workspaceId,
+      name: "ci",
+      scopes: ["read", "write"],
+      days: 1,
+    });
+    const url = `/workspaces/${workspaceId}`;
+    expect((await call(editor, "DELETE", url)).statusCode).toBe(403);
+    expect((await call(outsider, "DELETE", url)).statusCode).toBe(404);
+    expect((await call(owner, "DELETE", url, undefined, { headers: {} })).statusCode).toBe(403);
+    const headers = { authorization: `Bearer ${token}` };
+    expect((await call(undefined, "DELETE", url, undefined, { headers })).statusCode).toBe(403);
+    await age(owner);
+    expect((await call(owner, "DELETE", url)).json()).toStrictEqual({
+      error: "recent_login_required",
+    });
+    expect(Object.keys(await roles(owner, workspaceId))).toHaveLength(2);
+  });
+});
+
+describe("borrar la cuenta", () => {
+  it("sale de sus workspaces, que se quedan, y no deja su correo", async () => {
+    const { workspaceId, owner } = await newTeam();
+    const second = await newTeam();
+    const person = await join(workspaceId, "owner");
+    await database.asOwner((db) =>
+      db
+        .insert(membership)
+        .values({ workspaceId: second.workspaceId, userId: person.userId, role: "viewer" }),
+    );
+    await invite(owner, workspaceId, person.email);
+    const response = await call(person, "DELETE", "/auth/account");
+    expect(response.statusCode).toBe(204);
+    expect(response.cookies.find((cookie) => cookie.name === SESSION)?.value).toBe("");
+    expect(await exists(person)).toBe(false);
+    expect((await call(person, "GET", "/auth/session")).statusCode).toBe(401);
+    expect(await roles(owner, workspaceId)).toStrictEqual({ [owner.userId]: "owner" });
+    expect(await roles(second.owner, second.workspaceId)).toStrictEqual({
+      [second.owner.userId]: "owner",
+    });
+    const invited = await database.asOwner((db) =>
+      db.$count(invitation, eq(invitation.email, person.email)),
+    );
+    expect(invited).toBe(0);
+  });
+
+  it("el único dueño no puede, y no sale de ningún sitio a medias", async () => {
+    const { workspaceId, owner } = await newTeam();
+    const others = [await newTeam(), await newTeam()];
+    await database.asOwner((db) =>
+      db.insert(membership).values(
+        others.map((team) => ({
+          workspaceId: team.workspaceId,
+          userId: owner.userId,
+          role: "viewer" as const,
+        })),
+      ),
+    );
+    const response = await call(owner, "DELETE", "/auth/account");
+    expect([response.statusCode, response.json()]).toStrictEqual([409, { error: "last_owner" }]);
+    const { workspaces } = (await call(owner, "GET", "/auth/session")).json() as {
+      workspaces: unknown[];
+    };
+    expect(workspaces).toHaveLength(3);
+    expect((await call(owner, "DELETE", `/workspaces/${workspaceId}`)).statusCode).toBe(204);
+    expect((await call(owner, "DELETE", "/auth/account")).statusCode).toBe(204);
+  });
+
+  it("dos dueños que se dan de baja a la vez dejan a uno", async () => {
+    const { workspaceId, owner } = await newTeam();
+    const second = await join(workspaceId, "owner");
+    const codes = await Promise.all(
+      [owner, second].map(
+        async (person) => (await call(person, "DELETE", "/auth/account")).statusCode,
+      ),
+    );
+    expect(codes.toSorted((a, b) => a - b)).toStrictEqual([204, 409]);
+  });
+
+  it("exige haber entrado hace poco y el Origin de la web", async () => {
+    const person = await newPerson(database);
+    expect(
+      (await call(person, "DELETE", "/auth/account", undefined, { headers: {} })).statusCode,
+    ).toBe(403);
+    await age(person);
+    expect((await call(person, "DELETE", "/auth/account")).json()).toStrictEqual({
+      error: "recent_login_required",
+    });
+    expect(await exists(person)).toBe(true);
   });
 });

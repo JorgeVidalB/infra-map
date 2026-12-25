@@ -15,6 +15,8 @@ import {
   useAction,
   useResource,
 } from "../components/ui.tsx";
+import { ChangeError } from "./ChangeError.tsx";
+import { ConfirmDelete } from "./ConfirmDelete.tsx";
 import { ROLE_NAMES } from "./roles.ts";
 
 interface TeamProps {
@@ -41,12 +43,17 @@ function asRole(value: unknown): Role {
 export function TeamScreen({
   client,
   workspaceId,
+  workspaceName,
   userId,
   onSelfChange,
+  onDeleted,
 }: TeamProps & {
+  workspaceName: string;
   userId: string;
   /** La persona se ha cambiado el rol o ha salido: su acceso ya es otro. */
   onSelfChange: () => void;
+  /** El workspace ya no existe. */
+  onDeleted: () => void;
 }) {
   return (
     <>
@@ -58,6 +65,21 @@ export function TeamScreen({
       />
       <Invitations client={client} workspaceId={workspaceId} />
       <Tokens client={client} workspaceId={workspaceId} />
+      <Panel title="Borrar el workspace">
+        <ConfirmDelete
+          button="Borrar el workspace"
+          target={`el workspace ${workspaceName}`}
+          phrase={workspaceName}
+          fieldLabel="Escribe el nombre del workspace para confirmar"
+          remove={() => client.deleteWorkspace(workspaceId)}
+          onDeleted={onDeleted}
+          renderError={(error) => <ChangeError key={String(error)} client={client} error={error} />}
+        >
+          Se borrarán para siempre <strong className="break-words">{workspaceName}</strong>, sus
+          proyectos, sus mapas y sus tokens, para todo el equipo. Tu código en GitHub no se toca; si
+          ya no usas la app, desinstálala allí.
+        </ConfirmDelete>
+      </Panel>
     </>
   );
 }

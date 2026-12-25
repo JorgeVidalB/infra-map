@@ -32,7 +32,7 @@ import {
   resumeSession,
 } from "../db/sessions.ts";
 import { signUp } from "../db/signup.ts";
-import { readAccount } from "../db/users.ts";
+import { deleteAccount, readAccount } from "../db/users.ts";
 import { DomainError } from "../domain/errors.ts";
 import { HttpError } from "../http-error.ts";
 import { invitationRoutes } from "./invitation.ts";
@@ -225,6 +225,28 @@ export const authRoutes: FastifyPluginAsyncTypebox<AuthOptions> = async (
     read: READ,
     write: WRITE,
   });
+
+  app.delete(
+    "/account",
+    {
+      config: WRITE,
+      schema: {
+        summary: "Borra la cuenta de la persona; no se puede deshacer",
+        description:
+          "409 `last_owner` si es el único dueño de un workspace; 403 `recent_login_required` si hay que " +
+          "volver a entrar.",
+        security: SECURITY,
+        response: { 204: NoContent },
+      },
+    },
+    async (request, reply) => {
+      const session = await requireSession(request, reply);
+      if (!session.recent) throw new DomainError("recent_login_required");
+      await deleteAccount(db, session.userId);
+      clearSession(reply);
+      return reply.status(204).send(null);
+    },
+  );
 
   const logout = (summary: string, close: (session: Session) => Promise<void>) => ({
     config: WRITE,

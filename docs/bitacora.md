@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.9: borrar la cuenta y el workspace
+
+- Cada persona puede borrar su cuenta desde «Mi cuenta», y un dueño, su workspace desde «Equipo»
+  ([ADR-058](decisiones/058-publicar-en-la-nube.md), P7 y P8). Es definitivo y pide escribir el correo o el nombre.
+- El único dueño de un workspace tiene que cederlo o borrarlo antes de irse.
+- Sin migraciones ni dependencias nuevas.
+- **Siguiente:** el nombre Mapavivo en la web, cuando el dominio esté comprado.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.9: esperas, reintentos y repaso en la nube
 
 - En Cloud Run la API no usa temporizadores: Cloud Tasks la despierta justo cuando toca y Cloud Scheduler

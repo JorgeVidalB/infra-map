@@ -519,6 +519,50 @@ describe("análisis en segundo plano", () => {
   });
 });
 
+describe("borrar la cuenta y el workspace", () => {
+  it("la cuenta pide escribir el correo y explica qué hacer si es el único dueño", async () => {
+    const routes = signedIn({ "DELETE /auth/account": failure(409, "last_owner") });
+    const calls = stubApi(routes);
+    renderAt("/cuenta");
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar mi cuenta" }));
+    click("Borrar para siempre");
+    expect(calls.some((call) => call.route.startsWith("DELETE"))).toBe(false);
+    fireEvent.change(screen.getByLabelText("Escribe tu correo para confirmar"), {
+      target: { value: "ana@example.com" },
+    });
+    click("Borrar para siempre");
+    expect(await screen.findByText(/haz dueño a otra persona o bórralo antes/)).toBeInTheDocument();
+    routes["DELETE /auth/account"] = undefined;
+    routes["GET /auth/session"] = failure(401);
+    click("Borrar para siempre");
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Mi cuenta" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("el workspace pide su nombre y, si hace falta, la llave; después vuelve a la lista", async () => {
+    const remove = `DELETE /workspaces/${WS}`;
+    const routes = signedIn({
+      [remove]: failure(403, "recent_login_required"),
+      "POST /auth/login/options": { challenge: "x" },
+      "POST /auth/login": undefined,
+    });
+    stubApi(routes);
+    renderAt(`/w/${WS}/equipo`);
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar el workspace Equipo" }));
+    fireEvent.change(screen.getByLabelText("Escribe el nombre del workspace para confirmar"), {
+      target: { value: "Equipo" },
+    });
+    click("Borrar para siempre");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar" }));
+    await screen.findByText("Listo. Repite lo que querías hacer.");
+    routes[remove] = undefined;
+    routes["GET /auth/session"] = { ...account(), workspaces: [] };
+    click("Borrar para siempre");
+    expect(await screen.findByText(/No perteneces a ningún workspace/)).toBeInTheDocument();
+  });
+});
+
 describe("equipo", () => {
   it("quien no es dueño no lo ve", async () => {
     stubApi(signedIn({ "GET /auth/session": account("editor") }));

@@ -94,7 +94,8 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
     if (!isUuid(workspaceId)) throw new DomainError("not_found");
     const role = await findRole(db, session.userId, workspaceId);
     if (role === undefined) throw new DomainError("not_found");
-    return { workspaceId, permissions: ROLE_PERMISSIONS[role], userId: session.userId };
+    const { userId, recent } = session;
+    return { workspaceId, permissions: ROLE_PERMISSIONS[role], userId, recent };
   };
 
   // Quién hace la petición, o `undefined` si no se sabe (401). Con `Authorization`, la cookie no

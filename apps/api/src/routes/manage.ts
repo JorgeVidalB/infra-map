@@ -5,6 +5,7 @@ import { createInvitation, listInvitations, revokeInvitation } from "../db/invit
 import { listMembers, removeMember, setMemberRole } from "../db/members.ts";
 import { deleteProject } from "../db/projects.ts";
 import { listTokens, revokeToken } from "../db/tokens.ts";
+import { deleteWorkspace } from "../db/workspaces.ts";
 import { DomainError } from "../domain/errors.ts";
 import { invitationUrl } from "../domain/invitations.ts";
 import { TOKEN_DEFAULT_DAYS } from "../domain/limits.ts";
@@ -28,7 +29,7 @@ import {
 } from "./schemas.ts";
 
 // Lo que solo hace un dueño con su sesión: miembros, invitaciones y tokens (ADR-053, L4–L6) y borrar
-// proyectos (ADR-056, J1 y J2). Se registra dentro de v1.ts y hereda su autenticación; ningún token `im_…` tiene este permiso.
+// proyectos (ADR-056, J1 y J2) o el workspace entero (ADR-058, P8). Se registra dentro de v1.ts y hereda su autenticación; ningún token `im_…` tiene este permiso.
 
 export interface ManageOptions {
   readonly db: Db;
@@ -53,6 +54,26 @@ export const manageRoutes: FastifyPluginAsyncTypebox<ManageOptions> = async (
   app.addHook("onRequest", async (_request, reply) => {
     reply.header("cache-control", "no-store");
   });
+
+  app.delete(
+    "",
+    {
+      config: WRITE,
+      schema: {
+        summary: "Borra el workspace con todo lo que tiene; no se puede deshacer",
+        description: "403 `recent_login_required` si hay que volver a entrar.",
+        security: SECURITY,
+        params: WorkspaceParams,
+        response: { 204: NoContent },
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, recent } = identityOf(request);
+      if (recent !== true) throw new DomainError("recent_login_required");
+      await deleteWorkspace(db, workspaceId);
+      return reply.status(204).send(null);
+    },
+  );
 
   app.delete(
     "/projects/:projectId",
