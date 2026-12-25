@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.5: la API busca código nuevo
+
+- PR #84 fusionado en `develop` (`6683626`): la 7.4 queda cerrada.
+- Diseño de la 7.5 aprobado, K1–K8 ([ADR-057](decisiones/057-actualizar-solo.md)).
+- La API pregunta a GitHub cada 5 minutos por el último commit de cada repositorio conectado y analiza
+  los que cambiaron, con un descanso de 5 minutos por proyecto. Con 200 mapas, el nuevo sustituye al
+  más antiguo.
+- Migración `0007_actualizar_solo`. Ninguna dependencia nueva.
+- **Pendiente:** probar con GitHub real, al terminar la 7.5: subir código, un repositorio privado y
+  un análisis que falle.
+- **Siguiente:** los avisos de GitHub y el permiso retirado; después, la web.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.4: la web del análisis (cierra la 7.4)
 
 - PR #82 (borrar proyectos, `83278c3`) y PR #83 (análisis en la API, `39cf1aa`) fusionados en
