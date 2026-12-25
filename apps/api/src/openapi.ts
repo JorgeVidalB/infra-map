@@ -39,6 +39,7 @@ export async function generateOpenapi(): Promise<unknown> {
     // Solo para que existan sus rutas: aquí no se lanza nada.
     jobs: {
       opener: { open: unused, discard: unused },
+      checks: { read: unused },
       launcher: { run: unused },
     },
   });

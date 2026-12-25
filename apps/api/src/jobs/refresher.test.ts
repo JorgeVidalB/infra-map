@@ -4,8 +4,9 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import type { TestDatabase } from "../test/db.ts";
 import { testDatabase } from "../test/db.ts";
 import { createProject } from "../db/projects.ts";
-import { analysisJob, githubRepository } from "../db/schema.ts";
+import { analysisJob, githubRepository, repositoryChecks } from "../db/schema.ts";
 import { createWorkspace } from "../db/workspaces.ts";
+import type { ChecksReader } from "../github/checks.ts";
 import type { OpenResult, RepositoryOpener } from "../github/repository.ts";
 import { createRefresher, type Refresher } from "./refresher.ts";
 
@@ -41,7 +42,7 @@ async function connected(githubId: number): Promise<string> {
   return id;
 }
 
-function setup(answer: (githubId: number) => OpenResult, everyMs = HOUR_MS) {
+function setup(answer: (githubId: number) => OpenResult, everyMs = HOUR_MS, checks?: ChecksReader) {
   const discarded: string[] = [];
   const asked: number[] = [];
   const wake = vi.fn<() => Promise<void>>(async () => {});
@@ -56,6 +57,7 @@ function setup(answer: (githubId: number) => OpenResult, everyMs = HOUR_MS) {
   refresher = createRefresher({
     db: database.db,
     opener,
+    checks,
     dispatcher: { wake, close: async () => {} },
     everyMs,
     onError,
@@ -69,6 +71,9 @@ const opened = (githubId: number): OpenResult => ({
   fullName: "nova/web",
   commit: COMMIT,
 });
+
+const withoutFirst = (githubId: number): OpenResult =>
+  githubId === 1 ? { ok: false, problem: "no_access" } : opened(githubId);
 
 const queued = () =>
   database.asOwner((owner) =>
@@ -147,4 +152,21 @@ it("repasa cada cierto tiempo hasta que se cierra", async () => {
   const total = asked.length;
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(asked).toHaveLength(total);
+});
+
+it("lee las comprobaciones de los que puede abrir, y un fallo ahí no impide analizar", async () => {
+  await connected(1);
+  await connected(2);
+  const project = await connected(3);
+  const read = vi.fn<ChecksReader["read"]>(async ({ githubId }) => {
+    if (githubId === 2) throw new Error("fallo");
+    return { allowed: true, items: [] };
+  });
+  const { refresher: started, wake, onError } = setup(withoutFirst, HOUR_MS, { read });
+  await started.check({});
+  expect(read.mock.calls.map(([repo]) => repo.githubId).toSorted()).toStrictEqual([2, 3]);
+  expect(wake).toHaveBeenCalledTimes(2);
+  expect(onError).toHaveBeenCalledTimes(1);
+  const rows = await database.asOwner((owner) => owner.select().from(repositoryChecks));
+  expect(rows).toMatchObject([{ projectId: project, allowed: true }]);
 });

@@ -42,3 +42,5 @@
 - La validación usa el modo interpretado de TypeBox: no necesita `eval`, así que es compatible con la CSP estricta de la web.
 
 > **Nota (2026-12-11, contrato 0.3.0):** el id `root` queda reservado. Es la clave de la vista de nivel 1 en `layout` y en la web (`?vista=root`), así que un nodo con ese id tenía una vista inalcanzable y chocaba con la raíz. `validateGraph` lo rechaza en `/nodes/<i>/id` y el ensamblador del analizador lo descarta con un aviso `invalid-node`, también si viene del `.infra-map.yaml`. Es un límite más estricto (mayor en `1.x`), que en `0.x` sube la versión menor. Un archivo 0.2.0 sigue siendo válido salvo que use ese id. La constante es `ROOT_VIEW_ID` en `@infra-map/graph-schema/constants`. Se detectó en la tarea 4.3 ([ADR-023](023-visor-zoom-niveles.md)).
+
+> **Nota (2026-12-25):** el estado en vivo no entra en el mapa como hallazgo; se guarda aparte ([ADR-059](059-estado-en-vivo.md)).

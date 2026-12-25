@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.6: comprobaciones de GitHub en la API
+
+- Jorge no contrata servicios por ahora: la publicación queda en pausa y se sigue con la 7.6.
+- Diseño E1–E6 aprobado ([ADR-059](decisiones/059-estado-en-vivo.md)). La API lee el último resultado de
+  GitHub Actions de cada proyecto con el repaso o al pedirlo, y lo guarda aparte del mapa.
+- Migración `0009_comprobaciones_github`. Ninguna dependencia nueva.
+- **Pendiente:** añadir `actions: read` a la app de desarrollo y probarlo con GitHub real.
+- **Siguiente:** la web de la 7.6 y, después, el diseño de la edición por PR (fase 11).
+
 ## 2026-12-25 · Fase 7 · Tarea 7.9: borrar la cuenta y el workspace
 
 - Cada persona puede borrar su cuenta desde «Mi cuenta», y un dueño, su workspace desde «Equipo»

@@ -6,12 +6,14 @@ import {
   type WatchedRepository,
   type WatchFilter,
 } from "../db/jobs.ts";
+import type { ChecksReader } from "../github/checks.ts";
 import type { RepositoryOpener } from "../github/repository.ts";
+import { updateChecks } from "./checks.ts";
 import type { Dispatcher } from "./dispatcher.ts";
 
 // Repaso de los repositorios conectados (ADR-057, K1): pregunta a GitHub por su último commit y deja
 // en la cola los que cambiaron. No lanza ningún proceso para saberlo. En local es la única vía; en la
-// nube recoge los avisos de GitHub que se pierdan.
+// nube recoge los avisos de GitHub que se pierdan. De paso lee sus comprobaciones (ADR-059).
 
 /** Repositorios por los que se pregunta a la vez. */
 const PARALLEL = 4;
@@ -27,6 +29,8 @@ export interface Refresher {
 export interface RefresherOptions {
   readonly db: Db;
   readonly opener: RepositoryOpener;
+  /** Sin él, no se leen las comprobaciones. */
+  readonly checks?: ChecksReader | undefined;
   readonly dispatcher: Dispatcher;
   readonly everyMs: number;
   /** Para el registro: un fallo de la base o de GitHub. */
@@ -36,6 +40,7 @@ export interface RefresherOptions {
 export function createRefresher({
   db,
   opener,
+  checks,
   dispatcher,
   everyMs,
   onError,
@@ -54,6 +59,7 @@ export function createRefresher({
     await opener.discard(opened.token);
     // Al cerrar no se espera a GitHub, y la base puede estar ya cerrada.
     if (!closed && (await noteCommit(db, repo, opened.commit))) await dispatcher.wake();
+    if (!closed && checks !== undefined) await updateChecks(db, checks, repo);
   };
 
   const checkAll = async (filter?: WatchFilter) => {

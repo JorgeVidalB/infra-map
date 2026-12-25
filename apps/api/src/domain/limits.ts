@@ -57,3 +57,7 @@ export const REFRESH_MINUTES_CEILING = 1440;
 // direcciones, así que el límite por IP y minuto es más alto que el de las personas.
 export const WEBHOOK_MAX_BYTES = 5 * 1024 * 1024;
 export const WEBHOOK_RATE_PER_MINUTE = 1200;
+
+// Comprobaciones de GitHub Actions (ADR-059): cuántas se guardan por repositorio y el largo de su nombre.
+export const MAX_CHECKS_PER_REPOSITORY = 20;
+export const CHECK_NAME_MAX = 100;

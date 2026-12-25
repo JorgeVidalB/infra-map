@@ -64,6 +64,13 @@
       "when": 1798165236698,
       "tag": "0008_permiso_retirado",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798174483432,
+      "tag": "0009_comprobaciones_github",
+      "breakpoints": true
     }
   ]
 }

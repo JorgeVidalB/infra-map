@@ -1,7 +1,7 @@
 import { type TProperties, Type } from "typebox";
 
 import { TOKEN_MAX_DAYS } from "../domain/limits.ts";
-import { JOB_ERRORS, JOB_STATES, REPOSITORY_ACCESS } from "../db/schema.ts";
+import { CHECK_STATES, JOB_ERRORS, JOB_STATES, REPOSITORY_ACCESS } from "../db/schema.ts";
 
 // Esquemas de las rutas /v1 (ADR-033). Generan la validación de Fastify y el OpenAPI (B9).
 
@@ -303,6 +303,28 @@ export const JobList = Type.Object({
       /** En cola, cuándo puede empezar. Pedirlo a mano se salta esa espera. */
       startsAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
       finishedAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
+    }),
+  ),
+});
+
+export const CheckList = Type.Object({
+  /** Si esta API puede leer las comprobaciones. */
+  enabled: Type.Boolean(),
+  items: Type.Array(
+    Type.Object({
+      projectId: Type.String(),
+      /** Falso si falta aprobar en GitHub el permiso para leerlas. */
+      allowed: Type.Boolean(),
+      checkedAt: Type.String({ format: "date-time" }),
+      checks: Type.Array(
+        Type.Object({
+          id: Type.Integer(),
+          name: Type.String(),
+          state: Type.Enum(CHECK_STATES),
+          at: Type.String({ format: "date-time" }),
+          url: Type.String(),
+        }),
+      ),
     }),
   ),
 });

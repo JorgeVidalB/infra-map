@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-25T04:06:48.444Z",
+    "generatedAt": "2026-12-25T04:57:31.363Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -233,7 +233,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 541
+        "line": 582
       }
     },
     {
@@ -354,6 +354,18 @@
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
         "line": 308
+      }
+    },
+    {
+      "id": "table:app:apps/api:repository_checks",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "repository_checks",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 556
       }
     },
     {
@@ -512,7 +524,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 9",
+      "message": "Migraciones de Drizzle: 10",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -526,7 +538,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Drizzle: 15 tablas",
+      "message": "Drizzle: 16 tablas",
       "ruleId": "data/tables-drizzle"
     },
     {
@@ -635,7 +647,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 541
+        "line": 582
       }
     },
     {
@@ -759,6 +771,18 @@
       }
     },
     {
+      "nodeId": "table:app:apps/api:repository_checks",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 556
+      }
+    },
+    {
       "nodeId": "table:app:apps/api:user_session",
       "lens": "data",
       "severity": "ok",
@@ -788,12 +812,12 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 218,
+        "files": 229,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
-        "files": 9,
+        "files": 10,
         "status": "manifest-only"
       },
       {

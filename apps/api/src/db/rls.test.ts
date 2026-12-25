@@ -18,6 +18,7 @@ const TABLES = {
   project: schema.project,
   repository: schema.repository,
   github_repository: schema.githubRepository,
+  repository_checks: schema.repositoryChecks,
   github_offer: schema.githubOffer,
   analysis_run: schema.analysisRun,
   analysis_job: schema.analysisJob,
@@ -36,6 +37,7 @@ const WORKSPACE_TABLES = [
   "project",
   "repository",
   "github_repository",
+  "repository_checks",
   "analysis_run",
   "analysis_job",
   "api_token",
@@ -119,6 +121,9 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     .values({ workspaceId, projectId: project!.id, name: "nova-web" });
   const github = { workspaceId, githubId: 1, installationId: 2, fullName: "nova/web" };
   await owner.insert(schema.githubRepository).values({ ...github, projectId: project!.id });
+  await owner
+    .insert(schema.repositoryChecks)
+    .values({ workspaceId, projectId: project!.id, allowed: true, items: [] });
   await owner.insert(schema.analysisJob).values({
     workspaceId,
     projectId: project!.id,
@@ -208,6 +213,7 @@ describe("lectura", () => {
       project: 1,
       repository: 1,
       github_repository: 1,
+      repository_checks: 1,
       analysis_run: 1,
       analysis_job: 1,
       api_token: 1,
