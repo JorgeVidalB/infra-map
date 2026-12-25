@@ -270,7 +270,10 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Cloud Tasks para las esperas y Cloud Scheduler para el repaso. _(2026-12-25)_
   - [x] Borrar la cuenta y el workspace. _(2026-12-25)_
   - [ ] Nombre Mapavivo en la web.
-- [ ] 7.6 Estado en vivo: último pipeline de GitHub Actions y health checks.
+- [ ] 7.6 Estado en vivo ([ADR-059](decisiones/059-estado-en-vivo.md)).
+  - [x] API: comprobaciones de GitHub Actions. _(2026-12-25)_
+  - [ ] Web: estado en la lista y arriba del mapa.
+  - [ ] Después de publicar: aviso `workflow_run` y vigilar si la web de un proyecto responde.
 - [ ] 7.7 Commit y ref en `analysis.sources`. En el worker llegan de la API de GitHub. En la CLI local se leen `.git/HEAD`, la ref suelta o `packed-refs` como texto, sin ejecutar `git` ([ADR-012](decisiones/012-pipeline-analizador.md)):
   - con las garantías de `RepoReader`;
   - SHA de 40 o 64 caracteres hexadecimales y ref `refs/heads/[A-Za-z0-9._/-]{1,100}`, con filtro de secretos;

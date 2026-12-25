@@ -68,3 +68,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [056](056-analisis-automatico.md)        | Análisis automático en un proceso aparte por repositorio, descarga sin `git`; borrar proyectos es definitivo y solo de dueños                  | Aceptada  |
 | [057](057-actualizar-solo.md)            | El mapa se actualiza solo: avisos de GitHub y un repaso periódico, descanso de 5 minutos y sustitución del mapa más antiguo al llegar a 200    | Aceptada  |
 | [058](058-publicar-en-la-nube.md)        | Publicar como Mapavivo: un Worker como única entrada a la API, análisis en Cloud Run Jobs, Cloud Tasks y Scheduler, borrar cuenta y workspace  | Aceptada  |
+| [059](059-estado-en-vivo.md)             | Estado en vivo: comprobaciones de GitHub Actions aparte del mapa y con su propio permiso; vigilar webs caídas, después de publicar             | Aceptada  |

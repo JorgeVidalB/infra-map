@@ -94,6 +94,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `src/jobs/refresher.ts` busca código nuevo y `src/routes/webhook.ts` recibe los avisos de GitHub (ADR-057).
   - GitHub (ADR-055): `src/github/` es el único sitio que habla con GitHub; el permiso de una
     persona se usa una vez y se anula, nunca se guarda. El `installation_id` de una URL no se lee.
+  - Comprobaciones de GitHub Actions (ADR-059): `src/github/checks.ts`, con un permiso aparte del que
+    lee el código; se guardan en `repository_checks`, nunca en el mapa.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
     otro workspace responde 404.
   - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`
