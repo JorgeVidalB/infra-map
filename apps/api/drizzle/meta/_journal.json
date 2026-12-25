@@ -43,6 +43,13 @@
       "when": 1798145531719,
       "tag": "0005_repositorios_github",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798162165216,
+      "tag": "0006_analisis_en_segundo_plano",
+      "breakpoints": true
     }
   ]
 }

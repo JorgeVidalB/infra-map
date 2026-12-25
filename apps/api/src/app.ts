@@ -10,10 +10,14 @@ import type { Db } from "./db/database.ts";
 import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
 import { type GithubClient, githubClient } from "./github/client.ts";
+import type { RepositoryOpener } from "./github/repository.ts";
 import { HttpError } from "./http-error.ts";
+import { createDispatcher } from "./jobs/dispatcher.ts";
+import type { JobLauncher } from "./jobs/launcher.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { githubReturnRoutes } from "./routes/github.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { workerRoutes } from "./routes/jobs.ts";
 import { v1Routes } from "./routes/v1.ts";
 
 // Límites de la API (ADR-032, A5). El de los grafos va en su ruta (ADR-033, B4).
@@ -64,6 +68,8 @@ export interface AppOptions {
   readonly login?: LoginConfig | undefined;
   // GitHub App (ADR-055); necesita el login. Los tests pasan un cliente simulado.
   readonly github?: GithubConfig | GithubClient | undefined;
+  // Análisis en segundo plano (ADR-056); necesita GitHub.
+  readonly jobs?: { readonly opener: RepositoryOpener; readonly launcher: JobLauncher } | undefined;
   // Destino del registro; la salida estándar por defecto (los tests lo leen).
   readonly logStream?: NodeJS.WritableStream | undefined;
   // Plazo de la comprobación de la base en `/ready` (los tests lo bajan).
@@ -86,6 +92,7 @@ export function buildApp(
     readyTimeoutMs,
     login,
     github: githubOption,
+    jobs,
     logStream,
   }: AppOptions = {},
 ): FastifyInstance {
@@ -149,6 +156,27 @@ export function buildApp(
       });
     }
   }
+  const dispatcher =
+    github === undefined || jobs === undefined
+      ? undefined
+      : createDispatcher({
+          db,
+          launcher: jobs.launcher,
+          onError: (err) => app.log.error({ err }, "fallo en la cola de análisis"),
+        });
+  if (dispatcher !== undefined && jobs !== undefined) {
+    app.register(workerRoutes, {
+      prefix: "/v1/jobs",
+      db,
+      opener: jobs.opener,
+      graphMaxBytes: config.graphMaxBytes,
+      rateLimit: rate,
+    });
+    // Con la API ya escuchando: los procesos la necesitan. Recoge lo que quedó a medias.
+    app.addHook("onListen", async () => dispatcher.wake());
+    // `preClose` va antes de cerrar la base, donde se apunta que los trabajos vuelven a la cola.
+    app.addHook("preClose", dispatcher.close);
+  }
   app.register(v1Routes, {
     prefix: "/v1/workspaces/:workspaceId",
     db,
@@ -156,6 +184,7 @@ export function buildApp(
     rateLimit: rate,
     webOrigin: login?.webOrigin,
     github,
+    dispatcher,
   });
 
   return app;

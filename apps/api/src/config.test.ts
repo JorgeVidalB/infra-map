@@ -26,6 +26,7 @@ describe("loadConfig", () => {
       trustProxyHops: 0,
       login: undefined,
       github: undefined,
+      jobs: undefined,
     });
   });
 
@@ -161,5 +162,32 @@ describe("loadDatabaseUrl", () => {
     expect(
       configError(() => loadDatabaseUrl({ DATABASE_URL: "mysql://u:s3cr3t-value@h/db" })),
     ).not.toContain("s3cr3t");
+  });
+});
+
+describe("análisis en segundo plano", () => {
+  const JOBS = {
+    ...DB,
+    WEB_ORIGIN: "https://web.example.com",
+    GITHUB_APP_CLIENT_ID: "Iv23.prueba",
+    GITHUB_APP_CLIENT_SECRET: "secreto-de-prueba-de-la-app",
+    GITHUB_APP_SLUG: "infra-map-dev",
+    GITHUB_APP_PRIVATE_KEY_FILE: "/claves/app.pem",
+    ANALYSIS_WORKER_PATH: "/app/worker/main.mjs",
+  };
+
+  it("necesita las dos rutas, absolutas, y GitHub", () => {
+    expect(loadConfig(JOBS).jobs).toStrictEqual({
+      privateKeyFile: "/claves/app.pem",
+      workerPath: "/app/worker/main.mjs",
+    });
+    for (const name of ["GITHUB_APP_PRIVATE_KEY_FILE", "ANALYSIS_WORKER_PATH"]) {
+      expect(configError(() => loadConfig({ ...JOBS, [name]: "" }))).toContain(name);
+      expect(configError(() => loadConfig({ ...JOBS, [name]: "relativa" }))).toContain(name);
+    }
+    const { DATABASE_URL, GITHUB_APP_PRIVATE_KEY_FILE } = JOBS;
+    expect(configError(() => loadConfig({ DATABASE_URL, GITHUB_APP_PRIVATE_KEY_FILE }))).toContain(
+      "GITHUB_APP_CLIENT_ID",
+    );
   });
 });

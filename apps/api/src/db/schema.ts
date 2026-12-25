@@ -37,6 +37,8 @@ export const REPOSITORY_NAME_MAX = 200;
 export const GRAPH_MAX_BYTES = 50 * 1024 * 1024;
 
 const SHA256_HEX = sql.raw("'^[0-9a-f]{64}$'");
+// SHA-1 o, en repositorios nuevos, SHA-256.
+const COMMIT_SHA = sql.raw("'^[0-9a-f]{40}([0-9a-f]{24})?$'");
 const BASE64URL_KEY = sql.raw("'^[A-Za-z0-9_-]+$'");
 
 // Correo ya en minúsculas; el formato fino lo valida la API.
@@ -51,6 +53,7 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 const scopeWorkspace = sql.raw("nullif(current_setting('app.workspace_id', true), '')::uuid");
 const scopeUser = sql.raw("nullif(current_setting('app.user_id', true), '')::uuid");
 const scopeSecret = sql.raw("nullif(current_setting('app.secret_hash', true), '')");
+const scopeQueue = sql.raw("current_setting('app.queue', true) = 'on'");
 const scopeCredential = sql.raw("nullif(current_setting('app.credential_id', true), '')");
 
 // Leer y escribir solo filas del workspace en curso (sin `withCheck`, `using` vale para las dos).
@@ -404,6 +407,8 @@ export const analysisRun = pgTable(
     sizeBytes: integer("size_bytes").notNull(),
     // SHA-256 del graph.json recibido, en hexadecimal: detecta subidas repetidas.
     sha256: text("sha256").notNull(),
+    // Commit analizado, si lo analizó el servidor (ADR-056); vacío en lo que sube la CLI.
+    commitSha: text("commit_sha"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -426,9 +431,91 @@ export const analysisRun = pgTable(
       "analysis_run_size_bytes_range",
       sql`${t.sizeBytes} between 1 and ${sql.raw(String(GRAPH_MAX_BYTES))}`,
     ),
+    check("analysis_run_commit_sha_format", sql`${t.commitSha} ~ ${COMMIT_SHA}`),
     check("analysis_run_sha256_format", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
     inWorkspace("analysis_run_workspace", t.workspaceId),
     check("analysis_run_graph_object", sql`jsonb_typeof(${t.graph}) = 'object'`),
+  ],
+);
+
+// Análisis en segundo plano (ADR-056, J7): la cola y, a la vez, el estado que se ve en la web. Como
+// mucho una fila por proyecto: pedir otro análisis sustituye a la terminada. Cuelga del repositorio
+// conectado, así que desconectarlo o borrar el proyecto cancela el trabajo.
+export const JOB_STATES = ["queued", "running", "done", "failed"] as const;
+export type JobState = (typeof JOB_STATES)[number];
+
+/** Por qué falló. Siempre un código fijo: el texto lo pone la web. */
+export const JOB_ERRORS = [
+  // GitHub ya no deja leer el repositorio.
+  "no_access",
+  // No tiene ningún commit.
+  "empty",
+  "too_large",
+  "timeout",
+  // GitHub no respondió, o la descarga se cortó.
+  "github",
+  // El proyecto ya tiene el máximo de análisis guardados.
+  "history_full",
+  "internal",
+] as const;
+export type JobError = (typeof JOB_ERRORS)[number];
+
+const quoted = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+
+export const analysisJob = pgTable(
+  "analysis_job",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    state: text("state").notNull().default("queued").$type<JobState>(),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error").$type<JobError>(),
+    // Terminó sin mapa nuevo porque el código es el mismo.
+    unchanged: boolean("unchanged").notNull().default(false),
+    // SHA-256 de la clave de un solo uso del proceso; solo mientras corre.
+    secretHash: text("secret_hash").unique("analysis_job_secret_hash_key"),
+    // Commit que el proceso está analizando. Vacío hasta que pide el trabajo, cosa que hace una vez.
+    commitSha: text("commit_sha"),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    // En cola, no empieza antes de esto (reintentos).
+    runAfter: timestamp("run_after", { withTimezone: true }).notNull().defaultNow(),
+    // Corriendo, pasado esto se da por perdido.
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      name: "analysis_job_repository_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [githubRepository.workspaceId, githubRepository.projectId],
+    }).onDelete("cascade"),
+    unique("analysis_job_workspace_id_project_id_key").on(t.workspaceId, t.projectId),
+    index("analysis_job_state_run_after_idx").on(t.state, t.runAfter),
+    check("analysis_job_state_valid", sql`${t.state} in (${quoted(JOB_STATES)})`),
+    check("analysis_job_error_valid", sql`${t.error} in (${quoted(JOB_ERRORS)})`),
+    check("analysis_job_error_present", sql`(${t.state} = 'failed') = (${t.error} is not null)`),
+    check("analysis_job_attempts_range", sql`${t.attempts} between 0 and 100`),
+    check("analysis_job_secret_hash_format", sql`${t.secretHash} ~ ${SHA256_HEX}`),
+    check("analysis_job_commit_sha_format", sql`${t.commitSha} ~ ${COMMIT_SHA}`),
+    check(
+      "analysis_job_running_present",
+      sql`(${t.state} = 'running') = (${t.secretHash} is not null) and (${t.state} = 'running') = (${t.leaseUntil} is not null)`,
+    ),
+    check(
+      "analysis_job_finished_present",
+      sql`(${t.state} in ('done', 'failed')) = (${t.finishedAt} is not null)`,
+    ),
+    inWorkspace("analysis_job_workspace", t.workspaceId),
+    // Quien reparte la cola la ve entera, pero no puede crear ni borrar trabajos.
+    pgPolicy("analysis_job_queue_read", { for: "select", using: scopeQueue }),
+    pgPolicy("analysis_job_queue_update", { for: "update", using: scopeQueue }),
+    // El proceso solo conoce su clave.
+    pgPolicy("analysis_job_lookup", {
+      for: "select",
+      using: sql`${t.secretHash} = ${scopeSecret}`,
+    }),
   ],
 );
 

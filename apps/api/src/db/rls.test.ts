@@ -20,6 +20,7 @@ const TABLES = {
   github_repository: schema.githubRepository,
   github_offer: schema.githubOffer,
   analysis_run: schema.analysisRun,
+  analysis_job: schema.analysisJob,
   api_token: schema.apiToken,
   app_user: schema.appUser,
   passkey: schema.passkey,
@@ -36,6 +37,7 @@ const WORKSPACE_TABLES = [
   "repository",
   "github_repository",
   "analysis_run",
+  "analysis_job",
   "api_token",
 ] as const;
 
@@ -48,6 +50,7 @@ interface Tenant {
   readonly tokenHash: string;
   readonly invitationHash: string;
   readonly sessionHash: string;
+  readonly jobHash: string;
 }
 
 let database: TestDatabase;
@@ -71,6 +74,7 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     tokenHash: hash(),
     invitationHash: hash(),
     sessionHash: hash(),
+    jobHash: hash(),
   };
   const { workspaceId, userId } = tenant;
   await owner.insert(schema.workspace).values({ id: workspaceId, name: "Workspace" });
@@ -115,6 +119,13 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     .values({ workspaceId, projectId: project!.id, name: "nova-web" });
   const github = { workspaceId, githubId: 1, installationId: 2, fullName: "nova/web" };
   await owner.insert(schema.githubRepository).values({ ...github, projectId: project!.id });
+  await owner.insert(schema.analysisJob).values({
+    workspaceId,
+    projectId: project!.id,
+    state: "running",
+    secretHash: tenant.jobHash,
+    leaseUntil: TOMORROW,
+  });
   await owner
     .insert(schema.githubOffer)
     .values({ ...github, userId, private: true, expiresAt: TOMORROW });
@@ -198,6 +209,7 @@ describe("lectura", () => {
       repository: 1,
       github_repository: 1,
       analysis_run: 1,
+      analysis_job: 1,
       api_token: 1,
       app_user: 1,
     });
@@ -242,11 +254,24 @@ describe("lectura", () => {
     expect(await visible({ secretHash: a.sessionHash })).toStrictEqual({ user_session: 1 });
     expect(await visible({ secretHash: a.challengeHash })).toStrictEqual({ passkey_challenge: 1 });
     expect(await visible({ secretHash: a.codeHash })).toStrictEqual({ recovery_code: 1 });
+    expect(await visible({ secretHash: a.jobHash })).toStrictEqual({ analysis_job: 1 });
     expect(await visible({ secretHash: hash() })).toStrictEqual({});
   });
 
   it("el identificador de una llave deja ver solo esa llave", async () => {
     expect(await visible({ credentialId: a.credentialId })).toStrictEqual({ passkey: 1 });
+  });
+
+  it("la cola ve los trabajos de todos y nada más, y no los crea ni los borra", async () => {
+    expect(await visible({ queue: true })).toStrictEqual({ analysis_job: 2 });
+    const deleted = await withScope(database.db, { queue: true }, (tx) =>
+      tx.delete(schema.analysisJob).returning(),
+    );
+    expect(deleted).toStrictEqual([]);
+    const insert = withScope(database.db, { queue: true }, (tx) =>
+      tx.insert(schema.analysisJob).values({ workspaceId: a.workspaceId, projectId: a.userId }),
+    );
+    expect(await errorCode(insert)).toBe(RLS_VIOLATION);
   });
 
   it("el ámbito termina con la transacción, también si falla", async () => {
