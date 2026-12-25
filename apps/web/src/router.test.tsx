@@ -508,6 +508,79 @@ describe("análisis en segundo plano", () => {
     expect(report).toBeInTheDocument();
   }, 10_000);
 
+  describe("comprobaciones de GitHub (ADR-059)", () => {
+    const CHECKS = `GET /workspaces/${WS}/checks`;
+    const UPDATE = `POST /workspaces/${WS}/projects/${PROJECT}/checks`;
+    const RUN = "https://github.com/nova/store/actions/runs/9";
+    const check = (name: string, state: string) => ({ id: 1, name, state, at: DATE, url: RUN });
+    const checked = (checks: object[], allowed = true) => ({
+      enabled: true,
+      items: [{ projectId: PROJECT, allowed, checkedAt: DATE, checks }],
+    });
+
+    it.each<[RegExp, object[]]>([
+      [/^Las comprobaciones pasaron\. Mirado: /, [check("CI", "ok")]],
+      [/^Falló «CI» en GitHub/, [check("CI", "failed"), check("Web", "ok")]],
+      [/^Fallaron «A», «B» y 1 más/, ["A", "B", "C"].map((name) => check(name, "failed"))],
+      [/^Comprobando el último cambio…/, [check("CI", "running"), check("Web", "ok")]],
+      [/^No terminó «CI»/, [check("CI", "stopped")]],
+      [/^Este proyecto no tiene comprobaciones/, []],
+    ])("dice %s", async (text, checks) => {
+      stubApi(signedIn({ ...GITHUB, [JOBS]: jobs(), [CHECKS]: checked(checks) }));
+      renderAt(`/w/${WS}`);
+      const status = await screen.findByText(
+        (_text, node) => node?.getAttribute("role") === "status" && text.test(node.textContent),
+      );
+      expect(status).toBeInTheDocument();
+    });
+
+    it("enlaza lo que falló y se actualiza con un botón", async () => {
+      const answers = signedIn({
+        ...GITHUB,
+        [JOBS]: jobs(),
+        [CHECKS]: checked([check("CI", "failed")]),
+        [UPDATE]: undefined,
+      });
+      const calls = stubApi(answers);
+      renderAt(`/w/${WS}`);
+      expect(await screen.findByRole("link", { name: "Ver en GitHub" })).toHaveAttribute(
+        "href",
+        RUN,
+      );
+      answers[CHECKS] = checked([check("CI", "ok")]);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Actualizar comprobaciones: Nova Store" }),
+      );
+      expect(await screen.findByText("Las comprobaciones pasaron.")).toBeInTheDocument();
+      expect(calls.map((call) => call.route)).toContain(UPDATE);
+    });
+
+    const UNAPPROVED = { ...GITHUB, [JOBS]: jobs(), [CHECKS]: checked([], false) };
+
+    it("sin el permiso, un dueño ve cómo aprobarlo", async () => {
+      stubApi(signedIn(UNAPPROVED));
+      renderAt(`/w/${WS}`);
+      expect(await screen.findByRole("link", { name: "Aprobar en GitHub" })).toBeInTheDocument();
+    });
+
+    it("sin el permiso, un lector lo sabe pero no ve enlaces ni botones", async () => {
+      stubApi(signedIn({ ...UNAPPROVED, "GET /auth/session": account("viewer") }));
+      renderAt(`/w/${WS}`);
+      expect(await screen.findByText(/falta aprobar un permiso/)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Aprobar en GitHub" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Actualizar/ })).toBeNull();
+    });
+
+    it("se ve arriba del mapa, y un enlace que no es web no se pinta", async () => {
+      // oxlint-disable-next-line no-script-url -- es lo que se comprueba
+      const bad = { ...check("CI", "failed"), url: "javascript:alert(1)" };
+      stubApi(signedIn({ ...GITHUB, [GRAPH]: example, [CHECKS]: checked([bad]) }));
+      renderAt(`/w/${WS}/p/${PROJECT}`);
+      expect(await screen.findByText("Falló «CI» en GitHub.")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Ver en GitHub" })).toBeNull();
+    });
+  });
+
   it("un workspace vacío invita a conectar un repositorio", async () => {
     const empty = { [`GET /workspaces/${WS}/projects`]: { items: [] } };
     stubApi(signedIn({ ...GITHUB, ...empty, [JOBS]: jobs() }));
