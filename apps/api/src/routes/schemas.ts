@@ -300,6 +300,8 @@ export const JobList = Type.Object({
       /** Terminó sin mapa nuevo: el código es el mismo que en el último. */
       unchanged: Type.Boolean(),
       createdAt: Type.String({ format: "date-time" }),
+      /** En cola, cuándo puede empezar. Pedirlo a mano se salta esa espera. */
+      startsAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
       finishedAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
     }),
   ),

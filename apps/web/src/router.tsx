@@ -31,7 +31,7 @@ import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { ErrorText, Loaded, Panel, PRIMARY, SECONDARY, useResource } from "./components/ui.tsx";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
-import { AnalysisStatus, useAnalyses } from "./screens/analysis.tsx";
+import { AnalysisStatus, NewMapNotice, useAnalyses } from "./screens/analysis.tsx";
 import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
@@ -284,7 +284,9 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
   const { result: github } = useResource(loadGithub);
   const analyses = useAnalyses(api, workspaceId);
   const hasGithub = github?.ok === true && github.value.enabled;
-  const connected = new Set(github?.ok ? github.value.items.map((item) => item.project.id) : []);
+  const connected = new Map(
+    github?.ok ? github.value.items.map((item) => [item.project.id, item.access]) : [],
+  );
   const githubLink = (className: string, text: string) => (
     <Link to="/w/$workspaceId/repositorios" params={{ workspaceId }} className={className}>
       {text}
@@ -329,6 +331,10 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
                       project={project}
                       analyses={analyses}
                       canRequest={role !== "viewer"}
+                      access={connected.get(project.id)}
+                      reconnect={
+                        role === "owner" && githubLink("text-accent underline", "Volver a conectar")
+                      }
                     />
                   )}
                 </li>
@@ -518,7 +524,8 @@ const projectRoute = createRoute({
     const { api, createService } = projectRoute.useRouteContext();
     const { workspaceId, projectId } = projectRoute.useParams();
     const navigate = useNavigate();
-    // Cambia al terminar un análisis que se esperaba: el visor se abre de nuevo, ya con mapa.
+    // Cambia al terminar un análisis que se esperaba o al pedir el mapa nuevo: el visor se abre otra vez,
+    // en la misma vista de la URL.
     const [opened, setOpened] = useState(0);
     const reopen = useCallback(() => setOpened((count) => count + 1), []);
     if (!isUuid(workspaceId) || !isUuid(projectId)) return <NotFound />;
@@ -533,6 +540,14 @@ const projectRoute = createRoute({
               workspaceId,
               projectId,
               onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
+              notice: (
+                <NewMapNotice
+                  client={api}
+                  workspaceId={workspaceId}
+                  projectId={projectId}
+                  onOpen={reopen}
+                />
+              ),
               renderProblem: (problem) => (
                 <PendingAnalysis
                   problem={problem}

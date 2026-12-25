@@ -169,6 +169,8 @@ export interface RemoteProject {
   projectId: string;
   /** Cerrar el grafo: vuelve a la lista de proyectos. */
   onClose: () => void;
+  /** Aviso sobre el mapa abierto, bajo la cabecera. */
+  notice?: ReactNode;
   /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
   renderProblem?: (problem: ReactNode) => ReactNode;
 }
@@ -499,6 +501,8 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
       <AppHeader nav={nav} />
+      {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
+      {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
       {state.status === "ready" && screen === "report" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
           <ViewHeader

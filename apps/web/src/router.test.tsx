@@ -380,6 +380,7 @@ describe("análisis en segundo plano", () => {
     error: null,
     unchanged: false,
     createdAt: DATE,
+    startsAt: state === "queued" ? "2026-01-02T12:00:00.000Z" : null,
     finishedAt: state === "queued" || state === "running" ? null : DATE,
     ...extra,
   });
@@ -391,6 +392,7 @@ describe("análisis en segundo plano", () => {
           id: ANA,
           githubId: 1,
           fullName: "nova/store",
+          access: "ok",
           project: { id: PROJECT, name: "Nova Store" },
           connectedAt: DATE,
         },
@@ -412,6 +414,63 @@ describe("análisis en segundo plano", () => {
     expect(await screen.findByText(/Mapa actualizado/, {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Analizar de nuevo: Nova Store" })).toBeEnabled();
   }, 10_000);
+
+  it("durante el descanso dice cuándo se analizará y deja adelantarlo", async () => {
+    const startsAt = new Date(Date.now() + 4 * 60_000).toISOString();
+    const answers = signedIn({
+      ...GITHUB,
+      [JOBS]: jobs(job("queued", { startsAt })),
+      [REQUEST]: undefined,
+    });
+    const calls = stubApi(answers);
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/Hay cambios en el código/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Analizar ahora: Nova Store" }));
+    await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(REQUEST));
+  });
+
+  it("sin permiso en GitHub, un dueño ve cómo volver a conectar", async () => {
+    const path = `GET /workspaces/${WS}/github/repositories`;
+    const [item] = GITHUB[path]!.items;
+    const lost = { [path]: { enabled: true, items: [{ ...item, access: "removed" }] } };
+    stubApi(signedIn({ ...lost, [JOBS]: jobs(job("done")) }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/nos quitaron el permiso/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver a conectar" })).toHaveAttribute(
+      "href",
+      `/w/${WS}/repositorios`,
+    );
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+  });
+
+  describe("con un mapa abierto", () => {
+    const LAST = `GET /workspaces/${WS}/projects/${PROJECT}/analyses?limit=1`;
+    const MINUTE_MS = 60_000;
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("avisa de que hay uno nuevo y no lo cambia hasta que se pide", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const answers = signedIn({ [GRAPH]: example, [LAST]: { items: [{ id: ANA }] } });
+      const calls = stubApi(answers);
+      const opened = () => calls.filter((call) => call.route === GRAPH).length;
+      renderAt(`/w/${WS}/p/${PROJECT}`);
+      await screen.findByRole("button", { name: "Informe" });
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      expect(screen.queryByText(/un mapa más nuevo/)).toBeNull();
+
+      answers[LAST] = { items: [{ id: BEA }] };
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      expect(await screen.findByText(/un mapa más nuevo/)).toBeInTheDocument();
+      expect(opened()).toBe(1);
+      click("Ver el mapa nuevo");
+      await vi.waitFor(() => expect(opened()).toBe(2));
+      await screen.findByRole("button", { name: "Informe" });
+      expect(screen.queryByText(/un mapa más nuevo/)).toBeNull();
+    });
+  });
 
   it("un fallo se explica y se puede reintentar", async () => {
     stubApi(signedIn({ ...GITHUB, [JOBS]: jobs(job("failed", { error: "no_access" })) }));
