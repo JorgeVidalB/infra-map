@@ -103,11 +103,12 @@ export function AnalysisStatus({
     await run(() => client.requestAnalysis(workspaceId, project.id));
     analyses.reload();
   };
+  // El botón va pegado a su estado, a la izquierda: «Borrar» queda en el otro extremo de la fila.
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs">
       <span
         role="status"
-        className={`min-w-0 flex-1 ${job?.state === "failed" ? "text-err" : "text-muted"}`}
+        className={`min-w-0 ${job?.state === "failed" ? "text-err" : "text-muted"}`}
       >
         {job ? describe(job) : "Todavía no se ha analizado desde GitHub."}
       </span>
