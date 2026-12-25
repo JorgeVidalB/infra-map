@@ -368,6 +368,98 @@ describe("borrar un proyecto", () => {
   });
 });
 
+const jobs = (...items: object[]) => ({ enabled: true, items });
+
+describe("análisis en segundo plano", () => {
+  const JOBS = `GET /workspaces/${WS}/jobs`;
+  const REQUEST = `POST /workspaces/${WS}/projects/${PROJECT}/jobs`;
+  const GRAPH = `GET /workspaces/${WS}/projects/${PROJECT}/graph`;
+  const job = (state: string, extra = {}) => ({
+    projectId: PROJECT,
+    state,
+    error: null,
+    unchanged: false,
+    createdAt: DATE,
+    finishedAt: state === "queued" || state === "running" ? null : DATE,
+    ...extra,
+  });
+  const GITHUB = {
+    [`GET /workspaces/${WS}/github/repositories`]: {
+      enabled: true,
+      items: [
+        {
+          id: ANA,
+          githubId: 1,
+          fullName: "nova/store",
+          project: { id: PROJECT, name: "Nova Store" },
+          connectedAt: DATE,
+        },
+      ],
+    },
+  };
+
+  it("se pide con un botón y el estado se pone al día solo", async () => {
+    const answers = signedIn({ ...GITHUB, [JOBS]: jobs(), [REQUEST]: undefined });
+    const calls = stubApi(answers);
+    renderAt(`/w/${WS}`);
+    const button = await screen.findByRole("button", { name: "Analizar ahora: Nova Store" });
+    answers[JOBS] = jobs(job("running"));
+    fireEvent.click(button);
+    expect(await screen.findByText("Analizando el código…")).toBeInTheDocument();
+    expect(calls.map((call) => call.route)).toContain(REQUEST);
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+    answers[JOBS] = jobs(job("done"));
+    expect(await screen.findByText(/Mapa actualizado/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analizar de nuevo: Nova Store" })).toBeEnabled();
+  }, 10_000);
+
+  it("un fallo se explica y se puede reintentar", async () => {
+    stubApi(signedIn({ ...GITHUB, [JOBS]: jobs(job("failed", { error: "no_access" })) }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/GitHub ya no nos deja leer/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar: Nova Store" })).toBeInTheDocument();
+  });
+
+  it("un lector ve el estado, sin botones", async () => {
+    const session = { "GET /auth/session": account("viewer") };
+    stubApi(signedIn({ ...GITHUB, ...session, [JOBS]: jobs(job("done", { unchanged: true })) }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByText(/el código no ha cambiado/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+  });
+
+  it("sin repositorio, o si la API no analiza, no se ofrece", async () => {
+    const off = { enabled: false, items: [] };
+    const calls = stubApi(signedIn({ ...GITHUB, [JOBS]: off }));
+    renderAt(`/w/${WS}`);
+    await screen.findByRole("link", { name: "Repositorios de GitHub" });
+    await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(JOBS));
+    expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
+  });
+
+  it("un proyecto sin mapa se abre solo cuando termina su análisis", async () => {
+    const answers = signedIn({ ...GITHUB, [JOBS]: jobs(job("queued")), [GRAPH]: failure(404) });
+    stubApi(answers);
+    renderAt(`/w/${WS}/p/${PROJECT}`);
+    expect(await screen.findByText(/En espera/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    answers[JOBS] = jobs(job("done"));
+    answers[GRAPH] = example;
+    const report = await screen.findByRole("button", { name: "Informe" }, { timeout: 5000 });
+    expect(report).toBeInTheDocument();
+  }, 10_000);
+
+  it("un workspace vacío invita a conectar un repositorio", async () => {
+    const empty = { [`GET /workspaces/${WS}/projects`]: { items: [] } };
+    stubApi(signedIn({ ...GITHUB, ...empty, [JOBS]: jobs() }));
+    renderAt(`/w/${WS}`);
+    expect(await screen.findByRole("link", { name: "Conectar un repositorio" })).toHaveAttribute(
+      "href",
+      `/w/${WS}/repositorios`,
+    );
+  });
+});
+
 describe("equipo", () => {
   it("quien no es dueño no lo ve", async () => {
     stubApi(signedIn({ "GET /auth/session": account("editor") }));

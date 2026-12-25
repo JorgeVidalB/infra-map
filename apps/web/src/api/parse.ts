@@ -31,6 +31,24 @@ export interface GithubConnection {
   connectedAt: Date;
 }
 
+export const JOB_ERRORS = [
+  "no_access",
+  "empty",
+  "too_large",
+  "timeout",
+  "github",
+  "history_full",
+  "internal",
+] as const;
+export type JobError = (typeof JOB_ERRORS)[number];
+
+/** El último análisis en segundo plano de un proyecto (ADR-056). */
+export type Job = { projectId: string } & (
+  | { state: "queued" | "running" }
+  | { state: "done"; unchanged: boolean; finishedAt: Date }
+  | { state: "failed"; error: JobError }
+);
+
 /** Un repositorio de GitHub que esta persona puede conectar. */
 export interface GithubOffer {
   githubId: number;
@@ -163,6 +181,26 @@ const parseConnections = parseItems((item): GithubConnection | undefined => {
     ? { id: item.id, fullName, project, connectedAt }
     : undefined;
 });
+
+const parseJobItems = parseItems((item): Job | undefined => {
+  const { projectId, state, unchanged } = item;
+  if (!isUuid(projectId)) return undefined;
+  if (state === "queued" || state === "running") return { projectId, state };
+  if (state === "failed") {
+    const error = JOB_ERRORS.find((code) => code === item.error);
+    return error && { projectId, state, error };
+  }
+  const finishedAt = date(item.finishedAt);
+  return state === "done" && typeof unchanged === "boolean" && finishedAt
+    ? { projectId, state, unchanged, finishedAt }
+    : undefined;
+});
+
+export function parseJobs(data: unknown): { enabled: boolean; items: Job[] } | undefined {
+  const items = parseJobItems(data);
+  if (!isRecord(data) || typeof data.enabled !== "boolean" || !items) return undefined;
+  return { enabled: data.enabled, items };
+}
 
 export function parseGithub(
   data: unknown,

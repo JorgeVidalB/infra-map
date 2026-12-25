@@ -1,6 +1,6 @@
 /**
- * Repositorios de GitHub de un workspace (ADR-055). Todos ven lo conectado; solo un dueño conecta y
- * desconecta. Lo que se puede conectar lo dice la API, que lo ha preguntado a GitHub.
+ * Repositorios de GitHub de un workspace (ADR-055) y sus análisis (ADR-056). Todos ven lo conectado;
+ * solo un dueño conecta y desconecta. Lo que se puede conectar lo dice la API, que lo ha preguntado a GitHub.
  */
 import { useCallback, useState, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
@@ -19,6 +19,7 @@ import {
   useAction,
   useResource,
 } from "../components/ui.tsx";
+import { type Analyses, AnalysisStatus, useAnalyses } from "./analysis.tsx";
 import { leaveTo } from "../navigation/external.ts";
 
 interface ScreenProps {
@@ -42,15 +43,23 @@ export function RepositoriesScreen({
   client,
   workspaceId,
   isOwner,
+  canAnalyze,
   outcome,
   renderProject,
 }: ScreenProps & {
   isOwner: boolean;
+  canAnalyze: boolean;
   outcome: string | undefined;
   renderProject: (project: Project) => ReactNode;
 }) {
   const load = useCallback(() => client.github(workspaceId), [client, workspaceId]);
   const { result, reload } = useResource(load);
+  const analyses = useAnalyses(client, workspaceId);
+  // Conectar un repositorio pide también su análisis.
+  const onChange = () => {
+    reload();
+    analyses.reload();
+  };
   return (
     <>
       <Panel title="Repositorios de GitHub">
@@ -62,8 +71,10 @@ export function RepositoriesScreen({
                 workspaceId={workspaceId}
                 isOwner={isOwner && enabled}
                 connections={items}
+                analyses={analyses}
+                canAnalyze={canAnalyze}
                 renderProject={renderProject}
-                onChange={reload}
+                onChange={onChange}
               />
             ) : (
               <p className="text-sm text-muted">Esta instalación no tiene GitHub configurado.</p>
@@ -79,7 +90,7 @@ export function RepositoriesScreen({
           workspaceId={workspaceId}
           connections={result.value.items}
           outcome={outcome}
-          onChange={reload}
+          onChange={onChange}
         />
       )}
     </>
@@ -91,10 +102,14 @@ function Connected({
   workspaceId,
   isOwner,
   connections,
+  analyses,
+  canAnalyze,
   renderProject,
   onChange,
 }: ScreenProps & {
   isOwner: boolean;
+  analyses: Analyses;
+  canAnalyze: boolean;
   connections: GithubConnection[];
   renderProject: (project: Project) => ReactNode;
   onChange: () => void;
@@ -125,12 +140,23 @@ function Connected({
                 onConfirm={() => void disconnect(item.id)}
               />
             )}
+            {analyses.enabled && (
+              <AnalysisStatus
+                client={client}
+                workspaceId={workspaceId}
+                project={item.project}
+                analyses={analyses}
+                canRequest={canAnalyze}
+              />
+            )}
           </li>
         ))}
       </ul>
       <ErrorText error={error} />
       <p className="text-xs text-muted">
-        Todavía no se analizan solos: por ahora, el mapa se sube con la CLI.
+        {analyses.enabled
+          ? "El mapa se crea solo al conectar. Si cambias el código, pide otro análisis."
+          : "Aquí no se analizan solos: el mapa se sube con la CLI."}
         {isOwner && (
           <>
             {" "}

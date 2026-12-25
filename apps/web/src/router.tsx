@@ -23,14 +23,15 @@ import {
   useNavigate,
   type RouterHistory,
 } from "@tanstack/react-router";
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { App } from "./App.tsx";
 import { useSession, type ApiClient } from "./api/client.ts";
 import { isUuid } from "./api/ids.ts";
 import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
-import { ErrorText, Loaded, Panel, SECONDARY, useResource } from "./components/ui.tsx";
+import { ErrorText, Loaded, Panel, PRIMARY, SECONDARY, useResource } from "./components/ui.tsx";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
+import { AnalysisStatus, useAnalyses } from "./screens/analysis.tsx";
 import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
@@ -275,52 +276,128 @@ const workspacesRoute = createRoute({
   },
 });
 
-/** Los proyectos de un workspace. Los nombres se pintan como texto. */
+/** Los proyectos de un workspace y el estado de sus análisis. Los nombres se pintan como texto. */
 function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: string; role: Role }) {
   const load = useCallback(() => api.projects(workspaceId), [api, workspaceId]);
   const { result, reload } = useResource(load);
+  const loadGithub = useCallback(() => api.github(workspaceId), [api, workspaceId]);
+  const { result: github } = useResource(loadGithub);
+  const analyses = useAnalyses(api, workspaceId);
+  const hasGithub = github?.ok === true && github.value.enabled;
+  const connected = new Set(github?.ok ? github.value.items.map((item) => item.project.id) : []);
+  const githubLink = (className: string, text: string) => (
+    <Link to="/w/$workspaceId/repositorios" params={{ workspaceId }} className={className}>
+      {text}
+    </Link>
+  );
   return (
-    <Loaded result={result}>
-      {(projects) =>
-        projects.length === 0 ? (
-          <EmptyWorkspace role={role} />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {projects.map((project) => (
-              <li key={project.id} className="flex flex-wrap items-center gap-2">
-                <Link
-                  to="/w/$workspaceId/p/$projectId"
-                  params={{ workspaceId, projectId: project.id }}
-                  className={`${CARD} min-w-0 flex-1 font-medium break-words`}
-                >
-                  {project.name}
-                </Link>
-                {role === "owner" && (
-                  <DeleteProject
-                    client={api}
-                    workspaceId={workspaceId}
-                    project={project}
-                    onDeleted={reload}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        )
-      }
-    </Loaded>
+    <>
+      <Loaded result={result}>
+        {(projects) =>
+          projects.length === 0 ? (
+            <EmptyWorkspace
+              role={role}
+              connectLink={
+                hasGithub && analyses.enabled && role === "owner"
+                  ? githubLink(PRIMARY, "Conectar un repositorio")
+                  : undefined
+              }
+            />
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {projects.map((project) => (
+                <li key={project.id} className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to="/w/$workspaceId/p/$projectId"
+                    params={{ workspaceId, projectId: project.id }}
+                    className={`${CARD} min-w-0 flex-1 font-medium break-words`}
+                  >
+                    {project.name}
+                  </Link>
+                  {role === "owner" && (
+                    <DeleteProject
+                      client={api}
+                      workspaceId={workspaceId}
+                      project={project}
+                      onDeleted={reload}
+                    />
+                  )}
+                  {analyses.enabled && connected.has(project.id) && (
+                    <AnalysisStatus
+                      client={api}
+                      workspaceId={workspaceId}
+                      project={project}
+                      analyses={analyses}
+                      canRequest={role !== "viewer"}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </Loaded>
+      {/* Sin GitHub en la API no se ofrece. */}
+      {hasGithub && githubLink(LINK, "Repositorios de GitHub")}
+    </>
   );
 }
 
-/** Sin GitHub en la API no se ofrece. */
-function GithubLink({ api, workspaceId }: { api: ApiClient; workspaceId: string }) {
-  const load = useCallback(() => api.github(workspaceId), [api, workspaceId]);
-  const { result } = useResource(load);
-  if (!result?.ok || !result.value.enabled) return null;
+/**
+ * Un proyecto que no se pudo abrir. Si se está analizando no es un error: aún no hay mapa. Avisa en
+ * cuanto lo haya.
+ */
+function PendingAnalysis({
+  api,
+  workspaceId,
+  projectId,
+  canRequest,
+  onReady,
+  problem,
+}: {
+  api: ApiClient;
+  workspaceId: string;
+  projectId: string;
+  canRequest: boolean;
+  onReady: () => void;
+  problem: ReactNode;
+}) {
+  const analyses = useAnalyses(api, workspaceId);
+  const job = analyses.of(projectId);
+  const waiting = job?.state === "queued" || job?.state === "running";
+  // Solo si se le ha visto en marcha: con uno ya terminado, volver a cargar daría el mismo error.
+  const [waited, setWaited] = useState(false);
+  if (waiting && !waited) setWaited(true);
+  const ready = waited && job?.state === "done";
+  useEffect(() => {
+    if (ready) onReady();
+  }, [ready, onReady]);
+  if (!analyses.enabled || job === undefined) return problem;
+  const status = (
+    <AnalysisStatus
+      client={api}
+      workspaceId={workspaceId}
+      project={{ id: projectId, name: "este proyecto" }}
+      analyses={analyses}
+      canRequest={canRequest}
+    />
+  );
+  if (waiting || ready) {
+    return (
+      <Panel title="Estamos creando el mapa">
+        <p className="text-sm text-muted">Se abrirá aquí en cuanto esté listo.</p>
+        {status}
+        <Link to="/w/$workspaceId" params={{ workspaceId }} className={LINK}>
+          Volver a los proyectos
+        </Link>
+      </Panel>
+    );
+  }
   return (
-    <Link to="/w/$workspaceId/repositorios" params={{ workspaceId }} className={LINK}>
-      Repositorios de GitHub
-    </Link>
+    <>
+      {problem}
+      <Panel title="Último análisis">{status}</Panel>
+    </>
   );
 }
 
@@ -345,7 +422,6 @@ const workspaceRoute = createRoute({
                   workspaceId={workspaceId}
                   role={workspace.role}
                 />
-                <GithubLink key={`github/${workspaceId}`} api={api} workspaceId={workspaceId} />
                 {workspace.role === "owner" && (
                   <Link to="/w/$workspaceId/equipo" params={{ workspaceId }} className={LINK}>
                     Equipo, invitaciones y tokens
@@ -415,6 +491,7 @@ const repositoriesRoute = createRoute({
                 client={api}
                 workspaceId={workspaceId}
                 isOwner={workspace.role === "owner"}
+                canAnalyze={workspace.role !== "viewer"}
                 outcome={github}
                 renderProject={(project) => (
                   <Link
@@ -441,18 +518,33 @@ const projectRoute = createRoute({
     const { api, createService } = projectRoute.useRouteContext();
     const { workspaceId, projectId } = projectRoute.useParams();
     const navigate = useNavigate();
+    // Cambia al terminar un análisis que se esperaba: el visor se abre de nuevo, ya con mapa.
+    const [opened, setOpened] = useState(0);
+    const reopen = useCallback(() => setOpened((count) => count + 1), []);
     if (!isUuid(workspaceId) || !isUuid(projectId)) return <NotFound />;
     return (
       <RequireSession api={api}>
-        {() => (
+        {({ workspaces }) => (
           <App
-            key={`${workspaceId}/${projectId}`}
+            key={`${workspaceId}/${projectId}/${opened}`}
             {...(createService ? { createService } : {})}
             nav={<SessionNav api={api} />}
             remote={{
               workspaceId,
               projectId,
               onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
+              renderProblem: (problem) => (
+                <PendingAnalysis
+                  problem={problem}
+                  api={api}
+                  workspaceId={workspaceId}
+                  projectId={projectId}
+                  canRequest={workspaces.some(
+                    (item) => item.id === workspaceId && item.role !== "viewer",
+                  )}
+                  onReady={reopen}
+                />
+              ),
             }}
           />
         )}
