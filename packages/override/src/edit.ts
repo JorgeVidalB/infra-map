@@ -20,8 +20,8 @@ export type MapEdit =
   | { readonly id: string; readonly hide: true }
   | {
       readonly id: string;
-      readonly name?: string | undefined;
-      readonly description?: string | undefined;
+      readonly name?: string;
+      readonly description?: string;
     };
 
 export type EditResult =

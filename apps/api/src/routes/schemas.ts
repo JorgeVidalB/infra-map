@@ -1,7 +1,14 @@
+import { MAX_EDITS } from "@infra-map/override";
 import { type TProperties, Type } from "typebox";
 
 import { TOKEN_MAX_DAYS } from "../domain/limits.ts";
-import { CHECK_STATES, JOB_ERRORS, JOB_STATES, REPOSITORY_ACCESS } from "../db/schema.ts";
+import {
+  CHECK_STATES,
+  JOB_ERRORS,
+  JOB_STATES,
+  PROPOSAL_STATES,
+  REPOSITORY_ACCESS,
+} from "../db/schema.ts";
 
 // Esquemas de las rutas /v1 (ADR-033). Generan la validación de Fastify y el OpenAPI (B9).
 
@@ -307,6 +314,14 @@ export const JobList = Type.Object({
   ),
 });
 
+const GithubCheck = Type.Object({
+  id: Type.Integer(),
+  name: Type.String(),
+  state: Type.Enum(CHECK_STATES),
+  at: Type.String({ format: "date-time" }),
+  url: Type.String(),
+});
+
 export const CheckList = Type.Object({
   /** Si esta API puede leer las comprobaciones. */
   enabled: Type.Boolean(),
@@ -316,15 +331,47 @@ export const CheckList = Type.Object({
       /** Falso si falta aprobar en GitHub el permiso para leerlas. */
       allowed: Type.Boolean(),
       checkedAt: Type.String({ format: "date-time" }),
-      checks: Type.Array(
-        Type.Object({
-          id: Type.Integer(),
-          name: Type.String(),
-          state: Type.Enum(CHECK_STATES),
-          at: Type.String({ format: "date-time" }),
-          url: Type.String(),
-        }),
-      ),
+      checks: Type.Array(GithubCheck),
+    }),
+  ),
+});
+
+// Cambios del mapa por PR (ADR-060). Los textos se comprueban con las reglas de `.infra-map.yaml`. Va sin
+// uniones: al quitar campos de más, el validador podría quitar los de la otra variante.
+const EditFields = {
+  id: Type.String({ minLength: 1, maxLength: 200 }),
+  name: Type.Optional(Type.String({ maxLength: 1000 })),
+  description: Type.Optional(Type.String({ maxLength: 10_000 })),
+  hide: Type.Optional(Type.Literal(true)),
+};
+
+export const ProposeBody = Type.Object(
+  {
+    /** El mapa que está viendo la persona. */
+    analysisId: Uuid,
+    edits: Type.Array(Type.Object(EditFields, { additionalProperties: false }), {
+      minItems: 1,
+      maxItems: MAX_EDITS,
+    }),
+  },
+  { additionalProperties: false },
+);
+
+export const EditingList = Type.Object({
+  /** Si esta API puede proponer cambios. */
+  enabled: Type.Boolean(),
+  /** Proyectos cuyo repositorio nos da permiso para proponerlos. */
+  projects: Type.Array(Type.String()),
+  items: Type.Array(
+    Type.Object({
+      projectId: Type.String(),
+      state: Type.Enum(PROPOSAL_STATES),
+      url: Type.Union([Type.String(), Type.Null()]),
+      edits: Type.Array(Type.Object(EditFields)),
+      checks: Type.Array(GithubCheck),
+      author: Type.Union([Type.String(), Type.Null()]),
+      createdAt: Type.String({ format: "date-time" }),
+      checkedAt: Type.String({ format: "date-time" }),
     }),
   ),
 });

@@ -18,11 +18,10 @@ import {
   disconnectRepository,
   listConnections,
   listOffers,
-  replaceOffers,
 } from "../db/github.ts";
 import { resumeSession } from "../db/sessions.ts";
 import { findRole } from "../db/users.ts";
-import type { GithubClient } from "../github/client.ts";
+import type { GithubClient, GithubRepository } from "../github/client.ts";
 import { GithubError } from "../github/http.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
@@ -90,6 +89,8 @@ export interface GithubRoutesOptions {
   readonly db: Db;
   /** Sin él, la lista responde `enabled: false` y no hay más rutas. */
   readonly github: GithubClient | undefined;
+  /** App que propone cambios (ADR-060). Sin ella no se puede activar. */
+  readonly editor: GithubClient | undefined;
   /** Con él, conectar un repositorio pide también su primer análisis. */
   readonly dispatcher: Dispatcher | undefined;
   readonly rateLimit: RateLimit;
@@ -98,7 +99,7 @@ export interface GithubRoutesOptions {
 /** Bajo /v1/workspaces/:workspaceId/github. Se registra en v1.ts y hereda su autenticación. */
 export const githubRoutes: FastifyPluginAsyncTypebox<GithubRoutesOptions> = async (
   app,
-  { db, github, dispatcher, rateLimit },
+  { db, github, editor, dispatcher, rateLimit },
 ) => {
   const MANAGE = configFor("manage", rateLimit.write);
 
@@ -144,6 +145,30 @@ export const githubRoutes: FastifyPluginAsyncTypebox<GithubRoutesOptions> = asyn
       return { url: install ? github.installUrl : url };
     },
   );
+
+  if (editor !== undefined) {
+    app.post(
+      "/edits",
+      {
+        config: MANAGE,
+        schema: {
+          summary:
+            "Empieza a activar los cambios por PR: devuelve la dirección de GitHub a la que ir",
+          description:
+            "Es otra app, con permiso de escritura. `install` funciona como en `connect`.",
+          security: SECURITY,
+          params: WorkspaceParams,
+          body: StartGithubBody,
+          response: { 200: StartedGithub },
+        },
+      },
+      async (request, reply) => {
+        const { install } = request.body;
+        const url = authorize(reply, editor, identityOf(request).workspaceId, install);
+        return { url: install ? editor.installUrl : url };
+      },
+    );
+  }
 
   app.get(
     "/available",
@@ -205,6 +230,10 @@ export const githubRoutes: FastifyPluginAsyncTypebox<GithubRoutesOptions> = asyn
 export interface GithubReturnOptions {
   readonly db: Db;
   readonly github: GithubClient;
+  /** Guarda lo que GitHub dice que la persona puede ver. */
+  readonly save: (chooser: Chooser, repositories: readonly GithubRepository[]) => Promise<void>;
+  /** Parámetro de la web que cuenta cómo acabó. */
+  readonly param: "github" | "cambios";
   readonly webOrigin: string;
   readonly rateLimit: RateLimit;
 }
@@ -222,18 +251,18 @@ function sameState(received: unknown, expected: string): boolean {
 const CODE_PATTERN = /^[A-Za-z0-9_-]{1,200}$/;
 
 /**
- * Bajo /v1/github: a dónde vuelve el navegador desde GitHub. Son visitas, no peticiones de la web:
+ * Bajo /v1/github, y bajo /v1/github/edits para la app que propone cambios (ADR-060): a dónde vuelve el navegador desde GitHub. Son visitas, no peticiones de la web:
  * siempre responden con una redirección a una dirección fija de la web.
  */
 export const githubReturnRoutes: FastifyPluginAsyncTypebox<GithubReturnOptions> = async (
   app,
-  { db, github, webOrigin, rateLimit },
+  { db, github, save, param, webOrigin, rateLimit },
 ) => {
   const config = { rateLimit: { max: rateLimit.write, timeWindow: MINUTE_MS } };
   app.addHook("onRequest", noStore);
 
   const toWeb = (reply: FastifyReply, workspaceId: string, outcome: Outcome) =>
-    reply.redirect(`${webOrigin}/w/${workspaceId}/repositorios?github=${outcome}`, 303);
+    reply.redirect(`${webOrigin}/w/${workspaceId}/repositorios?${param}=${outcome}`, 303);
 
   // La conexión en curso, si quien vuelve sigue siendo dueño de ese workspace.
   const currentFlow = async (
@@ -275,7 +304,7 @@ export const githubReturnRoutes: FastifyPluginAsyncTypebox<GithubReturnOptions> 
         return toWeb(reply, workspaceId, "error");
       }
       if (!access.revoked) request.log.warn("github no confirmó que anuló el permiso");
-      await replaceOffers(db, chooser, access.repositories);
+      await save(chooser, access.repositories);
       // La primera vez falta instalar la app. Si ya viene de ahí, la instalación espera a que la
       // apruebe el dueño de la organización: la web lo explica.
       if (!access.installed && !flow.installed) {

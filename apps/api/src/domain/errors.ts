@@ -11,6 +11,16 @@ export const DOMAIN_ERRORS = {
   last_passkey: 409,
   // Hay que volver a entrar antes de cambiar llaves o códigos.
   recent_login_required: 403,
+  // Proponer cambios en el mapa (ADR-060). Falta el permiso de escritura en GitHub.
+  editing_disabled: 409,
+  // El proyecto ya tiene una propuesta sin aceptar ni cerrar.
+  proposal_open: 409,
+  // `.infra-map.yaml` cambió después de hacer el mapa que se está viendo.
+  map_outdated: 409,
+  invalid_edit: 422,
+  // El archivo del repositorio está mal escrito o no se puede cambiar solo.
+  invalid_file: 422,
+  no_changes: 422,
 } as const;
 
 export type DomainErrorCode = keyof typeof DOMAIN_ERRORS;

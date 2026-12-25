@@ -29,6 +29,8 @@ export interface Config {
   readonly login: LoginConfig | undefined;
   /** GitHub App (ADR-055); sin configurar, no se pueden conectar repositorios. */
   readonly github: GithubConfig | undefined;
+  /** GitHub App que propone cambios (ADR-060); sin configurar, el mapa no se edita. */
+  readonly editor: EditorConfig | undefined;
   /** Análisis en segundo plano (ADR-056); sin configurar, los mapas solo se suben. */
   readonly jobs: JobsConfig | undefined;
 }
@@ -71,6 +73,11 @@ export interface GithubConfig {
   readonly slug: string;
   /** Firma de los avisos de GitHub (ADR-057); sin ella no se reciben. */
   readonly webhookSecret?: string | undefined;
+}
+
+export interface EditorConfig extends Omit<GithubConfig, "webhookSecret"> {
+  /** Archivo con su clave privada. */
+  readonly privateKeyFile: string;
 }
 
 export interface LoginConfig {
@@ -196,11 +203,26 @@ function parseLogin(env: Env): LoginConfig | undefined {
 
 // GitHub App (ADR-055): las tres variables o ninguna. Conectar exige la sesión de un dueño, así que
 // también hace falta el login.
-const GITHUB_PATTERNS = {
-  GITHUB_APP_CLIENT_ID: /^[A-Za-z0-9._-]{1,100}$/,
-  GITHUB_APP_CLIENT_SECRET: /^[A-Za-z0-9_-]{20,255}$/,
-  GITHUB_APP_SLUG: /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/,
+const APP_PATTERNS = {
+  CLIENT_ID: /^[A-Za-z0-9._-]{1,100}$/,
+  CLIENT_SECRET: /^[A-Za-z0-9_-]{20,255}$/,
+  SLUG: /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/,
 } as const;
+
+type AppVariable = keyof typeof APP_PATTERNS;
+
+function readApp(env: Env, prefix: string): Omit<GithubConfig, "webhookSecret"> | undefined {
+  const names = Object.keys(APP_PATTERNS) as AppVariable[];
+  if (names.every((name) => (env[`${prefix}_${name}`] ?? "") === "")) return undefined;
+  const read = (name: AppVariable): string => {
+    const value = env[`${prefix}_${name}`] ?? "";
+    if (!APP_PATTERNS[name].test(value)) {
+      throw new ConfigError(`${prefix}_${name} falta o no tiene un formato válido`);
+    }
+    return value;
+  };
+  return { clientId: read("CLIENT_ID"), clientSecret: read("CLIENT_SECRET"), slug: read("SLUG") };
+}
 
 // Opcional: en local GitHub no puede llamar. Un secreto corto se podría adivinar.
 function parseWebhookSecret(env: Env): Pick<GithubConfig, "webhookSecret"> {
@@ -215,22 +237,23 @@ function parseWebhookSecret(env: Env): Pick<GithubConfig, "webhookSecret"> {
 }
 
 function parseGithub(env: Env, login: LoginConfig | undefined): GithubConfig | undefined {
-  const names = Object.keys(GITHUB_PATTERNS) as (keyof typeof GITHUB_PATTERNS)[];
-  if (names.every((name) => (env[name] ?? "") === "")) return undefined;
+  const app = readApp(env, "GITHUB_APP");
+  if (app === undefined) return undefined;
   if (login === undefined) throw new ConfigError("GITHUB_APP_CLIENT_ID exige WEB_ORIGIN");
-  const read = (name: keyof typeof GITHUB_PATTERNS): string => {
-    const value = env[name] ?? "";
-    if (!GITHUB_PATTERNS[name].test(value)) {
-      throw new ConfigError(`${name} falta o no tiene un formato válido`);
-    }
-    return value;
-  };
-  return {
-    clientId: read("GITHUB_APP_CLIENT_ID"),
-    clientSecret: read("GITHUB_APP_CLIENT_SECRET"),
-    slug: read("GITHUB_APP_SLUG"),
-    ...parseWebhookSecret(env),
-  };
+  return { ...app, ...parseWebhookSecret(env) };
+}
+
+// La app que propone cambios (ADR-060) es otra, con su propia clave: la que lee no puede escribir.
+function parseEditor(env: Env, github: GithubConfig | undefined): EditorConfig | undefined {
+  const app = readApp(env, "GITHUB_EDITOR");
+  if (app === undefined) return undefined;
+  if (github === undefined) {
+    throw new ConfigError("GITHUB_EDITOR_CLIENT_ID exige GITHUB_APP_CLIENT_ID");
+  }
+  if (app.clientId === github.clientId) {
+    throw new ConfigError("GITHUB_EDITOR_CLIENT_ID debe ser de otra app, no la que lee");
+  }
+  return { ...app, privateKeyFile: readPath(env, "GITHUB_EDITOR_PRIVATE_KEY_FILE") };
 }
 
 function parseRefreshMinutes(value: string | undefined): number {
@@ -325,6 +348,7 @@ export function loadConfig(env: Env): Config {
     gatewayKeys: parseGatewayKeys(env["GATEWAY_KEYS"], login),
     login,
     github,
+    editor: parseEditor(env, github),
     jobs: parseJobs(env, login, github),
   };
 }

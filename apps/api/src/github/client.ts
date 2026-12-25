@@ -20,6 +20,8 @@ export interface GithubRepository {
   /** `dueño/repo`. */
   readonly fullName: string;
   readonly private: boolean;
+  /** Si la persona puede escribir en él. */
+  readonly canPush: boolean;
 }
 
 export interface GithubAccess {
@@ -67,6 +69,7 @@ const Repositories = Type.Object({
       id: Id,
       full_name: Type.String({ pattern: "^[A-Za-z0-9_-]{1,100}/[A-Za-z0-9._-]{1,100}$" }),
       private: Type.Boolean(),
+      permissions: Type.Optional(Type.Object({ push: Type.Optional(Type.Boolean()) })),
     }),
   ),
 });
@@ -150,6 +153,7 @@ export function githubClient({
           installationId: installation.id,
           fullName: repo.full_name,
           private: repo.private,
+          canPush: repo.permissions?.push === true,
         })),
       ];
       return repositories.length < PAGE_SIZE

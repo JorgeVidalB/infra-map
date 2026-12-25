@@ -7,6 +7,7 @@ import { type CloudJobs, type Config, ConfigError, loadConfig, type LocalJobs } 
 import { createDatabase } from "./db/client.ts";
 import { assertRlsApplies, RlsError } from "./db/scope.ts";
 import { checksReader } from "./github/checks.ts";
+import { mapProposer } from "./github/proposals.ts";
 import { repositoryOpener } from "./github/repository.ts";
 import { googleIdentity } from "./google/identity.ts";
 import { taskQueue } from "./google/tasks.ts";
@@ -24,12 +25,12 @@ function startupMessage(error: unknown): string {
   return /^[A-Z0-9_]{1,40}$/.test(code) ? `no se pudo arrancar (${code})` : "no se pudo arrancar";
 }
 
-function loadPrivateKey(file: string): KeyObject {
+function loadPrivateKey(file: string, variable: string): KeyObject {
   try {
     return createPrivateKey(readFileSync(file));
   } catch {
     // Sin el error original: podría citar la ruta o el contenido.
-    throw new ConfigError("GITHUB_APP_PRIVATE_KEY_FILE no es un archivo con una clave privada");
+    throw new ConfigError(`${variable} no es un archivo con una clave privada`);
   }
 }
 
@@ -53,7 +54,7 @@ function loadJobs({ github, jobs, port }: Config) {
   if (github === undefined || jobs === undefined) return undefined;
   const key = {
     clientId: github.clientId,
-    privateKey: loadPrivateKey(jobs.privateKeyFile),
+    privateKey: loadPrivateKey(jobs.privateKeyFile, "GITHUB_APP_PRIVATE_KEY_FILE"),
   };
   return {
     opener: repositoryOpener(key),
@@ -61,6 +62,13 @@ function loadJobs({ github, jobs, port }: Config) {
     ...loadLauncher(jobs.launcher, port),
     refreshMs: jobs.refreshMinutes * 60_000,
   };
+}
+
+function loadEditor({ editor }: Config) {
+  if (editor === undefined) return undefined;
+  const { privateKeyFile, ...client } = editor;
+  const privateKey = loadPrivateKey(privateKeyFile, "GITHUB_EDITOR_PRIVATE_KEY_FILE");
+  return { client, proposer: mapProposer({ clientId: client.clientId, privateKey }) };
 }
 
 async function main(): Promise<void> {
@@ -72,6 +80,7 @@ async function main(): Promise<void> {
     gatewayKeys: config.gatewayKeys,
     login: config.login,
     github: config.github,
+    editor: loadEditor(config),
     webhookSecret: config.github?.webhookSecret,
     jobs: loadJobs(config),
   });

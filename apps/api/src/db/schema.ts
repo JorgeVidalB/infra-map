@@ -1,3 +1,4 @@
+import type { MapEdit } from "@infra-map/override";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -14,6 +15,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -349,6 +351,8 @@ export const githubRepository = pgTable(
     projectId: uuid("project_id").notNull(),
     githubId: githubId(),
     installationId: installationId(),
+    // Instalación de la app que propone cambios (ADR-060); vacía si un dueño no la ha activado.
+    editorInstallationId: bigint("editor_installation_id", { mode: "number" }),
     fullName: text("full_name").notNull(),
     // Último commit que se intentó analizar, aunque fallara (ADR-057): uno igual no es código nuevo.
     seenCommitSha: text("seen_commit_sha"),
@@ -368,6 +372,7 @@ export const githubRepository = pgTable(
     unique("github_repository_workspace_id_github_id_key").on(t.workspaceId, t.githubId),
     index("github_repository_connected_by_idx").on(t.connectedBy),
     check("github_repository_ids_positive", sql`${t.githubId} > 0 and ${t.installationId} > 0`),
+    check("github_repository_editor_id_positive", sql`${t.editorInstallationId} > 0`),
     check("github_repository_full_name_format", sql`${t.fullName} ~ ${GITHUB_FULL_NAME}`),
     check("github_repository_access_valid", sql`${t.access} in (${quoted(REPOSITORY_ACCESS)})`),
     check("github_repository_seen_commit_sha_format", sql`${t.seenCommitSha} ~ ${COMMIT_SHA}`),
@@ -576,6 +581,56 @@ export const repositoryChecks = pgTable(
       sql`jsonb_typeof(${t.items}) = 'array' and pg_column_size(${t.items}) <= 16384`,
     ),
     inWorkspace("repository_checks_workspace", t.workspaceId),
+  ],
+);
+
+// Cambios del mapa propuestos por PR (ADR-060). Una fila por propuesta: quién la hizo, qué cambia y cómo
+// está su PR. Como mucho una sin terminar por proyecto.
+export const PROPOSAL_STATES = ["creating", "open", "merged", "closed"] as const;
+export type ProposalState = (typeof PROPOSAL_STATES)[number];
+
+export const mapProposal = pgTable(
+  "map_proposal",
+  {
+    // También da nombre a su rama: `infra-map/<id>`.
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    state: text("state").notNull().default("creating").$type<ProposalState>(),
+    // Número del PR; vacío mientras se crea.
+    number: integer("number"),
+    edits: jsonb("edits").notNull().$type<readonly MapEdit[]>(),
+    // Comprobaciones de GitHub Actions del PR, como en `repository_checks`.
+    checks: jsonb("checks").notNull().default([]).$type<readonly RepositoryCheck[]>(),
+    createdBy: uuid("created_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "map_proposal_repository_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [githubRepository.workspaceId, githubRepository.projectId],
+    }).onDelete("cascade"),
+    uniqueIndex("map_proposal_unfinished_key")
+      .on(t.workspaceId, t.projectId)
+      .where(sql`${t.state} in ('creating', 'open')`),
+    index("map_proposal_project_created_idx").on(t.workspaceId, t.projectId, t.createdAt.desc()),
+    index("map_proposal_created_by_idx").on(t.createdBy),
+    check("map_proposal_state_valid", sql`${t.state} in (${quoted(PROPOSAL_STATES)})`),
+    check(
+      "map_proposal_number_present",
+      sql`(${t.state} = 'creating') = (${t.number} is null) and ${t.number} > 0`,
+    ),
+    check(
+      "map_proposal_edits_size",
+      sql`jsonb_typeof(${t.edits}) = 'array' and pg_column_size(${t.edits}) <= 262144`,
+    ),
+    check(
+      "map_proposal_checks_size",
+      sql`jsonb_typeof(${t.checks}) = 'array' and pg_column_size(${t.checks}) <= 16384`,
+    ),
+    inWorkspace("map_proposal_workspace", t.workspaceId),
   ],
 );
 
