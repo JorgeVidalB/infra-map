@@ -155,3 +155,61 @@ describe("TRUST_PROXY_HOPS (ADR-035, E10)", () => {
     expect((await ready(app, "203.0.113.8")).statusCode).toBe(429);
   });
 });
+
+function sessionFrom(app: ReturnType<typeof buildApp>, headers: Record<string, string>) {
+  return app.inject({ method: "GET", url: "/v1/auth/session", headers });
+}
+
+describe("la entrada por el Worker (ADR-058, P2)", () => {
+  const [key, next] = ["k".repeat(43), "n".repeat(43)];
+  function gated(read = 100) {
+    const app = buildApp(CONFIG, database.db, {
+      login: { webOrigin: "https://web.example.com" },
+      gatewayKeys: [key, next],
+      rateLimit: { write: read, read },
+    });
+    apps.push(app);
+    return app;
+  }
+
+  it("sin una clave válida, todo es 404 menos las sondas", async () => {
+    const app = gated();
+    expect((await sessionFrom(app, {})).statusCode).toBe(404);
+    expect((await sessionFrom(app, { "x-infra-map-gateway": "otra" })).statusCode).toBe(404);
+    expect((await app.inject("/health")).statusCode).toBe(200);
+    expect((await app.inject("/ready")).statusCode).toBe(200);
+  });
+
+  it("valen las dos claves, para poder cambiarla", async () => {
+    const app = gated();
+    const open = buildApp(CONFIG, database.db, { login: { webOrigin: "https://web.example.com" } });
+    apps.push(open);
+    const direct = await sessionFrom(open, {});
+    expect(direct.statusCode).not.toBe(404);
+    expect((await sessionFrom(app, { "x-infra-map-gateway": key })).statusCode).toBe(
+      direct.statusCode,
+    );
+    expect((await sessionFrom(app, { "x-infra-map-gateway": next })).statusCode).toBe(
+      direct.statusCode,
+    );
+  });
+
+  it("el límite cuenta por la IP que dice el Worker", async () => {
+    const app = gated(1);
+    const from = async (ip: string) =>
+      (await sessionFrom(app, { "x-infra-map-gateway": key, "x-infra-map-client-ip": ip }))
+        .statusCode;
+    const first = await from("203.0.113.7");
+    expect(first).not.toBe(429);
+    expect(await from("203.0.113.7")).toBe(429);
+    expect(await from("203.0.113.8")).toBe(first);
+  });
+
+  it("en una ruta directa, esa IP no se cree", async () => {
+    const app = gated(1);
+    const ready = async (ip: string) =>
+      (await app.inject({ url: "/ready", headers: { "x-infra-map-client-ip": ip } })).statusCode;
+    expect(await ready("203.0.113.7")).toBe(200);
+    expect(await ready("203.0.113.8")).toBe(429);
+  });
+});

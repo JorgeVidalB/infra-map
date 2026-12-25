@@ -72,6 +72,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
+- `apps/edge`: el Worker de Cloudflare que sirve la web y reenvía `/api` con una clave (ADR-058). Sin
+  dependencias; su entrada solo exporta el handler.
 - `apps/api`: Fastify + Drizzle + Postgres (ADR-032, ADR-033), sin CORS; `/health` sin base y `/ready` con ella; `Dockerfile` desde la raíz (ADR-035).
   - `buildApp` en `src/app.ts` (tests con `app.inject`); rutas en `src/routes/v1.ts` bajo
     `/v1/workspaces/:workspaceId`; dominio sin Fastify en `src/domain/`; repositorios en `src/db/`,
@@ -97,7 +99,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
 - `packages/graph-schema`: contrato `graph.json` (TypeBox), validador y constantes
   (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado.
 - `.github/deploy/`: wrangler con su propio `package.json`, lockfile, `pnpm-workspace.yaml` y
-  `.npmrc`, fuera del monorepo; `wrangler.jsonc` (Worker solo de assets, con SPA).
+  `.npmrc`, fuera del monorepo; `wrangler.jsonc` (assets con SPA y el script de `apps/edge`).
 - `.github/workflows/ci.yml`: `check` (formato, lint, tipos, tests y build; sube el artefacto
   `web-dist`), `audit`, `api-postgres`, `secrets` (gitleaks) y `deploy`, que publica ese artefacto sin construir ni
   ejecutar código. `codeql.yml` aparte.

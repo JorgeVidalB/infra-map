@@ -1,4 +1,4 @@
-// Worker del visor (tarea 4.6, ADR-026): solo assets estáticos, sin script.
+// Worker de la web (tarea 4.6, ADR-026): los archivos y el script que reenvía /api (ADR-058).
 // - Nivel superior: `dev`, desde `main`; los previews de PR son versiones suyas con alias `pr-<n>`.
 // - `env.production`: el Worker de producción, por tag `v*` con aprobación (ADR-020).
 // Las cabeceras de seguridad salen de apps/web/public/_headers (ADR-009).
@@ -6,18 +6,26 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "infra-map-dev",
   "compatibility_date": "2026-12-01",
+  "main": "../../apps/edge/src/worker.ts",
   "assets": {
+    "binding": "ASSETS",
+    // El script solo corre en /api (y para archivos que no existen); el resto sale directo.
+    "run_worker_first": ["/api/*"],
     "directory": "../../apps/web/dist",
     // SPA (ADR-034, D6): una ruta sin archivo (`/w/…`) sirve index.html y el router elige la
     // pantalla; una ruta desconocida la pinta como "no existe". Las cabeceras de _headers aplican.
     "not_found_handling": "single-page-application",
   },
+  // La API solo se ofrece en este dominio, no en workers.dev ni en los previews. `API_ORIGIN` y
+  // `API_GATEWAY_KEY` son secretos del Worker, y no se guardan aquí; sin ellos, solo hay visor.
+  "vars": { "PUBLIC_HOST": "dev.mapavivo.com" },
   "workers_dev": true,
   "preview_urls": true,
   "observability": { "enabled": false },
   "env": {
     "production": {
       "name": "infra-map",
+      "vars": { "PUBLIC_HOST": "app.mapavivo.com" },
       "workers_dev": true,
       "preview_urls": false,
     },

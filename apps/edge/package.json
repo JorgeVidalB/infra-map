@@ -1,0 +1,11 @@
+{
+  "name": "@infra-map/edge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Worker de Cloudflare que sirve la web y reenvía /api a la API (ADR-058).",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

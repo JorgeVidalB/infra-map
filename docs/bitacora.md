@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.9: única entrada a la API
+
+- Jorge eligió el nombre **Mapavivo** y el dominio `mapavivo.com` (aún sin comprar) y aprobó el diseño
+  P1–P9 ([ADR-058](decisiones/058-publicar-en-la-nube.md)).
+- `apps/edge`: el Worker que sirve la web y reenvía `/api`. La API publicada solo atiende a quien trae su
+  clave (`GATEWAY_KEYS`), y cuenta el límite de peticiones por la IP real del visitante.
+- Probado con `wrangler dev` delante de la API local: login, redirecciones de error y dominios ajenos.
+- Nada activado ni contratado; lo publicado no cambia. Ninguna dependencia nueva.
+- **Siguiente:** análisis en Cloud Run Jobs.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.5: la web se pone al día sola (cierra la 7.5)
 
 - PR #85 (la API busca código nuevo, `d115523`) y PR #86 (avisos de GitHub y permiso retirado,

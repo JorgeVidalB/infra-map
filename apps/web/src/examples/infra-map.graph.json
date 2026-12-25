@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-25T01:33:07.288Z",
+    "generatedAt": "2026-12-25T04:01:41.737Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -128,6 +128,22 @@
       }
     },
     {
+      "id": "app:apps/edge",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "@infra-map/edge",
+      "tech": [
+        {
+          "name": "NodeJS"
+        }
+      ],
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/edge/"
+      }
+    },
+    {
       "id": "app:apps/web",
       "parentId": "system",
       "level": 2,
@@ -193,7 +209,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 465
+        "line": 477
       }
     },
     {
@@ -205,7 +221,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 398
+        "line": 411
       }
     },
     {
@@ -217,7 +233,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 527
+        "line": 541
       }
     },
     {
@@ -241,7 +257,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 369
+        "line": 382
       }
     },
     {
@@ -253,7 +269,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 340
+        "line": 344
       }
     },
     {
@@ -485,7 +501,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 7",
+      "message": "Migraciones de Drizzle: 9",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -577,7 +593,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 465
+        "line": 477
       }
     },
     {
@@ -589,7 +605,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 398
+        "line": 411
       }
     },
     {
@@ -601,7 +617,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 527
+        "line": 541
       }
     },
     {
@@ -625,7 +641,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 369
+        "line": 382
       }
     },
     {
@@ -637,7 +653,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 340
+        "line": 344
       }
     },
     {
@@ -754,12 +770,12 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 206,
+        "files": 213,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
-        "files": 7,
+        "files": 9,
         "status": "manifest-only"
       },
       {

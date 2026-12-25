@@ -50,6 +50,7 @@ async function main(): Promise<void> {
   await assertRlsApplies(database.db);
   const app = buildApp(config, database.db, {
     trustProxyHops: config.trustProxyHops,
+    gatewayKeys: config.gatewayKeys,
     login: config.login,
     github: config.github,
     webhookSecret: config.github?.webhookSecret,

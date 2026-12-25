@@ -20,17 +20,17 @@ El deploy de la API solo corre con la variable del repo `API_DEPLOY=true`.
 
 ## Nombres fijos (iguales en los dos proyectos)
 
-| Recurso                    | Nombre                                               |
-| -------------------------- | ---------------------------------------------------- |
-| Región                     | `europe-west3`                                       |
-| Artifact Registry (Docker) | `infra-map` → imagen `api`                           |
-| Servicio de Cloud Run      | `infra-map-api` (público)                            |
-| Job de Cloud Run           | `infra-map-migrate`                                  |
-| Cuenta de deploy           | `deploy@<proyecto>.iam.gserviceaccount.com`          |
-| Cuenta del servicio        | `api-runtime@<proyecto>.iam.gserviceaccount.com`     |
-| Cuenta de las migraciones  | `migrate-runtime@<proyecto>.iam.gserviceaccount.com` |
-| Secretos (Secret Manager)  | `api-database-url` y `migrate-database-url`          |
-| Federación OIDC            | pool `github`, proveedor `github-actions`            |
+| Recurso                    | Nombre                                                          |
+| -------------------------- | --------------------------------------------------------------- |
+| Región                     | `europe-west3`                                                  |
+| Artifact Registry (Docker) | `infra-map` → imagen `api`                                      |
+| Servicio de Cloud Run      | `infra-map-api` (público)                                       |
+| Job de Cloud Run           | `infra-map-migrate`                                             |
+| Cuenta de deploy           | `deploy@<proyecto>.iam.gserviceaccount.com`                     |
+| Cuenta del servicio        | `api-runtime@<proyecto>.iam.gserviceaccount.com`                |
+| Cuenta de las migraciones  | `migrate-runtime@<proyecto>.iam.gserviceaccount.com`            |
+| Secretos (Secret Manager)  | `api-database-url`, `api-gateway-keys` y `migrate-database-url` |
+| Federación OIDC            | pool `github`, proveedor `github-actions`                       |
 
 Cada entorno tiene **su propio proyecto**: la cuenta de deploy de `dev` no puede tocar
 producción.
@@ -41,7 +41,7 @@ producción.
   repositorio `infra-map` y `roles/iam.serviceAccountUser` solo sobre `api-runtime` y
   `migrate-runtime`. Solo GitHub Actions puede usarla, desde este repo
   (`repository_id` 1484135783) y su Environment, con `roles/iam.workloadIdentityUser`.
-- `api-runtime`: `roles/secretmanager.secretAccessor` solo sobre `api-database-url`.
+- `api-runtime`: `roles/secretmanager.secretAccessor` solo sobre `api-database-url` y `api-gateway-keys`.
 - `migrate-runtime`: `roles/secretmanager.secretAccessor` solo sobre `migrate-database-url`.
 - Ninguna cuenta tiene claves JSON.
 
@@ -65,10 +65,20 @@ Un proyecto `infra-map` en AWS `eu-central-1` (Fráncfort), con Postgres 17 y do
 | Repo                     | `API_DEPLOY`       | `true` cuando todo lo demás exista                                                         |
 | Environment `dev`        | `GCP_PROJECT`      | id del proyecto de `dev`                                                                   |
 | Environment `dev`        | `GCP_WIF_PROVIDER` | `projects/<número>/locations/global/workloadIdentityPools/github/providers/github-actions` |
-| Environment `production` | las mismas dos     | con los valores de producción                                                              |
+| Environment `dev`        | `WEB_ORIGIN`       | `https://dev.mapavivo.com`                                                                 |
+| Environment `production` | las mismas tres    | con los valores de producción                                                              |
 
-La web ya no lleva el origen de la API en su build. Para publicar el login falta el Worker que reenvía
-`/api` ([ADR-052](../decisiones/052-nube-definitiva.md), N3) y `WEB_ORIGIN` en la API.
+## La web delante de la API ([ADR-058](../decisiones/058-publicar-en-la-nube.md))
+
+El Worker de la web (`apps/edge`) reenvía `/api`. Una clave aleatoria por entorno
+(`openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`) va en dos sitios:
+
+- el secreto `api-gateway-keys` de Secret Manager, que lee `api-runtime`;
+- el secreto `API_GATEWAY_KEY` del Worker, junto a `API_ORIGIN` (la dirección de Cloud Run):
+  _Workers & Pages_ → el Worker → _Settings_ → _Variables and Secrets_, tipo _Secret_.
+
+**Cambiarla sin cortes:** pon `nueva,antigua` en Secret Manager y despliega la API; cambia la del Worker;
+deja solo la nueva y despliega otra vez.
 
 ## Operación
 

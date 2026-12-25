@@ -78,14 +78,14 @@ Objetivo: elegir el software de cada capa y dejar el porqué por escrito. Solo s
 
 ### Decisiones diferidas
 
-| Decisión                                                  | Se toma en                                    |
-| --------------------------------------------------------- | --------------------------------------------- |
-| Análisis de código: AST por lenguaje vs heurísticas + LLM | Fase 5                                        |
-| Autenticación de usuarios                                 | ✅ [ADR-049](decisiones/049-autenticacion.md) |
-| Cola y worker                                             | ✅ [ADR-050](decisiones/050-cola-worker.md)   |
-| GitHub App: permisos y webhooks                           | ✅ [ADR-051](decisiones/051-github-app.md)    |
-| Uso de LLM (proveedor, costo, dónde se ejecuta)           | Fase 5 o posterior                            |
-| Nombre definitivo del producto                            | Antes de publicar el SaaS                     |
+| Decisión                                                  | Se toma en                                                     |
+| --------------------------------------------------------- | -------------------------------------------------------------- |
+| Análisis de código: AST por lenguaje vs heurísticas + LLM | Fase 5                                                         |
+| Autenticación de usuarios                                 | ✅ [ADR-049](decisiones/049-autenticacion.md)                  |
+| Cola y worker                                             | ✅ [ADR-050](decisiones/050-cola-worker.md)                    |
+| GitHub App: permisos y webhooks                           | ✅ [ADR-051](decisiones/051-github-app.md)                     |
+| Uso de LLM (proveedor, costo, dónde se ejecuta)           | Fase 5 o posterior                                             |
+| Nombre definitivo del producto                            | ✅ Mapavivo ([ADR-058](decisiones/058-publicar-en-la-nube.md)) |
 
 ### Retrospectiva (2026-12-04)
 
@@ -264,6 +264,12 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] API: repaso periódico, descanso entre análisis y límite de mapas. _(2026-12-25)_
   - [x] API: avisos de GitHub (`push` e instalación) y permiso retirado. _(2026-12-25)_
   - [x] Web: aviso de mapa nuevo y volver a conectar. _(2026-12-25)_
+- [ ] 7.9 Preparar la publicación como Mapavivo ([ADR-058](decisiones/058-publicar-en-la-nube.md)). Va antes que la 7.6.
+  - [x] Worker que reenvía `/api` y API con una única entrada. _(2026-12-25)_
+  - [ ] Análisis en Cloud Run Jobs, con la identidad de Google.
+  - [ ] Cloud Tasks para las esperas y Cloud Scheduler para el repaso.
+  - [ ] Borrar la cuenta y el workspace.
+  - [ ] Nombre Mapavivo en la web.
 - [ ] 7.6 Estado en vivo: último pipeline de GitHub Actions y health checks.
 - [ ] 7.7 Commit y ref en `analysis.sources`. En el worker llegan de la API de GitHub. En la CLI local se leen `.git/HEAD`, la ref suelta o `packed-refs` como texto, sin ejecutar `git` ([ADR-012](decisiones/012-pipeline-analizador.md)):
   - con las garantías de `RepoReader`;
