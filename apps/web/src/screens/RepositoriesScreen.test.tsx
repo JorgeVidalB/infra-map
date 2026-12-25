@@ -60,12 +60,15 @@ afterEach(() => {
 });
 
 describe("ir a GitHub", () => {
-  it("el botón lleva a la dirección que da la API", async () => {
+  it.each([
+    ["Elegir repositorios en GitHub", true],
+    ["Ya los elegí: ver la lista", false],
+  ])("«%s» lleva a la dirección que da la API", async (name, install) => {
     const calls = stubApi(routes());
     open();
-    fireEvent.click(await screen.findByRole("button", { name: "Conectar GitHub" }));
+    fireEvent.click(await screen.findByRole("button", { name }));
     await vi.waitFor(() => expect(leaveTo).toHaveBeenCalledWith(AUTHORIZE));
-    expect(calls).toContainEqual({ route: `POST ${API}/connect`, body: { install: false } });
+    expect(calls).toContainEqual({ route: `POST ${API}/connect`, body: { install } });
   });
 
   it.each(["https://github.com.mala.example/x", "javascript:alert(1)", "/w"])(
@@ -73,7 +76,7 @@ describe("ir a GitHub", () => {
     async (url) => {
       stubApi(routes({ [`POST ${API}/connect`]: { url } }));
       open();
-      fireEvent.click(await screen.findByRole("button", { name: "Conectar GitHub" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Elegir repositorios en GitHub" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("algo inesperado");
       expect(leaveTo).not.toHaveBeenCalled();
     },
@@ -92,7 +95,7 @@ describe("ir a GitHub", () => {
   it("un resultado desconocido no se pinta", async () => {
     stubApi(routes());
     open("/repositorios?github=constructor");
-    await screen.findByRole("button", { name: "Conectar GitHub" });
+    await screen.findByRole("button", { name: "Elegir repositorios en GitHub" });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.body.textContent).not.toContain("constructor");
   });

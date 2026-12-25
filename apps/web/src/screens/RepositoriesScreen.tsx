@@ -230,11 +230,11 @@ function Connect({
               {outcome === "listo" && (
                 <p role="status" className="text-sm">
                   GitHub no nos ha dado ningún repositorio. Si es de una organización, puede que su
-                  dueño tenga que aprobar la app: cuando lo haga, vuelve a pulsar el botón.
+                  dueño tenga que aprobar la app: cuando lo haga, pulsa «Ya los elegí».
                 </p>
               )}
               <p className="text-sm text-muted">
-                En GitHub confirmarás quién eres y elegirás qué repositorios podemos leer. No
+                En GitHub elegirás qué repositorios podemos leer y confirmarás quién eres. No
                 guardamos ninguna clave tuya.
               </p>
               <p className="text-sm text-muted">
@@ -242,14 +242,25 @@ function Connect({
                 cualquier app que accede a repositorios. La nuestra solo puede leer, no cambiar tu
                 código.
               </p>
-              <button
-                type="button"
-                className={`${PRIMARY} self-start`}
-                disabled={busy}
-                onClick={() => void go(false)}
-              >
-                Conectar GitHub
-              </button>
+              {/* Primero se elige: autorizar antes obligaría a hacerlo otra vez al volver (ADR-055). */}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className={PRIMARY}
+                  disabled={busy}
+                  onClick={() => void go(true)}
+                >
+                  Elegir repositorios en GitHub
+                </button>
+                <button
+                  type="button"
+                  className={SMALL}
+                  disabled={busy}
+                  onClick={() => void go(false)}
+                >
+                  Ya los elegí: ver la lista
+                </button>
+              </div>
             </>
           ) : (
             <>

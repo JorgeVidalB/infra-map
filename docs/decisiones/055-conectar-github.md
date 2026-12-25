@@ -74,3 +74,7 @@ crear una clave privada antes de instalar la app; hasta la 7.4 no se usa.
 - Quien ya no tenga acceso en GitHub conserva los mapas de lo que conectó: son del workspace.
 - La misma persona puede conectar un repositorio en dos workspaces; se analizará en los dos.
 - Si GitHub no confirma que anuló el permiso, queda en el registro y caduca solo a las 8 horas.
+- **Nota (2026-12-25):** en la prueba, GitHub pidió autorizar dos veces: al empezar y al volver de
+  elegir repositorios. Lo más probable es que olvide la autorización al anular su clave; GitHub no lo
+  documenta. Por eso el botón principal lleva primero a elegir, y se autoriza una vez, al volver. Quien
+  ya eligió usa el otro botón, porque GitHub solo devuelve a la web si se guarda algún cambio.
