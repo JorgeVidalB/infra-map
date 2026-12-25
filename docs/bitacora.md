@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.4: la web del análisis (cierra la 7.4)
+
+- PR #82 (borrar proyectos) fusionado en `develop` (`83278c3`).
+- La lista de proyectos y la de repositorios muestran el estado de cada análisis y se ponen al día
+  solas. Botones "Analizar ahora", "Analizar de nuevo" y "Reintentar" para dueños y editores.
+- Un proyecto sin mapa se abre solo cuando termina su primer análisis. Un workspace vacío invita a
+  conectar un repositorio.
+- **Pendiente:** probar todo con GitHub real en el Mac de Jorge.
+- **Siguiente:** 7.5, analizar de nuevo con cada push.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.4: análisis en segundo plano en la API
 
 - Conectar un repositorio deja pedido su análisis. La API lanza un proceso aparte que descarga el
