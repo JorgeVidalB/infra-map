@@ -31,7 +31,7 @@ import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { ErrorText, Loaded, Panel, PRIMARY, SECONDARY, useResource } from "./components/ui.tsx";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
-import { AnalysisStatus, NewMapNotice, useAnalyses } from "./screens/analysis.tsx";
+import { AnalysisStatus, NewMapNotice, useAnalyses, useConnections } from "./screens/analysis.tsx";
 import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
@@ -280,8 +280,7 @@ const workspacesRoute = createRoute({
 function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: string; role: Role }) {
   const load = useCallback(() => api.projects(workspaceId), [api, workspaceId]);
   const { result, reload } = useResource(load);
-  const loadGithub = useCallback(() => api.github(workspaceId), [api, workspaceId]);
-  const { result: github } = useResource(loadGithub);
+  const { result: github } = useConnections(api, workspaceId);
   const analyses = useAnalyses(api, workspaceId);
   const hasGithub = github?.ok === true && github.value.enabled;
   const connected = new Map(

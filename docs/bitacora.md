@@ -24,8 +24,15 @@
 - Corregido lo que encontró la prueba: los nodos del mapa no respondían al ratón (React Flow se lo
   quitaba; los tests no lo veían porque lanzan el clic directamente), «1 relaciones», el instante de
   «Todavía no se ha analizado» al conectar y qué hacer con un repositorio vacío.
-- **Pendiente con GitHub real:** el aviso de mapa nuevo en la web. **Por decidir:** autorizar una sola
-  vez en GitHub al elegir repositorios.
+- PR #89 (esos arreglos, `d004636`) y PR #90 (elegir repositorios antes de autorizar, `9aa1f87`)
+  fusionados en `develop`.
+- **Prueba final de Jorge con GitHub real:** los clics funcionan; el aviso de mapa nuevo salió unos 2
+  minutos después de cambiar el código y conserva la vista; GitHub pidió autorizar una sola vez; al
+  quitar el permiso de un repositorio, la web lo explica.
+- Corregido tras ella: una lista ya abierta también se entera del permiso retirado, y sus textos valen
+  para un proyecto sin mapa.
+- **Sin probar con GitHub real:** volver a conectar un repositorio al que quitaron el permiso.
+- Producción (`v0.4.0`) aún tiene el fallo de los clics: se corrige con la próxima versión.
 - **Siguiente:** publicar para clientes (dominio y Google Cloud) o la 7.6.
 
 ## 2026-12-25 · Fase 7 · Tarea 7.5: avisos de GitHub y permiso retirado

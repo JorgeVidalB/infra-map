@@ -19,7 +19,7 @@ import {
   useAction,
   useResource,
 } from "../components/ui.tsx";
-import { type Analyses, AnalysisStatus, useAnalyses } from "./analysis.tsx";
+import { type Analyses, AnalysisStatus, useAnalyses, useConnections } from "./analysis.tsx";
 import { leaveTo } from "../navigation/external.ts";
 
 interface ScreenProps {
@@ -52,8 +52,7 @@ export function RepositoriesScreen({
   outcome: string | undefined;
   renderProject: (project: Project) => ReactNode;
 }) {
-  const load = useCallback(() => client.github(workspaceId), [client, workspaceId]);
-  const { result, reload } = useResource(load);
+  const { result, reload } = useConnections(client, workspaceId);
   const analyses = useAnalyses(client, workspaceId);
   // Conectar un repositorio pide también su análisis: se lee antes para no decir que no lo tiene.
   const onChange = async () => {
@@ -366,7 +365,9 @@ function Offers({
       {matches.length === 0 ? (
         <p className="text-sm text-muted">
           {wanted === ""
-            ? "Ya has conectado todos los repositorios a los que nos diste acceso."
+            ? `Ya has conectado todos los repositorios a los que nos das acceso.${
+                lost.size > 0 ? " Los que perdieron el permiso, vuelve a elegirlos en GitHub." : ""
+              }`
             : "Ningún repositorio coincide."}
         </p>
       ) : (
