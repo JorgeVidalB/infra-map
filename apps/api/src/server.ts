@@ -40,6 +40,7 @@ function loadJobs({ github, jobs, port }: Config) {
       workerPath: jobs.workerPath,
       apiUrl: `http://127.0.0.1:${port}`,
     }),
+    refreshMs: jobs.refreshMinutes * 60_000,
   };
 }
 

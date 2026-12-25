@@ -66,3 +66,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [054](054-llaves-de-acceso.md)           | Login propio con llaves de acceso, sin contraseñas ni terceros; recuperación con otra llave, códigos o `admin recover`                         | Aceptada  |
 | [055](055-conectar-github.md)            | Conectar repositorios de GitHub: consulta única sin guardar permisos, solo dueños, un repositorio por proyecto; avisos en la 7.5               | Aceptada  |
 | [056](056-analisis-automatico.md)        | Análisis automático en un proceso aparte por repositorio, descarga sin `git`; borrar proyectos es definitivo y solo de dueños                  | Aceptada  |
+| [057](057-actualizar-solo.md)            | El mapa se actualiza solo: avisos de GitHub y un repaso periódico, descanso de 5 minutos y sustitución del mapa más antiguo al llegar a 200    | Aceptada  |

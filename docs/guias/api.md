@@ -125,6 +125,10 @@ export ANALYSIS_WORKER_PATH="$PWD/apps/analyzer/dist/worker/main.mjs"
 | `GET /jobs`                     | Miembro        | Estado del último análisis de cada proyecto            |
 | `POST /projects/<id>/jobs`      | Dueño o editor | Pide analizar su repositorio; conectar ya lo pide solo |
 
+La API busca código nuevo al arrancar y cada 5 minutos, y actualiza los mapas sola
+([ADR-057](../decisiones/057-actualizar-solo.md)). `ANALYSIS_REFRESH_MINUTES` cambia ese tiempo (de 1 a
+1440); con `0` no busca.
+
 Sin esas variables, `GET /jobs` responde `enabled: false` y los mapas solo se suben con la CLI.
 
 ## Usarla

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 
 import type { IngestedGraph } from "../domain/ingest.ts";
 import { DomainError } from "../domain/errors.ts";
@@ -45,7 +45,26 @@ function ofProject(workspaceId: string, projectId: string) {
 
 const newestFirst = [desc(analysisRun.createdAt), desc(analysisRun.id)];
 
-/** Guarda un análisis dentro de la transacción de quien llama, con el proyecto bloqueado. */
+/** Borra los más antiguos hasta dejar sitio para uno más (ADR-057, K4). */
+async function makeRoom(tx: Db, workspaceId: string, projectId: string, total: number) {
+  const extra = total - MAX_ANALYSES_PER_PROJECT + 1;
+  if (extra <= 0) return;
+  const oldest = tx
+    .select({ id: analysisRun.id })
+    .from(analysisRun)
+    .where(ofProject(workspaceId, projectId))
+    .orderBy(asc(analysisRun.createdAt), asc(analysisRun.id))
+    .limit(extra);
+  await tx
+    .delete(analysisRun)
+    .where(and(ofProject(workspaceId, projectId), inArray(analysisRun.id, oldest)));
+}
+
+/**
+ * Guarda un análisis dentro de la transacción de quien llama, con el proyecto bloqueado. Con
+ * `commitSha` viene de un análisis en segundo plano: si el proyecto está lleno, sustituye al más
+ * antiguo. Una subida de la CLI se rechaza.
+ */
 export async function insertAnalysis(
   tx: Db,
   workspaceId: string,
@@ -75,7 +94,9 @@ export async function insertAnalysis(
     .select({ value: count() })
     .from(analysisRun)
     .where(ofProject(workspaceId, projectId));
-  if ((total?.value ?? 0) >= MAX_ANALYSES_PER_PROJECT) throw new DomainError("quota_exceeded");
+  const saved = total?.value ?? 0;
+  if (commitSha !== undefined) await makeRoom(tx, workspaceId, projectId, saved);
+  else if (saved >= MAX_ANALYSES_PER_PROJECT) throw new DomainError("quota_exceeded");
 
   const [row] = await tx
     .insert(analysisRun)

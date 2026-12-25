@@ -86,6 +86,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     Permisos por rol en `src/routes/identity.ts`; lo que solo hace un dueño, en `manage.ts`.
   - Cola de análisis (ADR-056): `src/db/jobs.ts` (tabla `analysis_job`), `src/jobs/dispatcher.ts` (reparto)
     y `src/jobs/launcher.ts` (un proceso por análisis, sin entorno ni acceso a claves).
+    `src/jobs/refresher.ts` busca código nuevo (ADR-057).
   - GitHub (ADR-055): `src/github/` es el único sitio que habla con GitHub; el permiso de una
     persona se usa una vez y se anula, nunca se guarda. El `installation_id` de una URL no se lee.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de

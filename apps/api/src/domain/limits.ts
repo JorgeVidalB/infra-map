@@ -47,3 +47,9 @@ export const JOB_KILL_MS = 10.5 * 60_000;
 export const JOB_LEASE_MINUTES = 12;
 // Espera antes de cada reintento: por el número de intentos ya hechos.
 export const JOB_RETRY_SECONDS = 20;
+
+// Actualizar solo (ADR-057, K1 y K3): descanso entre dos análisis automáticos de un proyecto y cada
+// cuánto se pregunta a GitHub si hay código nuevo.
+export const AUTO_ANALYSIS_PAUSE_MINUTES = 5;
+export const DEFAULT_REFRESH_MINUTES = 5;
+export const REFRESH_MINUTES_CEILING = 1440;

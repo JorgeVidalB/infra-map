@@ -4,7 +4,12 @@
 
 import path from "node:path";
 
-import { DEFAULT_GRAPH_MAX_BYTES, GRAPH_MAX_BYTES_CEILING } from "./domain/limits.ts";
+import {
+  DEFAULT_GRAPH_MAX_BYTES,
+  DEFAULT_REFRESH_MINUTES,
+  GRAPH_MAX_BYTES_CEILING,
+  REFRESH_MINUTES_CEILING,
+} from "./domain/limits.ts";
 
 export const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -30,6 +35,8 @@ export interface JobsConfig {
   readonly privateKeyFile: string;
   /** Programa del proceso de análisis, ya construido. */
   readonly workerPath: string;
+  /** Cada cuántos minutos se busca código nuevo (ADR-057); 0, nunca. */
+  readonly refreshMinutes: number;
 }
 
 export interface GithubConfig {
@@ -165,6 +172,17 @@ function parseGithub(env: Env, login: LoginConfig | undefined): GithubConfig | u
   };
 }
 
+function parseRefreshMinutes(value: string | undefined): number {
+  if (value === undefined || value === "") return DEFAULT_REFRESH_MINUTES;
+  const minutes = /^[0-9]{1,4}$/.test(value) ? Number(value) : Number.NaN;
+  if (!(minutes <= REFRESH_MINUTES_CEILING)) {
+    throw new ConfigError(
+      `ANALYSIS_REFRESH_MINUTES debe ser un entero de 0 a ${REFRESH_MINUTES_CEILING}`,
+    );
+  }
+  return minutes;
+}
+
 // Análisis en segundo plano (ADR-056): las dos rutas o ninguna. Solo se guardan las rutas; la clave se
 // lee al arrancar.
 function parseJobs(env: Env, github: GithubConfig | undefined): JobsConfig | undefined {
@@ -176,7 +194,11 @@ function parseJobs(env: Env, github: GithubConfig | undefined): JobsConfig | und
     if (!path.isAbsolute(value)) throw new ConfigError(`${name} debe ser una ruta absoluta`);
     return value;
   };
-  return { privateKeyFile: read(names[0]), workerPath: read(names[1]) };
+  return {
+    privateKeyFile: read(names[0]),
+    workerPath: read(names[1]),
+    refreshMinutes: parseRefreshMinutes(env["ANALYSIS_REFRESH_MINUTES"]),
+  };
 }
 
 export function loadConfig(env: Env): Config {

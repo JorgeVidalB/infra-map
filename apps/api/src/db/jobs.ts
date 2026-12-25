@@ -1,9 +1,23 @@
-import { and, asc, count, desc, eq, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  lte,
+  notInArray,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
 import { randomSecret, sha256Hex } from "../auth/secret.ts";
 import { DomainError } from "../domain/errors.ts";
 import type { IngestedGraph } from "../domain/ingest.ts";
 import {
+  AUTO_ANALYSIS_PAUSE_MINUTES,
   JOB_LEASE_MINUTES,
   JOB_RETRY_SECONDS,
   MAX_JOB_ATTEMPTS,
@@ -68,13 +82,13 @@ const heldBy = ({ jobId, secretHash }: JobKey) =>
 const stopped = { secretHash: null, leaseUntil: null, claimedAt: null, commitSha: null } as const;
 const finished = { ...stopped, finishedAt: sql`now()` } as const;
 
-/**
- * Pone en cola el análisis de un proyecto con repositorio. Si ya hay uno en curso, no hace nada: ese
- * leerá el último commit o ya lo está leyendo.
- */
-export async function enqueueJob(tx: Db, workspaceId: string, projectId: string): Promise<void> {
-  const [found] = await tx
-    .select({ id: project.id })
+const later = (seconds: number) => sql`now() + make_interval(secs => ${seconds})`;
+const PAUSE_SECONDS = AUTO_ANALYSIS_PAUSE_MINUTES * 60;
+
+/** El repositorio y el último trabajo de un proyecto, con el proyecto bloqueado. */
+async function lockQueue(tx: Db, workspaceId: string, projectId: string) {
+  const [repo] = await tx
+    .select({ seenCommitSha: githubRepository.seenCommitSha })
     .from(project)
     .innerJoin(
       githubRepository,
@@ -85,12 +99,96 @@ export async function enqueueJob(tx: Db, workspaceId: string, projectId: string)
     )
     .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
     .for("update", { of: project });
-  if (found === undefined) throw new DomainError("not_found");
+  if (repo === undefined) return undefined;
   const own = and(eq(analysisJob.workspaceId, workspaceId), eq(analysisJob.projectId, projectId));
-  const [current] = await tx.select({ state: analysisJob.state }).from(analysisJob).where(own);
-  if (current !== undefined && ACTIVE.has(current.state)) return;
+  const [current] = await tx
+    .select({ state: analysisJob.state, finishedAt: analysisJob.finishedAt })
+    .from(analysisJob)
+    .where(own);
+  return { repo, own, current };
+}
+
+/**
+ * Pone en cola el análisis que pide una persona, sin esperar al descanso. Si ya corre uno, no hace
+ * nada: ese leerá el último commit o ya lo está leyendo.
+ */
+export async function enqueueJob(tx: Db, workspaceId: string, projectId: string): Promise<void> {
+  const queue = await lockQueue(tx, workspaceId, projectId);
+  if (queue === undefined) throw new DomainError("not_found");
+  const { own, current } = queue;
+  if (current !== undefined && ACTIVE.has(current.state)) {
+    await tx
+      .update(analysisJob)
+      .set({ runAfter: sql`now()` })
+      .where(and(own, eq(analysisJob.state, "queued")));
+    return;
+  }
   await tx.delete(analysisJob).where(own);
   await tx.insert(analysisJob).values({ workspaceId, projectId });
+}
+
+/** Un repositorio conectado, para preguntar a GitHub por su último commit. */
+export interface WatchedRepository {
+  readonly workspaceId: string;
+  readonly projectId: string;
+  readonly githubId: number;
+  readonly installationId: number;
+}
+
+/** Los repositorios conectados de todos los workspaces. */
+export function listWatched(db: Db): Promise<WatchedRepository[]> {
+  return withScope(db, { queue: true }, (tx) =>
+    tx
+      .select({
+        workspaceId: githubRepository.workspaceId,
+        projectId: githubRepository.projectId,
+        githubId: githubRepository.githubId,
+        installationId: githubRepository.installationId,
+      })
+      .from(githubRepository)
+      .orderBy(asc(githubRepository.id)),
+  );
+}
+
+/**
+ * GitHub dice que el último commit es `commitSha` (ADR-057, K3). Si no se ha intentado ya, deja pedido
+ * su análisis tras el descanso; si hay uno corriendo, para cuando termine. Devuelve si hay algo nuevo
+ * en la cola.
+ */
+export function noteCommit(
+  db: Db,
+  { workspaceId, projectId }: Pick<WatchedRepository, "workspaceId" | "projectId">,
+  commitSha: string,
+): Promise<boolean> {
+  return withScope(db, { workspaceId }, async (tx) => {
+    const queue = await lockQueue(tx, workspaceId, projectId);
+    // Lo desconectaron mientras se preguntaba.
+    if (queue === undefined || queue.repo.seenCommitSha === commitSha) return false;
+    const { own, current } = queue;
+    // El que espera leerá el último commit cuando empiece.
+    if (current?.state === "queued") return false;
+    if (current?.state === "running") {
+      const marked = await tx
+        .update(analysisJob)
+        .set({ again: true })
+        .where(and(own, eq(analysisJob.state, "running")))
+        .returning({ id: analysisJob.id });
+      // Si terminó justo ahora, lo recoge el próximo repaso.
+      return marked.length > 0;
+    }
+    await tx.delete(analysisJob).where(own);
+    const finishedAt = current?.finishedAt?.toISOString();
+    await tx.insert(analysisJob).values({
+      workspaceId,
+      projectId,
+      ...(finishedAt === undefined
+        ? {}
+        : {
+            runAfter: sql`greatest(now(), ${finishedAt}::timestamptz + make_interval(secs => ${PAUSE_SECONDS}))`,
+          }),
+    });
+    return true;
+  });
 }
 
 export function requestAnalysis(db: Db, workspaceId: string, projectId: string): Promise<void> {
@@ -121,13 +219,69 @@ export async function listJobs(db: Db, workspaceId: string): Promise<JobView[]> 
   );
 }
 
-const later = (seconds: number) => sql`now() + make_interval(secs => ${seconds})`;
-
 /** Cómo queda un trabajo que falla: otra vez en cola, o fallido si ya no quedan intentos. */
 function afterFailure(attempts: number, error: JobError, retry: boolean) {
   return retry && attempts < MAX_JOB_ATTEMPTS
-    ? { ...stopped, state: "queued" as const, runAfter: later(JOB_RETRY_SECONDS * attempts) }
+    ? // Al repetirse lee el último commit: no hace falta otro después.
+      {
+        ...stopped,
+        again: false,
+        state: "queued" as const,
+        runAfter: later(JOB_RETRY_SECONDS * attempts),
+      }
     : { ...finished, state: "failed" as const, error };
+}
+
+/**
+ * Cambia trabajos que dejan de correr. Los que recibieron código nuevo mientras tanto vuelven a la
+ * cola, tras el descanso. Devuelve si había alguno.
+ */
+async function settle(
+  tx: Db,
+  where: SQL | undefined,
+  next: ReturnType<typeof afterFailure> | (typeof finished & { state: "done"; unchanged?: true }),
+): Promise<boolean> {
+  const rows = await tx
+    .update(analysisJob)
+    .set(next)
+    .where(where)
+    .returning({ id: analysisJob.id, again: analysisJob.again });
+  const repeat = rows.filter((row) => row.again).map((row) => row.id);
+  if (repeat.length > 0) {
+    await tx
+      .update(analysisJob)
+      .set({
+        state: "queued",
+        again: false,
+        attempts: 0,
+        error: null,
+        unchanged: false,
+        finishedAt: null,
+        createdAt: sql`now()`,
+        runAfter: later(PAUSE_SECONDS),
+      })
+      .where(inArray(analysisJob.id, repeat));
+  }
+  return rows.length > 0;
+}
+
+/** Apunta el commit que se intenta, solo mientras el trabajo sea de ese proceso. */
+function setSeen(
+  tx: Db,
+  { workspaceId, projectId }: { workspaceId: string; projectId: string },
+  key: JobKey,
+  commitSha: string | null,
+) {
+  return tx
+    .update(githubRepository)
+    .set({ seenCommitSha: commitSha })
+    .where(
+      and(
+        eq(githubRepository.workspaceId, workspaceId),
+        eq(githubRepository.projectId, projectId),
+        exists(tx.select({ id: analysisJob.id }).from(analysisJob).where(heldBy(key))),
+      ),
+    );
 }
 
 /** Los trabajos cuyo proceso no ha dado señales a tiempo: por ejemplo, si se apagó el ordenador. */
@@ -138,10 +292,11 @@ async function recoverLost(tx: Db): Promise<void> {
     .where(and(eq(analysisJob.state, "running"), lte(analysisJob.leaseUntil, sql`now()`)));
   for (const { id, attempts } of lost) {
     // oxlint-disable-next-line no-await-in-loop -- una transacción es una sola conexión
-    await tx
-      .update(analysisJob)
-      .set(afterFailure(attempts, "timeout", true))
-      .where(and(eq(analysisJob.id, id), eq(analysisJob.state, "running")));
+    await settle(
+      tx,
+      and(eq(analysisJob.id, id), eq(analysisJob.state, "running")),
+      afterFailure(attempts, "timeout", true),
+    );
   }
 }
 
@@ -228,7 +383,8 @@ export async function claimJob(db: Db, key: JobKey): Promise<JobTarget | undefin
   return withScope(db, { workspaceId }, async (tx) => {
     const claimed = await tx
       .update(analysisJob)
-      .set({ claimedAt: sql`now()` })
+      // El commit se pregunta después de esto: lo que llegó antes ya queda dentro.
+      .set({ claimedAt: sql`now()`, again: false })
       .where(and(heldBy(key), isNull(analysisJob.claimedAt)))
       .returning({ id: analysisJob.id });
     if (claimed.length === 0) return undefined;
@@ -267,12 +423,18 @@ export async function startCommit(
       .orderBy(desc(analysisRun.createdAt), desc(analysisRun.id))
       .limit(1);
     const same = last?.commitSha === commitSha && last.schemaVersion === schemaVersion;
+    // Antes que el trabajo: desconectar bloquea en ese orden.
+    await setSeen(tx, target, target, commitSha);
+    if (same) {
+      await settle(tx, heldBy(target), { ...finished, state: "done", unchanged: true });
+      return false;
+    }
     const updated = await tx
       .update(analysisJob)
-      .set(same ? { ...finished, state: "done", unchanged: true } : { commitSha })
+      .set({ commitSha })
       .where(heldBy(target))
       .returning({ id: analysisJob.id });
-    return !same && updated.length > 0;
+    return updated.length > 0;
   });
 }
 
@@ -286,13 +448,9 @@ export async function completeJob(db: Db, key: JobKey, graph: IngestedGraph): Pr
   const { workspaceId, projectId, commitSha } = held;
   await withScope(db, { workspaceId }, async (tx) => {
     await insertAnalysis(tx, workspaceId, projectId, graph, commitSha);
-    const done = await tx
-      .update(analysisJob)
-      .set({ ...finished, state: "done" })
-      .where(heldBy(key))
-      .returning({ id: analysisJob.id });
+    const done = await settle(tx, heldBy(key), { ...finished, state: "done" });
     // Deshace también el análisis.
-    if (done.length === 0) throw new DomainError("not_found");
+    if (!done) throw new DomainError("not_found");
   });
 }
 
@@ -305,12 +463,10 @@ export async function failJob(
 ): Promise<boolean> {
   const held = await findHeld(db, key);
   if (held === undefined) return false;
-  const updated = await withScope(db, { workspaceId: held.workspaceId }, (tx) =>
-    tx
-      .update(analysisJob)
-      .set(afterFailure(held.attempts, error, retry))
-      .where(heldBy(key))
-      .returning({ id: analysisJob.id }),
-  );
-  return updated.length > 0;
+  const next = afterFailure(held.attempts, error, retry);
+  return withScope(db, { workspaceId: held.workspaceId }, async (tx) => {
+    // El código no tiene la culpa: el próximo repaso lo intenta otra vez.
+    if (error === "github" && next.state === "failed") await setSeen(tx, held, key, null);
+    return settle(tx, heldBy(key), next);
+  });
 }

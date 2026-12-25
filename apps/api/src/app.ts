@@ -14,6 +14,7 @@ import type { RepositoryOpener } from "./github/repository.ts";
 import { HttpError } from "./http-error.ts";
 import { createDispatcher } from "./jobs/dispatcher.ts";
 import type { JobLauncher } from "./jobs/launcher.ts";
+import { createRefresher } from "./jobs/refresher.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { githubReturnRoutes } from "./routes/github.ts";
 import { healthRoutes } from "./routes/health.ts";
@@ -56,6 +57,13 @@ function loggedRequest(request: FastifyRequest) {
   };
 }
 
+export interface JobsOptions {
+  readonly opener: RepositoryOpener;
+  readonly launcher: JobLauncher;
+  /** Cada cuánto se busca código nuevo (ADR-057); sin valor o con 0, nunca. */
+  readonly refreshMs?: number | undefined;
+}
+
 export interface AppOptions {
   // Peticiones por minuto y por IP (ADR-033, B7). Los tests suben el límite.
   readonly rateLimit?: { readonly write: number; readonly read: number } | undefined;
@@ -69,7 +77,7 @@ export interface AppOptions {
   // GitHub App (ADR-055); necesita el login. Los tests pasan un cliente simulado.
   readonly github?: GithubConfig | GithubClient | undefined;
   // Análisis en segundo plano (ADR-056); necesita GitHub.
-  readonly jobs?: { readonly opener: RepositoryOpener; readonly launcher: JobLauncher } | undefined;
+  readonly jobs?: JobsOptions | undefined;
   // Destino del registro; la salida estándar por defecto (los tests lo leen).
   readonly logStream?: NodeJS.WritableStream | undefined;
   // Plazo de la comprobación de la base en `/ready` (los tests lo bajan).
@@ -176,6 +184,17 @@ export function buildApp(
     app.addHook("onListen", async () => dispatcher.wake());
     // `preClose` va antes de cerrar la base, donde se apunta que los trabajos vuelven a la cola.
     app.addHook("preClose", dispatcher.close);
+    if (jobs.refreshMs !== undefined && jobs.refreshMs > 0) {
+      const refresher = createRefresher({
+        db,
+        opener: jobs.opener,
+        dispatcher,
+        everyMs: jobs.refreshMs,
+        onError: (err) => app.log.error({ err }, "fallo al buscar código nuevo"),
+      });
+      app.addHook("onListen", async () => refresher.start());
+      app.addHook("preClose", async () => refresher.close());
+    }
   }
   app.register(v1Routes, {
     prefix: "/v1/workspaces/:workspaceId",
