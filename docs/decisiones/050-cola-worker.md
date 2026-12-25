@@ -1,6 +1,6 @@
 # ADR-050: Cola en Postgres y un contenedor por análisis
 
-- **Estado:** Aceptada (sin implementar; tareas 7.4 y 7.5)
+- **Estado:** Aceptada; en local desde la 7.4 ([ADR-056](056-analisis-automatico.md)), sin Cloud Run todavía
 - **Fecha:** 2026-12-24
 
 ## Contexto

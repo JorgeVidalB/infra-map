@@ -110,6 +110,23 @@ ajustes). El secreto de cliente va en la sesión, nunca en el repo.
 
 GitHub devuelve el navegador a `/v1/github/callback` y `/v1/github/setup`.
 
+## Analizar en segundo plano
+
+Con la conexión de GitHub configurada, dos rutas absolutas más ([ADR-056](../decisiones/056-analisis-automatico.md)):
+
+```sh
+pnpm --filter @infra-map/analyzer build
+export GITHUB_APP_PRIVATE_KEY_FILE=/ruta/a/la-app.pem   # fuera del repo
+export ANALYSIS_WORKER_PATH="$PWD/apps/analyzer/dist/worker/main.mjs"
+```
+
+| Ruta bajo `/v1/workspaces/<id>` | Quién          | Qué hace                                               |
+| ------------------------------- | -------------- | ------------------------------------------------------ |
+| `GET /jobs`                     | Miembro        | Estado del último análisis de cada proyecto            |
+| `POST /projects/<id>/jobs`      | Dueño o editor | Pide analizar su repositorio; conectar ya lo pide solo |
+
+Sin esas variables, `GET /jobs` responde `enabled: false` y los mapas solo se suben con la CLI.
+
 ## Usarla
 
 ```sh

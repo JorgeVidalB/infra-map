@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.4: análisis en segundo plano en la API
+
+- Conectar un repositorio deja pedido su análisis. La API lanza un proceso aparte que descarga el
+  código, lo analiza y sube el mapa ([ADR-056](decisiones/056-analisis-automatico.md), J3 y J5–J9).
+- Migración `0006_analisis_en_segundo_plano`. Ninguna dependencia nueva.
+- Probado con un GitHub simulado, con PGlite y con Postgres 16. El proceso construido analizó la
+  descarga real de este repo con los permisos de Node: mismos archivos que `git archive`.
+- **Pendiente:** probarlo con la clave de la app de desarrollo en el Mac de Jorge.
+- **Siguiente:** los estados y los botones en la web.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.4: borrar proyectos
 
 - 7.3 probada con GitHub real: Jorge instaló la app de desarrollo y conectó un repositorio en su Mac.

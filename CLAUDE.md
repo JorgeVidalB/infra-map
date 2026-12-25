@@ -48,6 +48,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     de las variables de entorno solo lee el nombre y nunca abre un `.env` con valores. Código con tree-sitter en WASM: `src/core/code/parser.ts` es el
     único sitio que importa `web-tree-sitter` (ADR-027); reglas como datos en `rules.ts`. Un
     lenguaje con gramática va en el registro `src/core/code/languages.ts` (ADR-046).
+  - `src/worker/` (ADR-056): el proceso de un análisis en segundo plano: descarga con su propio lector de
+    `tar`, analiza y sube el mapa. Es lo único de aquí que descarga código.
   - Override del usuario con `.infra-map.yaml`.
   - Cobertura (`src/core/report/`, ADR-038): tras el ensamblado, qué no se entendió (lenguajes por
     tabla, manifiestos sin leer, archivos saltados). Un lenguaje o manifiesto nuevo actualiza
@@ -82,7 +84,9 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `src/routes/auth.ts` y `passkeys.ts`. Un cambio con cookie exige `requireSameOrigin`; cambiar
     llaves o códigos, además, una sesión de menos de 10 minutos.
     Permisos por rol en `src/routes/identity.ts`; lo que solo hace un dueño, en `manage.ts`.
-  - GitHub (ADR-055): `src/github/client.ts` es el único sitio que habla con GitHub; el permiso de una
+  - Cola de análisis (ADR-056): `src/db/jobs.ts` (tabla `analysis_job`), `src/jobs/dispatcher.ts` (reparto)
+    y `src/jobs/launcher.ts` (un proceso por análisis, sin entorno ni acceso a claves).
+  - GitHub (ADR-055): `src/github/` es el único sitio que habla con GitHub; el permiso de una
     persona se usa una vez y se anula, nunca se guarda. El `installation_id` de una URL no se lee.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
     otro workspace responde 404.
