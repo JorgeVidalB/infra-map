@@ -1,6 +1,6 @@
 # ADR-056: Análisis automático y borrar proyectos
 
-- **Estado:** Aceptada; hechos el borrado y el análisis en la API, faltan la web y la nube
+- **Estado:** Aceptada e implementada en local; falta el lanzador de la nube (J4)
 - **Fecha:** 2026-12-25
 - **Concreta:** el [ADR-050](050-cola-worker.md) y G3 del [ADR-051](051-github-app.md)
 

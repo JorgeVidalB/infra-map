@@ -169,6 +169,8 @@ export interface RemoteProject {
   projectId: string;
   /** Cerrar el grafo: vuelve a la lista de proyectos. */
   onClose: () => void;
+  /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
+  renderProblem?: (problem: ReactNode) => ReactNode;
 }
 
 interface AppProps {
@@ -181,6 +183,7 @@ interface AppProps {
 
 export function App({ createService = createWorkerService, remote, nav }: AppProps) {
   const isRemote = remote !== undefined;
+  const showProblem = (problem: ReactNode) => remote?.renderProblem?.(problem) ?? problem;
   const [state, setState] = useState<ViewState>(() => initialState(isRemote));
   const [lens, setLens] = useState<LensFilter>(() => urlLens(isRemote));
   const [screen, setScreen] = useState<Screen>(() => urlTarget(isRemote).screen);
@@ -562,14 +565,16 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       ) : (
         <main className="flex flex-1 flex-col items-center justify-center gap-6 overflow-auto p-6">
           {state.status === "invalid" ? (
-            <ValidationErrors
-              source={state.source}
-              errors={state.errors}
-              onBack={reset}
-              {...(remote
-                ? { title: "No se pudo abrir el proyecto", backLabel: "Volver a los proyectos" }
-                : {})}
-            />
+            showProblem(
+              <ValidationErrors
+                source={state.source}
+                errors={state.errors}
+                onBack={reset}
+                {...(remote
+                  ? { title: "No se pudo abrir el proyecto", backLabel: "Volver a los proyectos" }
+                  : {})}
+              />,
+            )
           ) : (
             <>
               <GraphLoader

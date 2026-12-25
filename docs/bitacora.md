@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.4: la web del análisis (cierra la 7.4)
+
+- PR #82 (borrar proyectos, `83278c3`) y PR #83 (análisis en la API, `39cf1aa`) fusionados en
+  `develop`.
+- La lista de proyectos y la de repositorios muestran el estado de cada análisis y se ponen al día
+  solas. Botones "Analizar ahora", "Analizar de nuevo" y "Reintentar" para dueños y editores.
+- Un proyecto sin mapa se abre solo cuando termina su primer análisis. Un workspace vacío invita a
+  conectar un repositorio.
+- **Probado por Jorge con GitHub real** en su Mac, con la clave de la app de desarrollo: este repo se
+  analizó en unos 6 segundos y el mapa se puso al día solo (21 nodos, 15 aristas y 26 hallazgos).
+- Tras esa prueba, el botón de analizar va junto a su estado, lejos de "Borrar".
+- **Pendiente:** probar con GitHub real un repositorio privado y uno que falle.
+- **Siguiente:** 7.5, analizar de nuevo con cada push.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.4: análisis en segundo plano en la API
 
 - Conectar un repositorio deja pedido su análisis. La API lanza un proceso aparte que descarga el
@@ -12,7 +26,6 @@
 - Migración `0006_analisis_en_segundo_plano`. Ninguna dependencia nueva.
 - Probado con un GitHub simulado, con PGlite y con Postgres 16. El proceso construido analizó la
   descarga real de este repo con los permisos de Node: mismos archivos que `git archive`.
-- **Pendiente:** probarlo con la clave de la app de desarrollo en el Mac de Jorge.
 - **Siguiente:** los estados y los botones en la web.
 
 ## 2026-12-25 · Fase 7 · Tarea 7.4: borrar proyectos

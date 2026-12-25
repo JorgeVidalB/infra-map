@@ -133,6 +133,11 @@ export function createApiClient() {
     deleteProject: (ws: string, id: string) =>
       done(inWorkspace(ws, `/projects/${id}`), { method: "DELETE" }),
 
+    /** Los análisis en segundo plano, y si la API los hace. */
+    jobs: (ws: string) => json(inWorkspace(ws, "/jobs"), parse.parseJobs),
+    requestAnalysis: (ws: string, projectId: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/jobs`), { method: "POST" }),
+
     /** Los repositorios de GitHub conectados, y si la API tiene GitHub configurado. */
     github: (ws: string) => json(inWorkspace(ws, "/github/repositories"), parse.parseGithub),
     /** Los que esta persona puede conectar, según lo último que dijo GitHub. */
