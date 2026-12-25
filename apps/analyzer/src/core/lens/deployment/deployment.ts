@@ -21,7 +21,7 @@ import type { NodeDraft } from "../../detect/types.ts";
 import type { Diagnostics } from "../../diagnostics.ts";
 import { makeId, ROOT_ID } from "../../ids.ts";
 import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
-import { safeVersion } from "../../manifest/package-json.ts";
+import { safeVersion } from "@infra-map/override/version";
 import { compare, type RepoFile } from "../../repo/reader.ts";
 import type { TechCatalog } from "../../tech/catalog.ts";
 import { loadStackAnalyserCatalog } from "../../tech/stack-analyser.ts";

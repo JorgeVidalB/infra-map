@@ -1,0 +1,25 @@
+{
+  "name": "@infra-map/override",
+  "version": "0.0.0",
+  "private": true,
+  "description": "El archivo .infra-map.yaml: leerlo (ADR-019) y cambiarlo sin perder lo que tenía (ADR-060).",
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./secrets": "./src/secrets.ts",
+    "./version": "./src/version.ts",
+    "./yaml": "./src/yaml.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@infra-map/graph-schema": "workspace:*",
+    "typebox": "^1.4.9",
+    "yaml": "2.9.1"
+  }
+}

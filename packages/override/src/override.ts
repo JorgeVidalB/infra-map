@@ -14,10 +14,12 @@ import { EDGE_KINDS, ID_MAX_LENGTH, ID_PATTERN, NODE_KINDS } from "@infra-map/gr
 import type { EdgeKind, NodeKind, Tech } from "@infra-map/graph-schema";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
-import { ROOT_ID } from "../ids.ts";
-import { looksLikeSecret } from "../secrets.ts";
-import { safeVersion } from "./package-json.ts";
+import { looksLikeSecret } from "./secrets.ts";
+import { safeVersion } from "./version.ts";
 import { parseYaml } from "./yaml.ts";
+
+/** Id del nodo sistema (nivel 1), que crea el ensamblador del analizador. */
+export const SYSTEM_NODE_ID = "system";
 
 /** Tope del archivo en bytes UTF-8: el parser es síncrono y el plazo de 60 s no lo corta. */
 export const OVERRIDE_MAX_BYTES = 256 * 1024;
@@ -141,7 +143,7 @@ export function parseOverride(text: string): ParsedOverride {
 
   const hide = new Set<string>();
   for (const [i, entry] of (value.hide ?? []).entries()) {
-    if (!Value.Check(Id, entry) || entry === ROOT_ID || looksLikeSecret(entry)) {
+    if (!Value.Check(Id, entry) || entry === SYSTEM_NODE_ID || looksLikeSecret(entry)) {
       problems.push(`hide[${i}] no es un id válido; se ignora`);
     } else {
       hide.add(entry);
@@ -164,7 +166,7 @@ function toNode(entry: unknown): OverrideNode | string {
   }
   if (url !== undefined && !isPlainHttpUrl(url)) return "tiene una url no válida";
   if (parentId === id) return "es su propio padre";
-  if (id === ROOT_ID && [name, kind, parentId, url].some((f) => f !== undefined)) {
+  if (id === SYSTEM_NODE_ID && [name, kind, parentId, url].some((f) => f !== undefined)) {
     return "cambia algo más que tech o description del sistema";
   }
   const techList: Tech[] = [];

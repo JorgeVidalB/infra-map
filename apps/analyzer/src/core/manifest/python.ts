@@ -11,9 +11,9 @@
  * Las dependencias se guardan por su nombre normalizado (PEP 503), con su versión si es simple.
  */
 import { compare } from "../repo/reader.ts";
-import { isSafeName } from "../secrets.ts";
+import { isSafeName } from "@infra-map/override/secrets";
 import { isPythonName, normalizePythonName } from "../tech/catalog.ts";
-import { safeVersion } from "./package-json.ts";
+import { safeVersion } from "@infra-map/override/version";
 import { parseToml } from "./toml.ts";
 
 /** Nombre normalizado → versión simple (o `undefined`). */

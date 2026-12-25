@@ -24,7 +24,7 @@ import type { SkipKind } from "../diagnostics.ts";
 import { containers, ownerOf, type Container } from "../code/scan.ts";
 import { TEST_DIRS } from "../code/files.ts";
 import { compare, type RepoFile } from "../repo/reader.ts";
-import { hasRandomRun, looksLikeSecret } from "../secrets.ts";
+import { hasRandomRun, looksLikeSecret } from "@infra-map/override/secrets";
 import { NON_APP_DIRS } from "../workspace/workspace.ts";
 import { languageOf, unreadManifest } from "./languages.ts";
 

@@ -30,7 +30,7 @@ import type { NodeDependencies } from "../../detect/types.ts";
 import type { Diagnostics } from "../../diagnostics.ts";
 import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
 import { compare, type RepoFile } from "../../repo/reader.ts";
-import { secretShapesIn, type SecretShape } from "../../secrets.ts";
+import { secretShapesIn, type SecretShape } from "@infra-map/override/secrets";
 import { tableKey, type TechCatalog } from "../../tech/catalog.ts";
 import { loadStackAnalyserCatalog } from "../../tech/stack-analyser.ts";
 import {

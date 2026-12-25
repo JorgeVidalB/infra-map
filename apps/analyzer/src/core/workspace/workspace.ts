@@ -8,7 +8,7 @@
  * La comparación es propia (`globMatch`) y no usa `path.matchesGlob`: con patrones como
  * `*a*a*a*a*a*a*b` su coste crece de forma exponencial y un repo podría colgar el análisis.
  */
-import { parseYaml } from "../manifest/yaml.ts";
+import { parseYaml } from "@infra-map/override/yaml";
 import type { PackageJson } from "../manifest/package-json.ts";
 import type { RepoReader } from "../repo/reader.ts";
 

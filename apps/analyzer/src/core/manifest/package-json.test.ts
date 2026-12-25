@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_SECRET } from "../../test/fixtures.ts";
-import { parsePackageJson, parsePackageManager, safeVersion } from "./package-json.ts";
+import { safeVersion } from "@infra-map/override/version";
+import { parsePackageJson, parsePackageManager } from "./package-json.ts";
 
 describe("parsePackageJson", () => {
   it("lee nombre, dependencias, workspaces y packageManager", () => {

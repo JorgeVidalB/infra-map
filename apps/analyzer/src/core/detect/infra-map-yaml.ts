@@ -8,7 +8,7 @@
  * - H4/H5: formato estricto y filtro de secretos en `parseOverride`; los avisos dicen la posición
  *   de la entrada, nunca su contenido.
  */
-import { parseOverride } from "../manifest/override.ts";
+import { parseOverride } from "@infra-map/override";
 import type { Detector, DetectorWarning, NodePatch } from "./types.ts";
 
 export const INFRA_MAP_YAML_DETECTOR_ID = "infra-map-yaml";

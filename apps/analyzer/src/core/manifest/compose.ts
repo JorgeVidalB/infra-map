@@ -5,8 +5,8 @@
  *   `environment`, `env_file`, `secrets`, `command` ni `labels`: ahí viven las credenciales.
  * - Todo valor que llega al grafo pasa por un formato estricto; lo demás se descarta.
  */
-import { isSafeName } from "../secrets.ts";
-import { parseYaml } from "./yaml.ts";
+import { isSafeName } from "@infra-map/override/secrets";
+import { parseYaml } from "@infra-map/override/yaml";
 
 /** Servicios máximos por archivo; el resto se ignora. */
 export const MAX_SERVICES = 500;
