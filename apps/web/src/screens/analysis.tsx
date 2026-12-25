@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { ApiErrorCode } from "../api/errors.ts";
 import type { Job, JobError, RepositoryAccess } from "../api/parse.ts";
-import { ErrorText, SMALL, useAction } from "../components/ui.tsx";
+import { ErrorText, SMALL, useAction, useResource } from "../components/ui.tsx";
 
 const PROBLEMS: Record<JobError, string> = {
   no_access: "GitHub ya no nos deja leer este repositorio. Revisa su permiso en GitHub.",
@@ -70,10 +70,18 @@ export function useAnalyses(client: ApiClient, workspaceId: string): Analyses {
   };
 }
 
-/** Sin permiso en GitHub no se analiza; el mapa que había se conserva. */
+/** Los repositorios conectados. Se ponen al día solos: el permiso se puede quitar en GitHub. */
+export function useConnections(client: ApiClient, workspaceId: string) {
+  const load = useCallback(() => client.github(workspaceId), [client, workspaceId]);
+  const { result, reload, refresh } = useResource(load);
+  usePolling(refresh, IDLE_POLL_MS);
+  return { result, reload };
+}
+
+/** Sin permiso en GitHub no se analiza; si había mapa, se conserva. */
 const LOST: Record<Exclude<RepositoryAccess, "ok">, string> = {
   removed:
-    "En GitHub nos quitaron el permiso para leer este repositorio. El mapa se conserva, pero ya no se actualiza.",
+    "En GitHub nos quitaron el permiso para leer este repositorio, así que ya no podemos analizarlo. Si tenía mapa, se conserva.",
   suspended:
     "La app está en pausa en GitHub. El mapa volverá a actualizarse solo cuando la reactiven.",
 };

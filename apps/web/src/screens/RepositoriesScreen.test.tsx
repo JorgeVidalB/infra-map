@@ -56,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -141,6 +142,26 @@ describe("si en GitHub nos quitaron el permiso (ADR-057, K5)", () => {
         body: { githubId: 1, projectId: PROJECT.id },
       }),
     );
+  });
+
+  it("una lista ya abierta se entera sola, y un fallo de red no la borra", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const list = `GET ${API}/repositories`;
+    const answers = routes({
+      ...JOBS,
+      [list]: { enabled: true, items: [CONNECTION] },
+      [`GET ${API}/available`]: { items: [offer(1, "nova/web", true)] },
+    });
+    stubApi(answers);
+    open();
+    expect(await screen.findByText(/Ya has conectado todos/)).not.toHaveTextContent("perdieron");
+    answers[list] = failure(500);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(screen.getByText("nova/web")).toBeInTheDocument();
+    answers[list] = { enabled: true, items: [LOST] };
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await screen.findByText(/nos quitaron el permiso/)).toBeInTheDocument();
+    expect(await screen.findByText(/perdieron el permiso/)).toBeInTheDocument();
   });
 
   it("quien no es dueño lo ve, sin botón", async () => {

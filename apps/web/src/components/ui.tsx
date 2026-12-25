@@ -80,7 +80,12 @@ export function useResource<T>(load: () => Promise<ApiResult<T>>) {
     };
   }, [load]);
   const reload = useCallback(() => void load().then(setResult), [load]);
-  return { result, reload };
+  /** Como `reload`, pero si falla se queda lo último que se supo. */
+  const refresh = useCallback(
+    () => void load().then((next) => setResult((last) => (next.ok || !last?.ok ? next : last))),
+    [load],
+  );
+  return { result, reload, refresh };
 }
 
 /** Pinta un recurso: cargando, error o su contenido. */
