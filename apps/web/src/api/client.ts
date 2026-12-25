@@ -129,6 +129,9 @@ export function createApiClient() {
       json("/auth/recovery-codes", parse.parseRecoveryCodes, { method: "POST" }),
 
     projects: (ws: string) => json(inWorkspace(ws, "/projects"), parse.parseProjects),
+    /** Para siempre, con todos sus mapas. */
+    deleteProject: (ws: string, id: string) =>
+      done(inWorkspace(ws, `/projects/${id}`), { method: "DELETE" }),
 
     /** Los repositorios de GitHub conectados, y si la API tiene GitHub configurado. */
     github: (ws: string) => json(inWorkspace(ws, "/github/repositories"), parse.parseGithub),

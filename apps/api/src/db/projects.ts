@@ -63,6 +63,17 @@ export async function createProject(
   }
 }
 
+/** Borra el proyecto para siempre, con sus análisis y su conexión con GitHub (en cascada). */
+export async function deleteProject(db: Db, workspaceId: string, projectId: string): Promise<void> {
+  const rows = await withScope(db, { workspaceId }, (tx) =>
+    tx
+      .delete(project)
+      .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
+      .returning({ id: project.id }),
+  );
+  if (rows.length === 0) throw new DomainError("not_found");
+}
+
 export async function listProjects(db: Db, workspaceId: string): Promise<ProjectView[]> {
   const rows = await withScope(db, { workspaceId }, (tx) =>
     tx

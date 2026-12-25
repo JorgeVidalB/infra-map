@@ -31,6 +31,7 @@ import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { ErrorText, Loaded, Panel, SECONDARY, useResource } from "./components/ui.tsx";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
+import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
@@ -277,7 +278,7 @@ const workspacesRoute = createRoute({
 /** Los proyectos de un workspace. Los nombres se pintan como texto. */
 function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: string; role: Role }) {
   const load = useCallback(() => api.projects(workspaceId), [api, workspaceId]);
-  const { result } = useResource(load);
+  const { result, reload } = useResource(load);
   return (
     <Loaded result={result}>
       {(projects) =>
@@ -286,14 +287,22 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
         ) : (
           <ul className="flex flex-col gap-2">
             {projects.map((project) => (
-              <li key={project.id}>
+              <li key={project.id} className="flex flex-wrap items-center gap-2">
                 <Link
                   to="/w/$workspaceId/p/$projectId"
                   params={{ workspaceId, projectId: project.id }}
-                  className={`${CARD} font-medium`}
+                  className={`${CARD} min-w-0 flex-1 font-medium break-words`}
                 >
                   {project.name}
                 </Link>
+                {role === "owner" && (
+                  <DeleteProject
+                    client={api}
+                    workspaceId={workspaceId}
+                    project={project}
+                    onDeleted={reload}
+                  />
+                )}
               </li>
             ))}
           </ul>

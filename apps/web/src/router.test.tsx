@@ -325,6 +325,49 @@ describe("workspace sin proyectos", () => {
   });
 });
 
+describe("borrar un proyecto", () => {
+  const DELETE = `DELETE /workspaces/${WS}/projects/${PROJECT}`;
+
+  it("pide escribir el nombre y luego lo quita de la lista", async () => {
+    const answers = signedIn({ [DELETE]: undefined });
+    const calls = stubApi(answers);
+    renderAt(`/w/${WS}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar Nova Store" }));
+    const field = screen.getByLabelText(/Escribe el nombre/);
+    const confirm = screen.getByRole("button", { name: "Borrar para siempre" });
+    fireEvent.change(field, { target: { value: "nova" } });
+    expect(confirm).toBeDisabled();
+    fireEvent.submit(field);
+    expect(calls.map((call) => call.route)).not.toContain(DELETE);
+    fireEvent.change(field, { target: { value: "Nova Store" } });
+    answers[`GET /workspaces/${WS}/projects`] = { items: [] };
+    fireEvent.click(confirm);
+    expect(await screen.findByText("Aquí aún no hay ningún mapa")).toBeInTheDocument();
+    expect(calls.map((call) => call.route)).toContain(DELETE);
+  });
+
+  it("si falla, lo explica y el proyecto sigue", async () => {
+    stubApi(signedIn({ [DELETE]: failure(500) }));
+    renderAt(`/w/${WS}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar Nova Store" }));
+    fireEvent.change(screen.getByLabelText(/Escribe el nombre/), {
+      target: { value: "Nova Store" },
+    });
+    click("Borrar para siempre");
+    expect(await screen.findByRole("alert")).toHaveTextContent("La API ha fallado");
+    expect(screen.getByRole("link", { name: "Nova Store" })).toBeInTheDocument();
+    click("Cancelar");
+    expect(screen.queryByLabelText(/Escribe el nombre/)).toBeNull();
+  });
+
+  it("quien no es dueño no puede", async () => {
+    stubApi(signedIn({ "GET /auth/session": account("editor") }));
+    renderAt(`/w/${WS}`);
+    await screen.findByRole("link", { name: "Nova Store" });
+    expect(screen.queryByRole("button", { name: "Borrar Nova Store" })).toBeNull();
+  });
+});
+
 describe("equipo", () => {
   it("quien no es dueño no lo ve", async () => {
     stubApi(signedIn({ "GET /auth/session": account("editor") }));

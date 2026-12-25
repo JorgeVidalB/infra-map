@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import type { Db } from "../db/database.ts";
 import { createInvitation, listInvitations, revokeInvitation } from "../db/invitations.ts";
 import { listMembers, removeMember, setMemberRole } from "../db/members.ts";
+import { deleteProject } from "../db/projects.ts";
 import { listTokens, revokeToken } from "../db/tokens.ts";
 import { DomainError } from "../domain/errors.ts";
 import { invitationUrl } from "../domain/invitations.ts";
@@ -19,14 +20,15 @@ import {
   MemberList,
   MemberParams,
   NoContent,
+  ProjectParams,
   SetRoleBody,
   TokenList,
   TokenParams,
   WorkspaceParams,
 } from "./schemas.ts";
 
-// Lo que solo hace un dueño con su sesión (ADR-053, L4–L6): miembros, invitaciones y tokens. Se
-// registra dentro de v1.ts y hereda su autenticación; ningún token `im_…` tiene este permiso.
+// Lo que solo hace un dueño con su sesión: miembros, invitaciones y tokens (ADR-053, L4–L6) y borrar
+// proyectos (ADR-056, J1 y J2). Se registra dentro de v1.ts y hereda su autenticación; ningún token `im_…` tiene este permiso.
 
 export interface ManageOptions {
   readonly db: Db;
@@ -51,6 +53,23 @@ export const manageRoutes: FastifyPluginAsyncTypebox<ManageOptions> = async (
   app.addHook("onRequest", async (_request, reply) => {
     reply.header("cache-control", "no-store");
   });
+
+  app.delete(
+    "/projects/:projectId",
+    {
+      config: WRITE,
+      schema: {
+        summary: "Borra un proyecto y todos sus análisis; no se puede deshacer",
+        security: SECURITY,
+        params: ProjectParams,
+        response: { 204: NoContent },
+      },
+    },
+    async (request, reply) => {
+      await deleteProject(db, identityOf(request).workspaceId, request.params.projectId);
+      return reply.status(204).send(null);
+    },
+  );
 
   app.get(
     "/members",
