@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-25 · Fase 7 · Tarea 7.5: la web se pone al día sola (cierra la 7.5)
+
+- PR #85 (la API busca código nuevo) fusionado en `develop` (`d115523`).
+- Con un mapa abierto, avisa si hay uno más nuevo y no lo cambia sin permiso. La lista dice cuándo se
+  analizarán los cambios y deja adelantarlo.
+- Si en GitHub quitaron el permiso, lo explica y un dueño lo vuelve a conectar a su mismo proyecto.
+- `GET /jobs` añade `startsAt`. Sin migración ni dependencias nuevas.
+- **Pendiente:** probar en el Mac con GitHub real: subir código, un repositorio privado y un análisis
+  que falle.
+- **Siguiente:** publicar para clientes (dominio y Google Cloud) o la 7.6.
+
 ## 2026-12-25 · Fase 7 · Tarea 7.5: avisos de GitHub y permiso retirado
 
 - La API recibe los avisos firmados de GitHub y pregunta al momento por los repositorios afectados
