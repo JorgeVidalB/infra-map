@@ -268,7 +268,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Worker que reenvía `/api` y API con una única entrada. _(2026-12-25)_
   - [x] Análisis en Cloud Run Jobs, con la identidad de Google. _(2026-12-25)_
   - [x] Cloud Tasks para las esperas y Cloud Scheduler para el repaso. _(2026-12-25)_
-  - [ ] Borrar la cuenta y el workspace.
+  - [x] Borrar la cuenta y el workspace. _(2026-12-25)_
   - [ ] Nombre Mapavivo en la web.
 - [ ] 7.6 Estado en vivo: último pipeline de GitHub Actions y health checks.
 - [ ] 7.7 Commit y ref en `analysis.sources`. En el worker llegan de la API de GitHub. En la CLI local se leen `.git/HEAD`, la ref suelta o `packed-refs` como texto, sin ejecutar `git` ([ADR-012](decisiones/012-pipeline-analizador.md)):
