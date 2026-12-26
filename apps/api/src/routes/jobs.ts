@@ -23,11 +23,13 @@ import type { VerifyIdentity } from "../google/identity.ts";
 import type { RepositoryOpener } from "../github/repository.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
+import type { FixRunner } from "../jobs/fixes.ts";
 import { identityOf } from "./identity.ts";
 import {
   ClaimedJob,
   ClaimJobBody,
   FailJobBody,
+  FixResultBody,
   isUuid,
   IssuedJobKey,
   JobList,
@@ -105,6 +107,8 @@ export interface WorkerRoutesOptions {
   readonly verifyIdentity?: VerifyIdentity | undefined;
   /** Al acabar un trabajo queda sitio para otro. */
   readonly dispatcher: Dispatcher;
+  /** Arreglos de avisos (ADR-061): usan los mismos procesos. */
+  readonly fixes?: FixRunner | undefined;
   readonly graphMaxBytes: number;
   readonly rateLimit: RateLimit;
 }
@@ -124,11 +128,13 @@ function keyOf(request: FastifyRequest): JobKey {
  */
 export const workerRoutes: FastifyPluginAsyncTypebox<WorkerRoutesOptions> = async (
   app,
-  { db, opener, verifyIdentity, dispatcher, graphMaxBytes, rateLimit },
+  { db, opener, verifyIdentity, dispatcher, fixes, graphMaxBytes, rateLimit },
 ) => {
   const config = { rateLimit: { max: rateLimit.write, timeWindow: MINUTE_MS } };
-  if (verifyIdentity !== undefined) await app.register(keyRoute, { db, verifyIdentity, config });
-  await app.register(processRoutes, { db, opener, dispatcher, graphMaxBytes, config });
+  if (verifyIdentity !== undefined) {
+    await app.register(keyRoute, { db, verifyIdentity, fixes, config });
+  }
+  await app.register(processRoutes, { db, opener, dispatcher, fixes, graphMaxBytes, config });
 };
 
 type RouteConfig = { readonly rateLimit: { readonly max: number; readonly timeWindow: number } };
@@ -137,8 +143,9 @@ type RouteConfig = { readonly rateLimit: { readonly max: number; readonly timeWi
 const keyRoute: FastifyPluginAsyncTypebox<{
   db: Db;
   verifyIdentity: VerifyIdentity;
+  fixes: FixRunner | undefined;
   config: RouteConfig;
-}> = async (app, { db, verifyIdentity, config }) => {
+}> = async (app, { db, verifyIdentity, fixes, config }) => {
   app.post(
     "/:jobId/key",
     {
@@ -149,7 +156,8 @@ const keyRoute: FastifyPluginAsyncTypebox<{
       reply.header("cache-control", "no-store");
       const token = /^Bearer (\S{1,4096})$/.exec(request.headers.authorization ?? "")?.[1];
       if (token === undefined || !(await verifyIdentity(token))) throw new HttpError(401);
-      const secret = await issueJobKey(db, request.params.jobId);
+      const { jobId } = request.params;
+      const secret = (await issueJobKey(db, jobId)) ?? (await fixes?.issueKey(jobId));
       if (secret === undefined) throw new DomainError("not_found");
       return { secret };
     },
@@ -160,9 +168,10 @@ const processRoutes: FastifyPluginAsyncTypebox<{
   db: Db;
   opener: RepositoryOpener;
   dispatcher: Dispatcher;
+  fixes: FixRunner | undefined;
   graphMaxBytes: number;
   config: RouteConfig;
-}> = async (app, { db, opener, dispatcher, graphMaxBytes, config }) => {
+}> = async (app, { db, opener, dispatcher, fixes, graphMaxBytes, config }) => {
   // Antes de leer el cuerpo, para no aceptar un mapa de quien no trae clave.
   app.addHook("preParsing", async (request, _reply, payload) => {
     keyOf(request);
@@ -184,8 +193,14 @@ const processRoutes: FastifyPluginAsyncTypebox<{
       },
     },
     async (request, reply) => {
-      const target = await claimJob(db, keyOf(request));
-      if (target === undefined) throw new DomainError("not_found");
+      const key = keyOf(request);
+      const target = await claimJob(db, key);
+      if (target === undefined) {
+        const fix = (await fixes?.claim(key)) ?? "unknown";
+        if (fix === "unknown") throw new DomainError("not_found");
+        if (fix === "stopped") return reply.status(204).send(null);
+        return reply.status(200).send({ fix });
+      }
       const opened = await opener.open(target);
       if (!opened.ok) {
         request.log.warn({ problem: opened.problem }, "github no dejó leer el repositorio");
@@ -222,13 +237,37 @@ const processRoutes: FastifyPluginAsyncTypebox<{
     async (request, reply) => {
       const { code } = request.body;
       // Solo se repite lo que puede salir bien la próxima vez.
-      if (!(await failJob(db, keyOf(request), code, { retry: code === "github" }))) {
+      const key = keyOf(request);
+      if (!(await failJob(db, key, code, { retry: code === "github" }))) {
+        const error = code === "timeout" ? "timeout" : "internal";
+        if ((await fixes?.fail(key, error)) === true) return reply.status(204).send(null);
         throw new DomainError("not_found");
       }
       await dispatcher.wake();
       return reply.status(204).send(null);
     },
   );
+
+  if (fixes !== undefined) {
+    app.post(
+      "/:jobId/fix",
+      {
+        config,
+        schema: {
+          hide: true,
+          params: JobParams,
+          body: FixResultBody,
+          response: { 204: NoContent },
+        },
+      },
+      async (request, reply) => {
+        if (!(await fixes.finish(keyOf(request), request.body.files))) {
+          throw new DomainError("not_found");
+        }
+        return reply.status(204).send(null);
+      },
+    );
+  }
 
   // Como la subida de la CLI (v1.ts): el cuerpo se lee como texto y lo comprueba el validador.
   await app.register(async (scope) => {

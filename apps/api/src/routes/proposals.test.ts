@@ -14,7 +14,8 @@ import {
 import { createWorkspace } from "../db/workspaces.ts";
 import { createToken } from "../domain/tokens.ts";
 import { GithubError } from "../github/http.ts";
-import type { NewProposal, ProposeResult, PullState } from "../github/proposals.ts";
+import type { NewProposal, ProposeResult } from "../github/proposals.ts";
+import type { PullState } from "../github/pulls.ts";
 import { testDatabase, type TestDatabase } from "../test/db.ts";
 import { type FakeGithub, fakeGithub, GITHUB_WEB_ORIGIN as WEB } from "../test/github.ts";
 import { newPerson, type Person } from "../test/people.ts";

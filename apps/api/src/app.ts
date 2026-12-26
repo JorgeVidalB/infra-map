@@ -13,6 +13,7 @@ import { allowEditing } from "./db/proposals.ts";
 import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
 import { type GithubClient, githubClient } from "./github/client.ts";
+import type { Fixer } from "./github/fixes.ts";
 import type { Proposer } from "./github/proposals.ts";
 import type { ChecksReader } from "./github/checks.ts";
 import type { RepositoryOpener } from "./github/repository.ts";
@@ -22,6 +23,7 @@ import type { CreateTask } from "./google/tasks.ts";
 import { createCloudDispatcher } from "./jobs/cloud-dispatcher.ts";
 import { createDispatcher, type Dispatcher } from "./jobs/dispatcher.ts";
 import { REFRESH_PATH, taskRoutes } from "./routes/tasks.ts";
+import { createFixRunner, type FixRunner } from "./jobs/fixes.ts";
 import type { JobLauncher } from "./jobs/launcher.ts";
 import { createRefresher } from "./jobs/refresher.ts";
 import { authRoutes } from "./routes/auth.ts";
@@ -114,7 +116,12 @@ export interface AppOptions {
   readonly github?: GithubConfig | GithubClient | undefined;
   // GitHub App que propone cambios (ADR-060); necesita la otra.
   readonly editor?:
-    | { readonly client: GithubConfig | GithubClient; readonly proposer: Proposer }
+    | {
+        readonly client: GithubConfig | GithubClient;
+        readonly proposer: Proposer;
+        /** Arregla avisos (ADR-061); necesita también `jobs`. */
+        readonly fixer?: Fixer | undefined;
+      }
     | undefined;
   // Firma de los avisos de GitHub (ADR-057); necesita `jobs`. Sin ella, la ruta no existe.
   readonly webhookSecret?: string | undefined;
@@ -143,15 +150,21 @@ interface JobsContext {
   readonly graphMaxBytes: number;
   readonly rateLimit: { readonly write: number; readonly read: number };
   readonly webhookSecret: string | undefined;
+  readonly fixer: Fixer | undefined;
 }
 
-/** Cola, repaso y avisos de GitHub. En local van con temporizadores; en la nube, con tareas. */
+interface RegisteredJobs {
+  readonly dispatcher: Dispatcher;
+  readonly fixes: { readonly runner: FixRunner; readonly fixer: Fixer } | undefined;
+}
+
+/** Cola, repaso, arreglos y avisos de GitHub. En local van con temporizadores; en la nube, con tareas. */
 function registerJobs(
   app: FastifyInstance,
   db: Db,
   { opener, checks, launcher, verifyIdentity, tasks, refreshMs = 0 }: JobsOptions,
-  { graphMaxBytes, rateLimit: rate, webhookSecret }: JobsContext,
-): Dispatcher {
+  { graphMaxBytes, rateLimit: rate, webhookSecret, fixer }: JobsContext,
+): RegisteredJobs {
   const onError = (err: unknown) => app.log.error({ err }, "fallo en la cola de análisis");
   const cloud =
     tasks === undefined
@@ -170,6 +183,18 @@ function registerJobs(
   app.addHook("preClose", dispatcher.close);
   app.addHook("preClose", async () => refresher.close());
 
+  const runner =
+    fixer === undefined
+      ? undefined
+      : createFixRunner({
+          db,
+          fixer,
+          launcher,
+          waitLaunch: cloud !== undefined,
+          onError: (err) => app.log.error({ err }, "fallo al arreglar un aviso"),
+        });
+  if (runner !== undefined) app.addHook("preClose", runner.close);
+
   let { check } = refresher;
   if (cloud === undefined || tasks === undefined) {
     // Con la API ya escuchando: los procesos la necesitan. Recoge lo que quedó a medias.
@@ -185,13 +210,17 @@ function registerJobs(
     opener,
     verifyIdentity,
     dispatcher,
+    fixes: runner,
     graphMaxBytes,
     rateLimit: rate,
   });
   if (webhookSecret !== undefined) {
     app.register(webhookRoutes, { prefix: "/v1/github", secret: webhookSecret, check });
   }
-  return dispatcher;
+  return {
+    dispatcher,
+    fixes: runner === undefined || fixer === undefined ? undefined : { runner, fixer },
+  };
 }
 
 export function buildApp(
@@ -306,13 +335,14 @@ export function buildApp(
       });
     }
   }
-  const dispatcher =
+  const registered =
     github === undefined || jobs === undefined
       ? undefined
       : registerJobs(app, db, jobs, {
           graphMaxBytes: config.graphMaxBytes,
           rateLimit: rate,
           webhookSecret,
+          fixer: editor === undefined ? undefined : editorOption?.fixer,
         });
   app.register(v1Routes, {
     prefix: "/v1/workspaces/:workspaceId",
@@ -322,7 +352,8 @@ export function buildApp(
     webOrigin: login?.webOrigin,
     github,
     editor,
-    dispatcher,
+    dispatcher: registered?.dispatcher,
+    fixes: registered?.fixes,
     checks: github === undefined ? undefined : jobs?.checks,
   });
 
