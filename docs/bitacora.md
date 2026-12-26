@@ -14,6 +14,17 @@
 - En los cinco repos reales de las fixtures no aparece ninguno de esos cuatro avisos.
 - **Siguiente:** la API de la 11.2 y, después, la web.
 
+## 2026-12-26 · Fase 11 · Tarea 11.1: probada con GitHub real, y ajustes
+
+- PR #100, #105 y #106 fusionados en `develop`. App de desarrollo `infra-map-cambios-dev-jvb` creada.
+- Prueba completa en un repositorio privado: activar, corregir un nombre, PR, aceptarlo y ver el mapa nuevo
+  a los 6 minutos. Sin errores.
+- Ajustes: se explica la pantalla que autoriza la app; el PR nombra las piezas con el nombre de antes y el
+  nuevo; el aviso de propuesta aceptada se quita al abrir el mapa nuevo.
+- La CI de `develop` fallaba desde el PR #100: el test de anidamiento pasaba de 5 segundos. Detrás había un
+  problema real, y `parseYaml` limita ahora los niveles y las claves antes de interpretar el archivo.
+- **Siguiente:** 11.2, arreglar avisos desde el informe (proponer antes su diseño).
+
 ## 2026-12-25 · Fase 11 · Tarea 11.1: corregir el mapa desde la web
 
 - La ficha de cada pieza tiene «Editar»: nombre, descripción u ocultarla. Los cambios se juntan, se ve el

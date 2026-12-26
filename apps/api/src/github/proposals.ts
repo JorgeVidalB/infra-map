@@ -21,6 +21,8 @@ export interface NewProposal {
   readonly edits: readonly MapEdit[];
   /** Commit del mapa que veía la persona; vacío si lo subió la CLI. */
   readonly mapCommit: string | undefined;
+  /** Cómo se llamaba cada pieza en ese mapa, por id. */
+  readonly names: ReadonlyMap<string, string>;
 }
 
 /** Por qué no se creó el PR. En el repositorio no queda nada. */
@@ -73,21 +75,25 @@ function decode({ encoding, size, content }: Static<typeof Content>): string | u
   }
 }
 
-/** Qué se hace con cada pieza. Sin los textos: se ven en el PR, y aquí podrían mencionar a alguien. */
-function describe(edit: MapEdit): string {
-  if ("hide" in edit) return `- \`${edit.id}\`: se oculta.`;
-  const fields = [
-    ...(edit.name === undefined ? [] : ["el nombre"]),
-    ...(edit.description === undefined ? [] : ["la descripción"]),
+/** Un nombre como código: GitHub no lo interpreta, así que no puede mencionar a nadie ni poner enlaces. */
+const quoted = (name: string) => `\`${name.replaceAll(/[`\p{C}\s]+/gu, " ").trim()}\``;
+
+/** Qué se hace con cada pieza. Sin las descripciones: se ven en los archivos del PR. */
+function describe(edit: MapEdit, names: ReadonlyMap<string, string>): string {
+  const piece = `- ${quoted(names.get(edit.id) ?? edit.id)}`;
+  if ("hide" in edit) return `${piece}: se oculta.`;
+  const changes = [
+    ...(edit.name === undefined ? [] : [`pasa a llamarse ${quoted(edit.name)}`]),
+    ...(edit.description === undefined ? [] : ["cambia su descripción"]),
   ];
-  return `- \`${edit.id}\`: cambia ${fields.join(" y ")}.`;
+  return `${piece}: ${changes.join(" y ")}.`;
 }
 
-const pullBody = (edits: readonly MapEdit[]) =>
+const pullBody = ({ edits, names }: NewProposal) =>
   [
     `Propuesta hecha desde Infra Map. Solo cambia \`${FILE}\`: no toca el código.`,
     "",
-    ...edits.map(describe),
+    ...edits.map((edit) => describe(edit, names)),
     "",
     "El mapa se actualiza al aceptar este PR.",
   ].join("\n");
@@ -144,7 +150,8 @@ export function mapProposer(key: AppKey): Proposer {
   };
 
   return {
-    propose: async (repo, { id, edits, mapCommit }) => {
+    propose: async (repo, proposal) => {
+      const { id, edits, mapCommit } = proposal;
       const result = await withPermission<ProposeResult>(
         repo,
         { contents: "write", pull_requests: "write", metadata: "read" },
@@ -176,7 +183,7 @@ export function mapProposer(key: AppKey): Proposer {
             });
             const pull = await send("POST", `/repos/${name}/pulls`, token, {
               title: COMMIT_MESSAGE,
-              body: pullBody(edits),
+              body: pullBody(proposal),
               head: branch,
               base,
             });

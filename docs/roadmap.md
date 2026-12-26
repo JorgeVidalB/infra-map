@@ -303,11 +303,11 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-edicion-codigo.md), en Propuesta).
 
 - **Fase 11 · Editar desde el visor:** añadir o cambiar pantalla, endpoint, tabla o servicio; el cambio sale siempre como PR con CI verde y revisión, nunca push directo.
-  - Tarea 11.1, en curso ([ADR-060](decisiones/060-editar-desde-el-mapa.md)): corregir el mapa por PR.
+  - [x] Tarea 11.1 (2026-12-26, [ADR-060](decisiones/060-editar-desde-el-mapa.md)): corregir el mapa por PR.
     - [x] Cambiar `.infra-map.yaml` sin perder lo que ya había (2026-12-25).
     - [x] API: segunda GitHub App, propuesta y su estado (2026-12-25).
     - [x] Web: «Editar», resumen de cambios y seguimiento (2026-12-25).
-    - [ ] Probarlo con GitHub real en local.
+    - [x] Probarlo con GitHub real en local (2026-12-26).
   - Tarea 11.2, en curso ([ADR-061](decisiones/061-arreglar-avisos.md)): arreglar avisos del informe por PR.
     - [x] Analizador: calcular y comprobar los cuatro arreglos (2026-12-26).
     - [ ] API: preparar, proponer y seguir el PR.

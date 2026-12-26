@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_SECRET } from "./fake-secret.ts";
-import { parseYaml } from "./yaml.ts";
+import { parseYaml, YAML_MAX_DEPTH, YAML_MAX_KEYS } from "./yaml.ts";
+
+const keys = (count: number) => Array.from({ length: count }, (_, index) => `k${index}`);
 
 describe("parseYaml (ADR-015, E1)", () => {
   it("lee YAML normal", () => {
@@ -19,6 +21,28 @@ describe("parseYaml (ADR-015, E1)", () => {
     ["anidamiento profundo", `x: ${"[".repeat(200_000)}${"]".repeat(200_000)}`],
   ])("rechaza: %s", (_label, text) => {
     expect(parseYaml(text)).toBeUndefined();
+  });
+
+  it.each([
+    ["listas en bloque", "- ".repeat(100_000)],
+    ["claves en bloque", "? ".repeat(100_000)],
+    ["mapas en línea", "{a: ".repeat(60_000)],
+    ["claves en un mapa", keys(40_000).join(": 1\n")],
+    ["claves en un mapa en línea", `{${keys(40_000).join(", ")}}`],
+  ])("para pronto con demasiados niveles o claves: %s", (_label, text) => {
+    const start = performance.now();
+    expect(parseYaml(text)).toBeUndefined();
+    // Sin los límites, los de las claves tardan decenas de segundos.
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it("acepta un archivo grande dentro de los límites", () => {
+    const names = keys(YAML_MAX_KEYS - 1);
+    expect(Object.keys(parseYaml(names.map((key) => `${key}: 1\n`).join("")) as object)).toEqual(
+      names,
+    );
+    const levels = YAML_MAX_DEPTH - 10;
+    expect(parseYaml(`${"[".repeat(levels)}${"]".repeat(levels)}`)).toBeDefined();
   });
 
   it("rechaza una bomba de alias sin agotar la memoria", () => {

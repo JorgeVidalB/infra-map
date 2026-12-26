@@ -138,6 +138,11 @@ function ActivateEditing({
         <code>.infra-map.yaml</code>, siempre en una propuesta (un PR) que tú aceptas: nunca cambia
         tu código ni tu rama principal.
       </p>
+      <p className="text-sm text-muted">
+        Después de instalarla, GitHub te pedirá autorizarla y verás la frase «Act on your behalf»
+        (actuar en tu nombre). Solo la usamos una vez, para comprobar en qué repositorios puedes
+        escribir, y no guardamos ese permiso.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={SECONDARY} disabled={busy} onClick={() => void go(true)}>
           Dar permiso en GitHub

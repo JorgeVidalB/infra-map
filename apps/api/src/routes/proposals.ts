@@ -127,10 +127,11 @@ export const proposalRoutes: FastifyPluginAsyncTypebox<ProposalRoutesOptions> = 
       const { analysisId } = request.body;
       const chooser = { workspaceId, userId };
       const started = await startProposal(db, chooser, projectId, { analysisId, edits });
-      const { id, repo, mapCommit } = started;
+      const { repo, ...proposal } = started;
+      const { id } = proposal;
       let result;
       try {
-        result = await proposer.propose(repo, { id, edits, mapCommit });
+        result = await proposer.propose(repo, { ...proposal, edits });
       } catch (error) {
         await dropProposal(db, workspaceId, id);
         throw asUnavailable(error, request.log);

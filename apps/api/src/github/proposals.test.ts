@@ -28,6 +28,10 @@ const PROPOSAL: NewProposal = {
     { id: "app:docs", hide: true },
   ],
   mapCommit: HEAD,
+  names: new Map([
+    ["app:web", "Web"],
+    ["app:docs", "Documentación"],
+  ]),
 };
 
 const status = (code: number) => new Response("{}", { status: code });
@@ -93,10 +97,20 @@ describe("proponer", () => {
     expect(put).toMatchObject({ branch: BRANCH, sha: "c".repeat(40) });
     expect(written(put)).toBe(`${TEXT.replace("Web #", "Tienda #")}\nhide:\n  - app:docs\n`);
     expect(bodyOf(PULLS)).toMatchObject({ head: BRANCH, base: "main" });
-    // Los textos no van en el PR: podrían mencionar a alguien.
-    expect(bodyOf(PULLS)?.["body"]).toContain("- `app:web`: cambia el nombre.\n- `app:docs`: se");
-    expect(bodyOf(PULLS)?.["body"]).not.toContain("Tienda");
+    expect(bodyOf(PULLS)?.["body"]).toContain(
+      "- `Web`: pasa a llamarse `Tienda`.\n- `Documentación`: se oculta.",
+    );
     expect(routes().slice(-4)).toStrictEqual([REFS, `PUT ${FILE}`, PULLS, REVOKE]);
+  });
+
+  it("en el PR, un nombre no puede mencionar a nadie, y la descripción no va", async () => {
+    const { proposer, bodyOf } = setup();
+    const edits = [{ id: "app:web", name: "` @nova `` #1", description: "Hola @nova" }];
+    await proposer.propose(REPO, { ...PROPOSAL, edits, names: new Map([["app:web", "W`\neb"]]) });
+    expect(bodyOf(PULLS)?.["body"]).toContain(
+      "- `W eb`: pasa a llamarse `@nova #1` y cambia su descripción.",
+    );
+    expect(bodyOf(PULLS)?.["body"]).not.toContain("Hola");
   });
 
   it("crea el archivo si no existe", async () => {
