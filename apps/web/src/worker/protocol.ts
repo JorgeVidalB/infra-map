@@ -9,6 +9,7 @@ import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
 import type { CoverageData } from "../graph/coverage.ts";
 import type { NodeDetail } from "../graph/detail.ts";
 import type { LaidOutView } from "../graph/layout.ts";
+import type { PieceHints } from "../graph/new-piece.ts";
 import type { ReportData } from "../graph/report.ts";
 import type { SidebarData } from "../graph/sidebar.ts";
 import type { GraphSummaryData } from "../graph/summary.ts";
@@ -45,6 +46,8 @@ export interface GraphInfo {
   coverage?: CoverageData | undefined;
   /** Semáforo y problemas en lenguaje simple (tarea 6B.1, ADR-047), calculados al cargar. */
   report: ReportData;
+  /** Qué sugerir al añadir una pieza (ADR-062). */
+  pieces: PieceHints;
 }
 
 export type LoadResult =

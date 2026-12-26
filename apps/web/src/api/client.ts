@@ -188,6 +188,25 @@ export function createApiClient() {
     /** Mira en GitHub cómo están los arreglos abiertos de un proyecto. */
     refreshFixes: (ws: string, projectId: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/fixes/refresh`), { method: "POST" }),
+    /** La última pieza nueva de cada proyecto, y si la API las añade. */
+    pieces: (ws: string) => json(inWorkspace(ws, "/pieces"), parse.parsePieces),
+    /** Comprueba si se puede añadir y qué archivos tendría. No crea nada. */
+    previewPiece: (ws: string, projectId: string, piece: parse.NewPiece) =>
+      json(inWorkspace(ws, `/projects/${projectId}/pieces/preview`), parse.parsePiecePreview, {
+        method: "POST",
+        body: piece,
+        timeoutMs: PROPOSE_TIMEOUT_MS,
+      }),
+    /** Abre un PR con la pieza. */
+    proposePiece: (ws: string, projectId: string, piece: parse.NewPiece) =>
+      done(inWorkspace(ws, `/projects/${projectId}/pieces`), {
+        method: "POST",
+        body: piece,
+        timeoutMs: PROPOSE_TIMEOUT_MS,
+      }),
+    /** Mira en GitHub cómo está su PR. */
+    refreshPiece: (ws: string, projectId: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/pieces/refresh`), { method: "POST" }),
     /** Como `startGithub`, para la app que propone cambios. */
     startEditing: (ws: string, install: boolean) =>
       json(inWorkspace(ws, "/github/edits"), parse.parseGithubUrl, {

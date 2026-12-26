@@ -18,6 +18,7 @@ import { isLens, LENS_EDGE_KINDS } from "../graph/lenses.ts";
 import { readGraphFile } from "../graph/read-graph-file.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
 import { buildCoverage } from "../graph/coverage.ts";
+import { buildPieceHints } from "../graph/new-piece.ts";
 import { buildReport } from "../graph/report.ts";
 import { buildSidebar } from "../graph/sidebar.ts";
 import { summarize } from "../graph/summary.ts";
@@ -114,6 +115,7 @@ function infoOf(index: GraphIndex): GraphInfo {
     lenses: lensesWithData(graph),
     coverage: buildCoverage(graph),
     report: buildReport(index),
+    pieces: buildPieceHints(graph),
   };
 }
 

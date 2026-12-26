@@ -30,6 +30,9 @@ const DOMAIN_CODES = [
   "no_changes",
   "nothing_to_fix",
   "fix_busy",
+  "invalid_piece",
+  "folder_taken",
+  "js_workspace",
 ] as const;
 
 export interface ApiRequest {

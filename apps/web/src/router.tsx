@@ -39,6 +39,7 @@ import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
 import { useFixes } from "./screens/fixes.tsx";
+import { usePieces } from "./screens/pieces.tsx";
 import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
@@ -582,6 +583,7 @@ function ProjectViewer({
   };
   const editor = useMapEditor(propose);
   const renderFix = useFixes(propose);
+  const renderPieces = usePieces(propose);
   const openNew = () => {
     editor?.forget();
     reopen();
@@ -614,6 +616,7 @@ function ProjectViewer({
         ),
         ...(editor ? { editor } : {}),
         ...(renderFix ? { renderFix } : {}),
+        ...(renderPieces ? { renderPieces } : {}),
         renderProblem: (problem) => (
           <PendingAnalysis
             problem={problem}

@@ -29,6 +29,11 @@ export const ERROR_MESSAGES = {
   no_changes: "el repositorio ya tiene esos cambios",
   nothing_to_fix: "este aviso no se puede arreglar solo; hay que hacerlo a mano",
   fix_busy: "ya se están preparando otros arreglos; espera a que terminen",
+  invalid_piece:
+    "ese nombre no se admite: usa minúsculas, números y guiones, empieza por una letra y evita palabras como «test» o «dist»",
+  folder_taken: "ya hay algo con ese nombre en esa carpeta; elige otro",
+  js_workspace:
+    "este proyecto agrupa sus piezas de JavaScript, y una web nueva no saldría en el mapa; de momento, tiene que añadirla quien programa",
   // Del navegador, al usar una llave.
   cancelled: "no se completó; puedes intentarlo otra vez",
   unsupported: "este navegador no admite llaves de acceso; actualízalo o usa otro",
