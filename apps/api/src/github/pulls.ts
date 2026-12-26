@@ -74,6 +74,15 @@ export interface PullClient {
     run: (repository: OpenedRepository) => Promise<T>,
   ) => Promise<T | undefined>;
   readonly stateOf: (repo: InstalledRepository, number: number) => Promise<PullState>;
+  /** Cómo están varios PR con un solo permiso, sin los que no existen. Nada si GitHub ya no lo da. */
+  readonly statesOf: PullReader["statesOf"];
+}
+
+export interface PullReader {
+  readonly statesOf: (
+    repo: InstalledRepository,
+    numbers: readonly number[],
+  ) => Promise<ReadonlyMap<number, "open" | "merged" | "closed"> | undefined>;
 }
 
 const Commit = Type.Object({ tree: Type.Object({ sha: Sha }) });
@@ -108,6 +117,11 @@ export async function commitFiles(
     parents: [parent],
   });
   return parse(Created, commit).sha;
+}
+
+async function pullState({ get }: OpenedRepository, number: number) {
+  const pull = await get(Pull, `/pulls/${number}`);
+  return pull.merged ? "merged" : pull.state;
 }
 
 export function pullClient(key: AppKey): PullClient {
@@ -169,18 +183,26 @@ export function pullClient(key: AppKey): PullClient {
     });
   };
 
+  const read = { pull_requests: "read", metadata: "read" } as const;
   return {
     withPermission,
-    stateOf: async (repo, number) => {
-      const state = await withPermission<PullState>(
-        repo,
-        { pull_requests: "read", metadata: "read" },
-        async ({ get }) => {
-          const pull = await get(Pull, `/pulls/${number}`);
-          return pull.merged ? "merged" : pull.state;
-        },
-      );
-      return state ?? "disabled";
-    },
+    stateOf: async (repo, number) =>
+      (await withPermission<PullState>(repo, read, (repository) =>
+        pullState(repository, number),
+      )) ?? "disabled",
+    statesOf: (repo, numbers) =>
+      withPermission(repo, read, async (repository) => {
+        const states = await Promise.all(
+          numbers.map(async (number) => {
+            try {
+              return [[number, await pullState(repository, number)] as const];
+            } catch (error) {
+              if (rejectedWith(error, [404])) return [];
+              throw error;
+            }
+          }),
+        );
+        return new Map(states.flat());
+      }),
   };
 }

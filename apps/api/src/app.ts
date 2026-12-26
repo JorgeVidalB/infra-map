@@ -16,6 +16,7 @@ import { type GithubClient, githubClient } from "./github/client.ts";
 import type { Fixer } from "./github/fixes.ts";
 import type { PieceCreator } from "./github/pieces.ts";
 import type { ProjectStarter } from "./github/starter.ts";
+import type { PullReader } from "./github/pulls.ts";
 import type { Proposer } from "./github/proposals.ts";
 import type { ChecksReader } from "./github/checks.ts";
 import type { RepositoryOpener } from "./github/repository.ts";
@@ -127,6 +128,8 @@ export interface AppOptions {
         readonly pieces?: PieceCreator | undefined;
         /** Llena repositorios vacíos (ADR-063). */
         readonly starter?: ProjectStarter | undefined;
+        /** Sin él, una tarea no se puede enlazar con un PR (ADR-064). */
+        readonly pulls?: PullReader | undefined;
       }
     | undefined;
   // Firma de los avisos de GitHub (ADR-057); necesita `jobs`. Sin ella, la ruta no existe.
@@ -316,6 +319,7 @@ export function buildApp(
           proposer: editorOption.proposer,
           pieces: editorOption.pieces,
           starter: editorOption.starter,
+          pulls: editorOption.pulls,
         };
   if (login !== undefined) {
     app.register(cookie);

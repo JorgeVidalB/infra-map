@@ -39,6 +39,7 @@ export async function generateOpenapi(): Promise<unknown> {
     editor: {
       client: { clientId: "ejemplo", clientSecret: "ejemplo", slug: "ejemplo" },
       proposer: { propose: unused, stateOf: unused },
+      pulls: { statesOf: unused },
       pieces: { check: unused, propose: unused, stateOf: unused },
       starter: { start: unused },
       fixer: { prepare: unused, read: unused, propose: unused, stateOf: unused },

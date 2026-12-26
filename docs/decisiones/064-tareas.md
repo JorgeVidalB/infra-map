@@ -46,6 +46,13 @@ Diseño T1–T10 aprobado por Jorge el 2026-12-26.
 - **Texto:** sin caracteres de control ni de dirección, 5000 como mucho, y se rechaza si lleva algo con forma de clave.
   Es una red de seguridad: una contraseña cualquiera no se reconoce.
 - **Límite:** 300 tareas por proyecto, cerradas incluidas. La lista llega entera; si hiciera falta más, se pagina.
+- **Cambio de GitHub (12.2):** la tarea guarda el número del PR que la resuelve, y da igual quién lo hizo. Los cambios
+  del mapa y las piezas nuevas se enlazan al proponerlos desde la tarea; el arreglo de un aviso, con la tarea de ese
+  aviso; y el resto, escribiendo su número. Se guarda también el repositorio, porque un proyecto se puede conectar a
+  otro.
+- **Seguir el cambio:** con la app de cambios y su permiso de lectura de PR, así que hace falta tenerla activada. Hasta
+  20 cambios abiertos de cada vez, primero los que hace más que no se miran.
+- **Estado de la tarea:** proponer un cambio la pone en curso y aceptarlo, por comprobar. Una cerrada no se reabre.
 - **Solo personas:** un token de la API no lee ni crea tareas.
 
 ## Consecuencias

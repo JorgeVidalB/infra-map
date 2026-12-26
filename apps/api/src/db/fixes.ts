@@ -19,6 +19,7 @@ import {
   type RepositoryCheck,
 } from "./schema.ts";
 import { withScope } from "./scope.ts";
+import { linkNewPull } from "./task-pulls.ts";
 
 // Arreglos de avisos por PR (ADR-061). Mientras se prepara, la fila es también el trabajo de su proceso.
 
@@ -317,8 +318,8 @@ export async function endFix(
     | { readonly error: FixError }
     | { readonly number: number; readonly files: readonly FixFile[] },
 ): Promise<void> {
-  await withScope(db, { workspaceId }, (tx) =>
-    tx
+  await withScope(db, { workspaceId }, async (tx) => {
+    const [ended] = await tx
       .update(alertFix)
       .set({
         ...result,
@@ -332,8 +333,12 @@ export async function endFix(
           eq(alertFix.id, id),
           eq(alertFix.state, "preparing"),
         ),
-      ),
-  );
+      )
+      .returning({ projectId: alertFix.projectId, ruleId: alertFix.ruleId });
+    if (ended === undefined || "error" in result) return;
+    const { projectId, ruleId } = ended;
+    await linkNewPull(tx, { workspaceId, projectId }, { ruleId }, result.number);
+  });
 }
 
 export interface OpenFix {

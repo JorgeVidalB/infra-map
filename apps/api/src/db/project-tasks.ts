@@ -7,12 +7,14 @@ import { type Db, violatedConstraint } from "./database.ts";
 import type { Chooser } from "./github.ts";
 import {
   appUser,
+  githubRepository,
   membership,
   project,
   projectTask,
   type TaskKind,
   type TaskPiece,
   type TaskPriority,
+  type TaskPullState,
   type TaskState,
 } from "./schema.ts";
 import { withScope } from "./scope.ts";
@@ -41,6 +43,13 @@ export interface TaskView extends Omit<NewTask, "assigneeId" | "pieces"> {
   readonly state: TaskState;
   readonly pieces: TaskPiece[];
   readonly assignee: { readonly userId: string; readonly name: string } | null;
+  /** El cambio de GitHub que la resuelve. */
+  readonly pull: {
+    readonly number: number;
+    readonly state: TaskPullState;
+    readonly url: string;
+    readonly checkedAt: string;
+  } | null;
   readonly author: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -48,6 +57,15 @@ export interface TaskView extends Omit<NewTask, "assigneeId" | "pieces"> {
 
 const assignee = alias(appUser, "assignee");
 const author = alias(appUser, "author");
+
+function pullOf(
+  { pullNumber: number, pullState: state, pullCheckedAt }: typeof projectTask.$inferSelect,
+  fullName: string | null,
+): TaskView["pull"] {
+  if (number === null || state === null || pullCheckedAt === null || fullName === null) return null;
+  const url = `https://github.com/${fullName}/pull/${number}`;
+  return { number, state, url, checkedAt: pullCheckedAt.toISOString() };
+}
 
 /** Las tareas del proyecto, de la más nueva a la más antigua. Con `taskId`, solo esa. */
 async function readTasks(
@@ -61,10 +79,20 @@ async function readTasks(
       task: projectTask,
       assigneeName: sql<string | null>`coalesce(${assignee.name}, ${assignee.email})`,
       author: sql<string | null>`coalesce(${author.name}, ${author.email})`,
+      fullName: githubRepository.fullName,
     })
     .from(projectTask)
     .leftJoin(assignee, eq(assignee.id, projectTask.assigneeId))
     .leftJoin(author, eq(author.id, projectTask.createdBy))
+    // Si el proyecto ya está conectado a otro repositorio, ese PR no es suyo.
+    .leftJoin(
+      githubRepository,
+      and(
+        eq(githubRepository.workspaceId, projectTask.workspaceId),
+        eq(githubRepository.projectId, projectTask.projectId),
+        eq(githubRepository.githubId, projectTask.pullRepositoryId),
+      ),
+    )
     .where(
       and(
         eq(projectTask.workspaceId, workspaceId),
@@ -73,7 +101,7 @@ async function readTasks(
       ),
     )
     .orderBy(desc(projectTask.createdAt), desc(projectTask.id));
-  return rows.map(({ task, assigneeName, author: authorName }) => ({
+  return rows.map(({ task, assigneeName, author: authorName, fullName }) => ({
     id: task.id,
     kind: task.kind,
     title: task.title,
@@ -86,6 +114,7 @@ async function readTasks(
       task.assigneeId === null || assigneeName === null
         ? null
         : { userId: task.assigneeId, name: assigneeName },
+    pull: pullOf(task, fullName),
     author: authorName,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
@@ -165,15 +194,21 @@ export interface TaskKey {
   readonly taskId: string;
 }
 
-const sameTask = ({ workspaceId, projectId, taskId }: TaskKey) =>
+export const sameTask = ({ workspaceId, projectId, taskId }: TaskKey) =>
   and(
     eq(projectTask.workspaceId, workspaceId),
     eq(projectTask.projectId, projectId),
     eq(projectTask.id, taskId),
   );
 
+export async function readTask(tx: Db, key: TaskKey): Promise<TaskView> {
+  const [task] = await readTasks(tx, key.workspaceId, key.projectId, key.taskId);
+  if (task === undefined) throw new DomainError("not_found");
+  return task;
+}
+
 export function updateTask(db: Db, key: TaskKey, change: TaskChange): Promise<TaskView> {
-  const { workspaceId, projectId, taskId } = key;
+  const { workspaceId } = key;
   return orDuplicate(
     withScope(db, { workspaceId }, async (tx) => {
       if (typeof change.assigneeId === "string") {
@@ -183,9 +218,7 @@ export function updateTask(db: Db, key: TaskKey, change: TaskChange): Promise<Ta
         .update(projectTask)
         .set({ ...change, updatedAt: sql`now()` })
         .where(sameTask(key));
-      const [updated] = await readTasks(tx, workspaceId, projectId, taskId);
-      if (updated === undefined) throw new DomainError("not_found");
-      return updated;
+      return readTask(tx, key);
     }),
   );
 }

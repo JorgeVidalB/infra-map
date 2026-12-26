@@ -17,6 +17,7 @@ import {
   TASK_DETAIL_MAX,
   TASK_KINDS,
   TASK_PRIORITIES,
+  TASK_PULL_STATES,
   TASK_STATES,
   TASK_TITLE_MAX,
 } from "../db/schema.ts";
@@ -356,6 +357,9 @@ const EditFields = {
   hide: Type.Optional(Type.Literal(true)),
 };
 
+/** La tarea de la que sale el cambio (ADR-064): queda enlazada con su PR. */
+const FromTask = Type.Optional(Uuid);
+
 export const ProposeBody = Type.Object(
   {
     /** El mapa que está viendo la persona. */
@@ -364,6 +368,7 @@ export const ProposeBody = Type.Object(
       minItems: 1,
       maxItems: MAX_EDITS,
     }),
+    taskId: FromTask,
   },
   { additionalProperties: false },
 );
@@ -395,6 +400,11 @@ const PieceFields = {
 };
 
 export const PieceBody = Type.Object(PieceFields, { additionalProperties: false });
+
+export const AddPieceBody = Type.Object(
+  { ...PieceFields, taskId: FromTask },
+  { additionalProperties: false },
+);
 
 export const PiecePreview = Type.Object({
   /** Carpeta de la pieza en el repositorio. */
@@ -583,10 +593,25 @@ export const Task = Type.Object({
   state: Type.Enum(TASK_STATES),
   pieces: Type.Array(Type.Object({ id: Type.String(), name: Type.String() })),
   ruleId: Nullable,
+  /** El cambio de GitHub que la resuelve. */
+  pull: Type.Union([
+    Type.Object({
+      number: Type.Integer(),
+      state: Type.Enum(TASK_PULL_STATES),
+      url: Type.String(),
+      checkedAt: Type.String({ format: "date-time" }),
+    }),
+    Type.Null(),
+  ]),
   assignee: Type.Union([Type.Object({ userId: Type.String(), name: Type.String() }), Type.Null()]),
   author: Nullable,
   createdAt: Type.String({ format: "date-time" }),
   updatedAt: Type.String({ format: "date-time" }),
 });
+
+export const LinkPullBody = Type.Object(
+  { number: Type.Integer({ minimum: 1, maximum: 2_147_483_647 }) },
+  { additionalProperties: false },
+);
 
 export const TaskList = Type.Object({ items: Type.Array(Task) });

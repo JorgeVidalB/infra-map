@@ -2739,6 +2739,10 @@
                   "folder": {
                     "type": "string",
                     "maxLength": 100
+                  },
+                  "taskId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
                   }
                 },
                 "additionalProperties": false
@@ -3141,6 +3145,10 @@
                     },
                     "minItems": 1,
                     "maxItems": 50
+                  },
+                  "taskId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
                   }
                 },
                 "additionalProperties": false
@@ -3265,6 +3273,7 @@
                           "state",
                           "pieces",
                           "ruleId",
+                          "pull",
                           "assignee",
                           "author",
                           "createdAt",
@@ -3308,6 +3317,32 @@
                             "anyOf": [
                               {
                                 "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "pull": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": ["number", "state", "url", "checkedAt"],
+                                "properties": {
+                                  "number": {
+                                    "type": "integer"
+                                  },
+                                  "state": {
+                                    "enum": ["open", "merged", "closed"]
+                                  },
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "checkedAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                }
                               },
                               {
                                 "type": "null"
@@ -3491,6 +3526,7 @@
                     "state",
                     "pieces",
                     "ruleId",
+                    "pull",
                     "assignee",
                     "author",
                     "createdAt",
@@ -3534,6 +3570,32 @@
                       "anyOf": [
                         {
                           "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pull": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": ["number", "state", "url", "checkedAt"],
+                          "properties": {
+                            "number": {
+                              "type": "integer"
+                            },
+                            "state": {
+                              "enum": ["open", "merged", "closed"]
+                            },
+                            "url": {
+                              "type": "string"
+                            },
+                            "checkedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
                         },
                         {
                           "type": "null"
@@ -3704,6 +3766,7 @@
                     "state",
                     "pieces",
                     "ruleId",
+                    "pull",
                     "assignee",
                     "author",
                     "createdAt",
@@ -3747,6 +3810,32 @@
                       "anyOf": [
                         {
                           "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pull": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": ["number", "state", "url", "checkedAt"],
+                          "properties": {
+                            "number": {
+                              "type": "integer"
+                            },
+                            "state": {
+                              "enum": ["open", "merged", "closed"]
+                            },
+                            "url": {
+                              "type": "string"
+                            },
+                            "checkedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
                         },
                         {
                           "type": "null"
@@ -3825,6 +3914,408 @@
             },
             "in": "path",
             "name": "taskId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/pull": {
+      "delete": {
+        "summary": "Quita de la tarea su cambio de GitHub, sin tocarlo allí",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "taskId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "kind",
+                    "title",
+                    "detail",
+                    "priority",
+                    "state",
+                    "pieces",
+                    "ruleId",
+                    "pull",
+                    "assignee",
+                    "author",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": ["request", "problem"]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "enum": ["high", "normal", "low"]
+                    },
+                    "state": {
+                      "enum": ["pending", "doing", "review", "done", "discarded"]
+                    },
+                    "pieces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "name"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "ruleId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pull": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": ["number", "state", "url", "checkedAt"],
+                          "properties": {
+                            "number": {
+                              "type": "integer"
+                            },
+                            "state": {
+                              "enum": ["open", "merged", "closed"]
+                            },
+                            "url": {
+                              "type": "string"
+                            },
+                            "checkedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignee": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": ["userId", "name"],
+                          "properties": {
+                            "userId": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Enlaza la tarea con el PR que la resuelve, aunque no lo haya propuesto Infra Map",
+        "description": "422 `pull_not_found` si no existe en el repositorio del proyecto y 409 `editing_disabled` si no hay permiso para preguntarlo.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["number"],
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "taskId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "kind",
+                    "title",
+                    "detail",
+                    "priority",
+                    "state",
+                    "pieces",
+                    "ruleId",
+                    "pull",
+                    "assignee",
+                    "author",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": ["request", "problem"]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "enum": ["high", "normal", "low"]
+                    },
+                    "state": {
+                      "enum": ["pending", "doing", "review", "done", "discarded"]
+                    },
+                    "pieces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "name"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "ruleId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pull": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": ["number", "state", "url", "checkedAt"],
+                          "properties": {
+                            "number": {
+                              "type": "integer"
+                            },
+                            "state": {
+                              "enum": ["open", "merged", "closed"]
+                            },
+                            "url": {
+                              "type": "string"
+                            },
+                            "checkedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignee": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": ["userId", "name"],
+                          "properties": {
+                            "userId": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects/{projectId}/tasks/refresh": {
+      "post": {
+        "summary": "Mira en GitHub los cambios abiertos de las tareas",
+        "description": "Al aceptarse uno, su tarea pasa a `review`: la cierra una persona.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
             "required": true
           }
         ],

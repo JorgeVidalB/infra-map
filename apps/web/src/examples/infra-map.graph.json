@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-26T21:24:32.856Z",
+    "generatedAt": "2026-12-26T21:34:47.648Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -285,7 +285,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 849
+        "line": 863
       }
     },
     {
@@ -417,7 +417,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 794
+        "line": 797
       }
     },
     {
@@ -628,7 +628,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 14",
+      "message": "Migraciones de Drizzle: 15",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -820,7 +820,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 849
+        "line": 863
       }
     },
     {
@@ -952,7 +952,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 794
+        "line": 797
       }
     },
     {
@@ -1021,12 +1021,12 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 268,
+        "files": 272,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
-        "files": 14,
+        "files": 15,
         "status": "manifest-only"
       },
       {

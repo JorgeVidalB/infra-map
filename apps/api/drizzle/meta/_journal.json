@@ -99,6 +99,13 @@
       "when": 1798320199261,
       "tag": "0013_tareas",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798320851927,
+      "tag": "0014_cambios_de_tareas",
+      "breakpoints": true
     }
   ]
 }

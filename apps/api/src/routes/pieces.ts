@@ -26,6 +26,7 @@ import { identityOf } from "./identity.ts";
 import { asUnavailable } from "./proposals.ts";
 import {
   NoContent,
+  AddPieceBody,
   PieceBody,
   PieceList,
   PiecePreview,
@@ -135,7 +136,7 @@ export const pieceRoutes: FastifyPluginAsyncTypebox<PieceRoutesOptions> = async 
         description: `409 \`proposal_open\` si ya hay una sin terminar. ${PROBLEMS}`,
         security: SECURITY,
         params: ProjectParams,
-        body: PieceBody,
+        body: AddPieceBody,
         response: { 204: NoContent },
       },
     },
@@ -143,10 +144,10 @@ export const pieceRoutes: FastifyPluginAsyncTypebox<PieceRoutesOptions> = async 
       const { workspaceId, userId } = identityOf(request);
       // Solo personas (P6): queda apuntado quién propone cada pieza.
       if (userId === undefined) throw new HttpError(403);
-      const piece = request.body;
+      const { taskId, ...piece } = request.body;
       assertValid(piece);
       const { projectId } = request.params;
-      const { id, repo } = await startPiece(db, { workspaceId, userId }, projectId, piece);
+      const { id, repo } = await startPiece(db, { workspaceId, userId }, projectId, piece, taskId);
       let number: number;
       try {
         number = await accept(workspaceId, repo, await pieces.propose(repo, { ...piece, id }));
@@ -154,7 +155,7 @@ export const pieceRoutes: FastifyPluginAsyncTypebox<PieceRoutesOptions> = async 
         await dropPiece(db, workspaceId, id);
         throw asUnavailable(error, request.log);
       }
-      await openPiece(db, workspaceId, id, number);
+      await openPiece(db, workspaceId, id, number, taskId);
       return reply.status(204).send(null);
     },
   );

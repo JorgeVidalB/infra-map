@@ -16,6 +16,7 @@ import {
   type RepositoryCheck,
 } from "./schema.ts";
 import { withScope } from "./scope.ts";
+import { assertTask, linkNewPull } from "./task-pulls.ts";
 
 // Cambios del mapa propuestos por PR (ADR-060).
 
@@ -194,7 +195,11 @@ export async function startProposal(
   db: Db,
   { workspaceId, userId }: Chooser,
   projectId: string,
-  change: { readonly analysisId: string; readonly edits: readonly MapEdit[] },
+  change: {
+    readonly analysisId: string;
+    readonly edits: readonly MapEdit[];
+    readonly taskId?: string | undefined;
+  },
 ): Promise<StartedProposal> {
   try {
     return await withScope(db, { workspaceId, userId }, async (tx) => {
@@ -208,6 +213,8 @@ export async function startProposal(
       if (repo === undefined) throw new DomainError("not_found");
       const { githubId, installationId } = repo;
       if (installationId === null) throw new DomainError("editing_disabled");
+      const { taskId } = change;
+      if (taskId !== undefined) await assertTask(tx, { workspaceId, projectId, taskId });
       const map = await checkMap(tx, workspaceId, projectId, change);
       await tx
         .delete(mapProposal)
@@ -248,10 +255,17 @@ export async function openProposal(
   workspaceId: string,
   id: string,
   number: number,
+  taskId: string | undefined,
 ): Promise<void> {
-  await withScope(db, { workspaceId }, (tx) =>
-    tx.update(mapProposal).set({ state: "open", number }).where(isCreating(workspaceId, id)),
-  );
+  await withScope(db, { workspaceId }, async (tx) => {
+    const [opened] = await tx
+      .update(mapProposal)
+      .set({ state: "open", number })
+      .where(isCreating(workspaceId, id))
+      .returning({ projectId: mapProposal.projectId });
+    if (opened === undefined || taskId === undefined) return;
+    await linkNewPull(tx, { workspaceId, ...opened }, { taskId }, number);
+  });
 }
 
 /** No se llegó a crear el PR. */
