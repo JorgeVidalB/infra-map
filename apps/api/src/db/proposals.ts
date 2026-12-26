@@ -153,19 +153,19 @@ export async function listEditing(db: Db, workspaceId: string): Promise<EditingV
   });
 }
 
-/** Commit del mapa que veía la persona. Exige que tenga todas las piezas que se quieren cambiar. */
+/** Commit del mapa que veía la persona y cómo se llamaban sus piezas. Exige que tenga todas las piezas que se quieren cambiar. */
 async function checkMap(
   tx: Db,
   workspaceId: string,
   projectId: string,
   { analysisId, edits }: { analysisId: string; edits: readonly MapEdit[] },
-): Promise<string | undefined> {
+): Promise<Pick<StartedProposal, "mapCommit" | "names">> {
   const [map] = await tx
     .select({
       commitSha: analysisRun.commitSha,
-      ids: sql<
-        string[]
-      >`array(select node->>'id' from jsonb_array_elements(${analysisRun.graph}->'nodes') node)`,
+      names: sql<Record<string, string>>`(
+        select coalesce(jsonb_object_agg(node->>'id', node->>'name'), '{}')
+        from jsonb_array_elements(${analysisRun.graph}->'nodes') node)`,
     })
     .from(analysisRun)
     .where(
@@ -176,15 +176,17 @@ async function checkMap(
       ),
     );
   if (map === undefined) throw new DomainError("not_found");
-  const ids = new Set(map.ids);
-  if (!edits.every((edit) => ids.has(edit.id))) throw new DomainError("invalid_edit");
-  return map.commitSha ?? undefined;
+  const names = new Map(Object.entries(map.names));
+  if (!edits.every((edit) => names.has(edit.id))) throw new DomainError("invalid_edit");
+  return { mapCommit: map.commitSha ?? undefined, names };
 }
 
 export interface StartedProposal {
   readonly id: string;
   readonly repo: InstalledRepository;
   readonly mapCommit: string | undefined;
+  /** Nombre de cada pieza en ese mapa, por id. */
+  readonly names: ReadonlyMap<string, string>;
 }
 
 /** Reserva la única propuesta sin terminar del proyecto, antes de hablar con GitHub. */
@@ -206,7 +208,7 @@ export async function startProposal(
       if (repo === undefined) throw new DomainError("not_found");
       const { githubId, installationId } = repo;
       if (installationId === null) throw new DomainError("editing_disabled");
-      const mapCommit = await checkMap(tx, workspaceId, projectId, change);
+      const map = await checkMap(tx, workspaceId, projectId, change);
       await tx
         .delete(mapProposal)
         .where(
@@ -224,7 +226,7 @@ export async function startProposal(
         .insert(mapProposal)
         .values({ workspaceId, projectId, edits: change.edits, createdBy: userId })
         .returning({ id: mapProposal.id });
-      return { id: row!.id, repo: { githubId, installationId }, mapCommit };
+      return { id: row!.id, repo: { githubId, installationId }, ...map };
     });
   } catch (error) {
     if (violatedConstraint(error) === "map_proposal_unfinished_key") {
