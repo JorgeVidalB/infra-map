@@ -100,7 +100,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - Comprobaciones de GitHub Actions (ADR-059): `src/github/checks.ts`, con un permiso aparte del que
     lee el código; se guardan en `repository_checks`, nunca en el mapa.
   - Escribir en GitHub: solo con otra app (`GITHUB_EDITOR_*`) y solo en una rama nueva `infra-map/…`, que crea
-    `src/github/pulls.ts`. `proposals.ts` cambia `.infra-map.yaml` (ADR-060) y `fixes.ts` arregla avisos (ADR-061).
+    `src/github/pulls.ts`. `proposals.ts` cambia `.infra-map.yaml` (ADR-060), `fixes.ts` arregla avisos (ADR-061) y
+    `pieces.ts` añade piezas nuevas (ADR-062).
     El arreglo lo calcula el proceso aislado; `src/jobs/fixes.ts` aplica solo cambios de la lista cerrada de
     `packages/override/src/patches.ts`.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de

@@ -1,5 +1,6 @@
 import { FIXABLE_RULE_IDS, type FixableRuleId } from "@infra-map/graph-schema/alert-rules";
 import type { MapEdit } from "@infra-map/override";
+import { TEMPLATE_IDS, type TemplateId } from "@infra-map/templates";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -632,6 +633,53 @@ export const mapProposal = pgTable(
       sql`jsonb_typeof(${t.checks}) = 'array' and pg_column_size(${t.checks}) <= 16384`,
     ),
     inWorkspace("map_proposal_workspace", t.workspaceId),
+  ],
+);
+
+// Piezas nuevas propuestas por PR (ADR-062). Como mucho una sin terminar por proyecto.
+export const pieceProposal = pgTable(
+  "piece_proposal",
+  {
+    // También da nombre a su rama: `infra-map/<id>`.
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    template: text("template").notNull().$type<TemplateId>(),
+    name: text("name").notNull(),
+    // Carpeta que la contiene; vacía, la raíz.
+    folder: text("folder").notNull(),
+    state: text("state").notNull().default("creating").$type<ProposalState>(),
+    // Número del PR; vacío mientras se crea.
+    number: integer("number"),
+    checks: jsonb("checks").notNull().default([]).$type<readonly RepositoryCheck[]>(),
+    createdBy: uuid("created_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "piece_proposal_repository_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [githubRepository.workspaceId, githubRepository.projectId],
+    }).onDelete("cascade"),
+    uniqueIndex("piece_proposal_unfinished_key")
+      .on(t.workspaceId, t.projectId)
+      .where(sql`${t.state} in ('creating', 'open')`),
+    index("piece_proposal_project_created_idx").on(t.workspaceId, t.projectId, t.createdAt.desc()),
+    index("piece_proposal_created_by_idx").on(t.createdBy),
+    check("piece_proposal_template_valid", sql`${t.template} in (${quoted(TEMPLATE_IDS)})`),
+    check("piece_proposal_state_valid", sql`${t.state} in (${quoted(PROPOSAL_STATES)})`),
+    check("piece_proposal_name_length", sql`char_length(${t.name}) between 1 and 40`),
+    check("piece_proposal_folder_length", sql`char_length(${t.folder}) <= 100`),
+    check(
+      "piece_proposal_number_present",
+      sql`(${t.state} = 'creating') = (${t.number} is null) and coalesce(${t.number}, 1) > 0`,
+    ),
+    check(
+      "piece_proposal_checks_size",
+      sql`jsonb_typeof(${t.checks}) = 'array' and pg_column_size(${t.checks}) <= 16384`,
+    ),
+    inWorkspace("piece_proposal_workspace", t.workspaceId),
   ],
 );
 

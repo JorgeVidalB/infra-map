@@ -20,6 +20,7 @@ const TABLES = {
   github_repository: schema.githubRepository,
   repository_checks: schema.repositoryChecks,
   map_proposal: schema.mapProposal,
+  piece_proposal: schema.pieceProposal,
   alert_fix: schema.alertFix,
   github_offer: schema.githubOffer,
   analysis_run: schema.analysisRun,
@@ -41,6 +42,7 @@ const WORKSPACE_TABLES = [
   "github_repository",
   "repository_checks",
   "map_proposal",
+  "piece_proposal",
   "alert_fix",
   "analysis_run",
   "analysis_job",
@@ -131,6 +133,13 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     .insert(schema.repositoryChecks)
     .values({ workspaceId, projectId: project!.id, allowed: true, items: [] });
   await owner.insert(schema.mapProposal).values({ workspaceId, projectId: project!.id, edits: [] });
+  await owner.insert(schema.pieceProposal).values({
+    workspaceId,
+    projectId: project!.id,
+    template: "api-go",
+    name: "pagos",
+    folder: "",
+  });
   await owner.insert(schema.alertFix).values({
     workspaceId,
     projectId: project!.id,
@@ -230,6 +239,7 @@ describe("lectura", () => {
       github_repository: 1,
       repository_checks: 1,
       map_proposal: 1,
+      piece_proposal: 1,
       analysis_run: 1,
       analysis_job: 1,
       alert_fix: 1,

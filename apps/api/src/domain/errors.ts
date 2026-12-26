@@ -25,6 +25,12 @@ export const DOMAIN_ERRORS = {
   nothing_to_fix: 422,
   // El workspace ya está preparando los que puede a la vez.
   fix_busy: 409,
+  // Añadir piezas (ADR-062). El nombre o la carpeta no sirven.
+  invalid_piece: 422,
+  // Ya hay algo con ese nombre en el repositorio.
+  folder_taken: 409,
+  // El proyecto agrupa sus piezas de JavaScript: la nueva no saldría en el mapa.
+  js_workspace: 409,
 } as const;
 
 export type DomainErrorCode = keyof typeof DOMAIN_ERRORS;

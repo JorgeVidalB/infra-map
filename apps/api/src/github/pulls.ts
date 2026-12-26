@@ -73,6 +73,40 @@ export interface PullClient {
   readonly stateOf: (repo: InstalledRepository, number: number) => Promise<PullState>;
 }
 
+const Commit = Type.Object({ tree: Type.Object({ sha: Sha }) });
+const Created = Type.Object({ sha: Sha });
+
+/** Árbol de un commit. */
+export async function treeOf({ get }: OpenedRepository, commit: string): Promise<string> {
+  return (await get(Commit, `/git/commits/${commit}`)).tree.sha;
+}
+
+/**
+ * Un solo commit sobre `parent` con todos los archivos. Hasta crear la rama, nada de esto se ve en el
+ * repositorio.
+ */
+export async function commitFiles(
+  repository: OpenedRepository,
+  parent: string,
+  message: string,
+  files: readonly {
+    readonly path: string;
+    readonly mode: "100644" | "100755";
+    readonly text: string;
+  }[],
+): Promise<string> {
+  const tree = await repository.send("POST", "/git/trees", {
+    base_tree: await treeOf(repository, parent),
+    tree: files.map(({ path, mode, text }) => ({ path, mode, type: "blob", content: text })),
+  });
+  const commit = await repository.send("POST", "/git/commits", {
+    message,
+    tree: parse(Created, tree).sha,
+    parents: [parent],
+  });
+  return parse(Created, commit).sha;
+}
+
 export function pullClient(key: AppKey): PullClient {
   const { request, grant, use, discard } = installationClient(key);
 

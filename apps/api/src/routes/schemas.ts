@@ -1,5 +1,6 @@
 import { FIXABLE_RULE_IDS } from "@infra-map/graph-schema/alert-rules";
 import { MAX_EDITS } from "@infra-map/override";
+import { MAX_PIECE_FOLDER, MAX_PIECE_NAME, TEMPLATE_IDS } from "@infra-map/templates";
 import { type TProperties, Type } from "typebox";
 
 import { MAX_FIX_FILES, TOKEN_MAX_DAYS } from "../domain/limits.ts";
@@ -371,6 +372,40 @@ export const EditingList = Type.Object({
       state: Type.Enum(PROPOSAL_STATES),
       url: Type.Union([Type.String(), Type.Null()]),
       edits: Type.Array(Type.Object(EditFields)),
+      checks: Type.Array(GithubCheck),
+      author: Type.Union([Type.String(), Type.Null()]),
+      createdAt: Type.String({ format: "date-time" }),
+      checkedAt: Type.String({ format: "date-time" }),
+    }),
+  ),
+});
+
+const PieceFields = {
+  template: Type.Enum([...TEMPLATE_IDS]),
+  name: Type.String({ minLength: 1, maxLength: MAX_PIECE_NAME }),
+  /** Carpeta que la contiene; vacía, la raíz. */
+  folder: Type.String({ maxLength: MAX_PIECE_FOLDER }),
+};
+
+export const PieceBody = Type.Object(PieceFields, { additionalProperties: false });
+
+export const PiecePreview = Type.Object({
+  /** Carpeta de la pieza en el repositorio. */
+  path: Type.String(),
+  /** Sus archivos, dentro de esa carpeta. */
+  files: Type.Array(Type.String()),
+});
+
+export const PieceList = Type.Object({
+  /** Si esta API puede añadir piezas. */
+  enabled: Type.Boolean(),
+  items: Type.Array(
+    Type.Object({
+      projectId: Type.String(),
+      ...PieceFields,
+      path: Type.String(),
+      state: Type.Enum(PROPOSAL_STATES),
+      url: Type.Union([Type.String(), Type.Null()]),
       checks: Type.Array(GithubCheck),
       author: Type.Union([Type.String(), Type.Null()]),
       createdAt: Type.String({ format: "date-time" }),

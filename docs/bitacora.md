@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-26 · Fase 11 · Tarea 11.3: añadir piezas desde la API
+
+- `POST …/pieces/preview` comprueba en GitHub si la pieza cabe y qué archivos tendría; `POST …/pieces` abre el PR con
+  un solo commit, y `GET /pieces` cuenta cómo va ([ADR-062](decisiones/062-anadir-piezas.md)).
+- Solo crea archivos de `packages/templates`, en una carpeta que no existe ni con otras mayúsculas. La plantilla web se
+  rechaza si el proyecto agrupa sus piezas de JavaScript (`pnpm-workspace.yaml` o `workspaces`).
+- `commitFiles`, en `github/pulls.ts`, es ahora común con los arreglos de avisos.
+- Migración `0012_piezas_nuevas`. Ninguna dependencia nueva.
+- **Siguiente:** la web de la 11.3 y, después, probarlo con GitHub real.
+
 ## 2026-12-26 · Fase 11 · Tarea 11.3: plantillas de piezas
 
 - Diseño P1–P9 aprobado ([ADR-062](decisiones/062-anadir-piezas.md)): una pieza nueva es una carpeta nueva que

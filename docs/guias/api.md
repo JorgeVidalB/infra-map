@@ -158,12 +158,16 @@ export GITHUB_EDITOR_PRIVATE_KEY_FILE=/ruta/a/la-otra-app.pem   # fuera del repo
 read -rs GITHUB_EDITOR_CLIENT_SECRET && export GITHUB_EDITOR_CLIENT_SECRET
 ```
 
-| Ruta bajo `/v1/workspaces/<id>`         | Quién          | Qué hace                                                  |
-| --------------------------------------- | -------------- | --------------------------------------------------------- |
-| `POST /github/edits`                    | Dueño          | Empieza a activarlo: devuelve la dirección de GitHub      |
-| `GET /proposals`                        | Miembro        | Dónde se puede proponer y la última propuesta de cada uno |
-| `POST /projects/<id>/proposals`         | Dueño o editor | Abre un PR que cambia `.infra-map.yaml`                   |
-| `POST /projects/<id>/proposals/refresh` | Dueño o editor | Mira en GitHub cómo está el PR y sus comprobaciones       |
+| Ruta bajo `/v1/workspaces/<id>`         | Quién          | Qué hace                                                   |
+| --------------------------------------- | -------------- | ---------------------------------------------------------- |
+| `POST /github/edits`                    | Dueño          | Empieza a activarlo: devuelve la dirección de GitHub       |
+| `GET /proposals`                        | Miembro        | Dónde se puede proponer y la última propuesta de cada uno  |
+| `POST /projects/<id>/proposals`         | Dueño o editor | Abre un PR que cambia `.infra-map.yaml`                    |
+| `POST /projects/<id>/proposals/refresh` | Dueño o editor | Mira en GitHub cómo está el PR y sus comprobaciones        |
+| `GET /pieces`                           | Miembro        | La última pieza nueva propuesta en cada proyecto (ADR-062) |
+| `POST /projects/<id>/pieces/preview`    | Dueño o editor | Comprueba si se puede añadir y qué archivos tendría        |
+| `POST /projects/<id>/pieces`            | Dueño o editor | Abre un PR con la pieza en una carpeta nueva               |
+| `POST /projects/<id>/pieces/refresh`    | Dueño o editor | Mira en GitHub cómo está ese PR y sus comprobaciones       |
 
 Sin esas variables, `GET /proposals` responde `enabled: false`. Publicada, la API tampoco las tiene todavía.
 

@@ -1,9 +1,9 @@
 import type { FixableRuleId } from "@infra-map/graph-schema/alert-rules";
 import { Type } from "typebox";
 
-import { parse } from "./http.ts";
 import type { AppKey, InstalledRepository } from "./installation.ts";
 import {
+  commitFiles,
   decodeText,
   type OpenedRepository,
   pullClient,
@@ -11,6 +11,7 @@ import {
   quoted,
   rejectedWith,
   Sha,
+  treeOf,
 } from "./pulls.ts";
 
 // Arreglar avisos con un PR (ADR-061). Aquí se leen los archivos del aviso y se escribe el resultado; qué
@@ -71,7 +72,6 @@ export interface Fixer {
   readonly stateOf: (repo: InstalledRepository, number: number) => Promise<PullState>;
 }
 
-const Commit = Type.Object({ tree: Type.Object({ sha: Sha }) });
 const Tree = Type.Object({
   truncated: Type.Boolean(),
   tree: Type.Array(Type.Object({ path: Type.String(), mode: Type.String(), sha: Sha })),
@@ -81,9 +81,6 @@ const BlobContent = Type.Object({
   size: Type.Integer({ minimum: 0 }),
   content: Type.String(),
 });
-const Created = Type.Object({ sha: Sha });
-
-const parseSha = (text: string) => parse(Created, text).sha;
 
 interface PullText {
   readonly title: string;
@@ -134,10 +131,6 @@ function pullBody({ ruleId, files, pending }: NewFix): string {
   ].join("\n");
 }
 
-async function treeOf({ get }: OpenedRepository, commit: string): Promise<string> {
-  return (await get(Commit, `/git/commits/${commit}`)).tree.sha;
-}
-
 /** Nada que empiece por punto: ni workflows ni configuración, aunque lo pida un mapa hecho a propósito. */
 const hidden = (path: string) => path.split("/").some((part) => part.startsWith("."));
 
@@ -183,18 +176,8 @@ async function prepareIn(
 
 async function proposeIn(repository: OpenedRepository, fix: NewFix): Promise<number> {
   const { title } = TEXTS[fix.ruleId];
-  const { send } = repository;
-  // Un solo commit con todos los archivos. Hasta crear la rama, nada de esto se ve en el repositorio.
-  const tree = await send("POST", "/git/trees", {
-    base_tree: await treeOf(repository, fix.commit),
-    tree: fix.files.map(({ path, mode, text }) => ({ path, mode, type: "blob", content: text })),
-  });
-  const commit = await send("POST", "/git/commits", {
-    message: title,
-    tree: parseSha(tree),
-    parents: [fix.commit],
-  });
-  return repository.openPull({ id: fix.id, commit: parseSha(commit), title, body: pullBody(fix) });
+  const commit = await commitFiles(repository, fix.commit, title, fix.files);
+  return repository.openPull({ id: fix.id, commit, title, body: pullBody(fix) });
 }
 
 export function alertFixer(key: AppKey): Fixer {

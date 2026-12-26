@@ -18,6 +18,7 @@ import { ingestGraph } from "../domain/ingest.ts";
 import type { ChecksReader } from "../github/checks.ts";
 import type { GithubClient } from "../github/client.ts";
 import type { Fixer } from "../github/fixes.ts";
+import type { PieceCreator } from "../github/pieces.ts";
 import type { Proposer } from "../github/proposals.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
@@ -28,6 +29,7 @@ import { githubRoutes } from "./github.ts";
 import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
 import { jobRoutes } from "./jobs.ts";
 import { manageRoutes } from "./manage.ts";
+import { pieceRoutes } from "./pieces.ts";
 import { proposalRoutes } from "./proposals.ts";
 import {
   isUuid,
@@ -51,6 +53,8 @@ import {
 export interface Editor {
   readonly client: GithubClient;
   readonly proposer: Proposer;
+  /** Sin él no se añaden piezas (ADR-062). */
+  readonly pieces: PieceCreator | undefined;
 }
 
 export interface V1Options {
@@ -154,6 +158,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   await app.register(jobRoutes, { db, dispatcher, rateLimit });
   await app.register(checkRoutes, { db, checks, rateLimit });
   await app.register(fixRoutes, { db, fixes, checks, rateLimit });
+  await app.register(pieceRoutes, { db, pieces: editor?.pieces, checks, rateLimit });
   await app.register(proposalRoutes, { db, proposer: editor?.proposer, checks, rateLimit });
 
   app.post(
