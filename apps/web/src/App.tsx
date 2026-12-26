@@ -29,6 +29,7 @@ import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
 import type { NodeDetail } from "./graph/detail.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
 import { ALL_LENSES, type LensFilter } from "./graph/lenses.ts";
+import type { PieceHints } from "./graph/new-piece.ts";
 import type { ReportPlace, ReportProblem } from "./graph/report.ts";
 import { LENS_LABELS } from "./graph/summary.ts";
 import { ROOT_VIEW } from "./graph/views.ts";
@@ -185,6 +186,8 @@ export interface RemoteProject {
   };
   /** Arreglar los problemas del informe (ADR-061). */
   renderFix?: (map: OpenedMap, problem: ReportProblem) => ReactNode;
+  /** Añadir piezas nuevas (ADR-062), sobre el mapa. */
+  renderPieces?: (map: OpenedMap, hints: PieceHints) => ReactNode;
   /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
   renderProblem?: (problem: ReactNode) => ReactNode;
 }
@@ -516,6 +519,10 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
   const analysisId = state.status === "ready" ? state.info.analysisId : undefined;
   const editor = analysisId === undefined ? undefined : remote?.editor;
   const renderFix = remote?.renderFix;
+  const opened: OpenedMap | undefined =
+    state.status === "ready" && analysisId !== undefined
+      ? { analysisId, generatedAt: new Date(state.info.generatedAt) }
+      : undefined;
 
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
@@ -523,6 +530,10 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
       {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
       {analysisId !== undefined && editor?.renderSummary(analysisId)}
+      {/* Oculto en el informe, sin perder lo que se estaba escribiendo. */}
+      {state.status === "ready" && opened && remote?.renderPieces && (
+        <div hidden={screen !== "map"}>{remote.renderPieces(opened, state.info.pieces)}</div>
+      )}
       {state.status === "ready" && screen === "report" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
           <ViewHeader
@@ -538,15 +549,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             report={state.info.report}
             coverage={state.info.coverage}
             onShowPlace={showPlace}
-            renderFix={
-              renderFix && analysisId !== undefined
-                ? (problem) =>
-                    renderFix(
-                      { analysisId, generatedAt: new Date(state.info.generatedAt) },
-                      problem,
-                    )
-                : undefined
-            }
+            renderFix={renderFix && opened ? (problem) => renderFix(opened, problem) : undefined}
           />
         </main>
       ) : state.status === "ready" ? (

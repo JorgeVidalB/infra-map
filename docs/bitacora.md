@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-26 · Fase 11 · Tarea 11.3: añadir piezas desde la web
+
+- Sobre el mapa, «Añadir pieza»: plantilla, nombre y carpeta; después los archivos que se crearán y qué falta, y al
+  proponerla se sigue el PR y sus comprobaciones ([ADR-062](decisiones/062-anadir-piezas.md)).
+- `graph/new-piece.ts` sugiere, en el worker, la carpeta con más piezas y la API del lenguaje del proyecto.
+- Probado con la API simulada en Chromium: temas claro y oscuro, 800 px y la CSP de producción.
+- **Pendiente:** probarlo con GitHub real, en el repositorio de prueba.
+
 ## 2026-12-26 · Fase 11 · Tarea 11.3: añadir piezas desde la API
 
 - `POST …/pieces/preview` comprueba en GitHub si la pieza cabe y qué archivos tendría; `POST …/pieces` abre el PR con

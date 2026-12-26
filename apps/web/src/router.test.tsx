@@ -388,6 +388,9 @@ describe("borrar un proyecto", () => {
 
 const jobs = (...items: object[]) => ({ enabled: true, items });
 
+const openPieceForm = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: "Añadir pieza" }));
+
 describe("análisis en segundo plano", () => {
   const JOBS = `GET /workspaces/${WS}/jobs`;
   const REQUEST = `POST /workspaces/${WS}/projects/${PROJECT}/jobs`;
@@ -739,6 +742,113 @@ describe("análisis en segundo plano", () => {
       await screen.findByText("Nivel 2 · Contenedores");
       await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(EDITING));
       expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    });
+  });
+
+  describe("añadir una pieza (ADR-062)", () => {
+    const EDITING = `GET /workspaces/${WS}/proposals`;
+    const PIECES = `GET /workspaces/${WS}/pieces`;
+    const PROPOSE = `POST /workspaces/${WS}/projects/${PROJECT}/pieces`;
+    const PREVIEW = `${PROPOSE}/preview`;
+    const REFRESH = `${PROPOSE}/refresh`;
+    const PULL = "https://github.com/nova/store/pull/14";
+    const NEW = { template: "api-python", name: "zona-clientes", folder: "" };
+    const piece = (state: string, extra = {}) => ({
+      ...NEW,
+      projectId: PROJECT,
+      path: "zona-clientes",
+      state,
+      url: PULL,
+      checks: [],
+      author: "Bea",
+      createdAt: DATE,
+      checkedAt: DATE,
+      ...extra,
+    });
+    const answersWith = (items: object[] = [], extra: Routes = {}) =>
+      signedIn({
+        ...GITHUB,
+        [GRAPH]: example,
+        [EDITING]: { enabled: true, projects: [PROJECT], items: [] },
+        [PIECES]: { enabled: true, items },
+        [PREVIEW]: { path: "zona-clientes", files: ["README.md", "app/main.py"] },
+        [REFRESH]: undefined,
+        ...extra,
+      });
+    const openMap = () => renderAt(`/w/${WS}/p/${PROJECT}?vista=nova`);
+
+    it("elige, enseña los archivos y qué falta, y la propone", async () => {
+      const answers = answersWith([], { [PROPOSE]: undefined });
+      const calls = stubApi(answers);
+      openMap();
+      await openPieceForm();
+      fireEvent.click(screen.getByRole("radio", { name: /^API en Python/ }));
+      type("Nombre", " zona-clientes ");
+      click("Ver qué se creará");
+      expect(await screen.findByText("app/main.py")).toBeInTheDocument();
+      expect(screen.getByText(/no se publica sola en internet/)).toBeInTheDocument();
+      expect(calls.map((call) => call.route)).not.toContain(PROPOSE);
+      answers[PIECES] = { enabled: true, items: [piece("open")] };
+      click("Proponer pieza");
+      expect(
+        await screen.findByRole("link", { name: "Revisar la pieza en GitHub" }),
+      ).toHaveAttribute("href", PULL);
+      expect(calls).toContainEqual({ route: PREVIEW, body: NEW });
+      expect(calls).toContainEqual({ route: PROPOSE, body: NEW });
+      expect(screen.queryByRole("button", { name: "Añadir pieza" })).toBeNull();
+    });
+
+    it("si no se puede, lo explica y conserva lo escrito", async () => {
+      stubApi(answersWith([], { [PREVIEW]: failure(409, "js_workspace") }));
+      openMap();
+      await openPieceForm();
+      type("Nombre", "panel");
+      click("Ver qué se creará");
+      expect(await screen.findByRole("alert")).toHaveTextContent(/agrupa sus piezas de JavaScript/);
+      expect(screen.getByLabelText("Nombre")).toHaveValue("panel");
+    });
+
+    it("sigue la propuesta hasta que se acepta, y entonces deja añadir otra", async () => {
+      const answers = answersWith([piece("open", { checks: [check("CI", "failed")] })]);
+      const calls = stubApi(answers);
+      openMap();
+      expect(
+        await screen.findByText(/Pieza pendiente de aceptar.*zona-clientes, de Bea/),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Falló «CI» en GitHub.")).toBeInTheDocument();
+      await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(REFRESH));
+      answers[PIECES] = {
+        enabled: true,
+        items: [piece("merged", { checkedAt: "2999-01-01T00:00:00Z" })],
+      };
+      click("Actualizar la pieza");
+      expect(await screen.findByText(/La pieza se aceptó/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Añadir pieza" })).toBeInTheDocument();
+    });
+
+    it("una aceptada antes de hacer este mapa ya no se cuenta", async () => {
+      stubApi(answersWith([piece("merged", { checkedAt: "2000-01-01T00:00:00Z" })]));
+      openMap();
+      await screen.findByRole("button", { name: "Añadir pieza" });
+      expect(screen.queryByText(/La pieza se aceptó/)).toBeNull();
+    });
+
+    it("sin activar, un dueño ve dónde hacerlo", async () => {
+      stubApi(answersWith([], { [EDITING]: { enabled: true, projects: [], items: [] } }));
+      openMap();
+      await openPieceForm();
+      expect(screen.getByRole("link", { name: "Activarlo en Repositorios" })).toBeInTheDocument();
+    });
+
+    it.each<[string, Routes]>([
+      ["quien solo mira", { "GET /auth/session": account("viewer") }],
+      ["una API que no las añade", { [PIECES]: { enabled: false, items: [] } }],
+    ])("no se ofrece con %s", async (_name, extra) => {
+      const calls = stubApi(answersWith([], extra));
+      openMap();
+      await screen.findByText("Nivel 2 · Contenedores");
+      await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(PIECES));
+      expect(screen.queryByRole("button", { name: "Añadir pieza" })).toBeNull();
     });
   });
 

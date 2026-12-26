@@ -98,6 +98,38 @@ export interface Editing {
   items: Proposal[];
 }
 
+export const TEMPLATE_IDS = ["web-react", "api-go", "api-python"] as const;
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
+
+/** Una pieza que se quiere añadir (ADR-062). */
+export interface NewPiece {
+  template: TemplateId;
+  name: string;
+  /** Carpeta que la contiene; vacía, la raíz. */
+  folder: string;
+}
+
+/** Qué se crearía al añadirla. */
+export interface PiecePreview {
+  /** Carpeta de la pieza. */
+  path: string;
+  /** Sus archivos, dentro de esa carpeta. */
+  files: string[];
+}
+
+/** La última pieza propuesta en un proyecto. */
+export interface Piece {
+  projectId: string;
+  path: string;
+  state: (typeof PROPOSAL_STATES)[number];
+  /** El PR; sin él mientras se crea. */
+  url: string | undefined;
+  checks: Check[];
+  /** Quién la propuso, si sigue en el workspace. */
+  author: string | undefined;
+  checkedAt: Date;
+}
+
 const FIX_STATES = ["preparing", "open", "merged", "closed", "failed"] as const;
 const FIX_ERRORS = ["editing_disabled", "github", "nothing_to_fix", "timeout", "internal"] as const;
 export type FixError = (typeof FIX_ERRORS)[number];
@@ -333,6 +365,32 @@ export function parseEditing(data: unknown): Editing | undefined {
   const { enabled, projects } = data;
   if (!Array.isArray(projects) || projects.length > ITEMS_MAX) return undefined;
   return projects.every(isUuid) ? { enabled, projects, items } : undefined;
+}
+
+const parsePieceItems = parseItems((item): Piece | undefined => {
+  const { projectId } = item;
+  const path = text(item.path);
+  const state = PROPOSAL_STATES.find((value) => value === item.state);
+  const checks = parseList(item.checks, parseCheck);
+  const checkedAt = date(item.checkedAt);
+  if (!isUuid(projectId) || !path || !state || !checks || !checkedAt) return undefined;
+  const [url, author] = [text(item.url), text(item.author)];
+  return { projectId, path, state, url, checks, author, checkedAt };
+});
+
+export function parsePieces(data: unknown): { enabled: boolean; items: Piece[] } | undefined {
+  const items = parsePieceItems(data);
+  if (!isRecord(data) || typeof data.enabled !== "boolean" || !items) return undefined;
+  return { enabled: data.enabled, items };
+}
+
+export function parsePiecePreview(data: unknown): PiecePreview | undefined {
+  if (!isRecord(data) || !Array.isArray(data.files) || data.files.length > ITEMS_MAX) {
+    return undefined;
+  }
+  const path = text(data.path);
+  const files = data.files.map(text);
+  return path && files.every((file) => file !== undefined) ? { path, files } : undefined;
 }
 
 function parseFixPlace({ path, lines }: Record<string, unknown>): FixPlace | undefined {
