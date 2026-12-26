@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-26 · Fase 11 · Tarea 11.2: arreglar avisos desde la API
+
+- PR #108 fusionado en `develop`.
+- `POST …/fixes` prepara el arreglo en el proceso aislado de los análisis y abre un PR con un solo commit
+  ([ADR-061](decisiones/061-arreglar-avisos.md)). El proceso recibe solo los archivos: ningún permiso de GitHub.
+- La API aplica únicamente cambios de una lista cerrada (`packages/override/src/patches.ts`), y nunca en rutas que
+  empiezan por punto.
+- `github/pulls.ts` reúne lo común con la 11.1: permiso, rama nueva, PR y su estado.
+- Migración `0011_arreglos_de_avisos`. Ninguna dependencia nueva.
+- **Pendiente:** probarlo con GitHub real.
+- **Siguiente:** la web de la 11.2.
+
 ## 2026-12-26 · Fase 11 · Tarea 11.2: calcular los arreglos
 
 - Diseño A1–A9 aprobado ([ADR-061](decisiones/061-arreglar-avisos.md)): cuatro avisos se arreglan con un PR; los

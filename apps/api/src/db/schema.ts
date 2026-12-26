@@ -1,3 +1,4 @@
+import { FIXABLE_RULE_IDS, type FixableRuleId } from "@infra-map/graph-schema/alert-rules";
 import type { MapEdit } from "@infra-map/override";
 import { sql } from "drizzle-orm";
 import {
@@ -631,6 +632,95 @@ export const mapProposal = pgTable(
       sql`jsonb_typeof(${t.checks}) = 'array' and pg_column_size(${t.checks}) <= 16384`,
     ),
     inWorkspace("map_proposal_workspace", t.workspaceId),
+  ],
+);
+
+// Arreglos de avisos por PR (ADR-061). Una fila por arreglo: mientras se prepara es también el trabajo de su
+// proceso, con su clave. Como mucho uno sin terminar por proyecto y aviso.
+export const FIX_STATES = ["preparing", "open", "merged", "closed", "failed"] as const;
+export type FixState = (typeof FIX_STATES)[number];
+/** Por qué no se abrió el PR. Siempre un código fijo: el texto lo pone la web. */
+export const FIX_ERRORS = [
+  "editing_disabled",
+  "github",
+  // Mirado de cerca, no hay nada que se sepa cambiar solo.
+  "nothing_to_fix",
+  "timeout",
+  "internal",
+] as const;
+export type FixError = (typeof FIX_ERRORS)[number];
+export interface FixFile {
+  readonly path: string;
+  /** Líneas del aviso en ese archivo. */
+  readonly lines: readonly number[];
+  /** Las que arregla el PR; vacío hasta que se abre. */
+  readonly fixed: readonly number[];
+  /** El archivo en `commitSha`; vacío si no se va a tocar. */
+  readonly blob: { readonly sha: string; readonly mode: "100644" | "100755" } | null;
+}
+
+export const alertFix = pgTable(
+  "alert_fix",
+  {
+    // También da nombre a su rama: `infra-map/<id>`.
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    ruleId: text("rule_id").notNull().$type<FixableRuleId>(),
+    state: text("state").notNull().default("preparing").$type<FixState>(),
+    error: text("error").$type<FixError>(),
+    // Número del PR; vacío hasta que se abre.
+    number: integer("number"),
+    // Commit del que sale la rama.
+    commitSha: text("commit_sha").notNull(),
+    files: jsonb("files").notNull().$type<readonly FixFile[]>(),
+    // SHA-256 de la clave de su proceso; vacío cuando ya ha entregado el resultado.
+    secretHash: text("secret_hash").unique("alert_fix_secret_hash_key"),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    checks: jsonb("checks").notNull().default([]).$type<readonly RepositoryCheck[]>(),
+    createdBy: uuid("created_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "alert_fix_repository_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [githubRepository.workspaceId, githubRepository.projectId],
+    }).onDelete("cascade"),
+    uniqueIndex("alert_fix_unfinished_key")
+      .on(t.workspaceId, t.projectId, t.ruleId)
+      .where(sql`${t.state} in ('preparing', 'open')`),
+    index("alert_fix_project_created_idx").on(t.workspaceId, t.projectId, t.createdAt.desc()),
+    index("alert_fix_created_by_idx").on(t.createdBy),
+    check("alert_fix_rule_id_valid", sql`${t.ruleId} in (${quoted(FIXABLE_RULE_IDS)})`),
+    check("alert_fix_state_valid", sql`${t.state} in (${quoted(FIX_STATES)})`),
+    check("alert_fix_error_valid", sql`${t.error} in (${quoted(FIX_ERRORS)})`),
+    check("alert_fix_error_present", sql`(${t.state} = 'failed') = (${t.error} is not null)`),
+    check(
+      "alert_fix_number_present",
+      sql`(${t.state} in ('open', 'merged', 'closed')) = (${t.number} is not null) and coalesce(${t.number}, 1) > 0`,
+    ),
+    check("alert_fix_commit_sha_format", sql`${t.commitSha} ~ ${COMMIT_SHA}`),
+    check("alert_fix_secret_hash_format", sql`${t.secretHash} ~ ${SHA256_HEX}`),
+    check(
+      "alert_fix_secret_only_preparing",
+      sql`${t.secretHash} is null or ${t.state} = 'preparing'`,
+    ),
+    check(
+      "alert_fix_files_size",
+      sql`jsonb_typeof(${t.files}) = 'array' and pg_column_size(${t.files}) <= 262144`,
+    ),
+    check(
+      "alert_fix_checks_size",
+      sql`jsonb_typeof(${t.checks}) = 'array' and pg_column_size(${t.checks}) <= 16384`,
+    ),
+    inWorkspace("alert_fix_workspace", t.workspaceId),
+    // Para dar su clave a un contenedor de la nube, que solo conoce el id.
+    pgPolicy("alert_fix_queue_read", { for: "select", using: scopeQueue }),
+    pgPolicy("alert_fix_queue_update", { for: "update", using: scopeQueue }),
+    // El proceso solo conoce su clave.
+    pgPolicy("alert_fix_lookup", { for: "select", using: sql`${t.secretHash} = ${scopeSecret}` }),
   ],
 );
 

@@ -2218,6 +2218,286 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/fixes": {
+      "get": {
+        "summary": "El último arreglo de cada aviso de cada proyecto",
+        "description": "En qué proyectos se pueden pedir lo dice `/proposals`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["enabled", "items"],
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "projectId",
+                          "ruleId",
+                          "state",
+                          "error",
+                          "url",
+                          "fixed",
+                          "pending",
+                          "checks",
+                          "author",
+                          "createdAt",
+                          "checkedAt"
+                        ],
+                        "properties": {
+                          "projectId": {
+                            "type": "string"
+                          },
+                          "ruleId": {
+                            "enum": [
+                              "security/cookie-without-httponly",
+                              "security/cookie-without-secure",
+                              "security/django-insecure-cookie",
+                              "security/tls-verification-disabled"
+                            ]
+                          },
+                          "state": {
+                            "enum": ["preparing", "open", "merged", "closed", "failed"]
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "editing_disabled",
+                                  "github",
+                                  "nothing_to_fix",
+                                  "timeout",
+                                  "internal"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "fixed": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": ["path", "lines"],
+                              "properties": {
+                                "path": {
+                                  "type": "string"
+                                },
+                                "lines": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "pending": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": ["path", "lines"],
+                              "properties": {
+                                "path": {
+                                  "type": "string"
+                                },
+                                "lines": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "checks": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": ["id", "name", "state", "at", "url"],
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "enum": ["ok", "failed", "running", "stopped"]
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "author": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "checkedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects/{projectId}/fixes": {
+      "post": {
+        "summary": "Arregla un aviso del mapa: prepara el cambio y abre un PR",
+        "description": "Responde al empezar; cómo acaba se ve en la lista. 409 `proposal_open` si ese aviso ya tiene un arreglo sin terminar, `map_outdated` si el código cambió después de hacer ese mapa, `fix_busy` si ya se están preparando varios y `editing_disabled` si falta el permiso en GitHub. 422 `nothing_to_fix` si no hay nada que se pueda arreglar solo.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["analysisId", "ruleId"],
+                "properties": {
+                  "analysisId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "ruleId": {
+                    "enum": [
+                      "security/cookie-without-httponly",
+                      "security/cookie-without-secure",
+                      "security/django-insecure-cookie",
+                      "security/tls-verification-disabled"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects/{projectId}/fixes/refresh": {
+      "post": {
+        "summary": "Mira ahora en GitHub cómo están los arreglos abiertos del proyecto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/proposals": {
       "get": {
         "summary": "En qué proyectos se pueden proponer cambios y la última propuesta de cada uno",

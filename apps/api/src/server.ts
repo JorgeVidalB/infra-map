@@ -7,6 +7,7 @@ import { type CloudJobs, type Config, ConfigError, loadConfig, type LocalJobs } 
 import { createDatabase } from "./db/client.ts";
 import { assertRlsApplies, RlsError } from "./db/scope.ts";
 import { checksReader } from "./github/checks.ts";
+import { alertFixer } from "./github/fixes.ts";
 import { mapProposer } from "./github/proposals.ts";
 import { repositoryOpener } from "./github/repository.ts";
 import { googleIdentity } from "./google/identity.ts";
@@ -68,7 +69,8 @@ function loadEditor({ editor }: Config) {
   if (editor === undefined) return undefined;
   const { privateKeyFile, ...client } = editor;
   const privateKey = loadPrivateKey(privateKeyFile, "GITHUB_EDITOR_PRIVATE_KEY_FILE");
-  return { client, proposer: mapProposer({ clientId: client.clientId, privateKey }) };
+  const key = { clientId: client.clientId, privateKey };
+  return { client, proposer: mapProposer(key), fixer: alertFixer(key) };
 }
 
 async function main(): Promise<void> {

@@ -20,6 +20,7 @@ const TABLES = {
   github_repository: schema.githubRepository,
   repository_checks: schema.repositoryChecks,
   map_proposal: schema.mapProposal,
+  alert_fix: schema.alertFix,
   github_offer: schema.githubOffer,
   analysis_run: schema.analysisRun,
   analysis_job: schema.analysisJob,
@@ -40,6 +41,7 @@ const WORKSPACE_TABLES = [
   "github_repository",
   "repository_checks",
   "map_proposal",
+  "alert_fix",
   "analysis_run",
   "analysis_job",
   "api_token",
@@ -55,6 +57,7 @@ interface Tenant {
   readonly invitationHash: string;
   readonly sessionHash: string;
   readonly jobHash: string;
+  readonly fixHash: string;
 }
 
 let database: TestDatabase;
@@ -79,6 +82,7 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     invitationHash: hash(),
     sessionHash: hash(),
     jobHash: hash(),
+    fixHash: hash(),
   };
   const { workspaceId, userId } = tenant;
   await owner.insert(schema.workspace).values({ id: workspaceId, name: "Workspace" });
@@ -127,6 +131,14 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     .insert(schema.repositoryChecks)
     .values({ workspaceId, projectId: project!.id, allowed: true, items: [] });
   await owner.insert(schema.mapProposal).values({ workspaceId, projectId: project!.id, edits: [] });
+  await owner.insert(schema.alertFix).values({
+    workspaceId,
+    projectId: project!.id,
+    ruleId: "security/tls-verification-disabled",
+    commitSha: "a".repeat(40),
+    files: [],
+    secretHash: tenant.fixHash,
+  });
   await owner.insert(schema.analysisJob).values({
     workspaceId,
     projectId: project!.id,
@@ -220,6 +232,7 @@ describe("lectura", () => {
       map_proposal: 1,
       analysis_run: 1,
       analysis_job: 1,
+      alert_fix: 1,
       api_token: 1,
       app_user: 1,
     });
@@ -265,6 +278,7 @@ describe("lectura", () => {
     expect(await visible({ secretHash: a.challengeHash })).toStrictEqual({ passkey_challenge: 1 });
     expect(await visible({ secretHash: a.codeHash })).toStrictEqual({ recovery_code: 1 });
     expect(await visible({ secretHash: a.jobHash })).toStrictEqual({ analysis_job: 1 });
+    expect(await visible({ secretHash: a.fixHash })).toStrictEqual({ alert_fix: 1 });
     expect(await visible({ secretHash: hash() })).toStrictEqual({});
   });
 
@@ -273,7 +287,11 @@ describe("lectura", () => {
   });
 
   it("la cola ve los trabajos y repositorios de todos y nada más, y no los crea ni los borra", async () => {
-    expect(await visible({ queue: true })).toStrictEqual({ analysis_job: 2, github_repository: 2 });
+    expect(await visible({ queue: true })).toStrictEqual({
+      alert_fix: 2,
+      analysis_job: 2,
+      github_repository: 2,
+    });
     const changed = await withScope(database.db, { queue: true }, (tx) =>
       tx.update(schema.githubRepository).set({ installationId: 9 }).returning(),
     );

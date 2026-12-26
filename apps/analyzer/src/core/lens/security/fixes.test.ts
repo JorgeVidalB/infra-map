@@ -1,7 +1,8 @@
 import type { FixableRuleId } from "@infra-map/graph-schema/alert-rules";
+import { applyPatches } from "@infra-map/override/patches";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CodeParser } from "../../code/parser.ts";
-import { applyPatches, fixFile } from "./fixes.ts";
+import { fixFile } from "./fixes.ts";
 
 let code: CodeParser;
 beforeAll(async () => {
@@ -17,7 +18,7 @@ const TLS = "security/tls-verification-disabled";
 async function fix(path: string, ruleId: FixableRuleId, rows: string[], lines: number[]) {
   const text = rows.join("\n");
   const { patches, fixed, pending } = await fixFile(code, { path, text, ruleId, lines });
-  return { rows: applyPatches(text, patches).split("\n"), fixed, pending };
+  return { rows: applyPatches(text, patches)?.split("\n"), fixed, pending };
 }
 
 describe("arreglos de avisos (tarea 11.2, ADR-061)", () => {
@@ -37,7 +38,7 @@ describe("arreglos de avisos (tarea 11.2, ADR-061)", () => {
       pending: [],
     });
     const httpOnly = await fix("src/a.ts", HTTP_ONLY, rows, [2]);
-    expect(httpOnly.rows[1]).toContain("{ httpOnly: true, secure: false }");
+    expect(httpOnly.rows?.[1]).toContain("{ httpOnly: true, secure: false }");
   });
 
   it("si la opción no está escrita, queda a mano", async () => {
@@ -66,7 +67,7 @@ describe("arreglos de avisos (tarea 11.2, ADR-061)", () => {
       pending: [],
     });
     const go = ["package a", "var c = &tls.Config{InsecureSkipVerify: true}"];
-    expect((await fix("a.go", TLS, go, [2])).rows[1]).toBe(
+    expect((await fix("a.go", TLS, go, [2])).rows?.[1]).toBe(
       "var c = &tls.Config{InsecureSkipVerify: false}",
     );
   });

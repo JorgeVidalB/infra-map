@@ -7,11 +7,12 @@
  * Lo que no se sabe cambiar se devuelve en `pending`; nunca se adivina.
  */
 import type { FixableRuleId } from "@infra-map/graph-schema/alert-rules";
+import { applyPatches, type Patch } from "@infra-map/override/patches";
 import { codeLanguage, hasLongLine, isGeneratedCode } from "../../code/files.ts";
 import type { CodeLanguage } from "../../code/languages.ts";
 import type { CodeParser } from "../../code/parser.ts";
 import { DEFAULT_CODE_LIMITS } from "../../limits.ts";
-import { codeHits, compileQueries, type Compiled, type Patch } from "./security.ts";
+import { codeHits, compileQueries, type Compiled } from "./security.ts";
 
 export interface FixRequest {
   /** Ruta en el repositorio. */
@@ -35,17 +36,6 @@ interface FileState {
   hits: ReturnType<typeof codeHits>;
   /** El archivo tiene partes que la gramática no entiende. */
   broken: boolean;
-}
-
-/** Aplica los cambios, que van en orden y sin solaparse. */
-export function applyPatches(text: string, patches: readonly Patch[]): string {
-  let out = "";
-  let from = 0;
-  for (const patch of patches) {
-    out += text.slice(from, patch.start) + patch.text;
-    from = patch.end;
-  }
-  return out + text.slice(from);
 }
 
 /** Calcula el arreglo de un archivo. Falla con `CodeTimeoutError` si tarda demasiado. */
@@ -74,7 +64,9 @@ export async function fixFile(code: CodeParser, request: FixRequest): Promise<Fi
   const patches = inOrder(chosen.flatMap((hit) => hit.patch ?? []));
   if (patches.length === 0) return nothing;
 
-  const after = await read(applyPatches(text, patches));
+  const changed = applyPatches(text, patches);
+  if (changed === undefined) return nothing;
+  const after = await read(changed);
   const expected = before.hits.filter((hit) => !chosen.includes(hit));
   if (after.broken !== before.broken || !sameHits(after.hits, expected)) return nothing;
 

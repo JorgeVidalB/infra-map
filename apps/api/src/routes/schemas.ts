@@ -1,9 +1,12 @@
+import { FIXABLE_RULE_IDS } from "@infra-map/graph-schema/alert-rules";
 import { MAX_EDITS } from "@infra-map/override";
 import { type TProperties, Type } from "typebox";
 
-import { TOKEN_MAX_DAYS } from "../domain/limits.ts";
+import { MAX_FIX_FILES, TOKEN_MAX_DAYS } from "../domain/limits.ts";
 import {
   CHECK_STATES,
+  FIX_ERRORS,
+  FIX_STATES,
   JOB_ERRORS,
   JOB_STATES,
   PROPOSAL_STATES,
@@ -376,6 +379,41 @@ export const EditingList = Type.Object({
   ),
 });
 
+export const FixBody = Type.Object(
+  {
+    /** El mapa que está viendo la persona. */
+    analysisId: Uuid,
+    ruleId: Type.Enum([...FIXABLE_RULE_IDS]),
+  },
+  { additionalProperties: false },
+);
+
+const FixPlaces = Type.Array(
+  Type.Object({ path: Type.String(), lines: Type.Array(Type.Integer()) }),
+);
+
+export const FixList = Type.Object({
+  /** Si esta API puede arreglar avisos. */
+  enabled: Type.Boolean(),
+  items: Type.Array(
+    Type.Object({
+      projectId: Type.String(),
+      ruleId: Type.Enum([...FIXABLE_RULE_IDS]),
+      state: Type.Enum(FIX_STATES),
+      /** Por qué no se abrió el PR. */
+      error: Type.Union([Type.Enum(FIX_ERRORS), Type.Null()]),
+      url: Type.Union([Type.String(), Type.Null()]),
+      fixed: FixPlaces,
+      /** Lo que hay que arreglar a mano. */
+      pending: FixPlaces,
+      checks: Type.Array(GithubCheck),
+      author: Type.Union([Type.String(), Type.Null()]),
+      createdAt: Type.String({ format: "date-time" }),
+      checkedAt: Type.String({ format: "date-time" }),
+    }),
+  ),
+});
+
 /** Qué repositorios repasar (ADR-058, P6); vacío, todos. */
 export const RefreshBody = Type.Object(
   { githubId: Type.Optional(GithubId), installationId: Type.Optional(GithubId) },
@@ -387,11 +425,44 @@ export const ClaimJobBody = Type.Object(
   { additionalProperties: false },
 );
 
+/** Un análisis (`token`, `fullName` y `commit`) o un arreglo (`fix`, ADR-061). */
 export const ClaimedJob = Type.Object({
-  token: Type.String(),
-  fullName: Type.String(),
-  commit: Type.String(),
+  token: Type.Optional(Type.String()),
+  fullName: Type.Optional(Type.String()),
+  commit: Type.Optional(Type.String()),
+  fix: Type.Optional(
+    Type.Object({
+      ruleId: Type.String(),
+      files: Type.Array(
+        Type.Object({
+          path: Type.String(),
+          text: Type.String(),
+          lines: Type.Array(Type.Integer()),
+        }),
+      ),
+    }),
+  ),
 });
+
+const Position = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
+const MAX_LINES = 1000;
+
+export const FixResultBody = Type.Object(
+  {
+    files: Type.Array(
+      Type.Object({
+        path: Type.String({ maxLength: 4096 }),
+        patches: Type.Array(
+          Type.Object({ start: Position, end: Position, text: Type.String({ maxLength: 10 }) }),
+          { maxItems: MAX_LINES },
+        ),
+        fixed: Type.Array(Position, { maxItems: MAX_LINES }),
+      }),
+      { maxItems: MAX_FIX_FILES },
+    ),
+  },
+  { additionalProperties: false },
+);
 
 export const IssuedJobKey = Type.Object({ secret: Type.String() });
 

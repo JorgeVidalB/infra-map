@@ -39,6 +39,7 @@ export async function generateOpenapi(): Promise<unknown> {
     editor: {
       client: { clientId: "ejemplo", clientSecret: "ejemplo", slug: "ejemplo" },
       proposer: { propose: unused, stateOf: unused },
+      fixer: { prepare: unused, read: unused, propose: unused, stateOf: unused },
     },
     // Solo para que existan sus rutas: aquí no se lanza nada.
     jobs: {

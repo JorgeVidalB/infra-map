@@ -16,7 +16,8 @@ import {
 import { DomainError } from "../domain/errors.ts";
 import type { ChecksReader } from "../github/checks.ts";
 import { GithubError } from "../github/http.ts";
-import { proposalBranch, type Proposer } from "../github/proposals.ts";
+import type { Proposer } from "../github/proposals.ts";
+import { proposalBranch } from "../github/pulls.ts";
 import { HttpError } from "../http-error.ts";
 import { identityOf } from "./identity.ts";
 import { EditingList, NoContent, ProjectParams, ProposeBody, WorkspaceParams } from "./schemas.ts";
@@ -48,7 +49,7 @@ interface Log {
 }
 
 /** GitHub no contesta o rechaza lo que se le pide: no es culpa de quien lo pidió. */
-function asUnavailable(error: unknown, log: Log): unknown {
+export function asUnavailable(error: unknown, log: Log): unknown {
   if (!(error instanceof GithubError)) return error;
   log.warn({ code: error.code, status: error.status }, "github no atendió la propuesta");
   return new HttpError(503);

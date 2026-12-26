@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-25T18:29:11.638Z",
+    "generatedAt": "2026-12-26T17:27:26.428Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -224,6 +224,18 @@
       }
     },
     {
+      "id": "table:app:apps/api:alert_fix",
+      "parentId": "app:apps/api",
+      "level": 3,
+      "kind": "table",
+      "name": "alert_fix",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 662
+      }
+    },
+    {
       "id": "table:app:apps/api:analysis_job",
       "parentId": "app:apps/api",
       "level": 3,
@@ -232,7 +244,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 482
+        "line": 483
       }
     },
     {
@@ -244,7 +256,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 416
+        "line": 417
       }
     },
     {
@@ -256,7 +268,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 637
+        "line": 727
       }
     },
     {
@@ -268,7 +280,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 68
+        "line": 69
       }
     },
     {
@@ -280,7 +292,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 387
+        "line": 388
       }
     },
     {
@@ -292,7 +304,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 346
+        "line": 347
       }
     },
     {
@@ -304,7 +316,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 260
+        "line": 261
       }
     },
     {
@@ -316,7 +328,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 592
+        "line": 593
       }
     },
     {
@@ -328,7 +340,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 235
+        "line": 236
       }
     },
     {
@@ -340,7 +352,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 92
+        "line": 93
       }
     },
     {
@@ -352,7 +364,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 135
+        "line": 136
       }
     },
     {
@@ -364,7 +376,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 288
+        "line": 289
       }
     },
     {
@@ -376,7 +388,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 161
+        "line": 162
       }
     },
     {
@@ -388,7 +400,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 310
+        "line": 311
       }
     },
     {
@@ -400,7 +412,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 561
+        "line": 562
       }
     },
     {
@@ -412,7 +424,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 186
+        "line": 187
       }
     },
     {
@@ -424,7 +436,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 210
+        "line": 211
       }
     }
   ],
@@ -470,6 +482,11 @@
       "to": "cloud:google-cloud",
       "kind": "deploy",
       "label": "Deploy"
+    },
+    {
+      "from": "table:app:apps/api:alert_fix",
+      "to": "table:app:apps/api:app_user",
+      "kind": "fk"
     },
     {
       "from": "table:app:apps/api:api_token",
@@ -555,7 +572,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 11",
+      "message": "Migraciones de Drizzle: 12",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -569,7 +586,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Drizzle: 17 tablas",
+      "message": "Drizzle: 18 tablas",
       "ruleId": "data/tables-drizzle"
     },
     {
@@ -670,6 +687,18 @@
       }
     },
     {
+      "nodeId": "table:app:apps/api:alert_fix",
+      "lens": "data",
+      "severity": "ok",
+      "message": "Tabla de Drizzle",
+      "ruleId": "data/table-drizzle",
+      "location": {
+        "repo": "infra-map",
+        "path": "apps/api/src/db/schema.ts",
+        "line": 662
+      }
+    },
+    {
       "nodeId": "table:app:apps/api:analysis_job",
       "lens": "data",
       "severity": "ok",
@@ -678,7 +707,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 482
+        "line": 483
       }
     },
     {
@@ -690,7 +719,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 416
+        "line": 417
       }
     },
     {
@@ -702,7 +731,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 637
+        "line": 727
       }
     },
     {
@@ -714,7 +743,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 68
+        "line": 69
       }
     },
     {
@@ -726,7 +755,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 387
+        "line": 388
       }
     },
     {
@@ -738,7 +767,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 346
+        "line": 347
       }
     },
     {
@@ -750,7 +779,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 260
+        "line": 261
       }
     },
     {
@@ -762,7 +791,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 592
+        "line": 593
       }
     },
     {
@@ -774,7 +803,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 235
+        "line": 236
       }
     },
     {
@@ -786,7 +815,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 92
+        "line": 93
       }
     },
     {
@@ -798,7 +827,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 135
+        "line": 136
       }
     },
     {
@@ -810,7 +839,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 288
+        "line": 289
       }
     },
     {
@@ -822,7 +851,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 161
+        "line": 162
       }
     },
     {
@@ -834,7 +863,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 310
+        "line": 311
       }
     },
     {
@@ -846,7 +875,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 561
+        "line": 562
       }
     },
     {
@@ -858,7 +887,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 186
+        "line": 187
       }
     },
     {
@@ -870,7 +899,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 210
+        "line": 211
       }
     }
   ],
@@ -879,12 +908,12 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 238,
+        "files": 246,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
-        "files": 11,
+        "files": 12,
         "status": "manifest-only"
       },
       {

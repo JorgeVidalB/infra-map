@@ -21,6 +21,10 @@ export const DOMAIN_ERRORS = {
   // El archivo del repositorio está mal escrito o no se puede cambiar solo.
   invalid_file: 422,
   no_changes: 422,
+  // Arreglar avisos (ADR-061). En ese mapa no hay nada de ese aviso que se pueda arreglar solo.
+  nothing_to_fix: 422,
+  // El workspace ya está preparando los que puede a la vez.
+  fix_busy: 409,
 } as const;
 
 export type DomainErrorCode = keyof typeof DOMAIN_ERRORS;

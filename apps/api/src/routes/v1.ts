@@ -17,10 +17,13 @@ import { DomainError } from "../domain/errors.ts";
 import { ingestGraph } from "../domain/ingest.ts";
 import type { ChecksReader } from "../github/checks.ts";
 import type { GithubClient } from "../github/client.ts";
+import type { Fixer } from "../github/fixes.ts";
 import type { Proposer } from "../github/proposals.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
+import type { FixRunner } from "../jobs/fixes.ts";
 import { checkRoutes } from "./checks.ts";
+import { fixRoutes } from "./fixes.ts";
 import { githubRoutes } from "./github.ts";
 import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
 import { jobRoutes } from "./jobs.ts";
@@ -63,6 +66,8 @@ export interface V1Options {
   readonly dispatcher?: Dispatcher | undefined;
   /** Sin él no se leen las comprobaciones de GitHub. */
   readonly checks?: ChecksReader | undefined;
+  /** Sin él no se arreglan avisos (ADR-061). */
+  readonly fixes?: { readonly runner: FixRunner; readonly fixer: Fixer } | undefined;
   readonly rateLimit: { readonly write: number; readonly read: number };
 }
 
@@ -73,7 +78,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   app,
-  { db, graphMaxBytes, webOrigin, github, editor, dispatcher, checks, rateLimit },
+  { db, graphMaxBytes, webOrigin, github, editor, dispatcher, checks, fixes, rateLimit },
 ) => {
   const WRITE = {
     permission: "write",
@@ -148,6 +153,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   });
   await app.register(jobRoutes, { db, dispatcher, rateLimit });
   await app.register(checkRoutes, { db, checks, rateLimit });
+  await app.register(fixRoutes, { db, fixes, checks, rateLimit });
   await app.register(proposalRoutes, { db, proposer: editor?.proposer, checks, rateLimit });
 
   app.post(

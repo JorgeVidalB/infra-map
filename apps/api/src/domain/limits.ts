@@ -61,6 +61,12 @@ export const WEBHOOK_RATE_PER_MINUTE = 1200;
 // Propuestas de cambios (ADR-060): una que no acabó de crearse deja de contar pasado este tiempo.
 export const PROPOSAL_STALE_MINUTES = 5;
 
+// Arreglos de avisos (ADR-061): cuántos se preparan a la vez por workspace, cuántos archivos toca uno y
+// cuándo se da por perdido uno que no acaba, algo después de matar su proceso.
+export const MAX_PREPARING_FIXES = 2;
+export const MAX_FIX_FILES = 20;
+export const FIX_STALE_MINUTES = 12;
+
 // Comprobaciones de GitHub Actions (ADR-059): cuántas se guardan por repositorio y el largo de su nombre.
 export const MAX_CHECKS_PER_REPOSITORY = 20;
 export const CHECK_NAME_MAX = 100;

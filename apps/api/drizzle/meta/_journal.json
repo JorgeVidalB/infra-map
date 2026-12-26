@@ -78,6 +78,13 @@
       "when": 1798222925919,
       "tag": "0010_propuestas_de_cambios",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798305869782,
+      "tag": "0011_arreglos_de_avisos",
+      "breakpoints": true
     }
   ]
 }
