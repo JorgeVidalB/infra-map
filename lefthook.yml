@@ -11,7 +11,7 @@ pre-commit:
         ./.tools/bin/gitleaks git --pre-commit --staged --redact --verbose
     - name: formato
       glob: "*.{ts,tsx,js,mjs,json,css,md,yml,yaml}"
-      run: ./node_modules/.bin/oxfmt --check {staged_files}
+      run: ./node_modules/.bin/oxfmt --check --no-error-on-unmatched-pattern {staged_files}
     - name: lint
       glob: "*.{ts,tsx,js,mjs}"
       run: ./node_modules/.bin/oxlint --deny-warnings {staged_files}
