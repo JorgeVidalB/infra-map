@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-26 · Fase 10 · Tarea 10.1: crear desde cero, la web
+
+- «Crear un proyecto desde cero», para dueños: nombre y piezas, los archivos que tendrá y cuatro pasos guiados hasta
+  abrir su mapa ([ADR-063](decisiones/063-crear-desde-cero.md)).
+- El paso sale de lo que dice la API. Lo elegido se guarda en la pestaña (`sessionStorage`), porque hay que salir a
+  GitHub; no lleva ningún secreto y se comprueba al leerlo.
+- PR #121 (la API) fusionado en `develop`.
+- **Siguiente:** probarlo con GitHub real, con la plantilla de React y la de Go.
+
 ## 2026-12-26 · Fase 10 · Tarea 10.1: crear desde cero, la API
 
 - Diseño N1–N9 aprobado ([ADR-063](decisiones/063-crear-desde-cero.md)): la persona crea el repositorio vacío e
