@@ -578,6 +578,10 @@ function ProjectViewer({
         </Link>
       ) : undefined,
   });
+  const openNew = () => {
+    editor?.forget();
+    reopen();
+  };
   return (
     <App
       key={opened}
@@ -600,7 +604,7 @@ function ProjectViewer({
               client={api}
               workspaceId={workspaceId}
               projectId={projectId}
-              onOpen={reopen}
+              onOpen={openNew}
             />
           </>
         ),

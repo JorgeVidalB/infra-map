@@ -77,6 +77,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const LAST = `GET /workspaces/${WS}/projects/${PROJECT}/analyses?limit=1`;
+const MINUTE_MS = 60_000;
 describe("portada", () => {
   it("sin API, es solo el visor", async () => {
     vi.stubGlobal(
@@ -448,9 +450,6 @@ describe("análisis en segundo plano", () => {
   });
 
   describe("con un mapa abierto", () => {
-    const LAST = `GET /workspaces/${WS}/projects/${PROJECT}/analyses?limit=1`;
-    const MINUTE_MS = 60_000;
-
     afterEach(() => {
       vi.useRealTimers();
     });
@@ -672,6 +671,23 @@ describe("análisis en segundo plano", () => {
       answers[EDITING] = editing([proposal("merged")]);
       click("Actualizar la propuesta");
       expect(await screen.findByText(/La propuesta se aceptó/)).toBeInTheDocument();
+    });
+
+    it("al abrir el mapa nuevo deja de decir que la propuesta se aceptó", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const answers = answersWith(editing([proposal("open")]), {
+        [REFRESH]: undefined,
+        [LAST]: { items: [{ id: ANA }] },
+      });
+      stubApi(answers);
+      openNode("web");
+      await screen.findByText(/Propuesta pendiente/);
+      answers[EDITING] = editing([proposal("merged")]);
+      answers[LAST] = { items: [{ id: BEA }] };
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      expect(await screen.findByText(/La propuesta se aceptó/)).toBeInTheDocument();
+      click("Ver el mapa nuevo");
+      await vi.waitFor(() => expect(screen.queryByText(/La propuesta se aceptó/)).toBeNull());
     });
 
     it("una propuesta que ya había terminado no se enseña", async () => {

@@ -114,6 +114,8 @@ export function useMapEditor({
   const remove = (id: string) => setDrafts((list) => list.filter((item) => item.id !== id));
 
   return {
+    /** Al abrir un mapa nuevo, el final de la propuesta anterior ya no dice nada. */
+    forget: () => setWatched(false),
     renderEdit: (detail: NodeDetail) =>
       canPropose && (
         <EditNode
@@ -390,7 +392,7 @@ function Drafts({
 const STATES: Record<Proposal["state"], string> = {
   creating: "Creando la propuesta en GitHub…",
   open: "Propuesta pendiente de aceptar en GitHub",
-  merged: "La propuesta se aceptó. El mapa se actualizará solo en unos minutos.",
+  merged: "La propuesta se aceptó. En unos minutos habrá un mapa nuevo y te avisaremos aquí.",
   closed: "La propuesta se cerró sin aceptarla: el mapa sigue igual.",
 };
 
