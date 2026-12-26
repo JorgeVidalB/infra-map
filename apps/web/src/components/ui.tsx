@@ -155,6 +155,20 @@ export function ConfirmButton({
   );
 }
 
+/** Copia un texto. `failed`: el navegador no lo permite, y hay que enseñarlo para copiarlo a mano. */
+export function useCopy(value: string) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+  };
+  return { state, copy };
+}
+
 /** Un secreto que solo se enseña una vez, con botón para copiarlo. */
 export function ShownOnce({
   label,
@@ -165,16 +179,7 @@ export function ShownOnce({
   value: string;
   children: ReactNode;
 }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-    } catch {
-      // Sin permiso para el portapapeles: el texto se puede seleccionar.
-      setCopied(false);
-    }
-  };
+  const { state, copy } = useCopy(value);
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-accent bg-accent-soft p-4">
       <p className="text-sm">{children}</p>
@@ -185,7 +190,7 @@ export function ShownOnce({
         {value}
       </pre>
       <button type="button" className={`${SMALL} self-start`} onClick={() => void copy()}>
-        {copied ? "Copiado" : "Copiar"}
+        {state === "copied" ? "Copiado" : "Copiar"}
       </button>
     </div>
   );

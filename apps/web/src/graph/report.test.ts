@@ -29,6 +29,13 @@ const ROOT = { severity: "warn", ruleId: "deployment/docker-root", lens: "deploy
 const order = (list: readonly Draft[]) =>
   reportOf(list, COMPLETE).problems.map((problem) => problem.title);
 
+describe("arreglos (ADR-061)", () => {
+  it("solo los llevan los problemas que se pueden arreglar con un PR", () => {
+    const { problems } = reportOf([TLS, JWT], COMPLETE);
+    expect(problems.map((problem) => problem.fix?.ruleId)).toEqual([undefined, TLS.ruleId]);
+  });
+});
+
 describe("buildReport (tarea 6B.1, ADR-047)", () => {
   it("el semáforo sale del nivel más grave y de la cobertura (F4, F5)", () => {
     expect(reportOf([ROOT, TLS, JWT], COMPLETE).light).toBe("red");

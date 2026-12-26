@@ -23,7 +23,7 @@ const EDITS_MAX = 50;
 /** La pieza del sistema toma su nombre del proyecto y no se puede ocultar. */
 const SYSTEM_ID = "system";
 
-const LINK = "text-accent underline";
+export const LINK = "text-accent underline";
 
 /** Lo que se quiere cambiar de una pieza, con lo que decía antes. */
 interface Draft {
@@ -41,6 +41,21 @@ const toEdit = ({ id, hide, name, description }: Draft): MapEdit =>
 export interface EditingResource {
   data: Editing;
   reload: () => Promise<void>;
+}
+
+/** Lo que necesita una pantalla para proponer cambios en un proyecto (ADR-060 y ADR-061). */
+export interface ProposeOptions {
+  client: ApiClient;
+  workspaceId: string;
+  projectId: string;
+  /** Dónde se puede proponer. */
+  editing: EditingResource;
+  /** Dueños y editores. */
+  canPropose: boolean;
+  /** Dónde lo activa un dueño; nada para los demás. */
+  activateLink: ReactNode;
+  /** Si el proyecto tiene un repositorio que podemos leer. */
+  connected: boolean;
 }
 
 const OFF: Editing = { enabled: false, projects: [], items: [] };
@@ -63,28 +78,16 @@ export function useEditing(client: ApiClient, workspaceId: string): EditingResou
 const isPending = (proposal: Proposal | undefined) =>
   proposal?.state === "open" || proposal?.state === "creating";
 
-export interface MapEditorOptions {
-  client: ApiClient;
-  workspaceId: string;
-  projectId: string;
-  /** Dueños y editores. */
-  canPropose: boolean;
-  /** Dónde lo activa un dueño; nada para los demás. */
-  activateLink: ReactNode;
-  /** Si el proyecto tiene un repositorio que podemos leer. */
-  connected: boolean;
-}
-
 /** Los cambios de un proyecto: qué pintar en la ficha de una pieza y bajo la cabecera del mapa. */
 export function useMapEditor({
   client,
   workspaceId,
   projectId,
+  editing: { data, reload },
   canPropose,
   activateLink,
   connected,
-}: MapEditorOptions) {
-  const { data, reload } = useEditing(client, workspaceId);
+}: ProposeOptions) {
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
   const proposal = data.items.find((item) => item.projectId === projectId);
   // El final de una propuesta solo interesa a quien la vio abierta.
@@ -167,7 +170,7 @@ export function useMapEditor({
   };
 }
 
-function Inactive({ activateLink }: { activateLink: ReactNode }) {
+export function Inactive({ activateLink }: { activateLink: ReactNode }) {
   return (
     <>
       Para proponer cambios hace falta un permiso aparte en GitHub.{" "}

@@ -175,6 +175,19 @@ export function createApiClient() {
     /** Mira en GitHub cómo está el PR abierto. */
     refreshProposal: (ws: string, projectId: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/proposals/refresh`), { method: "POST" }),
+    /** El último arreglo de cada aviso del informe, y si la API los hace. */
+    fixes: (ws: string) =>
+      json(inWorkspace(ws, "/fixes"), parse.parseFixes, { maxBytes: EDITING_MAX_BYTES }),
+    /** Empieza a preparar el arreglo de un aviso; cómo acaba se ve en `fixes`. */
+    startFix: (ws: string, projectId: string, body: { analysisId: string; ruleId: string }) =>
+      done(inWorkspace(ws, `/projects/${projectId}/fixes`), {
+        method: "POST",
+        body,
+        timeoutMs: PROPOSE_TIMEOUT_MS,
+      }),
+    /** Mira en GitHub cómo están los arreglos abiertos de un proyecto. */
+    refreshFixes: (ws: string, projectId: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/fixes/refresh`), { method: "POST" }),
     /** Como `startGithub`, para la app que propone cambios. */
     startEditing: (ws: string, install: boolean) =>
       json(inWorkspace(ws, "/github/edits"), parse.parseGithubUrl, {

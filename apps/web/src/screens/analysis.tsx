@@ -20,7 +20,7 @@ const PROBLEMS: Record<JobError, string> = {
 };
 
 /** Cada cuánto se pregunta mientras hay algún análisis en marcha. */
-const POLL_MS = 3000;
+export const POLL_MS = 3000;
 /** Y cuando no hay ninguno, por si llega código nuevo. Solo con la pestaña a la vista. */
 export const IDLE_POLL_MS = 60_000;
 

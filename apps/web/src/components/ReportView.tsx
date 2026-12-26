@@ -6,18 +6,25 @@
  * El color nunca va solo: el titular y la etiqueta de cada problema dicen lo mismo en texto. Los
  * mensajes, nombres y rutas vienen de un archivo no confiable (ADR-009): se pintan como texto.
  */
+import type { ReactNode } from "react";
 import type { CoverageData } from "../graph/coverage.ts";
 import type { ReportLevel, ReportWho } from "../graph/report-cards.ts";
+import { instructions, placeText } from "../graph/instructions.ts";
 import type { ReportData, ReportLight, ReportPlace, ReportProblem } from "../graph/report.ts";
 import { CoverageGaps } from "./CoverageGaps.tsx";
 import { plural } from "./plural.ts";
+import { SMALL, useCopy } from "./ui.tsx";
 
 interface ReportViewProps {
   report: ReportData;
   coverage?: CoverageData | undefined;
   /** Abre el mapa con el nodo del lugar seleccionado. */
   onShowPlace: (place: ReportPlace) => void;
+  /** Proponer el arreglo de un problema y seguirlo (ADR-061). */
+  renderFix?: RenderFix | undefined;
 }
+
+export type RenderFix = (problem: ReportProblem) => ReactNode;
 
 const LIGHT_STYLES: Readonly<Record<ReportLight, { box: string; dot: string }>> = {
   red: { box: "border-err/40 bg-err-soft", dot: "bg-err" },
@@ -67,7 +74,7 @@ function summary({ light, problemCount, urgentCount }: ReportData, hasCoverage: 
   return `${urgentCount === 1 ? "Uno es urgente" : `${urgentCount} son urgentes`}. Empieza por el primero.`;
 }
 
-export function ReportView({ report, coverage, onShowPlace }: ReportViewProps) {
+export function ReportView({ report, coverage, onShowPlace, renderFix }: ReportViewProps) {
   const style = LIGHT_STYLES[report.light];
   const problems = report.problems.filter((problem) => problem.level !== "improvement");
   const improvements = report.problems.filter((problem) => problem.level === "improvement");
@@ -92,7 +99,13 @@ export function ReportView({ report, coverage, onShowPlace }: ReportViewProps) {
       </section>
 
       {problems.length > 0 && (
-        <ProblemList title="Qué arreglar" problems={problems} openFirst onShowPlace={onShowPlace} />
+        <ProblemList
+          title="Qué arreglar"
+          problems={problems}
+          openFirst
+          onShowPlace={onShowPlace}
+          renderFix={renderFix}
+        />
       )}
       {improvements.length > 0 && (
         <ProblemList
@@ -100,6 +113,7 @@ export function ReportView({ report, coverage, onShowPlace }: ReportViewProps) {
           problems={improvements}
           openFirst={false}
           onShowPlace={onShowPlace}
+          renderFix={renderFix}
         />
       )}
       {omitted > 0 && <p className="text-sm text-muted">Y {omitted} más, que se ven en el mapa.</p>}
@@ -113,11 +127,13 @@ function ProblemList({
   problems,
   openFirst,
   onShowPlace,
+  renderFix,
 }: {
   title: string;
   problems: readonly ReportProblem[];
   openFirst: boolean;
   onShowPlace: (place: ReportPlace) => void;
+  renderFix: RenderFix | undefined;
 }) {
   return (
     <section aria-label={title} className="flex flex-col gap-3">
@@ -125,7 +141,12 @@ function ProblemList({
       <ol className="flex flex-col gap-3">
         {problems.map((problem, i) => (
           <li key={problem.key}>
-            <Problem problem={problem} open={openFirst && i === 0} onShowPlace={onShowPlace} />
+            <Problem
+              problem={problem}
+              open={openFirst && i === 0}
+              onShowPlace={onShowPlace}
+              renderFix={renderFix}
+            />
           </li>
         ))}
       </ol>
@@ -137,10 +158,12 @@ function Problem({
   problem,
   open,
   onShowPlace,
+  renderFix,
 }: {
   problem: ReportProblem;
   open: boolean;
   onShowPlace: (place: ReportPlace) => void;
+  renderFix: RenderFix | undefined;
 }) {
   const { level, title, help, places, placeCount } = problem;
   return (
@@ -179,15 +202,39 @@ function Problem({
             programa.
           </p>
         )}
+        {renderFix?.(problem)}
+        <CopyInstructions problem={problem} />
         <Places places={places} placeCount={placeCount} onShowPlace={onShowPlace} />
       </div>
     </details>
   );
 }
 
-function placeText({ path, line }: ReportPlace): string | undefined {
-  if (path === undefined) return undefined;
-  return line === undefined ? path : `${path}:${line}`;
+/** El problema como texto, para mandárselo a quien programa (ADR-061, A9). */
+function CopyInstructions({ problem }: { problem: ReportProblem }) {
+  const text = instructions(problem);
+  const { state, copy } = useCopy(text);
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className={`${SMALL} self-start`}
+        aria-label={`Copiar para quien programa: ${problem.title}`}
+        onClick={() => void copy()}
+      >
+        Copiar para quien programa
+      </button>
+      <span role="status" className="text-xs text-muted empty:hidden">
+        {state === "copied" && "Copiado: pégalo en un mensaje o en una tarea."}
+        {state === "failed" && "El navegador no deja copiar. Selecciona el texto y cópialo tú:"}
+      </span>
+      {state === "failed" && (
+        <pre className="max-h-60 overflow-y-auto rounded-md bg-sunken p-3 text-xs break-words whitespace-pre-wrap select-all">
+          {text}
+        </pre>
+      )}
+    </div>
+  );
 }
 
 function Places({

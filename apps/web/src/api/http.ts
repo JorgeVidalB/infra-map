@@ -28,6 +28,8 @@ const DOMAIN_CODES = [
   "invalid_edit",
   "invalid_file",
   "no_changes",
+  "nothing_to_fix",
+  "fix_busy",
 ] as const;
 
 export interface ApiRequest {

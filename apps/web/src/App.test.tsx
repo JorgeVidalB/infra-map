@@ -689,6 +689,20 @@ describe("informe (tarea 6B.1)", () => {
     expect(await reportStatus()).toBeInTheDocument();
   });
 
+  it("copia el problema para quien programa y, si el navegador no deja, lo enseña", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderApp();
+    chooseFile(withFinding({ severity: "warn", ruleId: "otra/regla", message: "Un aviso" }));
+    const copy = await screen.findByRole("button", { name: /^Copiar para quien programa/ });
+    fireEvent.click(copy);
+    expect(await screen.findByText(/^Copiado/)).toBeInTheDocument();
+    expect(writeText.mock.calls[0]?.[0]).toContain("Hay que arreglar: Un aviso");
+    writeText.mockRejectedValue(new Error("sin permiso"));
+    fireEvent.click(copy);
+    expect(await screen.findByText(/Hay que arreglar: Un aviso/)).toBeInTheDocument();
+  });
+
   it("pinta como texto el mensaje de una regla sin ficha (ADR-009)", async () => {
     const { container } = renderApp();
     const message = '<img src=x onerror="alert(1)">';

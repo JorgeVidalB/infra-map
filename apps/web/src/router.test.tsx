@@ -79,6 +79,18 @@ afterEach(() => {
 
 const LAST = `GET /workspaces/${WS}/projects/${PROJECT}/analyses?limit=1`;
 const MINUTE_MS = 60_000;
+
+/** Un aviso del mapa de ejemplo. */
+const warning = (ruleId: string, message: string) => ({
+  nodeId: "redis",
+  lens: "security",
+  severity: "warn",
+  ruleId,
+  message,
+  location: { repo: "nova-web", path: "src/client.ts", line: 7 },
+});
+const fixes = (...items: object[]) => ({ enabled: true, items });
+
 describe("portada", () => {
   it("sin API, es solo el visor", async () => {
     vi.stubGlobal(
@@ -679,14 +691,15 @@ describe("análisis en segundo plano", () => {
         [REFRESH]: undefined,
         [LAST]: { items: [{ id: ANA }] },
       });
-      stubApi(answers);
+      const calls = stubApi(answers);
       openNode("web");
       await screen.findByText(/Propuesta pendiente/);
+      await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(LAST));
       answers[EDITING] = editing([proposal("merged")]);
       answers[LAST] = { items: [{ id: BEA }] };
       await vi.advanceTimersByTimeAsync(MINUTE_MS);
       expect(await screen.findByText(/La propuesta se aceptó/)).toBeInTheDocument();
-      click("Ver el mapa nuevo");
+      fireEvent.click(await screen.findByRole("button", { name: "Ver el mapa nuevo" }));
       await vi.waitFor(() => expect(screen.queryByText(/La propuesta se aceptó/)).toBeNull());
     });
 
@@ -726,6 +739,130 @@ describe("análisis en segundo plano", () => {
       await screen.findByText("Nivel 2 · Contenedores");
       await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(EDITING));
       expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    });
+  });
+
+  describe("arreglar problemas del informe (ADR-061)", () => {
+    const EDITING = `GET /workspaces/${WS}/proposals`;
+    const FIXES = `GET /workspaces/${WS}/fixes`;
+    const START = `POST /workspaces/${WS}/projects/${PROJECT}/fixes`;
+    const REFRESH = `${START}/refresh`;
+    const PULL = "https://github.com/nova/store/pull/13";
+    const RULE = "security/tls-verification-disabled";
+    const PROPOSE = /^Proponer arreglo: Una conexión segura/;
+    const graph = JSON.stringify({
+      ...(JSON.parse(example) as object),
+      findings: [warning(RULE, "Sin comprobar"), warning("security/env-file", "Archivo .env")],
+    });
+    const fix = (state: string, extra = {}) => ({
+      projectId: PROJECT,
+      ruleId: RULE,
+      state,
+      error: null,
+      url: state === "preparing" || state === "failed" ? null : PULL,
+      fixed: state === "open" ? [{ path: "src/client.ts", lines: [7] }] : [],
+      pending: [],
+      checks: [],
+      author: "Bea",
+      createdAt: DATE,
+      checkedAt: DATE,
+      ...extra,
+    });
+    const answersWith = (value: object, extra: Routes = {}) =>
+      signedIn({
+        ...GITHUB,
+        [GRAPH]: graph,
+        [EDITING]: { enabled: true, projects: [PROJECT], items: [] },
+        [FIXES]: value,
+        [REFRESH]: undefined,
+        ...extra,
+      });
+    const openReport = () => renderAt(`/w/${WS}/p/${PROJECT}`);
+
+    it("enseña qué cambia y qué probar, lo pide y lo sigue hasta que se acepta", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const answers = answersWith(fixes(), { [START]: undefined });
+      const calls = stubApi(answers);
+      openReport();
+      fireEvent.click(await screen.findByRole("button", { name: PROPOSE }));
+      const confirm = within(screen.getByRole("region", { name: "Confirmar el arreglo" }));
+      expect(confirm.getByText("src/client.ts")).toBeInTheDocument();
+      expect(confirm.getByText(/Prueba lo que usa esa conexión/)).toBeInTheDocument();
+      expect(calls.map((call) => call.route)).not.toContain(START);
+      answers[FIXES] = fixes(fix("preparing"));
+      click("Sí, proponerlo");
+      expect(await screen.findByText(/Preparando el arreglo/)).toBeInTheDocument();
+      expect(calls).toContainEqual({
+        route: START,
+        body: { analysisId: ANALYSIS_ID, ruleId: RULE },
+      });
+      expect(screen.queryByRole("button", { name: PROPOSE })).toBeNull();
+      const pending = [{ path: "src/otro.ts", lines: [3, 9] }];
+      answers[FIXES] = fixes(fix("open", { pending, checks: [check("CI", "failed")] }));
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await screen.findByRole("link", { name: "Revisar en GitHub" })).toHaveAttribute(
+        "href",
+        PULL,
+      );
+      expect(screen.getByText("Falló «CI» en GitHub.")).toBeInTheDocument();
+      expect(screen.getByText("src/otro.ts:3, 9")).toBeInTheDocument();
+      answers[FIXES] = fixes(fix("merged"));
+      click("Actualizar el arreglo");
+      expect(await screen.findByText(/El arreglo se aceptó/)).toBeInTheDocument();
+      expect(calls.map((call) => call.route)).toContain(REFRESH);
+    });
+
+    it("si no se puede empezar, lo explica", async () => {
+      stubApi(answersWith(fixes(), { [START]: failure(409, "map_outdated") }));
+      openReport();
+      fireEvent.click(await screen.findByRole("button", { name: PROPOSE }));
+      click("Sí, proponerlo");
+      expect(await screen.findByText(/El código cambió después/)).toBeInTheDocument();
+    });
+
+    it("un fallo al prepararlo se explica y deja probar otra vez", async () => {
+      stubApi(answersWith(fixes(fix("failed", { error: "timeout" }))));
+      openReport();
+      expect(
+        await screen.findByText(/No se pudo preparar el arreglo a tiempo/),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Proponer otra vez/ })).toBeInTheDocument();
+    });
+
+    it("solo se ofrece en los problemas que se pueden arreglar; los demás se copian", async () => {
+      stubApi(answersWith(fixes()));
+      openReport();
+      await screen.findByRole("button", { name: PROPOSE });
+      const options = { hidden: true };
+      expect(screen.getAllByRole("button", { name: /^Proponer/, ...options })).toHaveLength(1);
+      expect(
+        screen.getAllByRole("button", { name: /^Copiar para quien programa/, ...options }),
+      ).toHaveLength(2);
+    });
+
+    it("sin activar, un dueño ve dónde hacerlo", async () => {
+      stubApi(answersWith(fixes(), { [EDITING]: { enabled: true, projects: [], items: [] } }));
+      openReport();
+      fireEvent.click(await screen.findByRole("button", { name: PROPOSE }));
+      expect(screen.getByRole("link", { name: "Activarlo en Repositorios" })).toBeInTheDocument();
+    });
+
+    it("quien solo mira ve cómo va, sin botones ni preguntar a GitHub", async () => {
+      const calls = stubApi(
+        answersWith(fixes(fix("open")), { "GET /auth/session": account("viewer") }),
+      );
+      openReport();
+      expect(await screen.findByText(/pendiente de aceptar/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Proponer|^Actualizar el arreglo/ })).toBeNull();
+      expect(calls.map((call) => call.route)).not.toContain(REFRESH);
+    });
+
+    it("si la API no arregla avisos, no se ofrece", async () => {
+      const calls = stubApi(answersWith({ enabled: false, items: [] }));
+      openReport();
+      await screen.findByRole("region", { name: "Qué arreglar" });
+      await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(FIXES));
+      expect(screen.queryByRole("button", { name: PROPOSE })).toBeNull();
     });
   });
 
