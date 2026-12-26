@@ -4,7 +4,8 @@ import { GithubError, Id, parse } from "./http.ts";
 import { type AppKey, installationClient, type InstalledRepository } from "./installation.ts";
 
 // Lo común a todo lo que se propone con un PR (ADR-060 y ADR-061). Usa la segunda GitHub App, la única que
-// puede escribir. Aquí se garantiza que siempre sea en una rama nueva `infra-map/…`.
+// puede escribir. Aquí se garantiza que siempre sea en una rama nueva `infra-map/…`; la única excepción es
+// llenar un repositorio vacío, en `starter.ts` (ADR-063).
 
 export const COMMIT_PATTERN = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 export const Sha = Type.String({ pattern: COMMIT_PATTERN.source });
@@ -43,11 +44,13 @@ export function decodeText(
 
 /** Un repositorio con permiso para trabajar en él. */
 export interface OpenedRepository {
+  /** Nombre, sin el dueño. */
+  readonly name: string;
   /** Rama por defecto. */
   readonly base: string;
   /** Pide una ruta del repositorio (`/pulls`). */
   readonly get: <T extends TSchema>(schema: T, path: string) => Promise<Static<T>>;
-  readonly send: (method: "POST" | "PUT", path: string, body: object) => Promise<string>;
+  readonly send: (method: "POST" | "PUT" | "PATCH", path: string, body: object) => Promise<string>;
   /** Último commit de la rama por defecto. */
   readonly lastCommit: () => Promise<string>;
   /**
@@ -110,15 +113,16 @@ export async function commitFiles(
 export function pullClient(key: AppKey): PullClient {
   const { request, grant, use, discard } = installationClient(key);
 
-  const opened = (token: string, name: string, base: string): OpenedRepository => {
-    const root = `/repos/${name}`;
-    const send = (method: "POST" | "PUT", path: string, body: object) =>
+  const opened = (token: string, fullName: string, base: string): OpenedRepository => {
+    const root = `/repos/${fullName}`;
+    const send = (method: "POST" | "PUT" | "PATCH", path: string, body: object) =>
       request(root + path, token, {
         method,
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
     return {
+      name: fullName.slice(fullName.indexOf("/") + 1),
       base,
       send,
       get: async (schema, path) => parse(schema, await request(root + path, token)),

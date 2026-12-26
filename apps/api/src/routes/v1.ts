@@ -19,6 +19,7 @@ import type { ChecksReader } from "../github/checks.ts";
 import type { GithubClient } from "../github/client.ts";
 import type { Fixer } from "../github/fixes.ts";
 import type { PieceCreator } from "../github/pieces.ts";
+import type { ProjectStarter } from "../github/starter.ts";
 import type { Proposer } from "../github/proposals.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
@@ -44,6 +45,7 @@ import {
   UploadResult,
   WorkspaceParams,
 } from "./schemas.ts";
+import { startRoutes } from "./start.ts";
 
 // Rutas /v1/workspaces/:workspaceId/… (ADR-033, B3). El workspace va en la URL para cuando un
 // usuario tenga varios. Se entra con un token `im_…` de ese workspace (CLI y CI) o con la sesión de
@@ -55,6 +57,8 @@ export interface Editor {
   readonly proposer: Proposer;
   /** Sin él no se añaden piezas (ADR-062). */
   readonly pieces: PieceCreator | undefined;
+  /** Sin él no se crean proyectos desde cero (ADR-063). */
+  readonly starter: ProjectStarter | undefined;
 }
 
 export interface V1Options {
@@ -159,6 +163,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   await app.register(checkRoutes, { db, checks, rateLimit });
   await app.register(fixRoutes, { db, fixes, checks, rateLimit });
   await app.register(pieceRoutes, { db, pieces: editor?.pieces, checks, rateLimit });
+  await app.register(startRoutes, { db, starter: editor?.starter, dispatcher, rateLimit });
   await app.register(proposalRoutes, { db, proposer: editor?.proposer, checks, rateLimit });
 
   app.post(

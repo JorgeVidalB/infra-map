@@ -2813,6 +2813,139 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/start/preview": {
+      "post": {
+        "summary": "Los archivos con los que nacería un proyecto, sin crear nada",
+        "description": "422 `invalid_piece` si no se elige ninguna pieza.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["web", "api"],
+                "properties": {
+                  "web": {
+                    "type": "boolean"
+                  },
+                  "api": {
+                    "anyOf": [
+                      {
+                        "enum": ["api-go", "api-python"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["files"],
+                  "properties": {
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects/{projectId}/start": {
+      "post": {
+        "summary": "Escribe los primeros archivos en el repositorio vacío del proyecto y pide su mapa",
+        "description": "409 `repository_not_empty` si ya tiene algo y `editing_disabled` si falta el permiso en GitHub. 422 `invalid_piece` si no se elige ninguna pieza. Tras un 503 se puede repetir.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["web", "api"],
+                "properties": {
+                  "web": {
+                    "type": "boolean"
+                  },
+                  "api": {
+                    "anyOf": [
+                      {
+                        "enum": ["api-go", "api-python"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/proposals": {
       "get": {
         "summary": "En qué proyectos se pueden proponer cambios y la última propuesta de cada uno",

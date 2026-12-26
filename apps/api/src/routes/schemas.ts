@@ -1,6 +1,7 @@
 import { FIXABLE_RULE_IDS } from "@infra-map/graph-schema/alert-rules";
 import { MAX_EDITS } from "@infra-map/override";
 import { MAX_PIECE_FOLDER, MAX_PIECE_NAME, TEMPLATE_IDS } from "@infra-map/templates";
+import { API_TEMPLATE_IDS } from "@infra-map/templates/project";
 import { type TProperties, Type } from "typebox";
 
 import { MAX_FIX_FILES, TOKEN_MAX_DAYS } from "../domain/limits.ts";
@@ -395,6 +396,17 @@ export const PiecePreview = Type.Object({
   /** Sus archivos, dentro de esa carpeta. */
   files: Type.Array(Type.String()),
 });
+
+/** Con qué piezas nace un proyecto (ADR-063). */
+export const StartBody = Type.Object(
+  {
+    web: Type.Boolean(),
+    api: Type.Union([Type.Enum([...API_TEMPLATE_IDS]), Type.Null()]),
+  },
+  { additionalProperties: false },
+);
+
+export const StartPreview = Type.Object({ files: Type.Array(Type.String()) });
 
 export const PieceList = Type.Object({
   /** Si esta API puede añadir piezas. */
