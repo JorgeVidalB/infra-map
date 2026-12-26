@@ -98,6 +98,12 @@ const taskPull = (state = "open") => ({
   checkedAt: DATE,
 });
 
+const projectHealth = (projectId: string, light: string | null, tasks = {}) => ({
+  projectId,
+  report: light === null ? null : { light, problemCount: 2, urgentCount: 1 },
+  tasks: { open: 0, high: 0, review: 0, ...tasks },
+});
+
 describe("portada", () => {
   it("sin API, es solo el visor", async () => {
     vi.stubGlobal(
@@ -908,6 +914,50 @@ describe("análisis en segundo plano", () => {
       await screen.findByText("Nivel 2 · Contenedores");
       await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(PIECES));
       expect(screen.queryByRole("button", { name: "Añadir pieza" })).toBeNull();
+    });
+  });
+
+  describe("salud en la lista de proyectos (ADR-064)", () => {
+    const HEALTH = `GET /workspaces/${WS}/health`;
+    const PROJECTS = {
+      [`GET /workspaces/${WS}/projects`]: {
+        items: [
+          { id: PROJECT, name: "Alfa" },
+          { id: ANA, name: "Beta" },
+          { id: BEA, name: "Gamma" },
+        ],
+      },
+    };
+
+    it("pone lo urgente primero, dice qué pasa y lleva a las tareas", async () => {
+      stubApi(
+        signedIn({
+          ...PROJECTS,
+          [HEALTH]: {
+            items: [
+              projectHealth(PROJECT, "green"),
+              projectHealth(ANA, "red"),
+              projectHealth(BEA, null, { open: 2, review: 1 }),
+            ],
+          },
+        }),
+      );
+      renderAt(`/w/${WS}`);
+      expect(await screen.findByText("2 problemas, 1 urgente")).toBeInTheDocument();
+      const names = screen
+        .getAllByRole("link", { name: /^(Alfa|Beta|Gamma)$/ })
+        .map((link) => link.textContent);
+      expect(names).toEqual(["Beta", "Gamma", "Alfa"]);
+      expect(
+        screen.getByRole("link", { name: "2 tareas sin cerrar, 1 por comprobar" }),
+      ).toHaveAttribute("href", `/w/${WS}/p/${BEA}?pantalla=tareas`);
+    });
+
+    it("si no se sabe, la lista sale igual, por nombre", async () => {
+      stubApi(signedIn({ ...PROJECTS, [HEALTH]: failure(500) }));
+      renderAt(`/w/${WS}`);
+      expect(await screen.findByRole("link", { name: "Alfa" })).toBeInTheDocument();
+      expect(screen.queryByText(/problemas/)).toBeNull();
     });
   });
 

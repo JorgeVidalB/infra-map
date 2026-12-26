@@ -2,6 +2,8 @@
  * Comprueba la forma de las respuestas de la API antes de usarlas (ADR-009). Cada función devuelve
  * `undefined` si algo no es lo esperado.
  */
+import { LIGHTS } from "@infra-map/graph-schema/problems";
+import type { Health } from "../graph/health.ts";
 import { isUuid } from "./ids.ts";
 
 export const ROLES = ["owner", "editor", "viewer"] as const;
@@ -569,6 +571,22 @@ export function parseTask(data: unknown): Task | undefined {
     createdAt,
   };
 }
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+export const parseHealth = parseItems((item): Health | undefined => {
+  const { projectId, report, tasks } = item;
+  if (!isUuid(projectId) || !isRecord(tasks)) return undefined;
+  const { open, high, review } = tasks;
+  if (!isCount(open) || !isCount(high) || !isCount(review)) return undefined;
+  const health = { projectId, report: undefined, tasks: { open, high, review } };
+  if (!isRecord(report)) return health;
+  const { problemCount, urgentCount } = report;
+  const light = LIGHTS.find((value) => value === report.light);
+  if (!light || !isCount(problemCount) || !isCount(urgentCount)) return undefined;
+  return { ...health, report: { light, problemCount, urgentCount } };
+});
 
 export const parseTasks = parseItems(parseTask);
 

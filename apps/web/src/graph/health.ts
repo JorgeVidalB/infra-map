@@ -1,0 +1,43 @@
+/**
+ * La salud de un proyecto en la lista (ADR-064, T9): qué decir de su informe, de sus comprobaciones y de sus
+ * tareas, y cuál va antes. Sin una nota: siempre se dice qué falta.
+ */
+import type { Light } from "@infra-map/graph-schema/problems";
+
+export interface Health {
+  projectId: string;
+  /** El informe de su último mapa, si se conoce. */
+  report: { light: Light; problemCount: number; urgentCount: number } | undefined;
+  /** Sin cerrar; las de prioridad alta y las que esperan a que alguien las compruebe. */
+  tasks: { open: number; high: number; review: number };
+}
+
+const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
+
+export function reportText({ light, problemCount, urgentCount }: NonNullable<Health["report"]>) {
+  if (light === "green") return "Sin avisos en lo que revisamos";
+  if (light === "gray") return "Sin avisos, pero el análisis quedó incompleto";
+  const problems = count(problemCount, "problema", "problemas");
+  return urgentCount === 0
+    ? `${problems}, sin urgencia`
+    : `${problems}, ${count(urgentCount, "urgente", "urgentes")}`;
+}
+
+/** Nada si no hay ninguna sin cerrar. */
+export function tasksText({ open, high, review }: Health["tasks"]): string | undefined {
+  if (open === 0) return undefined;
+  return [
+    count(open, "tarea sin cerrar", "tareas sin cerrar"),
+    ...(high === 0 ? [] : [`${high} de prioridad alta`]),
+    ...(review === 0 ? [] : [`${review} por comprobar`]),
+  ].join(", ");
+}
+
+/** Cuánto urge, de más a menos: 0, algo está mal; 1, conviene mirarlo; 2, nada pendiente. */
+export function urgency(health: Health | undefined, checksFailed: boolean): 0 | 1 | 2 {
+  if (checksFailed) return 0;
+  if (health === undefined) return 2;
+  const { report, tasks } = health;
+  if (report?.light === "red" || tasks.high > 0) return 0;
+  return report?.light === "amber" || tasks.open > 0 ? 1 : 2;
+}

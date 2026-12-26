@@ -43,7 +43,9 @@ import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
 import { readNewProject } from "./screens/new-project.ts";
 import { NewProjectScreen } from "./screens/NewProjectScreen.tsx";
+import { tasksText, urgency } from "./graph/health.ts";
 import { useFixes } from "./screens/fixes.tsx";
+import { HealthStatus, useHealth } from "./screens/health.tsx";
 import { usePieces } from "./screens/pieces.tsx";
 import { useTasks } from "./screens/tasks.tsx";
 import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
@@ -294,7 +296,29 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
   const { result: github } = useConnections(api, workspaceId);
   const analyses = useAnalyses(api, workspaceId);
   const checks = useChecks(api, workspaceId);
+  const health = useHealth(api, workspaceId);
   const { data: editing } = useEditing(api, workspaceId);
+  const urgencyOf = ({ id }: { id: string }) =>
+    urgency(
+      health.get(id),
+      checks.of(id)?.checks.some((check) => check.state === "failed") === true,
+    );
+  const taskLink = (projectId: string) => {
+    const item = health.get(projectId);
+    const label = item && tasksText(item.tasks);
+    return (
+      label && (
+        <Link
+          to="/w/$workspaceId/p/$projectId"
+          params={{ workspaceId, projectId }}
+          search={{ pantalla: "tareas" }}
+          className="text-accent underline"
+        >
+          {label}
+        </Link>
+      )
+    );
+  };
   const hasGithub = github?.ok === true && github.value.enabled;
   const canCreate = hasGithub && analyses.enabled && editing.enabled && role === "owner";
   const connected = new Map(
@@ -327,48 +351,55 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
             />
           ) : (
             <ul className="flex flex-col gap-3">
-              {projects.map((project) => (
-                <li key={project.id} className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to="/w/$workspaceId/p/$projectId"
-                    params={{ workspaceId, projectId: project.id }}
-                    className={`${CARD} min-w-0 flex-1 font-medium break-words`}
-                  >
-                    {project.name}
-                  </Link>
-                  {role === "owner" && (
-                    <DeleteProject
-                      client={api}
-                      workspaceId={workspaceId}
-                      project={project}
-                      onDeleted={reload}
-                    />
-                  )}
-                  {analyses.enabled && connected.has(project.id) && (
-                    <AnalysisStatus
-                      client={api}
-                      workspaceId={workspaceId}
-                      project={project}
-                      analyses={analyses}
-                      canRequest={role !== "viewer"}
-                      access={connected.get(project.id)}
-                      reconnect={
-                        role === "owner" && githubLink("text-accent underline", "Volver a conectar")
-                      }
-                    />
-                  )}
-                  {checks.enabled && connected.get(project.id) === "ok" && (
-                    <ChecksStatus
-                      client={api}
-                      workspaceId={workspaceId}
-                      project={project}
-                      checks={checks}
-                      canRequest={role !== "viewer"}
-                      canApprove={role === "owner"}
-                    />
-                  )}
-                </li>
-              ))}
+              {/* Lo urgente primero; a igualdad, por nombre, como llegan. */}
+              {projects
+                .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
+                .map((project) => (
+                  <li key={project.id} className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to="/w/$workspaceId/p/$projectId"
+                      params={{ workspaceId, projectId: project.id }}
+                      className={`${CARD} min-w-0 flex-1 font-medium break-words`}
+                    >
+                      {project.name}
+                    </Link>
+                    {role === "owner" && (
+                      <DeleteProject
+                        client={api}
+                        workspaceId={workspaceId}
+                        project={project}
+                        onDeleted={reload}
+                      />
+                    )}
+                    {health.has(project.id) && (
+                      <HealthStatus health={health.get(project.id)!} tasks={taskLink(project.id)} />
+                    )}
+                    {analyses.enabled && connected.has(project.id) && (
+                      <AnalysisStatus
+                        client={api}
+                        workspaceId={workspaceId}
+                        project={project}
+                        analyses={analyses}
+                        canRequest={role !== "viewer"}
+                        access={connected.get(project.id)}
+                        reconnect={
+                          role === "owner" &&
+                          githubLink("text-accent underline", "Volver a conectar")
+                        }
+                      />
+                    )}
+                    {checks.enabled && connected.get(project.id) === "ok" && (
+                      <ChecksStatus
+                        client={api}
+                        workspaceId={workspaceId}
+                        project={project}
+                        checks={checks}
+                        canRequest={role !== "viewer"}
+                        canApprove={role === "owner"}
+                      />
+                    )}
+                  </li>
+                ))}
             </ul>
           )
         }

@@ -161,6 +161,8 @@ export function createApiClient() {
 
     /** Las comprobaciones de GitHub de cada proyecto, y si la API las lee. */
     checks: (ws: string) => json(inWorkspace(ws, "/checks"), parse.parseChecks),
+    /** La luz del informe y las tareas sin cerrar de cada proyecto (ADR-064). */
+    health: (ws: string) => json(inWorkspace(ws, "/health"), parse.parseHealth),
     updateChecks: (ws: string, projectId: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/checks`), { method: "POST" }),
 
