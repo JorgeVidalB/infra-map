@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isPieceFolder, isPieceName, renderTemplate, type TemplateId } from "@infra-map/templates";
+import { renderProject } from "@infra-map/templates/project";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { analyze } from "./analyze.ts";
 import { IGNORED_DIRS } from "./repo/reader.ts";
@@ -41,6 +42,25 @@ describe("piezas creadas con una plantilla", () => {
     expect((graph.findings ?? []).filter(({ severity }) => severity !== "ok")).toEqual([]);
     expect(graph.coverage?.gaps).toEqual([]);
   });
+
+  it.each(["api-go", "api-python"] as const)(
+    "un proyecto nuevo nace con su mapa (%s)",
+    async (api) => {
+      await Promise.all(
+        renderProject("tienda", { web: true, api }).map(({ path: file, text }) =>
+          write(file, text),
+        ),
+      );
+      const { graph } = await analyze(dir, { name: "tienda" });
+      const pieces = graph.nodes.filter(({ id }) => id.startsWith("app:"));
+      expect(pieces.map(({ id, kind }) => [id, kind])).toEqual([
+        ["app:api", "backend"],
+        ["app:web", "frontend"],
+      ]);
+      expect((graph.findings ?? []).filter(({ severity }) => severity !== "ok")).toEqual([]);
+      expect(graph.coverage?.gaps).toEqual([]);
+    },
+  );
 
   it("ninguna carpeta que se salta el analizador sirve de nombre", () => {
     expect([...IGNORED_DIRS].filter(isPieceName)).toEqual([]);
