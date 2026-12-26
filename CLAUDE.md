@@ -70,7 +70,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta, equipo y
     repositorios de GitHub.
   - `src/screens/proposals.tsx`: corregir el mapa (ADR-060); los cambios sin proponer viven solo en la
-    pantalla. `App.tsx` recibe qué pintar en `remote.editor`.
+    pantalla. `App.tsx` recibe qué pintar en `remote.editor`. `fixes.tsx` (ADR-061) arregla los problemas del
+    informe; qué cambia y qué probar está en `report-cards.ts`.
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
