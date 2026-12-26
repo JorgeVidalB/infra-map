@@ -265,8 +265,8 @@ importers:
         specifier: 0.23.2
         version: 0.23.2
       typebox:
-        specifier: ^1.4.9
-        version: 1.4.9
+        specifier: ^1.4.12
+        version: 1.4.12
       web-tree-sitter:
         specifier: 0.27.3
         version: 0.27.3
@@ -288,7 +288,7 @@ importers:
         version: 11.3.0
       '@fastify/type-provider-typebox':
         specifier: 6.3.1
-        version: 6.3.1(ajv-formats@3.0.1)(typebox@1.4.9)
+        version: 6.3.1(ajv-formats@3.0.1)(typebox@1.4.12)
       '@infra-map/graph-schema':
         specifier: workspace:*
         version: link:../../packages/graph-schema
@@ -308,8 +308,8 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
       typebox:
-        specifier: ^1.4.9
-        version: 1.4.9
+        specifier: ^1.4.12
+        version: 1.4.12
     devDependencies:
       '@electric-sql/pglite':
         specifier: 0.6.3
@@ -384,8 +384,8 @@ importers:
   packages/graph-schema:
     dependencies:
       typebox:
-        specifier: ^1.4.9
-        version: 1.4.9
+        specifier: ^1.4.12
+        version: 1.4.12
 
 packages:
 
@@ -3145,8 +3145,8 @@ packages:
     resolution: {integrity: sha512-Gbr1JioMrSQDTDOsDiyTslb5SHtmsoG51U9N10umeX/in6wvQL0Ph978WyMR1e4nc6L9j/xPFLdq/wMJRuEHbw==}
     hasBin: true
 
-  typebox@1.4.9:
-    resolution: {integrity: sha512-ZGAzjd4RT7qn4w1XmZ/J9tp8xM3rhBUcdJICsFcDhuGIaptSNJ8wbkvWDmi/1Q5Tt7ci41J2Zo4TWibq5F+tsw==}
+  typebox@1.4.12:
+    resolution: {integrity: sha512-zHVc+dPJxfHkGwU5A04vR4cVxp2VYfsKGoio2ULDfQqj3/gFqk+ywQC2LGwF9r3IRdjxdb8irqf5KT2p3vOcWA==}
 
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
@@ -3717,10 +3717,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@fastify/type-provider-typebox@6.3.1(ajv-formats@3.0.1)(typebox@1.4.9)':
+  '@fastify/type-provider-typebox@6.3.1(ajv-formats@3.0.1)(typebox@1.4.12)':
     dependencies:
       ajv-formats: 3.0.1
-      typebox: 1.4.9
+      typebox: 1.4.12
 
   '@hexagon/base64@1.1.28': {}
 
@@ -5546,7 +5546,7 @@ snapshots:
       '@turbo/windows-64': 2.11.14
       '@turbo/windows-arm64': 2.11.14
 
-  typebox@1.4.9: {}
+  typebox@1.4.12: {}
 
   typescript@7.0.2:
     optionalDependencies:
