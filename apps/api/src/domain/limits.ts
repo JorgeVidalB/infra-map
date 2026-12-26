@@ -70,3 +70,7 @@ export const FIX_STALE_MINUTES = 12;
 // Comprobaciones de GitHub Actions (ADR-059): cuántas se guardan por repositorio y el largo de su nombre.
 export const MAX_CHECKS_PER_REPOSITORY = 20;
 export const CHECK_NAME_MAX = 100;
+
+// Tareas (ADR-064): cuántas guarda un proyecto, cerradas incluidas, y cuántas piezas señala una.
+export const MAX_TASKS_PER_PROJECT = 300;
+export const MAX_TASK_PIECES = 20;

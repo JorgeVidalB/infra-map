@@ -92,6 +92,13 @@
       "when": 1798311224468,
       "tag": "0012_piezas_nuevas",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798320199261,
+      "tag": "0013_tareas",
+      "breakpoints": true
     }
   ]
 }
