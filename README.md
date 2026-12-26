@@ -40,3 +40,5 @@ Guía completa: [docs/guias/arranque-local.md](docs/guias/arranque-local.md).
 ## Licencia
 
 [FSL-1.1-MIT](LICENSE.md): puedes usar, modificar y redistribuir el código para cualquier fin excepto ofrecer un producto que compita. Cada versión pasa a MIT a los dos años. Ver [ADR-010](docs/decisiones/010-visibilidad-licencia.md).
+
+Las [plantillas de piezas](packages/templates/templates) llevan [MIT-0](packages/templates/LICENSE.md): libres y sin condiciones.
