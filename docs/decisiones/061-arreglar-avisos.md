@@ -39,6 +39,19 @@ Diseño A1–A9 aprobado por Jorge el 2026-12-26.
 - **A8 Quién:** dueños y editores proponen; el cliente acepta en GitHub.
 - **A9 Los demás avisos:** «Copiar para quien programa».
 
+### Detalles
+
+- **Trabajo:** tabla `alert_fix`. Mientras se prepara, la fila guarda el hash de la clave de su proceso, que usa
+  las mismas rutas `/v1/jobs` que un análisis. No pasa por la cola: hay alguien esperando. Dos a la vez por
+  workspace, y uno sin noticias se da por perdido a los 12 minutos.
+- **Qué recibe el proceso:** el texto de los archivos (20 como mucho) y las líneas del aviso. Los lugares salen del
+  mapa guardado, no de la petición.
+- **Qué puede devolver:** posiciones y un valor de la lista cerrada de `packages/override/src/patches.ts`. La API
+  comprueba que en esa posición está el valor contrario.
+- **Mapas sin commit** (subidos con la CLI): no se puede saber si el código es el mismo, así que no se arregla.
+- **Escritura:** un solo commit con la API de Git, y después la rama y el PR. Solo archivos normales, nunca enlaces
+  simbólicos ni rutas que empiezan por punto.
+
 ## Consecuencias
 
 - Nuestro código deja de escribir solo `.infra-map.yaml`. Sigue sin escribir nunca en `.github/` ni en una rama

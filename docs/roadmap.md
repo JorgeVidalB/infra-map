@@ -310,7 +310,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] Probarlo con GitHub real en local (2026-12-26).
   - Tarea 11.2, en curso ([ADR-061](decisiones/061-arreglar-avisos.md)): arreglar avisos del informe por PR.
     - [x] Analizador: calcular y comprobar los cuatro arreglos (2026-12-26).
-    - [ ] API: preparar, proponer y seguir el PR.
+    - [x] API: preparar, proponer y seguir el PR (2026-12-26).
     - [ ] Web: botones, confirmación, estado y copiar instrucciones.
     - [ ] Probarlo con GitHub real en local.
   - Tarea 11.3: añadir piezas con plantillas.
