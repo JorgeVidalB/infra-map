@@ -301,6 +301,9 @@ importers:
       '@infra-map/override':
         specifier: workspace:*
         version: link:../../packages/override
+      '@infra-map/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
       '@simplewebauthn/server':
         specifier: 14.2.1
         version: 14.2.1

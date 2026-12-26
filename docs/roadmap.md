@@ -315,7 +315,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] Probarlo con GitHub real en local (2026-12-26).
   - Tarea 11.3, en curso ([ADR-062](decisiones/062-anadir-piezas.md)): añadir piezas con plantillas.
     - [x] Plantillas: web en React, API en Go y API en Python, probadas en la CI (2026-12-26).
-    - [ ] API: proponer la pieza y seguir el PR.
+    - [x] API: comprobar, proponer la pieza y seguir el PR (2026-12-26).
     - [ ] Web: «Añadir pieza», vista previa y estado.
     - [ ] Probarlo con GitHub real en local.
 - **Fase 12 · Fallas y pedidos:** de hallazgos y pedidos del cliente a tareas (fase 9) y a propuestas de cambio en PR; panel de salud por proyecto.

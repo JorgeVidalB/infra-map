@@ -91,6 +91,7 @@ describe("migraciones", () => {
       "membership",
       "passkey",
       "passkey_challenge",
+      "piece_proposal",
       "project",
       "recovery_code",
       "repository",

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { readTemplates } from "../scripts/read-templates.ts";
-import { isPieceName, isTemplateId, PLACEHOLDER, renderTemplate, TEMPLATE_IDS } from "./index.ts";
+import {
+  isPieceFolder,
+  isPieceName,
+  isTemplateId,
+  PLACEHOLDER,
+  renderTemplate,
+  TEMPLATE_IDS,
+} from "./index.ts";
 import generated from "./templates.generated.json" with { type: "json" };
 
 describe("plantillas (ADR-062)", () => {
@@ -37,6 +44,21 @@ describe("isPieceName", () => {
     ].flat(),
   )("rechaza %j", (name) => {
     expect(isPieceName(name)).toBe(false);
+  });
+});
+
+describe("isPieceFolder", () => {
+  it.each(["", "apps", "apps/Internas", "src/my_app", "a.b"])("acepta %j", (folder) => {
+    expect(isPieceFolder(folder)).toBe(true);
+  });
+
+  it.each(
+    [
+      ["/", "/apps", "apps/", "a//b", ".", "..", "apps/../b", ".github", "apps/.git", "a b"],
+      ["a\\b", "a\n", "a.", "ñ", "dist", "apps/node_modules", "com1", "a".repeat(101)],
+    ].flat(),
+  )("rechaza %j", (folder) => {
+    expect(isPieceFolder(folder)).toBe(false);
   });
 });
 

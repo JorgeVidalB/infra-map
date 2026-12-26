@@ -8,6 +8,7 @@ import { createDatabase } from "./db/client.ts";
 import { assertRlsApplies, RlsError } from "./db/scope.ts";
 import { checksReader } from "./github/checks.ts";
 import { alertFixer } from "./github/fixes.ts";
+import { pieceCreator } from "./github/pieces.ts";
 import { mapProposer } from "./github/proposals.ts";
 import { repositoryOpener } from "./github/repository.ts";
 import { googleIdentity } from "./google/identity.ts";
@@ -70,7 +71,7 @@ function loadEditor({ editor }: Config) {
   const { privateKeyFile, ...client } = editor;
   const privateKey = loadPrivateKey(privateKeyFile, "GITHUB_EDITOR_PRIVATE_KEY_FILE");
   const key = { clientId: client.clientId, privateKey };
-  return { client, proposer: mapProposer(key), fixer: alertFixer(key) };
+  return { client, proposer: mapProposer(key), fixer: alertFixer(key), pieces: pieceCreator(key) };
 }
 
 async function main(): Promise<void> {

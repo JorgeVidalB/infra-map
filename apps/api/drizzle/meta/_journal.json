@@ -85,6 +85,13 @@
       "when": 1798305869782,
       "tag": "0011_arreglos_de_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798311224468,
+      "tag": "0012_piezas_nuevas",
+      "breakpoints": true
     }
   ]
 }

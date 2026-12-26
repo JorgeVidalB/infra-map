@@ -14,6 +14,7 @@ import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
 import { type GithubClient, githubClient } from "./github/client.ts";
 import type { Fixer } from "./github/fixes.ts";
+import type { PieceCreator } from "./github/pieces.ts";
 import type { Proposer } from "./github/proposals.ts";
 import type { ChecksReader } from "./github/checks.ts";
 import type { RepositoryOpener } from "./github/repository.ts";
@@ -121,6 +122,8 @@ export interface AppOptions {
         readonly proposer: Proposer;
         /** Arregla avisos (ADR-061); necesita también `jobs`. */
         readonly fixer?: Fixer | undefined;
+        /** Añade piezas nuevas (ADR-062). */
+        readonly pieces?: PieceCreator | undefined;
       }
     | undefined;
   // Firma de los avisos de GitHub (ADR-057); necesita `jobs`. Sin ella, la ruta no existe.
@@ -308,6 +311,7 @@ export function buildApp(
       : {
           client: toGithubClient(editorOption.client, login.webOrigin, EDITOR_PREFIX),
           proposer: editorOption.proposer,
+          pieces: editorOption.pieces,
         };
   if (login !== undefined) {
     app.register(cookie);

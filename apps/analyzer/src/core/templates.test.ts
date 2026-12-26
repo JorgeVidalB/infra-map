@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { isPieceName, renderTemplate, type TemplateId } from "@infra-map/templates";
+import { isPieceFolder, isPieceName, renderTemplate, type TemplateId } from "@infra-map/templates";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { analyze } from "./analyze.ts";
 import { IGNORED_DIRS } from "./repo/reader.ts";
@@ -44,5 +44,6 @@ describe("piezas creadas con una plantilla", () => {
 
   it("ninguna carpeta que se salta el analizador sirve de nombre", () => {
     expect([...IGNORED_DIRS].filter(isPieceName)).toEqual([]);
+    expect([...IGNORED_DIRS].filter(isPieceFolder)).toEqual([]);
   });
 });
