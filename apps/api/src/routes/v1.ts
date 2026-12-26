@@ -31,6 +31,7 @@ import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
 import { jobRoutes } from "./jobs.ts";
 import { manageRoutes } from "./manage.ts";
 import { pieceRoutes } from "./pieces.ts";
+import { projectTaskRoutes } from "./project-tasks.ts";
 import { proposalRoutes } from "./proposals.ts";
 import {
   isUuid,
@@ -165,6 +166,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   await app.register(pieceRoutes, { db, pieces: editor?.pieces, checks, rateLimit });
   await app.register(startRoutes, { db, starter: editor?.starter, dispatcher, rateLimit });
   await app.register(proposalRoutes, { db, proposer: editor?.proposer, checks, rateLimit });
+  await app.register(projectTaskRoutes, { db, rateLimit });
 
   app.post(
     "/projects",

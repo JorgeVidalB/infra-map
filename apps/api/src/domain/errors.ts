@@ -33,6 +33,10 @@ export const DOMAIN_ERRORS = {
   js_workspace: 409,
   // Crear desde cero (ADR-063). El repositorio ya tiene algo: solo se cambia con un PR.
   repository_not_empty: 409,
+  // Tareas (ADR-064). El texto lleva algo con forma de clave.
+  contains_secret: 422,
+  // El responsable no es miembro del workspace.
+  not_a_member: 422,
 } as const;
 
 export type DomainErrorCode = keyof typeof DOMAIN_ERRORS;

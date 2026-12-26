@@ -1,10 +1,11 @@
 import { FIXABLE_RULE_IDS } from "@infra-map/graph-schema/alert-rules";
+import { ID_MAX_LENGTH, ID_PATTERN } from "@infra-map/graph-schema/constants";
 import { MAX_EDITS } from "@infra-map/override";
 import { MAX_PIECE_FOLDER, MAX_PIECE_NAME, TEMPLATE_IDS } from "@infra-map/templates";
 import { API_TEMPLATE_IDS } from "@infra-map/templates/project";
 import { type TProperties, Type } from "typebox";
 
-import { MAX_FIX_FILES, TOKEN_MAX_DAYS } from "../domain/limits.ts";
+import { MAX_FIX_FILES, MAX_TASK_PIECES, TOKEN_MAX_DAYS } from "../domain/limits.ts";
 import {
   CHECK_STATES,
   FIX_ERRORS,
@@ -13,6 +14,11 @@ import {
   JOB_STATES,
   PROPOSAL_STATES,
   REPOSITORY_ACCESS,
+  TASK_DETAIL_MAX,
+  TASK_KINDS,
+  TASK_PRIORITIES,
+  TASK_STATES,
+  TASK_TITLE_MAX,
 } from "../db/schema.ts";
 
 // Esquemas de las rutas /v1 (ADR-033). Generan la validación de Fastify y el OpenAPI (B9).
@@ -518,3 +524,69 @@ export const FailJobBody = Type.Object(
   { code: Type.Enum(["github", "too_large", "timeout", "internal"]) },
   { additionalProperties: false },
 );
+
+// Tareas (ADR-064). Texto sin caracteres de control, mitades sueltas de un par UTF-16 (Postgres no las
+// admite en JSON) ni controles de dirección, que harían ver otra cosa. En el detalle valen los saltos.
+const UNSAFE = "\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069";
+const LINE_PATTERN = `^[^\\s${UNSAFE}](?:[^${UNSAFE}]*[^\\s${UNSAFE}])?$`;
+const TEXT_PATTERN = `^(?:[^${UNSAFE}]|[\\n\\t])*$`;
+
+export const TaskParams = Type.Object({ workspaceId: Uuid, projectId: Uuid, taskId: Uuid });
+
+const TaskFields = {
+  title: Type.String({ minLength: 1, maxLength: TASK_TITLE_MAX, pattern: LINE_PATTERN }),
+  detail: Type.String({ maxLength: TASK_DETAIL_MAX, pattern: TEXT_PATTERN }),
+  priority: Type.Enum(TASK_PRIORITIES),
+  pieces: Type.Array(
+    Type.Object(
+      {
+        id: Type.String({ minLength: 1, maxLength: ID_MAX_LENGTH, pattern: ID_PATTERN }),
+        name: Type.String({ minLength: 1, maxLength: 200, pattern: LINE_PATTERN }),
+      },
+      { additionalProperties: false },
+    ),
+    { maxItems: MAX_TASK_PIECES },
+  ),
+  assigneeId: Type.Union([Uuid, Type.Null()]),
+};
+
+export const CreateTaskBody = Type.Object(
+  {
+    ...TaskFields,
+    kind: Type.Enum(TASK_KINDS),
+    /** El aviso del informe del que sale; solo con `kind: problem`. */
+    ruleId: Type.Union([
+      Type.String({ minLength: 1, maxLength: 200, pattern: LINE_PATTERN }),
+      Type.Null(),
+    ]),
+  },
+  { additionalProperties: false },
+);
+
+/** Solo cambia lo que se manda. */
+export const UpdateTaskBody = Type.Object(
+  {
+    ...Type.Partial(Type.Object(TaskFields)).properties,
+    state: Type.Optional(Type.Enum(TASK_STATES)),
+  },
+  { additionalProperties: false, minProperties: 1 },
+);
+
+const Nullable = Type.Union([Type.String(), Type.Null()]);
+
+export const Task = Type.Object({
+  id: Type.String(),
+  kind: Type.Enum(TASK_KINDS),
+  title: Type.String(),
+  detail: Type.String(),
+  priority: Type.Enum(TASK_PRIORITIES),
+  state: Type.Enum(TASK_STATES),
+  pieces: Type.Array(Type.Object({ id: Type.String(), name: Type.String() })),
+  ruleId: Nullable,
+  assignee: Type.Union([Type.Object({ userId: Type.String(), name: Type.String() }), Type.Null()]),
+  author: Nullable,
+  createdAt: Type.String({ format: "date-time" }),
+  updatedAt: Type.String({ format: "date-time" }),
+});
+
+export const TaskList = Type.Object({ items: Type.Array(Task) });

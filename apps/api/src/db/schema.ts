@@ -41,6 +41,10 @@ export const REPOSITORY_NAME_MAX = 200;
 export const GRAPH_MAX_BYTES = 50 * 1024 * 1024;
 
 const SHA256_HEX = sql.raw("'^[0-9a-f]{64}$'");
+// Tareas (ADR-064).
+export const TASK_TITLE_MAX = 200;
+export const TASK_DETAIL_MAX = 5000;
+
 // SHA-1 o, en repositorios nuevos, SHA-256.
 const COMMIT_SHA = sql.raw("'^[0-9a-f]{40}([0-9a-f]{24})?$'");
 const BASE64URL_KEY = sql.raw("'^[A-Za-z0-9_-]+$'");
@@ -769,6 +773,76 @@ export const alertFix = pgTable(
     pgPolicy("alert_fix_queue_update", { for: "update", using: scopeQueue }),
     // El proceso solo conoce su clave.
     pgPolicy("alert_fix_lookup", { for: "select", using: sql`${t.secretHash} = ${scopeSecret}` }),
+  ],
+);
+
+// Tareas de un proyecto (ADR-064): pedidos del cliente y problemas del informe.
+export const TASK_KINDS = ["request", "problem"] as const;
+export type TaskKind = (typeof TASK_KINDS)[number];
+export const TASK_PRIORITIES = ["high", "normal", "low"] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+export const TASK_STATES = ["pending", "doing", "review", "done", "discarded"] as const;
+export type TaskState = (typeof TASK_STATES)[number];
+/** Las que ya no hay que atender. */
+export const CLOSED_TASK_STATES = ["done", "discarded"] as const satisfies readonly TaskState[];
+/** Con su nombre: si desaparece del mapa, la tarea se sigue entendiendo. */
+export interface TaskPiece {
+  readonly id: string;
+  readonly name: string;
+}
+
+export const projectTask = pgTable(
+  "project_task",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    kind: text("kind").notNull().$type<TaskKind>(),
+    title: text("title").notNull(),
+    // Lo que pidió el cliente, tal cual; puede estar vacío.
+    detail: text("detail").notNull().default(""),
+    priority: text("priority").notNull().default("normal").$type<TaskPriority>(),
+    state: text("state").notNull().default("pending").$type<TaskState>(),
+    pieces: jsonb("pieces").notNull().default([]).$type<readonly TaskPiece[]>(),
+    // El aviso del informe del que salió, si tiene regla.
+    ruleId: text("rule_id"),
+    // Un miembro del workspace: lo comprueba la API, y al sacarlo se queda vacío.
+    assigneeId: uuid("assignee_id").references(() => appUser.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "project_task_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    // Un aviso no puede tener dos tareas sin cerrar.
+    uniqueIndex("project_task_open_rule_key")
+      .on(t.workspaceId, t.projectId, t.ruleId)
+      .where(sql`${t.state} not in (${quoted(CLOSED_TASK_STATES)})`),
+    index("project_task_project_created_idx").on(t.workspaceId, t.projectId, t.createdAt.desc()),
+    index("project_task_assignee_id_idx").on(t.assigneeId),
+    index("project_task_created_by_idx").on(t.createdBy),
+    check("project_task_kind_valid", sql`${t.kind} in (${quoted(TASK_KINDS)})`),
+    check("project_task_priority_valid", sql`${t.priority} in (${quoted(TASK_PRIORITIES)})`),
+    check("project_task_state_valid", sql`${t.state} in (${quoted(TASK_STATES)})`),
+    check(
+      "project_task_title_length",
+      sql`char_length(${t.title}) between 1 and ${sql.raw(String(TASK_TITLE_MAX))}`,
+    ),
+    check(
+      "project_task_detail_length",
+      sql`char_length(${t.detail}) <= ${sql.raw(String(TASK_DETAIL_MAX))}`,
+    ),
+    check("project_task_rule_only_problem", sql`${t.ruleId} is null or ${t.kind} = 'problem'`),
+    check("project_task_rule_id_length", sql`char_length(${t.ruleId}) between 1 and 200`),
+    check(
+      "project_task_pieces_size",
+      sql`jsonb_typeof(${t.pieces}) = 'array' and pg_column_size(${t.pieces}) <= 65536`,
+    ),
+    inWorkspace("project_task_workspace", t.workspaceId),
   ],
 );
 

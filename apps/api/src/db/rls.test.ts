@@ -22,6 +22,7 @@ const TABLES = {
   map_proposal: schema.mapProposal,
   piece_proposal: schema.pieceProposal,
   alert_fix: schema.alertFix,
+  project_task: schema.projectTask,
   github_offer: schema.githubOffer,
   analysis_run: schema.analysisRun,
   analysis_job: schema.analysisJob,
@@ -44,6 +45,7 @@ const WORKSPACE_TABLES = [
   "map_proposal",
   "piece_proposal",
   "alert_fix",
+  "project_task",
   "analysis_run",
   "analysis_job",
   "api_token",
@@ -148,6 +150,9 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     files: [],
     secretHash: tenant.fixHash,
   });
+  await owner
+    .insert(schema.projectTask)
+    .values({ workspaceId, projectId: project!.id, kind: "request", title: "Pedido" });
   await owner.insert(schema.analysisJob).values({
     workspaceId,
     projectId: project!.id,
@@ -243,6 +248,7 @@ describe("lectura", () => {
       analysis_run: 1,
       analysis_job: 1,
       alert_fix: 1,
+      project_task: 1,
       api_token: 1,
       app_user: 1,
     });

@@ -93,6 +93,7 @@ describe("migraciones", () => {
       "passkey_challenge",
       "piece_proposal",
       "project",
+      "project_task",
       "recovery_code",
       "repository",
       "repository_checks",

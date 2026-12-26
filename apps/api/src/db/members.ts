@@ -2,7 +2,7 @@ import { and, asc, count, eq } from "drizzle-orm";
 
 import { DomainError } from "../domain/errors.ts";
 import type { Db } from "./database.ts";
-import { appUser, membership, type Role, workspace } from "./schema.ts";
+import { appUser, membership, projectTask, type Role, workspace } from "./schema.ts";
 import { withScope } from "./scope.ts";
 
 // Miembros de un workspace (ADR-053, L5). Siempre queda al menos un dueño.
@@ -80,6 +80,11 @@ export async function removeFrom(tx: Db, workspaceId: string, userId: string): P
   await tx
     .delete(membership)
     .where(and(eq(membership.workspaceId, workspaceId), eq(membership.userId, userId)));
+  // Después, para ver también la tarea que se le asignó mientras tanto.
+  await tx
+    .update(projectTask)
+    .set({ assigneeId: null })
+    .where(and(eq(projectTask.workspaceId, workspaceId), eq(projectTask.assigneeId, userId)));
 }
 
 export function removeMember(db: Db, workspaceId: string, userId: string): Promise<void> {
