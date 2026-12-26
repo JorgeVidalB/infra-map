@@ -34,6 +34,7 @@ export const ERROR_MESSAGES = {
   folder_taken: "ya hay algo con ese nombre en esa carpeta; elige otro",
   js_workspace:
     "este proyecto agrupa sus piezas de JavaScript, y una web nueva no saldría en el mapa; de momento, tiene que añadirla quien programa",
+  repository_not_empty: "ese repositorio ya tiene archivos, y no se ha cambiado nada",
   // Del navegador, al usar una llave.
   cancelled: "no se completó; puedes intentarlo otra vez",
   unsupported: "este navegador no admite llaves de acceso; actualízalo o usa otro",

@@ -14,10 +14,13 @@ const GUIDE =
 export function EmptyWorkspace({
   role,
   connectLink,
+  createLink,
 }: {
   role: Role;
   /** Si se analiza solo al conectar GitHub y esta persona puede hacerlo. */
   connectLink?: ReactNode;
+  /** Si además puede crear uno desde cero (ADR-063). */
+  createLink?: ReactNode;
 }) {
   if (connectLink !== undefined) {
     return (
@@ -28,6 +31,12 @@ export function EmptyWorkspace({
           cambia nada.
         </p>
         {connectLink}
+        {createLink && (
+          <>
+            <p className="text-muted">¿Todavía no tienes código? Empieza un proyecto desde cero.</p>
+            {createLink}
+          </>
+        )}
         <ExampleLink />
       </div>
     );

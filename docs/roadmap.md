@@ -323,7 +323,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
 - **Fase 10 · Crear desde cero (al final):** catálogo de blueprints (stacks aprobados con seguridad base, CI, tests, deploy y `graph.json` desde el día uno) y asistente gráfico que genera el repo.
   - Tarea 10.1 ([ADR-063](decisiones/063-crear-desde-cero.md)): un proyecto nuevo con una web, una API o las dos.
     - [x] API: vista previa y llenar un repositorio vacío (2026-12-26).
-    - [ ] Web: «Crear un proyecto», paso a paso.
+    - [x] Web: «Crear un proyecto», paso a paso (2026-12-26).
     - [ ] Probarlo con GitHub real en local.
 
 ### Mobile (objetivo futuro, 2026-12-18)

@@ -33,6 +33,7 @@ const DOMAIN_CODES = [
   "invalid_piece",
   "folder_taken",
   "js_workspace",
+  "repository_not_empty",
 ] as const;
 
 export interface ApiRequest {
