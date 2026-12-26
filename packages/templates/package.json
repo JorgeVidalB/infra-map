@@ -1,0 +1,19 @@
+{
+  "name": "@infra-map/templates",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plantillas de las piezas que se añaden desde el mapa (ADR-062).",
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "render": "node scripts/render.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --dir src"
+  }
+}

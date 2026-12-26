@@ -18,3 +18,11 @@ nodes:
     name: Correcciones del mapa
     description: Lee y cambia .infra-map.yaml, y busca secretos en los textos.
     tech: [{ name: TypeBox }, { name: YAML }]
+  - id: app:packages/templates
+    name: Plantillas de piezas
+    kind: module
+    description: Los archivos de las piezas que se añaden desde el mapa.
+hide:
+  # Son plantillas, no piezas de este producto.
+  - app:packages/templates/templates/api-go
+  - app:packages/templates/templates/api-python

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-26T17:27:26.428Z",
+    "generatedAt": "2026-12-26T18:49:36.614Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -222,6 +222,14 @@
         "repo": "infra-map",
         "path": "packages/override/"
       }
+    },
+    {
+      "id": "app:packages/templates",
+      "parentId": "system",
+      "level": 2,
+      "kind": "module",
+      "name": "Plantillas de piezas",
+      "description": "Los archivos de las piezas que se añaden desde el mapa."
     },
     {
       "id": "table:app:apps/api:alert_fix",
@@ -657,6 +665,28 @@
       "nodeId": "system",
       "lens": "deployment",
       "severity": "ok",
+      "message": "Dockerfile: imagen base sin catalogar · 2 etapas",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "infra-map",
+        "path": "packages/templates/templates/api-go/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "Dockerfile: imagen base Python · 2 etapas",
+      "ruleId": "deployment/dockerfile",
+      "location": {
+        "repo": "infra-map",
+        "path": "packages/templates/templates/api-python/Dockerfile"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
       "message": "Publica una imagen de contenedor",
       "ruleId": "deployment/image-push",
       "location": {
@@ -684,6 +714,17 @@
       "location": {
         "repo": "infra-map",
         "path": ".github/workflows/codeql.yml"
+      }
+    },
+    {
+      "nodeId": "system",
+      "lens": "deployment",
+      "severity": "ok",
+      "message": "GitHub Actions: 2 jobs (pull_request, push)",
+      "ruleId": "deployment/workflow",
+      "location": {
+        "repo": "infra-map",
+        "path": ".github/workflows/templates.yml"
       }
     },
     {
@@ -908,13 +949,23 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 246,
+        "files": 255,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
         "files": 12,
         "status": "manifest-only"
+      },
+      {
+        "name": "Python",
+        "files": 2,
+        "status": "analyzed"
+      },
+      {
+        "name": "Go",
+        "files": 1,
+        "status": "analyzed"
       },
       {
         "name": "JavaScript",
@@ -933,6 +984,33 @@
         "path": "./",
         "reason": "no-owner",
         "language": "JavaScript",
+        "files": 1
+      },
+      {
+        "repo": "infra-map",
+        "path": "packages/templates/",
+        "reason": "no-owner",
+        "language": "Go",
+        "files": 1
+      },
+      {
+        "repo": "infra-map",
+        "path": "packages/templates/",
+        "reason": "no-owner",
+        "language": "Python",
+        "files": 2
+      },
+      {
+        "repo": "infra-map",
+        "path": "packages/templates/",
+        "reason": "no-owner",
+        "language": "TypeScript",
+        "files": 7
+      },
+      {
+        "repo": "infra-map",
+        "path": "packages/templates/",
+        "reason": "skipped",
         "files": 1
       }
     ]
