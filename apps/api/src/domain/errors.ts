@@ -31,6 +31,8 @@ export const DOMAIN_ERRORS = {
   folder_taken: 409,
   // El proyecto agrupa sus piezas de JavaScript: la nueva no saldría en el mapa.
   js_workspace: 409,
+  // Crear desde cero (ADR-063). El repositorio ya tiene algo: solo se cambia con un PR.
+  repository_not_empty: 409,
 } as const;
 
 export type DomainErrorCode = keyof typeof DOMAIN_ERRORS;

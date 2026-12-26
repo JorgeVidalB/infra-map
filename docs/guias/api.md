@@ -168,6 +168,8 @@ read -rs GITHUB_EDITOR_CLIENT_SECRET && export GITHUB_EDITOR_CLIENT_SECRET
 | `POST /projects/<id>/pieces/preview`    | Dueño o editor | Comprueba si se puede añadir y qué archivos tendría        |
 | `POST /projects/<id>/pieces`            | Dueño o editor | Abre un PR con la pieza en una carpeta nueva               |
 | `POST /projects/<id>/pieces/refresh`    | Dueño o editor | Mira en GitHub cómo está ese PR y sus comprobaciones       |
+| `POST /start/preview`                   | Dueño          | Los archivos con los que nacería un proyecto (ADR-063)     |
+| `POST /projects/<id>/start`             | Dueño          | Llena el repositorio vacío del proyecto y pide su mapa     |
 
 Sin esas variables, `GET /proposals` responde `enabled: false`. Publicada, la API tampoco las tiene todavía.
 

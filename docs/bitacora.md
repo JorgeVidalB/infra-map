@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-26 · Fase 10 · Tarea 10.1: crear desde cero, la API
+
+- Diseño N1–N9 aprobado ([ADR-063](decisiones/063-crear-desde-cero.md)): la persona crea el repositorio vacío e
+  Infra Map lo llena con las plantillas de la 11.3.
+- `POST …/projects/:id/start` escribe los primeros archivos y pide el mapa; `POST …/start/preview` los enseña antes.
+  Solo un dueño, y solo si el repositorio está vacío.
+- Un test del analizador comprueba que el proyecto nace con sus dos piezas y sin problemas en el informe.
+- Al final no hace falta migración: que el repositorio está vacío ya lo dice su análisis. Ninguna dependencia nueva.
+- **Pendiente:** probar con GitHub real que nuestras apps pueden trabajar en un repositorio vacío.
+- **Siguiente:** la web de la 10.1.
+
 ## 2026-12-26 · Fase 11 · Tarea 11.3: prueba con GitHub real y ajustes
 
 - Probado con GitHub real, sin errores: una API en Python, 9 archivos nuevos; el mapa la enseñó unos 3 minutos después

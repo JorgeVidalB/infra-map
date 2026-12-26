@@ -40,6 +40,7 @@ export async function generateOpenapi(): Promise<unknown> {
       client: { clientId: "ejemplo", clientSecret: "ejemplo", slug: "ejemplo" },
       proposer: { propose: unused, stateOf: unused },
       pieces: { check: unused, propose: unused, stateOf: unused },
+      starter: { start: unused },
       fixer: { prepare: unused, read: unused, propose: unused, stateOf: unused },
     },
     // Solo para que existan sus rutas: aquí no se lanza nada.

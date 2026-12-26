@@ -13,24 +13,24 @@
 
 ## Vista general
 
-| Fase | Nombre                      | Resultado al terminar                                                                | Estado             |
-| ---- | --------------------------- | ------------------------------------------------------------------------------------ | ------------------ |
-| 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                                 | ✅ 2026-12-04      |
-| 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde     | ✅ 2026-12-04      |
-| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                     | ✅ 2026-12-04      |
-| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                           | ✅ 2026-12-11      |
-| 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                        | ✅ 2026-12-14      |
-| 5    | Lentes                      | Seguridad, comunicación, datos y despliegue sobre el grafo, con selector en el visor | ✅ 2026-12-16      |
-| 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                         | — (6.5 en pausa)   |
-| 6A   | Análisis confiable          | Cualquier tecnología, y lo que no se entiende se dice (cobertura)                    | —                  |
-| 6B   | Reporte en lenguaje simple  | Semáforo por proyecto que entiende quien no programa                                 | —                  |
-| 7    | SaaS                        | Login, GitHub App, análisis automático en worker, deploy                             | —                  |
-| 8    | Historial y diffs           | Comparar dos análisis del mismo repo                                                 | —                  |
-| 9    | Administración de proyectos | Tareas y responsables ligados a nodos                                                | —                  |
-| 11   | Editar desde el visor       | Cambios de pantallas, endpoints, tablas o servicios, siempre como PR                 | Después            |
-| 12   | Fallas y pedidos            | Hallazgos y pedidos del cliente convertidos en tareas y PRs; panel de salud          | Después            |
-| 13   | Fábrica y entrega           | Workspace por cliente, plantillas, informe de entrega y transferencia                | Después            |
-| 10   | Crear desde cero            | Blueprints de stacks aprobados y asistente que genera el repo                        | Después (al final) |
+| Fase | Nombre                      | Resultado al terminar                                                                | Estado           |
+| ---- | --------------------------- | ------------------------------------------------------------------------------------ | ---------------- |
+| 0    | Decisiones técnicas         | Stack definido y documentado en ADRs                                                 | ✅ 2026-12-04    |
+| 1    | Monorepo y esqueletos       | Monorepo con analyzer, web y contrato; lint, tests, CI y seguridad base en verde     | ✅ 2026-12-04    |
+| 2    | Contrato `graph.json`       | Esquema validable + ejemplo real                                                     | ✅ 2026-12-04    |
+| 3    | CLI analizadora (MVP)       | `infra-map analyze ./repo` genera un grafo de repos reales                           | ✅ 2026-12-11    |
+| 4    | Visor web                   | Web que carga un `graph.json` con zoom por niveles, publicada                        | ✅ 2026-12-14    |
+| 5    | Lentes                      | Seguridad, comunicación, datos y despliegue sobre el grafo, con selector en el visor | ✅ 2026-12-16    |
+| 6    | API y base de datos         | Proyectos guardados; la CLI sube su grafo (`infra-map push`)                         | — (6.5 en pausa) |
+| 6A   | Análisis confiable          | Cualquier tecnología, y lo que no se entiende se dice (cobertura)                    | —                |
+| 6B   | Reporte en lenguaje simple  | Semáforo por proyecto que entiende quien no programa                                 | —                |
+| 7    | SaaS                        | Login, GitHub App, análisis automático en worker, deploy                             | —                |
+| 8    | Historial y diffs           | Comparar dos análisis del mismo repo                                                 | —                |
+| 9    | Administración de proyectos | Tareas y responsables ligados a nodos                                                | —                |
+| 11   | Editar desde el visor       | Cambios de pantallas, endpoints, tablas o servicios, siempre como PR                 | Después          |
+| 12   | Fallas y pedidos            | Hallazgos y pedidos del cliente convertidos en tareas y PRs; panel de salud          | Después          |
+| 13   | Fábrica y entrega           | Workspace por cliente, plantillas, informe de entrega y transferencia                | Después          |
+| 10   | Crear desde cero            | Blueprints de stacks aprobados y asistente que genera el repo                        | En curso         |
 
 > **Nuevo alcance (2026-12-17):** Infra Map pasa a ser la herramienta para crear, editar, mantener y entregar muchos productos SaaS de clientes. Orden acordado: análisis confiable (6A) → reporte simple (6B) → editar por PR (11) → crear desde cero (10) al final. Los fallos en proyectos reales mandan sobre el orden. Las fases 7–9 siguen sin cambios; las 10–13 van después, en el orden de la tabla. Ver [ADR-036](decisiones/036-cobertura-multilenguaje.md) y [ADR-037](decisiones/037-generacion-edicion-codigo.md).
 
@@ -321,6 +321,10 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
 - **Fase 12 · Fallas y pedidos:** de hallazgos y pedidos del cliente a tareas (fase 9) y a propuestas de cambio en PR; panel de salud por proyecto.
 - **Fase 13 · Fábrica y entrega:** un workspace por cliente, plantillas reutilizables, informe de entrega (arquitectura, seguridad, despliegue), transferencia del repo y la infraestructura, límites de coste por proyecto.
 - **Fase 10 · Crear desde cero (al final):** catálogo de blueprints (stacks aprobados con seguridad base, CI, tests, deploy y `graph.json` desde el día uno) y asistente gráfico que genera el repo.
+  - Tarea 10.1 ([ADR-063](decisiones/063-crear-desde-cero.md)): un proyecto nuevo con una web, una API o las dos.
+    - [x] API: vista previa y llenar un repositorio vacío (2026-12-26).
+    - [ ] Web: «Crear un proyecto», paso a paso.
+    - [ ] Probarlo con GitHub real en local.
 
 ### Mobile (objetivo futuro, 2026-12-18)
 
