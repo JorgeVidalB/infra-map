@@ -3223,6 +3223,96 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/health": {
+      "get": {
+        "summary": "Cómo está cada proyecto: la luz de su informe y sus tareas sin cerrar",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["projectId", "report", "tasks"],
+                        "properties": {
+                          "projectId": {
+                            "type": "string"
+                          },
+                          "report": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": ["light", "problemCount", "urgentCount"],
+                                "properties": {
+                                  "light": {
+                                    "enum": ["red", "amber", "green", "gray"]
+                                  },
+                                  "problemCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "urgentCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tasks": {
+                            "type": "object",
+                            "required": ["open", "high", "review"],
+                            "properties": {
+                              "open": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "high": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "review": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/projects/{projectId}/tasks": {
       "get": {
         "summary": "Lista las tareas del proyecto, de la más nueva a la más antigua",

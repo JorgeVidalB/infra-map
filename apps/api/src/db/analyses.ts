@@ -87,6 +87,11 @@ export async function insertAnalysis(
     .orderBy(...newestFirst)
     .limit(1);
   if (last !== undefined && last.sha256 === graph.sha256) {
+    // Las reglas del informe pueden haber cambiado desde entonces.
+    await tx
+      .update(analysisRun)
+      .set(graph.health)
+      .where(and(ofProject(workspaceId, projectId), eq(analysisRun.id, last.id)));
     return { analysis: toView(last), duplicate: true };
   }
 
@@ -108,6 +113,7 @@ export async function insertAnalysis(
       sizeBytes: graph.sizeBytes,
       sha256: graph.sha256,
       commitSha,
+      ...graph.health,
     })
     .returning(columns);
 

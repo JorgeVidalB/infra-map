@@ -1,4 +1,5 @@
 import { FIXABLE_RULE_IDS } from "@infra-map/graph-schema/alert-rules";
+import { LIGHTS } from "@infra-map/graph-schema/problems";
 import { ID_MAX_LENGTH, ID_PATTERN } from "@infra-map/graph-schema/constants";
 import { MAX_EDITS } from "@infra-map/override";
 import { MAX_PIECE_FOLDER, MAX_PIECE_NAME, TEMPLATE_IDS } from "@infra-map/templates";
@@ -59,6 +60,23 @@ export const Project = Type.Object({
 });
 
 export const ProjectList = Type.Object({ items: Type.Array(Project) });
+
+const Count = Type.Integer({ minimum: 0 });
+
+export const HealthList = Type.Object({
+  items: Type.Array(
+    Type.Object({
+      projectId: Type.String(),
+      /** El informe de su último mapa. */
+      report: Type.Union([
+        Type.Object({ light: Type.Enum([...LIGHTS]), problemCount: Count, urgentCount: Count }),
+        Type.Null(),
+      ]),
+      /** Tareas sin cerrar. */
+      tasks: Type.Object({ open: Count, high: Count, review: Count }),
+    }),
+  ),
+});
 
 export const Analysis = Type.Object({
   id: Type.String(),
