@@ -33,7 +33,7 @@ function ExpandIcon() {
 }
 
 function InfraNodeView({ data }: NodeProps<InfraFlowNode>) {
-  const { node, enterable, selected, lens, dimmed } = data;
+  const { node, enterable, selected, lens, dimmed, tasks } = data;
   const actions = useContext(NodeActionsContext);
   const lensName = lens === ALL_LENSES ? undefined : LENS_LABELS[lens];
   const stat = lens === ALL_LENSES ? undefined : node.lenses?.[lens];
@@ -72,6 +72,16 @@ function InfraNodeView({ data }: NodeProps<InfraFlowNode>) {
           <span className={`im-badge im-badge-${status}`}>
             {alerts}
             <span className="sr-only"> {alerts === 1 ? "alerta" : "alertas"}.</span>
+          </span>
+        )}
+        {tasks > 0 && (
+          <span
+            className="im-badge im-badge-task"
+            title={tasks === 1 ? "1 tarea sin cerrar" : `${tasks} tareas sin cerrar`}
+          >
+            <span aria-hidden="true">✎ </span>
+            {tasks}
+            <span className="sr-only"> {tasks === 1 ? "tarea" : "tareas"} sin cerrar.</span>
           </span>
         )}
         {dimmed && lensName !== undefined && (

@@ -17,7 +17,8 @@
  *   lleve a una vista, un nodo o una lente. Cambiar de pestaña añade una entrada al historial.
  */
 import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { isOpenTask, type Task } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { GraphLoader } from "./components/GraphLoader.tsx";
 import { ValidationErrors } from "./components/ValidationErrors.tsx";
@@ -30,7 +31,8 @@ import type { NodeDetail } from "./graph/detail.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
 import { ALL_LENSES, type LensFilter } from "./graph/lenses.ts";
 import type { PieceHints } from "./graph/new-piece.ts";
-import type { ReportPlace, ReportProblem } from "./graph/report.ts";
+import { countByNode, type MapNodes } from "./graph/map-nodes.ts";
+import type { ReportData, ReportProblem } from "./graph/report.ts";
 import { LENS_LABELS } from "./graph/summary.ts";
 import { ROOT_VIEW } from "./graph/views.ts";
 import { GraphCanvas } from "./graph-view/index.ts";
@@ -171,6 +173,22 @@ export interface OpenedMap {
   generatedAt: Date;
 }
 
+/** Lo que las tareas necesitan del mapa abierto (ADR-064). */
+export interface TaskMap {
+  nodes: MapNodes;
+  report: ReportData;
+  /** Va al mapa con esa pieza seleccionada. */
+  onShowNode: (viewId: string, nodeId: string) => void;
+}
+
+/** Las tareas del proyecto: su pestaña y lo que se pinta en el informe y en cada pieza. */
+export interface RemoteTasks {
+  items: readonly Task[];
+  render: (map: TaskMap) => ReactNode;
+  renderProblem: (problem: ReportProblem, openTasks: () => void) => ReactNode;
+  renderPiece: (piece: NodeDetail, openTasks: () => void) => ReactNode;
+}
+
 /** Proyecto de la API que abre el visor (ADR-034). */
 export interface RemoteProject {
   workspaceId: string;
@@ -188,6 +206,7 @@ export interface RemoteProject {
   renderFix?: (map: OpenedMap, problem: ReportProblem) => ReactNode;
   /** Añadir piezas nuevas (ADR-062), sobre el informe y el mapa. */
   renderPieces?: (map: OpenedMap, hints: PieceHints) => ReactNode;
+  tasks?: RemoteTasks;
   /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
   renderProblem?: (problem: ReactNode) => ReactNode;
 }
@@ -310,12 +329,12 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
   };
 
   /** Del informe al mapa, con el nodo seleccionado y sin una lente que esconda el problema. */
-  const showPlace = (place: ReportPlace) => {
+  const showNode = (viewId: string, nodeId: string) => {
     applyScreen("map");
     setFocusTab(true);
     lensRef.current = ALL_LENSES;
     setLens(ALL_LENSES);
-    void openView(place.viewId, "push", true, { node: place.nodeId });
+    void openView(viewId, "push", true, { node: nodeId });
   };
 
   /** Selecciona un nodo (o quita la selección) sin añadir entradas al historial (D2, D5). */
@@ -515,10 +534,20 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
     return () => document.removeEventListener("keydown", listener);
   }, []);
 
+  const nodes = state.status === "ready" ? state.info.mapNodes : undefined;
+  const taskItems = remote?.tasks?.items;
+  const openTasks = useMemo(() => taskItems?.filter(isOpenTask), [taskItems]);
+  const tasksByNode = useMemo(
+    () => (nodes && openTasks ? countByNode(nodes, openTasks) : undefined),
+    [nodes, openTasks],
+  );
+  const showTasks = () => changeScreen("tasks");
+
   // Sin saber de qué análisis es el mapa no se puede proponer nada.
   const analysisId = state.status === "ready" ? state.info.analysisId : undefined;
   const editor = analysisId === undefined ? undefined : remote?.editor;
   const renderFix = remote?.renderFix;
+  const tasks = remote?.tasks;
   const opened: OpenedMap | undefined =
     state.status === "ready" && analysisId !== undefined
       ? { analysisId, generatedAt: new Date(state.info.generatedAt) }
@@ -530,8 +559,29 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
       {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
       {analysisId !== undefined && editor?.renderSummary(analysisId)}
-      {state.status === "ready" && opened && remote?.renderPieces?.(opened, state.info.pieces)}
-      {state.status === "ready" && screen === "report" ? (
+      {state.status === "ready" &&
+        screen !== "tasks" &&
+        opened &&
+        remote?.renderPieces?.(opened, state.info.pieces)}
+      {state.status === "ready" && screen === "tasks" && tasks ? (
+        <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
+          <ViewHeader
+            screen="tasks"
+            focusTab={focusTab}
+            onScreenChange={changeScreen}
+            info={state.info}
+            warnings={state.warnings}
+            taskCount={openTasks?.length}
+            onClose={reset}
+          />
+          <TasksTab
+            tasks={tasks}
+            nodes={state.info.mapNodes}
+            report={state.info.report}
+            onShowNode={showNode}
+          />
+        </main>
+      ) : state.status === "ready" && screen !== "map" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
           <ViewHeader
             screen="report"
@@ -539,14 +589,16 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             onScreenChange={changeScreen}
             info={state.info}
             warnings={state.warnings}
+            taskCount={openTasks?.length}
             onClose={reset}
           />
           <ReportView
             key={state.graph}
             report={state.info.report}
             coverage={state.info.coverage}
-            onShowPlace={showPlace}
+            onShowPlace={(place) => showNode(place.viewId, place.nodeId)}
             renderFix={renderFix && opened ? (problem) => renderFix(opened, problem) : undefined}
+            renderTask={tasks && ((problem) => tasks.renderProblem(problem, showTasks))}
           />
         </main>
       ) : state.status === "ready" ? (
@@ -564,6 +616,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
               pending={state.pending}
               failed={state.failed}
               onNavigate={navigate}
+              taskCount={openTasks?.length}
               onClose={reset}
               lens={lens}
               onLensChange={changeLens}
@@ -579,6 +632,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
                     selectedId={state.selected}
                     onSelect={select}
                     lens={lens}
+                    tasks={tasksByNode}
                   />
                 )}
               </div>
@@ -589,7 +643,12 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
                   lens={lens}
                   loadDetail={loadDetail}
                   onEnter={navigate}
-                  renderEdit={editor?.renderEdit}
+                  renderEdit={(detail) => (
+                    <>
+                      {editor?.renderEdit(detail)}
+                      {tasks?.renderPiece(detail, showTasks)}
+                    </>
+                  )}
                 />
               )}
             </div>
@@ -627,6 +686,10 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       )}
     </div>
   );
+}
+
+function TasksTab({ tasks, ...map }: TaskMap & { tasks: RemoteTasks }) {
+  return tasks.render(map);
 }
 
 const LEGEND_KINDS = [

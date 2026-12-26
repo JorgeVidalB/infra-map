@@ -904,6 +904,167 @@ describe("análisis en segundo plano", () => {
     });
   });
 
+  describe("tareas (ADR-064)", () => {
+    const TASKS = `GET /workspaces/${WS}/projects/${PROJECT}/tasks`;
+    const CREATE = `POST /workspaces/${WS}/projects/${PROJECT}/tasks`;
+    const CHANGE = `PATCH /workspaces/${WS}/projects/${PROJECT}/tasks/${ANA}`;
+    const REMOVE = `DELETE /workspaces/${WS}/projects/${PROJECT}/tasks/${ANA}`;
+    const RULE = "security/env-file";
+    const TITLE = "El formulario no llega";
+    const graph = JSON.stringify({
+      ...(JSON.parse(example) as object),
+      findings: [warning(RULE, "Archivo .env")],
+    });
+    const task = (extra = {}) => ({
+      id: ANA,
+      kind: "request",
+      title: TITLE,
+      detail: "Desde ayer",
+      priority: "high",
+      state: "pending",
+      pieces: [{ id: "web", name: "nova-web" }],
+      ruleId: null,
+      assignee: { userId: BEA, name: "Bea" },
+      author: "Ana",
+      createdAt: DATE,
+      updatedAt: DATE,
+      ...extra,
+    });
+    const answersWith = (items: object[], extra: Routes = {}) =>
+      signedIn({ ...GITHUB, [GRAPH]: graph, [TASKS]: { items }, ...extra });
+    const open = (search = "?pantalla=tareas") => renderAt(`/w/${WS}/p/${PROJECT}${search}`);
+    const item = async () => within(await screen.findByRole("article", { name: TITLE }));
+
+    it("apunta un pedido con su pieza, su prioridad y su responsable", async () => {
+      const answers = answersWith([], { [CREATE]: task() });
+      const calls = stubApi(answers);
+      open();
+      fireEvent.click(await screen.findByRole("button", { name: "Nueva tarea" }));
+      type("Qué hay que hacer", ` ${TITLE} `);
+      fireEvent.change(screen.getByLabelText(/^Mensaje del cliente/), {
+        target: { value: "Desde ayer\n" },
+      });
+      type("Prioridad", "high");
+      type("Quién se encarga", BEA);
+      type("Piezas afectadas", "web");
+      expect(screen.getByRole("button", { name: /^Quitar / })).toBeInTheDocument();
+      answers[TASKS] = { items: [task()] };
+      click("Crear tarea");
+      expect(await screen.findByText("Sin cerrar (1)")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Tareas (1)" })).toBeInTheDocument();
+      expect(calls.find((call) => call.route === CREATE)?.body).toMatchObject({
+        kind: "request",
+        title: TITLE,
+        detail: "Desde ayer",
+        priority: "high",
+        assigneeId: BEA,
+        ruleId: null,
+        pieces: [{ id: "web" }],
+      });
+    });
+
+    it("si la API la rechaza, lo explica y conserva lo escrito", async () => {
+      stubApi(answersWith([], { [CREATE]: failure(422, "contains_secret") }));
+      open();
+      fireEvent.click(await screen.findByRole("button", { name: "Nueva tarea" }));
+      type("Qué hay que hacer", TITLE);
+      click("Crear tarea");
+      expect(await screen.findByRole("alert")).toHaveTextContent(/parece llevar una clave/);
+      expect(screen.getByLabelText("Qué hay que hacer")).toHaveValue(TITLE);
+    });
+
+    it("cambia el estado, edita y borra", async () => {
+      const answers = answersWith([task()], { [CHANGE]: task(), [REMOVE]: undefined });
+      const calls = stubApi(answers);
+      open();
+      answers[TASKS] = { items: [task({ state: "doing" })] };
+      fireEvent.change((await item()).getByRole("combobox"), { target: { value: "doing" } });
+      expect(await screen.findByDisplayValue("En curso")).toBeInTheDocument();
+      expect(calls).toContainEqual({ route: CHANGE, body: { state: "doing" } });
+      await vi.waitFor(() => expect(screen.getByRole("combobox")).toBeEnabled());
+      click(`Editar ${TITLE}`);
+      type("Prioridad", "low");
+      click("Guardar");
+      await vi.waitFor(() =>
+        expect(screen.queryByRole("heading", { name: "Cambiar la tarea" })).toBeNull(),
+      );
+      expect(calls.findLast((call) => call.route === CHANGE)?.body).toMatchObject({
+        title: TITLE,
+        priority: "low",
+        assigneeId: BEA,
+      });
+      answers[TASKS] = { items: [] };
+      click(`Borrar ${TITLE}`);
+      click(`Sí, borrar ${TITLE}`);
+      expect(await screen.findByText(/No hay nada pendiente/)).toBeInTheDocument();
+    });
+
+    it("un problema del informe se convierte en tarea con un clic", async () => {
+      const made = task({ kind: "problem", ruleId: RULE });
+      const answers = answersWith([], { [CREATE]: made });
+      const calls = stubApi(answers);
+      open("");
+      const button = await screen.findByRole("button", { name: /^Crear tarea: / });
+      answers[TASKS] = { items: [made] };
+      fireEvent.click(button);
+      expect(await screen.findByText("Tiene una tarea: pendiente.")).toBeInTheDocument();
+      expect(calls.find((call) => call.route === CREATE)?.body).toMatchObject({
+        kind: "problem",
+        ruleId: RULE,
+        pieces: [{ id: "redis" }],
+      });
+      click("Ver las tareas");
+      expect((await item()).queryByText(/ya no sale en el informe/)).toBeNull();
+    });
+
+    it("avisa si el problema ya no sale, y no la cierra sola", async () => {
+      stubApi(answersWith([task({ kind: "problem", ruleId: "deployment/docker-root" })]));
+      open();
+      expect((await item()).getByText(/ya no sale en el informe/)).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Pendiente")).toBeInTheDocument();
+    });
+
+    it("se escribe desde una pieza del mapa, que cuenta sus tareas", async () => {
+      stubApi(answersWith([task()]));
+      open("?vista=nova&nodo=redis");
+      const web = await screen.findByTestId("node-web");
+      expect(within(web).getByTitle("1 tarea sin cerrar")).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "Nueva tarea aquí" }));
+      expect(await screen.findByRole("heading", { name: "Nueva tarea" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Quitar / })).toBeInTheDocument();
+      type("Qué hay que hacer", "A medias");
+      click("Mapa");
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Añadir a la tarea que escribes" }),
+      );
+      expect(await screen.findByLabelText("Qué hay que hacer")).toHaveValue("A medias");
+    });
+
+    it("lleva a la pieza en el mapa, y dice cuál ya no está", async () => {
+      const pieces = [
+        { id: "web", name: "nova-web" },
+        { id: "vieja", name: "Vieja" },
+      ];
+      stubApi(answersWith([task({ pieces })]));
+      open();
+      const row = await item();
+      expect(row.getByText("Vieja (ya no está en el mapa)")).toBeInTheDocument();
+      fireEvent.click(row.getByRole("button", { name: /^Ver en el mapa: / }));
+      expect(await screen.findByTestId("node-web")).toBeInTheDocument();
+      expect(location.search).toBe("?vista=nova&nodo=web");
+    });
+
+    it("quien solo mira las ve, sin poder cambiarlas", async () => {
+      stubApi(answersWith([task()], { "GET /auth/session": account("viewer") }));
+      open();
+      const row = await item();
+      expect(row.getByText("Pendiente")).toBeInTheDocument();
+      expect(row.queryByRole("combobox")).toBeNull();
+      expect(row.queryByRole("button", { name: /^(Editar|Borrar)/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Nueva tarea" })).toBeNull();
+    });
+  });
+
   describe("arreglar problemas del informe (ADR-061)", () => {
     const EDITING = `GET /workspaces/${WS}/proposals`;
     const FIXES = `GET /workspaces/${WS}/fixes`;

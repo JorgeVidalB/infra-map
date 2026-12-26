@@ -45,6 +45,7 @@ import { readNewProject } from "./screens/new-project.ts";
 import { NewProjectScreen } from "./screens/NewProjectScreen.tsx";
 import { useFixes } from "./screens/fixes.tsx";
 import { usePieces } from "./screens/pieces.tsx";
+import { useTasks } from "./screens/tasks.tsx";
 import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
@@ -667,6 +668,7 @@ function ProjectViewer({
   const editor = useMapEditor(propose);
   const renderFix = useFixes(propose);
   const renderPieces = usePieces(propose);
+  const tasks = useTasks({ client: api, workspaceId, projectId, canWrite: canRequest });
   const openNew = () => {
     editor?.forget();
     reopen();
@@ -700,6 +702,7 @@ function ProjectViewer({
         ...(editor ? { editor } : {}),
         ...(renderFix ? { renderFix } : {}),
         ...(renderPieces ? { renderPieces } : {}),
+        tasks,
         renderProblem: (problem) => (
           <PendingAnalysis
             problem={problem}

@@ -98,6 +98,46 @@ export interface Editing {
   items: Proposal[];
 }
 
+export const TASK_KINDS = ["request", "problem"] as const;
+export const TASK_PRIORITIES = ["high", "normal", "low"] as const;
+export const TASK_STATES = ["pending", "doing", "review", "done", "discarded"] as const;
+export type TaskState = (typeof TASK_STATES)[number];
+
+/** Una pieza del mapa a la que afecta una tarea. */
+export interface TaskPiece {
+  id: string;
+  name: string;
+}
+
+/** Lo que se puede escribir en una tarea (ADR-064). */
+export interface TaskFields {
+  title: string;
+  detail: string;
+  priority: (typeof TASK_PRIORITIES)[number];
+  pieces: TaskPiece[];
+  assigneeId: string | null;
+}
+
+export interface NewTask extends TaskFields {
+  kind: (typeof TASK_KINDS)[number];
+  ruleId: string | null;
+}
+
+export interface Task extends Omit<NewTask, "assigneeId" | "ruleId"> {
+  id: string;
+  state: TaskState;
+  /** El aviso del informe del que salió. */
+  ruleId: string | undefined;
+  assignee: { userId: string; name: string } | undefined;
+  /** Quién la creó, si sigue teniendo cuenta. */
+  author: string | undefined;
+  createdAt: Date;
+}
+
+/** Aún hay que atenderla. */
+export const isOpenTask = ({ state }: Pick<Task, "state">) =>
+  state !== "done" && state !== "discarded";
+
 export const TEMPLATE_IDS = ["web-react", "api-go", "api-python"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -460,6 +500,53 @@ export function parseGithubUrl(data: unknown): string | undefined {
   const url = new URL(data.url);
   return url.origin === GITHUB_ORIGIN ? url.href : undefined;
 }
+
+// Los máximos de la API, en unidades UTF-16.
+const TASK_TITLE_MAX = 2 * 200;
+const TASK_DETAIL_MAX = 2 * 5000;
+
+function taskText(value: unknown, max: number): string | undefined {
+  return typeof value === "string" && value.length <= max ? value : undefined;
+}
+
+export function parseTask(data: unknown): Task | undefined {
+  if (!isRecord(data) || !isUuid(data.id)) return undefined;
+  const kind = TASK_KINDS.find((value) => value === data.kind);
+  const priority = TASK_PRIORITIES.find((value) => value === data.priority);
+  const state = TASK_STATES.find((value) => value === data.state);
+  const title = taskText(data.title, TASK_TITLE_MAX);
+  const detail = taskText(data.detail, TASK_DETAIL_MAX);
+  const createdAt = date(data.createdAt);
+  const pieces = parseList(data.pieces, (item) => {
+    const id = text(item.id);
+    const name = taskText(item.name, TASK_TITLE_MAX);
+    return id && name ? { id, name } : undefined;
+  });
+  if (!kind || !priority || !state || !title || detail === undefined || !createdAt || !pieces) {
+    return undefined;
+  }
+  let assignee: Task["assignee"];
+  if (isRecord(data.assignee)) {
+    const name = text(data.assignee.name);
+    if (!isUuid(data.assignee.userId) || !name) return undefined;
+    assignee = { userId: data.assignee.userId, name };
+  }
+  return {
+    id: data.id,
+    kind,
+    title,
+    detail,
+    priority,
+    state,
+    pieces,
+    ruleId: text(data.ruleId),
+    assignee,
+    author: text(data.author),
+    createdAt,
+  };
+}
+
+export const parseTasks = parseItems(parseTask);
 
 export const parseMembers = parseItems((item): Member | undefined => {
   const email = text(item.email);

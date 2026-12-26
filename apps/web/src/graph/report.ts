@@ -50,6 +50,8 @@ export interface ReportPlace {
 export interface ReportProblem {
   /** Única en el informe. */
   key: string;
+  /** Regla del analizador; ausente si el grafo no la trae. */
+  ruleId?: string;
   level: ReportLevel;
   lens: Lens;
   /** De la ficha o, sin ella, el mensaje original. */
@@ -126,6 +128,7 @@ export function buildReport(index: GraphIndex): ReportData {
       const fix = reportFix(finding.ruleId);
       problem = {
         key,
+        ...(finding.ruleId === undefined ? {} : { ruleId: finding.ruleId }),
         level,
         lens: finding.lens,
         title: card?.title ?? finding.message,

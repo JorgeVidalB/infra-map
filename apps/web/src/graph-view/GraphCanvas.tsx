@@ -50,6 +50,8 @@ interface GraphCanvasProps {
   onSelect: (nodeId: string | undefined) => void;
   /** Lente elegida (tarea 5.4): atenúa nodos y resalta aristas. */
   lens: LensFilter;
+  /** Tareas sin cerrar de cada nodo (ADR-064). Tiene que ser estable entre renders. */
+  tasks?: ReadonlyMap<string, number> | undefined;
 }
 
 /** Fuera del componente: React Flow pide que no cambie entre renders. */
@@ -129,6 +131,7 @@ export function GraphCanvas({
   selectedId,
   onSelect,
   lens,
+  tasks,
 }: GraphCanvasProps) {
   // La vista pintada va un paso por detrás de `view` mientras se anima la salida de la anterior.
   const [shown, setShown] = useState(view);
@@ -136,8 +139,8 @@ export function GraphCanvas({
   const [lastView, setLastView] = useState(view);
   const frame = useRef<HTMLDivElement>(null);
   const { nodes, edges } = useMemo(
-    () => toFlow(shown, canEnter, selectedId, lens),
-    [shown, canEnter, selectedId, lens],
+    () => toFlow(shown, canEnter, selectedId, lens, tasks),
+    [shown, canEnter, selectedId, lens, tasks],
   );
   const actions = useMemo<NodeActions>(
     () => ({ enter: onEnter, select: onSelect }),

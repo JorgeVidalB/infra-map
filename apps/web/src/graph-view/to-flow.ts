@@ -25,6 +25,8 @@ export type InfraNodeData = {
   selected: boolean;
   lens: LensFilter;
   dimmed: boolean;
+  /** Tareas sin cerrar, suyas o de lo que lleva dentro (ADR-064). */
+  tasks: number;
 };
 export type InfraFlowNode = Node<InfraNodeData, "infra">;
 
@@ -156,6 +158,7 @@ export function toFlow(
   canEnter: (node: PlacedNode) => boolean,
   selectedId?: string,
   lens: LensFilter = ALL_LENSES,
+  tasks?: ReadonlyMap<string, number>,
 ): { nodes: InfraFlowNode[]; edges: InfraFlowEdge[] } {
   // Nodos en un extremo de una arista resaltada: tienen datos de la lente aunque no tengan hallazgos
   // (un `external` al que se llama por HTTPS).
@@ -172,6 +175,7 @@ export function toFlow(
       selected: node.id === selectedId,
       lens,
       dimmed: isDimmed(node, lens, touched),
+      tasks: tasks?.get(node.id) ?? 0,
     }),
   );
   const byId = new Map(view.nodes.map((node) => [node.id, node]));

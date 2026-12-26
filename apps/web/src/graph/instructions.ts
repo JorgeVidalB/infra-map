@@ -10,7 +10,7 @@ export function placeText({ path, line }: ReportPlace): string | undefined {
 }
 
 /** Sin saltos de línea ni símbolos invisibles. */
-const oneLine = (text: string) => text.replaceAll(/[\p{C}\s]+/gu, " ").trim();
+export const oneLine = (text: string) => text.replaceAll(/[\p{C}\s]+/gu, " ").trim();
 
 const describe = (place: ReportPlace) =>
   `- ${oneLine(placeText(place) ?? place.nodeName)}: ${oneLine(place.message)}`;

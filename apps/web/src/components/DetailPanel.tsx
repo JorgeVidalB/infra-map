@@ -32,7 +32,7 @@ interface DetailPanelProps {
   lens: LensFilter;
   loadDetail: (nodeId: string, lens: Lens | undefined) => Promise<NodeDetail | undefined>;
   onEnter: (nodeId: string) => void;
-  /** Editar la pieza (ADR-060), bajo su nombre. */
+  /** Editar la pieza (ADR-060) y sus tareas (ADR-064), bajo su nombre. */
   renderEdit?: ((detail: NodeDetail) => ReactNode) | undefined;
 }
 
