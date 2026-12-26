@@ -308,7 +308,12 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] API: segunda GitHub App, propuesta y su estado (2026-12-25).
     - [x] Web: «Editar», resumen de cambios y seguimiento (2026-12-25).
     - [ ] Probarlo con GitHub real en local.
-  - Tarea 11.2: arreglar avisos desde el informe. Tarea 11.3: añadir piezas con plantillas.
+  - Tarea 11.2, en curso ([ADR-061](decisiones/061-arreglar-avisos.md)): arreglar avisos del informe por PR.
+    - [x] Analizador: calcular y comprobar los cuatro arreglos (2026-12-26).
+    - [ ] API: preparar, proponer y seguir el PR.
+    - [ ] Web: botones, confirmación, estado y copiar instrucciones.
+    - [ ] Probarlo con GitHub real en local.
+  - Tarea 11.3: añadir piezas con plantillas.
 - **Fase 12 · Fallas y pedidos:** de hallazgos y pedidos del cliente a tareas (fase 9) y a propuestas de cambio en PR; panel de salud por proyecto.
 - **Fase 13 · Fábrica y entrega:** un workspace por cliente, plantillas reutilizables, informe de entrega (arquitectura, seguridad, despliegue), transferencia del repo y la infraestructura, límites de coste por proyecto.
 - **Fase 10 · Crear desde cero (al final):** catálogo de blueprints (stacks aprobados con seguridad base, CI, tests, deploy y `graph.json` desde el día uno) y asistente gráfico que genera el repo.
