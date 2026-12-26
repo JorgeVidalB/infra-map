@@ -164,6 +164,12 @@ function cleanUrl(mode: "push" | "replace") {
   else history.replaceState(null, "", location.pathname);
 }
 
+/** De qué análisis es el mapa abierto y cuándo se hizo. */
+export interface OpenedMap {
+  analysisId: string;
+  generatedAt: Date;
+}
+
 /** Proyecto de la API que abre el visor (ADR-034). */
 export interface RemoteProject {
   workspaceId: string;
@@ -178,7 +184,7 @@ export interface RemoteProject {
     renderSummary: (analysisId: string) => ReactNode;
   };
   /** Arreglar los problemas del informe (ADR-061). */
-  renderFix?: (analysisId: string, problem: ReportProblem) => ReactNode;
+  renderFix?: (map: OpenedMap, problem: ReportProblem) => ReactNode;
   /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
   renderProblem?: (problem: ReactNode) => ReactNode;
 }
@@ -534,7 +540,11 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             onShowPlace={showPlace}
             renderFix={
               renderFix && analysisId !== undefined
-                ? (problem) => renderFix(analysisId, problem)
+                ? (problem) =>
+                    renderFix(
+                      { analysisId, generatedAt: new Date(state.info.generatedAt) },
+                      problem,
+                    )
                 : undefined
             }
           />
