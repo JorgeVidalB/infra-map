@@ -48,3 +48,16 @@ const FIXED_RULE_IDS = [
 ] as const;
 
 export type AlertRuleId = (typeof FIXED_RULE_IDS)[number] | `security/secret-${SecretShapeId}`;
+
+/**
+ * Reglas que se pueden arreglar con un PR cambiando un valor ya escrito (ADR-061, A1). No todos sus
+ * lugares se pueden: si la opción falta, o el lenguaje es otro, quedan las instrucciones de la ficha.
+ */
+export const FIXABLE_RULE_IDS = [
+  "security/cookie-without-httponly",
+  "security/cookie-without-secure",
+  "security/django-insecure-cookie",
+  "security/tls-verification-disabled",
+] as const satisfies readonly AlertRuleId[];
+
+export type FixableRuleId = (typeof FIXABLE_RULE_IDS)[number];
