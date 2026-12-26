@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-26 · Fase 12 · Tarea 12.2: de la tarea al cambio, la web
+
+- «Cómo resolverla» en cada tarea sin cerrar ([ADR-064](decisiones/064-tareas.md)): hacer el cambio en el mapa, ver su
+  problema en el informe, enlazar un PR por su número o copiar el encargo para quien programa.
+- Mientras se prepara el cambio, un aviso dice para qué tarea es. Al proponerlo queda enlazado y la tarea enseña cómo va.
+- El encargo cita aparte lo que escribió el cliente y añade las piezas y, si lo hay, el problema del informe.
+- **Siguiente:** la 12.3 (salud en la lista de proyectos) y probar la fase en local con GitHub real.
+
 ## 2026-12-26 · Fase 12 · Tarea 12.2: de la tarea al cambio, la API
 
 - Cada tarea puede tener el PR que la resuelve ([ADR-064](decisiones/064-tareas.md)): al proponer un cambio del mapa o
