@@ -11,6 +11,7 @@ export interface FakeRepository {
   readonly id: number;
   readonly full_name: string;
   readonly private: boolean;
+  readonly permissions?: { readonly push: boolean };
 }
 
 export interface FakeInstallation {

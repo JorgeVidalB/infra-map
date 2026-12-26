@@ -58,6 +58,9 @@ export const REFRESH_MINUTES_CEILING = 1440;
 export const WEBHOOK_MAX_BYTES = 5 * 1024 * 1024;
 export const WEBHOOK_RATE_PER_MINUTE = 1200;
 
+// Propuestas de cambios (ADR-060): una que no acabó de crearse deja de contar pasado este tiempo.
+export const PROPOSAL_STALE_MINUTES = 5;
+
 // Comprobaciones de GitHub Actions (ADR-059): cuántas se guardan por repositorio y el largo de su nombre.
 export const MAX_CHECKS_PER_REPOSITORY = 20;
 export const CHECK_NAME_MAX = 100;

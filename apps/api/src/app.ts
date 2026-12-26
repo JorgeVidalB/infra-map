@@ -8,9 +8,12 @@ import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest }
 import { forwardedIp, gatewayCheck } from "./auth/gateway.ts";
 import type { Config, GithubConfig, LoginConfig } from "./config.ts";
 import type { Db } from "./db/database.ts";
+import { replaceOffers } from "./db/github.ts";
+import { allowEditing } from "./db/proposals.ts";
 import { DomainError } from "./domain/errors.ts";
 import { READ_RATE_PER_MINUTE, WRITE_RATE_PER_MINUTE } from "./domain/limits.ts";
 import { type GithubClient, githubClient } from "./github/client.ts";
+import type { Proposer } from "./github/proposals.ts";
 import type { ChecksReader } from "./github/checks.ts";
 import type { RepositoryOpener } from "./github/repository.ts";
 import type { VerifyIdentity } from "./google/identity.ts";
@@ -109,6 +112,10 @@ export interface AppOptions {
   readonly login?: LoginConfig | undefined;
   // GitHub App (ADR-055); necesita el login. Los tests pasan un cliente simulado.
   readonly github?: GithubConfig | GithubClient | undefined;
+  // GitHub App que propone cambios (ADR-060); necesita la otra.
+  readonly editor?:
+    | { readonly client: GithubConfig | GithubClient; readonly proposer: Proposer }
+    | undefined;
   // Firma de los avisos de GitHub (ADR-057); necesita `jobs`. Sin ella, la ruta no existe.
   readonly webhookSecret?: string | undefined;
   // Análisis en segundo plano (ADR-056); necesita GitHub.
@@ -119,10 +126,17 @@ export interface AppOptions {
   readonly readyTimeoutMs?: number | undefined;
 }
 
+const GITHUB_PREFIX = "/v1/github";
+const EDITOR_PREFIX = "/v1/github/edits";
+
 /** Vuelta de GitHub: la ruta de la API vista desde la web, que la sirve bajo `/api`. */
-function toGithubClient(github: GithubConfig | GithubClient, webOrigin: string): GithubClient {
+function toGithubClient(
+  github: GithubConfig | GithubClient,
+  webOrigin: string,
+  prefix: string,
+): GithubClient {
   if ("listRepositories" in github) return github;
-  return githubClient({ ...github, redirectUri: `${webOrigin}/api/v1/github/callback` });
+  return githubClient({ ...github, redirectUri: `${webOrigin}/api${prefix}/callback` });
 }
 
 interface JobsContext {
@@ -191,6 +205,7 @@ export function buildApp(
     readyTimeoutMs,
     login,
     github: githubOption,
+    editor: editorOption,
     webhookSecret,
     jobs,
     logStream,
@@ -257,15 +272,35 @@ export function buildApp(
   const github =
     login === undefined || githubOption === undefined
       ? undefined
-      : toGithubClient(githubOption, login.webOrigin);
+      : toGithubClient(githubOption, login.webOrigin, GITHUB_PREFIX);
+  const editor =
+    login === undefined || github === undefined || editorOption === undefined
+      ? undefined
+      : {
+          client: toGithubClient(editorOption.client, login.webOrigin, EDITOR_PREFIX),
+          proposer: editorOption.proposer,
+        };
   if (login !== undefined) {
     app.register(cookie);
     app.register(authRoutes, { prefix: "/v1/auth", db, ...login, rateLimit: rate });
     if (github !== undefined) {
       app.register(githubReturnRoutes, {
-        prefix: "/v1/github",
+        prefix: GITHUB_PREFIX,
         db,
         github,
+        save: (chooser, repositories) => replaceOffers(db, chooser, repositories),
+        param: "github",
+        ...login,
+        rateLimit: rate,
+      });
+    }
+    if (editor !== undefined) {
+      app.register(githubReturnRoutes, {
+        prefix: EDITOR_PREFIX,
+        db,
+        github: editor.client,
+        save: (chooser, repositories) => allowEditing(db, chooser, repositories),
+        param: "cambios",
         ...login,
         rateLimit: rate,
       });
@@ -286,6 +321,7 @@ export function buildApp(
     rateLimit: rate,
     webOrigin: login?.webOrigin,
     github,
+    editor,
     dispatcher,
     checks: github === undefined ? undefined : jobs?.checks,
   });

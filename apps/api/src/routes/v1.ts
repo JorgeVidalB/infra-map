@@ -17,6 +17,7 @@ import { DomainError } from "../domain/errors.ts";
 import { ingestGraph } from "../domain/ingest.ts";
 import type { ChecksReader } from "../github/checks.ts";
 import type { GithubClient } from "../github/client.ts";
+import type { Proposer } from "../github/proposals.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
 import { checkRoutes } from "./checks.ts";
@@ -24,6 +25,7 @@ import { githubRoutes } from "./github.ts";
 import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
 import { jobRoutes } from "./jobs.ts";
 import { manageRoutes } from "./manage.ts";
+import { proposalRoutes } from "./proposals.ts";
 import {
   isUuid,
   AnalysisList,
@@ -42,6 +44,12 @@ import {
 // usuario tenga varios. Se entra con un token `im_…` de ese workspace (CLI y CI) o con la sesión de
 // un miembro (web, ADR-053); si no corresponde, la respuesta es 404.
 
+/** La app que propone cambios: confirmar quién la activa y usarla. */
+export interface Editor {
+  readonly client: GithubClient;
+  readonly proposer: Proposer;
+}
+
 export interface V1Options {
   readonly db: Db;
   readonly graphMaxBytes: number;
@@ -49,6 +57,8 @@ export interface V1Options {
   readonly webOrigin?: string | undefined;
   /** Sin él no se pueden conectar repositorios de GitHub. */
   readonly github?: GithubClient | undefined;
+  /** Sin él no se pueden proponer cambios (ADR-060). */
+  readonly editor?: Editor | undefined;
   /** Sin él no se analiza en segundo plano. */
   readonly dispatcher?: Dispatcher | undefined;
   /** Sin él no se leen las comprobaciones de GitHub. */
@@ -63,7 +73,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   app,
-  { db, graphMaxBytes, webOrigin, github, dispatcher, checks, rateLimit },
+  { db, graphMaxBytes, webOrigin, github, editor, dispatcher, checks, rateLimit },
 ) => {
   const WRITE = {
     permission: "write",
@@ -128,9 +138,17 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   });
 
   if (webOrigin !== undefined) await app.register(manageRoutes, { db, webOrigin, rateLimit });
-  await app.register(githubRoutes, { prefix: "/github", db, github, dispatcher, rateLimit });
+  await app.register(githubRoutes, {
+    prefix: "/github",
+    db,
+    github,
+    editor: editor?.client,
+    dispatcher,
+    rateLimit,
+  });
   await app.register(jobRoutes, { db, dispatcher, rateLimit });
   await app.register(checkRoutes, { db, checks, rateLimit });
+  await app.register(proposalRoutes, { db, proposer: editor?.proposer, checks, rateLimit });
 
   app.post(
     "/projects",

@@ -28,6 +28,7 @@ describe("loadConfig", () => {
       gatewayKeys: [],
       login: undefined,
       github: undefined,
+      editor: undefined,
       jobs: undefined,
     });
   });
@@ -161,6 +162,49 @@ describe("GitHub App", () => {
 
   it("exige el login", () => {
     expect(configError(() => loadConfig({ ...GITHUB, WEB_ORIGIN: "" }))).toMatch(/WEB_ORIGIN/);
+  });
+});
+
+describe("app que propone cambios", () => {
+  const EDITOR = {
+    ...DB,
+    WEB_ORIGIN: "http://localhost:5173",
+    GITHUB_APP_CLIENT_ID: "Iv23.lee",
+    GITHUB_APP_CLIENT_SECRET: "secreto-de-prueba-de-la-app",
+    GITHUB_APP_SLUG: "infra-map-dev",
+    GITHUB_EDITOR_CLIENT_ID: "Iv23.propone",
+    GITHUB_EDITOR_CLIENT_SECRET: "secreto-de-prueba-de-la-otra",
+    GITHUB_EDITOR_SLUG: "infra-map-cambios-dev",
+    GITHUB_EDITOR_PRIVATE_KEY_FILE: "/claves/cambios.pem",
+  };
+
+  it("lee sus cuatro variables", () => {
+    expect(loadConfig(EDITOR).editor).toStrictEqual({
+      clientId: "Iv23.propone",
+      clientSecret: "secreto-de-prueba-de-la-otra",
+      slug: "infra-map-cambios-dev",
+      privateKeyFile: "/claves/cambios.pem",
+    });
+  });
+
+  it.each([
+    ["GITHUB_EDITOR_CLIENT_SECRET", ""],
+    ["GITHUB_EDITOR_SLUG", "../otra"],
+    ["GITHUB_EDITOR_PRIVATE_KEY_FILE", "relativa.pem"],
+    // Tiene que ser otra app: la que lee no puede escribir.
+    ["GITHUB_EDITOR_CLIENT_ID", "Iv23.lee"],
+  ])("rechaza %s=%j", (name, value) => {
+    expect(configError(() => loadConfig({ ...EDITOR, [name]: value }))).toContain(name);
+  });
+
+  it("exige la que lee", () => {
+    const env = {
+      ...EDITOR,
+      GITHUB_APP_CLIENT_ID: "",
+      GITHUB_APP_CLIENT_SECRET: "",
+      GITHUB_APP_SLUG: "",
+    };
+    expect(configError(() => loadConfig(env))).toContain("GITHUB_APP_CLIENT_ID");
   });
 });
 

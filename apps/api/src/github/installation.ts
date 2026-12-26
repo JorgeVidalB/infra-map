@@ -5,7 +5,8 @@ import { type Static, Type } from "typebox";
 import { API, API_VERSION, githubRequest, GithubError, Id, parse } from "./http.ts";
 
 // Permisos de la app para un repositorio conectado (ADR-051, G3 y G4). La clave privada de la app solo
-// se usa aquí, para pedir un permiso de lectura limitado a un repositorio, que caduca en una hora.
+// se usa aquí, para pedir un permiso limitado a un repositorio, que caduca en una hora. Lo usan las dos
+// apps: la que lee y la que propone cambios (ADR-060).
 // Referencia: https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app
 
 const TIMEOUT_MS = 20_000;
@@ -49,10 +50,10 @@ function appToken({ clientId, privateKey }: AppKey): string {
 
 export interface InstallationClient {
   readonly request: (path: string, token: string, init?: RequestInit) => Promise<string>;
-  /** Pide un permiso de lectura para ese único repositorio. Falla con `GithubError`. */
+  /** Pide un permiso para ese único repositorio. Falla con `GithubError`. */
   readonly grant: (
     repo: InstalledRepository,
-    permissions: Readonly<Record<string, "read">>,
+    permissions: Readonly<Record<string, "read" | "write">>,
   ) => Promise<string>;
   /** Comprueba para qué repositorio es el permiso y lo usa. Si algo falla, lo anula. */
   readonly use: <T>(

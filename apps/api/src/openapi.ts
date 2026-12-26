@@ -36,6 +36,10 @@ export async function generateOpenapi(): Promise<unknown> {
     beforeRoutes: registerSwagger,
     login: { webOrigin: "https://example.com" },
     github: { clientId: "ejemplo", clientSecret: "ejemplo", slug: "ejemplo" },
+    editor: {
+      client: { clientId: "ejemplo", clientSecret: "ejemplo", slug: "ejemplo" },
+      proposer: { propose: unused, stateOf: unused },
+    },
     // Solo para que existan sus rutas: aquí no se lanza nada.
     jobs: {
       opener: { open: unused, discard: unused },

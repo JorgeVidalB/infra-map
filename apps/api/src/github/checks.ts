@@ -14,8 +14,11 @@ export type ChecksResult =
   | { readonly allowed: false };
 
 export interface ChecksReader {
-  /** Falla con `GithubError` si GitHub no contesta o ya no deja leer el repositorio. */
-  readonly read: (repo: InstalledRepository) => Promise<ChecksResult>;
+  /**
+   * Las de la rama por defecto, o las del PR de una rama nuestra (ADR-060). Falla con `GithubError` si
+   * GitHub no contesta o ya no deja leer el repositorio.
+   */
+  readonly read: (repo: InstalledRepository, proposalBranch?: string) => Promise<ChecksResult>;
 }
 
 const Workflows = Type.Object({
@@ -53,6 +56,9 @@ const TRUSTED_EVENTS = new Set([
   "dynamic",
 ]);
 
+/** En una rama creada por nosotros, también lo que lanza su PR. */
+const PROPOSAL_EVENTS = new Set([...TRUSTED_EVENTS, "pull_request"]);
+
 /** Las actualizaciones de Dependabot también son ejecuciones, pero no comprueban el proyecto. */
 const DEPENDABOT_PATH = "dynamic/dependabot/";
 
@@ -87,6 +93,7 @@ const byPriority = (a: RepositoryCheck, b: RepositoryCheck) =>
 /** La última ejecución de cada workflow que sigue existiendo. GitHub las da de la más nueva a la más vieja. */
 function lastOfEach(
   githubId: number,
+  events: ReadonlySet<string>,
   { workflows }: Static<typeof Workflows>,
   { workflow_runs: runs }: Static<typeof Runs>,
 ): RepositoryCheck[] {
@@ -101,7 +108,7 @@ function lastOfEach(
     const name = names.get(id);
     const state = stateOf(run);
     if (name === undefined || state === undefined || found.has(id)) continue;
-    if (!TRUSTED_EVENTS.has(run.event) || run.head_repository?.id !== githubId) continue;
+    if (!events.has(run.event) || run.head_repository?.id !== githubId) continue;
     found.set(id, { id, name, state, runId: run.id, at: run.updated_at });
   }
   return [...found.values()].toSorted(byPriority).slice(0, MAX_CHECKS_PER_REPOSITORY);
@@ -110,7 +117,7 @@ function lastOfEach(
 export function checksReader(key: AppKey): ChecksReader {
   const { request, grant, use, discard } = installationClient(key);
   return {
-    read: async (repo) => {
+    read: async (repo, proposalBranch) => {
       let granted: string;
       try {
         granted = await grant(repo, { actions: "read", metadata: "read" });
@@ -120,8 +127,9 @@ export function checksReader(key: AppKey): ChecksReader {
         throw error;
       }
       return use(repo, granted, async (token, { full_name: name, default_branch: branch }) => {
+        const events = proposalBranch === undefined ? TRUSTED_EVENTS : PROPOSAL_EVENTS;
         const query = new URLSearchParams({
-          branch,
+          branch: proposalBranch ?? branch,
           per_page: "100",
           exclude_pull_requests: "true",
         });
@@ -129,7 +137,12 @@ export function checksReader(key: AppKey): ChecksReader {
           request(`/repos/${name}/actions/workflows?per_page=100`, token),
           request(`/repos/${name}/actions/runs?${query}`, token),
         ]);
-        const items = lastOfEach(repo.githubId, parse(Workflows, workflows), parse(Runs, runs));
+        const items = lastOfEach(
+          repo.githubId,
+          events,
+          parse(Workflows, workflows),
+          parse(Runs, runs),
+        );
         await discard(token);
         return { allowed: true, items };
       });

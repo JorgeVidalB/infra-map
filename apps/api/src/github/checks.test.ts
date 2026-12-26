@@ -101,6 +101,17 @@ describe("leer las comprobaciones", () => {
     expect(await states([workflow(1, "CI")], [run(1, conclusion)])).toStrictEqual([`CI: ${state}`]);
   });
 
+  it("en una rama nuestra también cuenta su PR, pero no el de una copia", async () => {
+    const own = run(1, "success", { event: "pull_request" });
+    const fork = run(1, "failure", { event: "pull_request", head_repository: { id: 43 } });
+    const { reader, calls } = setup([workflow(1, "CI")], [fork, own]);
+    expect(await reader.read(REPO, "infra-map/p1")).toMatchObject({
+      items: [{ state: "ok", runId: own.id }],
+    });
+    const query = new URLSearchParams(calls.find((call) => call.route === RUNS)?.query);
+    expect(query.get("branch")).toBe("infra-map/p1");
+  });
+
   it("no cuentan las ejecuciones que puede lanzar alguien de fuera", async () => {
     const outside = [
       run(1, "failure", { event: "pull_request" }),
