@@ -113,6 +113,9 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
 - `packages/override`: lee y cambia `.infra-map.yaml` (ADR-060), y guarda lo que comparten el analizador y
   la API: `secrets.ts`, `yaml.ts` (lectura con límites) y `version.ts`. `edit.ts` cambia el texto en su
   sitio y comprueba el resultado volviéndolo a leer.
+- `packages/templates`: plantillas de las piezas que se añaden desde el mapa (ADR-062). Cada una es un proyecto
+  real en `templates/`, fuera del monorepo; tras cambiarlas, `pnpm --filter @infra-map/templates generate`. Las
+  prueba el workflow `templates.yml`. Una nueva va también en `TEMPLATE_IDS` y en `templates.test.ts` del analizador.
 - `.github/deploy/`: wrangler con su propio `package.json`, lockfile, `pnpm-workspace.yaml` y
   `.npmrc`, fuera del monorepo; `wrangler.jsonc` (assets con SPA y el script de `apps/edge`).
 - `.github/workflows/ci.yml`: `check` (formato, lint, tipos, tests y build; sube el artefacto
