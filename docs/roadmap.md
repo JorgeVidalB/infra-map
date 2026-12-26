@@ -293,6 +293,8 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 
 ## Fase 9 — Administración de proyectos
 
+Se hace dentro de la fase 12 ([ADR-064](decisiones/064-tareas.md)).
+
 - [ ] 9.1 Tareas y responsables ligados a nodos.
 - [ ] 9.2 Vista de estado por nodo (qué se está trabajando en cada parte).
 
@@ -318,7 +320,14 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] API: comprobar, proponer la pieza y seguir el PR (2026-12-26).
     - [x] Web: «Añadir pieza», vista previa y estado (2026-12-26).
     - [x] Probarlo con GitHub real en local (2026-12-26).
-- **Fase 12 · Fallas y pedidos:** de hallazgos y pedidos del cliente a tareas (fase 9) y a propuestas de cambio en PR; panel de salud por proyecto.
+- **Fase 12 · Fallas y pedidos** ([ADR-064](decisiones/064-tareas.md)): de hallazgos y pedidos del cliente a tareas (cubre la fase 9) y a propuestas de cambio en PR; salud por proyecto.
+  - Tarea 12.1: tareas ligadas a las piezas del mapa.
+    - [x] API: crear, ver, cambiar y borrar (2026-12-26).
+    - [ ] Web: lista, crear desde un pedido o un problema y número de tareas en cada pieza.
+    - [ ] Probarlo en local.
+  - Tarea 12.2: de la tarea al cambio en GitHub, o copiar el encargo.
+  - Tarea 12.3: salud en la lista de proyectos.
+  - Tarea 12.4: que el cliente escriba sus pedidos. Después de publicar, con su propio diseño.
 - **Fase 13 · Fábrica y entrega:** un workspace por cliente, plantillas reutilizables, informe de entrega (arquitectura, seguridad, despliegue), transferencia del repo y la infraestructura, límites de coste por proyecto.
 - **Fase 10 · Crear desde cero (al final):** catálogo de blueprints (stacks aprobados con seguridad base, CI, tests, deploy y `graph.json` desde el día uno) y asistente gráfico que genera el repo.
   - Tarea 10.1 ([ADR-063](decisiones/063-crear-desde-cero.md)): un proyecto nuevo con una web, una API o las dos.

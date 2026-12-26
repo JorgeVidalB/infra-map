@@ -73,3 +73,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [061](061-arreglar-avisos.md)            | Arreglar avisos del informe por PR: solo cambiar un valor ya escrito, calculado en el proceso aislado; sin permiso para workflows               | Aceptada  |
 | [062](062-anadir-piezas.md)              | Añadir piezas desde el mapa con plantillas propias: carpeta nueva por PR, sin tocar archivos existentes ni pedir permisos                       | Aceptada  |
 | [063](063-crear-desde-cero.md)           | Crear un proyecto desde cero: la persona crea el repositorio vacío y se llena con las plantillas; única escritura directa en una rama principal | Aceptada  |
+| [064](064-tareas.md)                     | Tareas: pedidos del cliente y problemas del informe, en nuestra base y ligadas al mapa; sin IA ni Issues de GitHub, y las cierra una persona    | Aceptada  |

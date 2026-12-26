@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-26 · Fase 12 · Tarea 12.1: tareas, la API
+
+- Diseño T1–T10 aprobado ([ADR-064](decisiones/064-tareas.md)): pedidos del cliente y problemas del informe pasan a
+  tareas ligadas al mapa, sin IA ni Issues de GitHub. La fase 12 cubre también la 9.
+- `GET` y `POST …/projects/:id/tasks`, `PATCH` y `DELETE …/tasks/:taskId`, solo para personas. Migración 0013
+  (`project_task`). Ninguna dependencia nueva.
+- **Siguiente:** la web de la 12.1.
+
 ## 2026-12-26 · Fase 10 · Tarea 10.1: prueba con GitHub real y ajustes
 
 - Probado con GitHub real, sin errores: una web y una API en Go, 20 archivos en unos 5 segundos y el mapa poco después
