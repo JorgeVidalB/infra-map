@@ -37,6 +37,8 @@ Diseño F1–F8 aprobado por Jorge el 2026-12-25.
 
 ### Detalles
 
+- **Límites al leer** (2026-12-26): como mucho 100 niveles y 2000 claves por mapa, comprobados antes de
+  interpretar el archivo. Sin ellos, uno de 256 KiB hecho a propósito podía parar la API casi medio minuto.
 - **Un paquete común:** `packages/override` lee y cambia el archivo. Lo usan el analizador y la API, así que
   lo que la API acepta es lo que el analizador lee, con las mismas reglas de texto y de secretos.
 - **Cambiar el archivo:** `yaml` solo dice dónde está cada valor. Al terminar, el archivo se vuelve a leer: si
@@ -53,6 +55,8 @@ Diseño F1–F8 aprobado por Jorge el 2026-12-25.
 - **Una propuesta sin terminar por proyecto**, garantizado por la base. Una que se quedó a medias deja de
   contar a los 5 minutos.
 - **El PR** dice qué piezas cambian, no los textos: podrían mencionar a alguien. Se ven en sus archivos.
+  _Nota (2026-12-26): dice también los nombres, el de antes y el nuevo, porque los ids no se entendían. Van como
+  código y sin comillas invertidas, así que no mencionan a nadie. Las descripciones siguen fuera._
 - **Seguimiento:** tabla `map_proposal`, con quién propuso cada cambio, el estado del PR y sus comprobaciones.
   Se pregunta al abrir el proyecto o al pulsar «Actualizar». Un token de la API no puede proponer.
 
