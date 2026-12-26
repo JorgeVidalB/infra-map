@@ -74,7 +74,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     informe; qué cambia y qué probar está en `report-cards.ts`. `pieces.tsx` (ADR-062) añade piezas nuevas.
     `NewProjectScreen.tsx` (ADR-063) crea un proyecto desde cero; lo elegido espera en `sessionStorage`.
     `tasks.tsx` (ADR-064) son las tareas de un proyecto: entran en `App.tsx` por `remote.tasks`. Las piezas que se pueden
-    elegir las prepara el worker (`graph/map-nodes.ts`). El paso de tarea a cambio está en `task-change.tsx`.
+    elegir las prepara el worker (`graph/map-nodes.ts`). El paso de tarea a cambio está en `task-change.tsx`, y la
+    salud de la lista de proyectos, en `health.tsx` y `graph/health.ts`.
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
@@ -175,7 +176,7 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
 
 - El worker es el dueño del grafo; al hilo principal solo llegan `GraphInfo` y `LaidOutView` (más
   `NodeDetail` cuando se pide). Un grafo de la API lo descarga ese mismo worker (ADR-053, L8).
-- El hilo principal solo importa valores de `@infra-map/graph-schema/constants`.
+- El hilo principal solo importa valores de `@infra-map/graph-schema/constants` y `/problems`: ninguno trae el validador.
 - Aristas rectas y nodos de tamaño fijo.
 
 ## Deploy (ADR-020 y ADR-026)
