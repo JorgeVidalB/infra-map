@@ -27,6 +27,8 @@ export const ERROR_MESSAGES = {
   invalid_file:
     "el archivo .infra-map.yaml del repositorio tiene errores; hay que corregirlo a mano",
   no_changes: "el repositorio ya tiene esos cambios",
+  nothing_to_fix: "este aviso no se puede arreglar solo; hay que hacerlo a mano",
+  fix_busy: "ya se están preparando otros arreglos; espera a que terminen",
   // Del navegador, al usar una llave.
   cancelled: "no se completó; puedes intentarlo otra vez",
   unsupported: "este navegador no admite llaves de acceso; actualízalo o usa otro",

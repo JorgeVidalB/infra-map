@@ -311,7 +311,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
   - Tarea 11.2, en curso ([ADR-061](decisiones/061-arreglar-avisos.md)): arreglar avisos del informe por PR.
     - [x] Analizador: calcular y comprobar los cuatro arreglos (2026-12-26).
     - [x] API: preparar, proponer y seguir el PR (2026-12-26).
-    - [ ] Web: botones, confirmación, estado y copiar instrucciones.
+    - [x] Web: botones, confirmación, estado y copiar instrucciones (2026-12-26).
     - [ ] Probarlo con GitHub real en local.
   - Tarea 11.3: añadir piezas con plantillas.
 - **Fase 12 · Fallas y pedidos:** de hallazgos y pedidos del cliente a tareas (fase 9) y a propuestas de cambio en PR; panel de salud por proyecto.

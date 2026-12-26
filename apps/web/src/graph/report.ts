@@ -17,7 +17,14 @@
  */
 import type { Finding, Lens } from "@infra-map/graph-schema";
 import { isAlert } from "./lenses.ts";
-import { REPORT_LEVELS, reportCard, type ReportCard, type ReportLevel } from "./report-cards.ts";
+import {
+  REPORT_LEVELS,
+  reportCard,
+  reportFix,
+  type ReportCard,
+  type ReportFix,
+  type ReportLevel,
+} from "./report-cards.ts";
 import { ROOT_VIEW, type GraphIndex } from "./views.ts";
 
 /** Problemas que se envían al hilo principal. */
@@ -49,6 +56,8 @@ export interface ReportProblem {
   title: string;
   /** Explicación de la ficha; ausente si la regla no tiene. */
   help?: Pick<ReportCard, "why" | "steps" | "who">;
+  /** Si se puede proponer el arreglo con un PR (ADR-061). */
+  fix?: ReportFix;
   /** Como mucho `MAX_REPORT_PLACES`. */
   places: ReportPlace[];
   placeCount: number;
@@ -114,6 +123,7 @@ export function buildReport(index: GraphIndex): ReportData {
     const level = levelOf(finding, card);
     let problem = byKey.get(key);
     if (!problem) {
+      const fix = reportFix(finding.ruleId);
       problem = {
         key,
         level,
@@ -122,6 +132,7 @@ export function buildReport(index: GraphIndex): ReportData {
         ...(card === undefined
           ? {}
           : { help: { why: card.why, steps: card.steps, who: card.who } }),
+        ...(fix === undefined ? {} : { fix }),
         places: [],
         placeCount: 0,
       };

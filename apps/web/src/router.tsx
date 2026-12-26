@@ -38,7 +38,8 @@ import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
-import { useMapEditor } from "./screens/proposals.tsx";
+import { useFixes } from "./screens/fixes.tsx";
+import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
 import { ROLE_NAMES } from "./screens/roles.ts";
@@ -559,10 +560,11 @@ function ProjectViewer({
   const reopen = useCallback(() => setOpened((count) => count + 1), []);
   const canRequest = role !== undefined && role !== "viewer";
   const { result: github } = useConnections(api, workspaceId);
-  const editor = useMapEditor({
+  const propose: ProposeOptions = {
     client: api,
     workspaceId,
     projectId,
+    editing: useEditing(api, workspaceId),
     canPropose: canRequest,
     connected:
       github?.ok === true &&
@@ -577,7 +579,9 @@ function ProjectViewer({
           Activarlo en Repositorios
         </Link>
       ) : undefined,
-  });
+  };
+  const editor = useMapEditor(propose);
+  const renderFix = useFixes(propose);
   const openNew = () => {
     editor?.forget();
     reopen();
@@ -609,6 +613,7 @@ function ProjectViewer({
           </>
         ),
         ...(editor ? { editor } : {}),
+        ...(renderFix ? { renderFix } : {}),
         renderProblem: (problem) => (
           <PendingAnalysis
             problem={problem}

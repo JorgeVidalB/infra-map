@@ -98,6 +98,34 @@ export interface Editing {
   items: Proposal[];
 }
 
+const FIX_STATES = ["preparing", "open", "merged", "closed", "failed"] as const;
+const FIX_ERRORS = ["editing_disabled", "github", "nothing_to_fix", "timeout", "internal"] as const;
+export type FixError = (typeof FIX_ERRORS)[number];
+
+/** Un archivo y las líneas del aviso en él. */
+export interface FixPlace {
+  path: string;
+  lines: number[];
+}
+
+/** El último arreglo de un aviso de un proyecto (ADR-061). */
+export interface Fix {
+  projectId: string;
+  ruleId: string;
+  state: (typeof FIX_STATES)[number];
+  /** Por qué no se abrió el PR. */
+  error: FixError | undefined;
+  /** El PR, si se abrió. */
+  url: string | undefined;
+  fixed: FixPlace[];
+  /** Lo que hay que arreglar a mano. */
+  pending: FixPlace[];
+  checks: Check[];
+  /** Quién lo pidió, si sigue en el workspace. */
+  author: string | undefined;
+  checkedAt: Date;
+}
+
 /** Un repositorio de GitHub que esta persona puede conectar. */
 export interface GithubOffer {
   githubId: number;
@@ -305,6 +333,33 @@ export function parseEditing(data: unknown): Editing | undefined {
   const { enabled, projects } = data;
   if (!Array.isArray(projects) || projects.length > ITEMS_MAX) return undefined;
   return projects.every(isUuid) ? { enabled, projects, items } : undefined;
+}
+
+function parseFixPlace({ path, lines }: Record<string, unknown>): FixPlace | undefined {
+  const file = text(path);
+  if (!file || !Array.isArray(lines) || lines.length > ITEMS_MAX) return undefined;
+  return lines.every((line) => Number.isSafeInteger(line)) ? { path: file, lines } : undefined;
+}
+
+const parseFixItems = parseItems((item): Fix | undefined => {
+  const { projectId } = item;
+  const ruleId = text(item.ruleId);
+  const state = FIX_STATES.find((value) => value === item.state);
+  const fixed = parseList(item.fixed, parseFixPlace);
+  const pending = parseList(item.pending, parseFixPlace);
+  const checks = parseList(item.checks, parseCheck);
+  const checkedAt = date(item.checkedAt);
+  if (!isUuid(projectId) || !ruleId || !state) return undefined;
+  if (!fixed || !pending || !checks || !checkedAt) return undefined;
+  const error = FIX_ERRORS.find((value) => value === item.error);
+  const [url, author] = [text(item.url), text(item.author)];
+  return { projectId, ruleId, state, error, url, fixed, pending, checks, author, checkedAt };
+});
+
+export function parseFixes(data: unknown): { enabled: boolean; items: Fix[] } | undefined {
+  const items = parseFixItems(data);
+  if (!isRecord(data) || typeof data.enabled !== "boolean" || !items) return undefined;
+  return { enabled: data.enabled, items };
 }
 
 export function parseGithub(

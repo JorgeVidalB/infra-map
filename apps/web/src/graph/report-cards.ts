@@ -5,7 +5,12 @@
  * El tipo `Record<AlertRuleId, …>` obliga a escribir la ficha de cada regla nueva del analizador.
  * Lo que es una sospecha y no una certeza (secretos por su forma, un `.env`) dice "revisa si…".
  */
-import type { AlertRuleId, SecretShapeId } from "@infra-map/graph-schema/alert-rules";
+import {
+  FIXABLE_RULE_IDS,
+  type AlertRuleId,
+  type FixableRuleId,
+  type SecretShapeId,
+} from "@infra-map/graph-schema/alert-rules";
 
 /** Nivel de un problema, del más al menos grave (F4). */
 export const REPORT_LEVELS = ["urgent", "important", "improvement"] as const;
@@ -301,4 +306,37 @@ const CARDS: ReadonlyMap<string, ReportCard> = new Map([
 /** Ficha de una regla. El `ruleId` viene del grafo: un `Map` no confunde `__proto__` con una. */
 export function reportCard(ruleId: string | undefined): ReportCard | undefined {
   return ruleId === undefined ? undefined : CARDS.get(ruleId);
+}
+
+/** Qué cambia el arreglo de un aviso y qué hay que probar después (ADR-061, A7). */
+export interface ReportFix {
+  ruleId: FixableRuleId;
+  change: string;
+  test: string;
+}
+
+/** Como los textos del PR, que escribe la API (`apps/api/src/github/fixes.ts`). */
+const FIXES: Readonly<Record<FixableRuleId, Omit<ReportFix, "ruleId">>> = {
+  "security/cookie-without-httponly": {
+    change: "Activa httpOnly en la cookie de sesión: ningún programa de la página podrá leerla.",
+    test: "Entra y sal de la aplicación. Si la página leía esa cookie, esa parte dejará de funcionar.",
+  },
+  "security/cookie-without-secure": {
+    change: "Activa secure en la cookie de sesión: solo viajará por https.",
+    test: "Entra en la aplicación con https. Sin https, la sesión no se guardará.",
+  },
+  "security/django-insecure-cookie": {
+    change: "Activa los ajustes de Django que protegen las cookies.",
+    test: "Entra en la aplicación y envía un formulario, con https. Sin https, puede que no se pueda entrar.",
+  },
+  "security/tls-verification-disabled": {
+    change: "Vuelve a comprobar con quién se conecta la aplicación.",
+    test: "Prueba lo que usa esa conexión. Si el otro servicio tiene un certificado propio, fallará hasta añadirlo a los de confianza.",
+  },
+};
+
+/** El arreglo de una regla, si se puede proponer uno. */
+export function reportFix(ruleId: string | undefined): ReportFix | undefined {
+  const id = FIXABLE_RULE_IDS.find((candidate) => candidate === ruleId);
+  return id && { ruleId: id, ...FIXES[id] };
 }

@@ -29,7 +29,7 @@ import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
 import type { NodeDetail } from "./graph/detail.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
 import { ALL_LENSES, type LensFilter } from "./graph/lenses.ts";
-import type { ReportPlace } from "./graph/report.ts";
+import type { ReportPlace, ReportProblem } from "./graph/report.ts";
 import { LENS_LABELS } from "./graph/summary.ts";
 import { ROOT_VIEW } from "./graph/views.ts";
 import { GraphCanvas } from "./graph-view/index.ts";
@@ -177,6 +177,8 @@ export interface RemoteProject {
     renderEdit: (detail: NodeDetail) => ReactNode;
     renderSummary: (analysisId: string) => ReactNode;
   };
+  /** Arreglar los problemas del informe (ADR-061). */
+  renderFix?: (analysisId: string, problem: ReportProblem) => ReactNode;
   /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
   renderProblem?: (problem: ReactNode) => ReactNode;
 }
@@ -507,6 +509,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
   // Sin saber de qué análisis es el mapa no se puede proponer nada.
   const analysisId = state.status === "ready" ? state.info.analysisId : undefined;
   const editor = analysisId === undefined ? undefined : remote?.editor;
+  const renderFix = remote?.renderFix;
 
   return (
     <div className="flex h-screen flex-col bg-bg text-ink">
@@ -529,6 +532,11 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             report={state.info.report}
             coverage={state.info.coverage}
             onShowPlace={showPlace}
+            renderFix={
+              renderFix && analysisId !== undefined
+                ? (problem) => renderFix(analysisId, problem)
+                : undefined
+            }
           />
         </main>
       ) : state.status === "ready" ? (

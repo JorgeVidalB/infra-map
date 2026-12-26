@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-26 · Fase 11 · Tarea 11.2: arreglar avisos desde la web
+
+- PR #110 fusionado en `develop`, con la CI en verde.
+- Los problemas del informe que se pueden arreglar tienen «Proponer arreglo»: enseña los archivos, qué cambia y qué
+  probar, y después sigue el PR y sus comprobaciones ([ADR-061](decisiones/061-arreglar-avisos.md)).
+- Todos tienen «Copiar para quien programa», también sin GitHub y en los archivos abiertos a mano.
+- Probado con la API simulada en Chromium: temas claro y oscuro, 800 px y la CSP de producción.
+- **Pendiente:** probarlo con GitHub real, en el repositorio de prueba.
+- **Siguiente:** 11.3, añadir piezas con plantillas (proponer antes su diseño).
+
 ## 2026-12-26 · Fase 11 · Tarea 11.2: arreglar avisos desde la API
 
 - PR #108 fusionado en `develop`.
