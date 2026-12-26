@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-26 · Fase 12 · Tarea 12.2: de la tarea al cambio, la API
+
+- Cada tarea puede tener el PR que la resuelve ([ADR-064](decisiones/064-tareas.md)): al proponer un cambio del mapa o
+  una pieza se manda `taskId`; el arreglo de un aviso se enlaza solo, y uno ajeno, con `PUT …/tasks/:taskId/pull`.
+- `POST …/tasks/refresh` mira los cambios abiertos en GitHub; al aceptarse uno, su tarea pasa a «por comprobar».
+- Migración 0014 (cuatro columnas en `project_task`). Ni permisos ni dependencias nuevas.
+- **Siguiente:** la web de la 12.2.
+
 ## 2026-12-26 · Fase 12 · Tarea 12.1: tareas, la web
 
 - Pestaña «Tareas» en cada proyecto: apuntar un pedido con sus piezas, cambiar su estado, editarlo y borrarlo
