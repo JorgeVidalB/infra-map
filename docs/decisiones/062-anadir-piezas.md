@@ -54,5 +54,7 @@ Diseño P1–P9 aprobado por Jorge el 2026-12-26.
 
 - Una versión nueva en una plantilla no llega a las piezas ya creadas: las mantiene cada proyecto.
 - Un PR de Dependabot en una plantilla falla hasta ejecutar `pnpm --filter @infra-map/templates generate`.
-- Pendiente: qué licencia llevan los archivos creados. Hoy las plantillas están bajo la FSL de este repo, y las
-  piezas acaban en proyectos de clientes.
+- **Licencia** (Jorge, 2026-12-26): las plantillas llevan [MIT-0](../../packages/templates/LICENSE.md), libre y sin citar
+  a nadie, porque las piezas pasan a ser código del cliente. El resto del repo sigue bajo la FSL. Se descartaron la MIT,
+  que obliga a conservar el aviso de autor, y la FSL, que limitaría lo que hace el cliente con su código. El PR de la
+  pieza lo dice.
