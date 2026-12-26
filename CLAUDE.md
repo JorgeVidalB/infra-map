@@ -73,6 +73,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     pantalla. `App.tsx` recibe qué pintar en `remote.editor`. `fixes.tsx` (ADR-061) arregla los problemas del
     informe; qué cambia y qué probar está en `report-cards.ts`. `pieces.tsx` (ADR-062) añade piezas nuevas.
     `NewProjectScreen.tsx` (ADR-063) crea un proyecto desde cero; lo elegido espera en `sessionStorage`.
+    `tasks.tsx` (ADR-064) son las tareas de un proyecto: entran en `App.tsx` por `remote.tasks`. Las piezas que se pueden
+    elegir las prepara el worker (`graph/map-nodes.ts`).
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.

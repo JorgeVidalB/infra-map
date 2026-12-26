@@ -33,6 +33,8 @@ const DOMAIN_CODES = [
   "invalid_piece",
   "folder_taken",
   "js_workspace",
+  "contains_secret",
+  "not_a_member",
   "repository_not_empty",
 ] as const;
 

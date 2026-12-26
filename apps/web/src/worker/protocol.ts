@@ -9,6 +9,7 @@ import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
 import type { CoverageData } from "../graph/coverage.ts";
 import type { NodeDetail } from "../graph/detail.ts";
 import type { LaidOutView } from "../graph/layout.ts";
+import type { MapNodes } from "../graph/map-nodes.ts";
 import type { PieceHints } from "../graph/new-piece.ts";
 import type { ReportData } from "../graph/report.ts";
 import type { SidebarData } from "../graph/sidebar.ts";
@@ -23,7 +24,7 @@ export type LoadSource =
    */
   | { type: "api"; workspaceId: string; projectId: string };
 
-/** Lo que la interfaz necesita del grafo cargado, sin sus nodos. */
+/** Lo que la interfaz necesita del grafo cargado, sin el contenido de sus nodos. */
 export interface GraphInfo {
   /** Id de su análisis, si viene de la API: hace falta para proponer cambios (ADR-060). */
   analysisId?: string | undefined;
@@ -48,6 +49,8 @@ export interface GraphInfo {
   report: ReportData;
   /** Qué sugerir al añadir una pieza (ADR-062). */
   pieces: PieceHints;
+  /** A qué piezas puede afectar una tarea (ADR-064): solo su nombre y dónde están. */
+  mapNodes: MapNodes;
 }
 
 export type LoadResult =

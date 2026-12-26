@@ -82,6 +82,7 @@ describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
       ["", "report"],
       ["&pantalla=mapa", "map"],
       ["&pantalla=informe", "report"],
+      ["&pantalla=tareas", "report"],
       ["&pantalla=%3Cb%3E", "report"],
       ["&vista=nova", "map"],
       ["&nodo=redis", "map"],
@@ -199,6 +200,10 @@ describe("rutas de la API (ADR-034, D5)", () => {
 
   it("escribe la query sin ejemplo", () => {
     expect(routeSearchFor({ ...ON_MAP, view: ROOT_VIEW })).toBe("?pantalla=mapa");
+    expect(routeSearchFor({ ...ON_MAP, view: ROOT_VIEW, screen: "tasks" })).toBe(
+      "?pantalla=tareas",
+    );
+    expect(readViewParams("?pantalla=tareas").screen).toBe("tasks");
     expect(routeSearchFor({ view: "nova", node: "web", lens: "data", screen: "map" })).toBe(
       "?vista=nova&nodo=web&lente=datos",
     );

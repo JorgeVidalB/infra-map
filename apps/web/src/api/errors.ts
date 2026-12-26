@@ -35,6 +35,9 @@ export const ERROR_MESSAGES = {
   js_workspace:
     "este proyecto agrupa sus piezas de JavaScript, y una web nueva no saldría en el mapa; de momento, tiene que añadirla quien programa",
   repository_not_empty: "ese repositorio ya tiene archivos, y no se ha cambiado nada",
+  contains_secret:
+    "el texto parece llevar una clave o una contraseña; quítala y vuelve a intentarlo",
+  not_a_member: "esa persona ya no está en el equipo",
   // Del navegador, al usar una llave.
   cancelled: "no se completó; puedes intentarlo otra vez",
   unsupported: "este navegador no admite llaves de acceso; actualízalo o usa otro",

@@ -22,9 +22,12 @@ interface ReportViewProps {
   onShowPlace: (place: ReportPlace) => void;
   /** Proponer el arreglo de un problema y seguirlo (ADR-061). */
   renderFix?: RenderFix | undefined;
+  /** Crear su tarea o ver la que tiene (ADR-064). */
+  renderTask?: RenderTask | undefined;
 }
 
 export type RenderFix = (problem: ReportProblem) => ReactNode;
+export type RenderTask = (problem: ReportProblem) => ReactNode;
 
 const LIGHT_STYLES: Readonly<Record<ReportLight, { box: string; dot: string }>> = {
   red: { box: "border-err/40 bg-err-soft", dot: "bg-err" },
@@ -78,7 +81,13 @@ function summary({ light, problemCount, urgentCount }: ReportData, hasCoverage: 
   return `${urgentCount === 1 ? "Uno es urgente" : `${urgentCount} son urgentes`}. Empieza por el primero.`;
 }
 
-export function ReportView({ report, coverage, onShowPlace, renderFix }: ReportViewProps) {
+export function ReportView({
+  report,
+  coverage,
+  onShowPlace,
+  renderFix,
+  renderTask,
+}: ReportViewProps) {
   const style = LIGHT_STYLES[report.light];
   const problems = report.problems.filter((problem) => problem.level !== "improvement");
   const improvements = report.problems.filter((problem) => problem.level === "improvement");
@@ -109,6 +118,7 @@ export function ReportView({ report, coverage, onShowPlace, renderFix }: ReportV
           openFirst
           onShowPlace={onShowPlace}
           renderFix={renderFix}
+          renderTask={renderTask}
         />
       )}
       {improvements.length > 0 && (
@@ -118,6 +128,7 @@ export function ReportView({ report, coverage, onShowPlace, renderFix }: ReportV
           openFirst={false}
           onShowPlace={onShowPlace}
           renderFix={renderFix}
+          renderTask={renderTask}
         />
       )}
       {omitted > 0 && <p className="text-sm text-muted">Y {omitted} más, que se ven en el mapa.</p>}
@@ -132,12 +143,14 @@ function ProblemList({
   openFirst,
   onShowPlace,
   renderFix,
+  renderTask,
 }: {
   title: string;
   problems: readonly ReportProblem[];
   openFirst: boolean;
   onShowPlace: (place: ReportPlace) => void;
   renderFix: RenderFix | undefined;
+  renderTask: RenderTask | undefined;
 }) {
   return (
     <section aria-label={title} className="flex flex-col gap-3">
@@ -150,6 +163,7 @@ function ProblemList({
               open={openFirst && i === 0}
               onShowPlace={onShowPlace}
               renderFix={renderFix}
+              renderTask={renderTask}
             />
           </li>
         ))}
@@ -163,11 +177,13 @@ function Problem({
   open,
   onShowPlace,
   renderFix,
+  renderTask,
 }: {
   problem: ReportProblem;
   open: boolean;
   onShowPlace: (place: ReportPlace) => void;
   renderFix: RenderFix | undefined;
+  renderTask: RenderTask | undefined;
 }) {
   const { level, title, help, places, placeCount } = problem;
   return (
@@ -208,6 +224,7 @@ function Problem({
           </p>
         )}
         {renderFix?.(problem)}
+        {renderTask?.(problem)}
         <CopyInstructions problem={problem} />
         <Places places={places} placeCount={placeCount} onShowPlace={onShowPlace} />
       </div>

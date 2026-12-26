@@ -338,6 +338,12 @@ button.im-node-body {
   color: var(--err);
 }
 
+.im-badge-task {
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .im-node-drill {
   position: absolute;
   top: 9px;

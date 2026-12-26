@@ -17,6 +17,7 @@
  * - `pantalla` (tarea 6B.1, ADR-047, F7): `mapa` o `informe`. Sin él, un enlace a una vista, un nodo
  *   o una lente abre el mapa, y los demás el informe. Solo se escribe `mapa`, y solo si hace falta:
  *   con el informe abierto, la URL no lleva la vista, el nodo ni la lente.
+ *   `tareas` (ADR-064) solo vale en un proyecto de la API.
  * - Cualquier otro parámetro se descarta: la URL se reescribe en su forma canónica.
  */
 import type { Lens } from "@infra-map/graph-schema/constants";
@@ -31,8 +32,8 @@ export const NODE_PARAM = "nodo";
 export const LENS_PARAM = "lente";
 export const SCREEN_PARAM = "pantalla";
 
-/** Pestaña del visor (tarea 6B.1): el informe en lenguaje simple o el mapa. */
-export type Screen = "report" | "map";
+/** Pestaña del visor: el informe en lenguaje simple, el mapa o, en un proyecto de la API, las tareas. */
+export type Screen = "report" | "map" | "tasks";
 
 export interface UrlTarget {
   /** Id de un ejemplo de la lista, o `undefined` si la URL no abre ninguno. */
@@ -55,7 +56,9 @@ export function readUrl(search: string): UrlTarget {
   if (example === undefined) {
     return { example, view: ROOT_VIEW, node: undefined, lens: undefined, screen: "report" };
   }
-  return { example, ...readViewParams(search) };
+  const target = readViewParams(search);
+  // Un ejemplo no tiene tareas.
+  return { example, ...target, screen: target.screen === "tasks" ? "report" : target.screen };
 }
 
 /**
@@ -76,6 +79,7 @@ export function readViewParams(search: string): Omit<UrlTarget, "example"> {
 function readScreen(value: string | null, onMap: boolean): Screen {
   if (value === "mapa") return "map";
   if (value === "informe") return "report";
+  if (value === "tareas") return "tasks";
   return onMap ? "map" : "report";
 }
 
@@ -106,6 +110,7 @@ function paramsFor(params: URLSearchParams, { view, node, lens, screen }: ViewTa
       params.set(SCREEN_PARAM, "mapa");
     }
   }
+  if (screen === "tasks") params.set(SCREEN_PARAM, "tareas");
   const search = params.toString();
   return search === "" ? "" : `?${search}`;
 }
@@ -136,6 +141,6 @@ export function readHistoryState(state: unknown): HistoryEntry | undefined {
   if (typeof entry !== "object" || entry === null) return undefined;
   const { graph, view, node, screen: tab } = entry as Record<string, unknown>;
   if (typeof graph !== "string" || !isViewId(view)) return undefined;
-  const screen: Screen = tab === "report" ? "report" : "map";
+  const screen: Screen = tab === "report" || tab === "tasks" ? tab : "map";
   return isNodeId(node) ? { graph, view, node, screen } : { graph, view, screen };
 }

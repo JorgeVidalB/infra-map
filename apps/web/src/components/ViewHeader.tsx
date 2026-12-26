@@ -35,6 +35,8 @@ interface CommonProps {
   onScreenChange: (screen: Screen) => void;
   /** Pone el foco en la pestaña activa al montarse (se acaba de cambiar de pestaña). */
   focusTab: boolean;
+  /** Tareas sin cerrar (ADR-064); sin valor no hay pestaña de tareas. */
+  taskCount?: number | undefined;
   onClose: () => void;
 }
 
@@ -49,7 +51,7 @@ interface MapProps {
   onLensChange: (lens: LensFilter) => void;
 }
 
-type ViewHeaderProps = CommonProps & (MapProps | { screen: "report" });
+type ViewHeaderProps = CommonProps & (MapProps | { screen: "report" | "tasks" });
 
 function CoverageNotice({ info }: { info: GraphInfo }) {
   const gaps = info.coverage?.gapCount ?? 0;
@@ -72,7 +74,7 @@ const LEVEL_NAMES = ["Sistema", "Contenedores", "Componentes", "Detalle"] as con
 const dateFormat = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 
 export function ViewHeader(props: ViewHeaderProps) {
-  const { info, warnings, screen, onScreenChange, focusTab, onClose } = props;
+  const { info, warnings, screen, onScreenChange, focusTab, taskCount, onClose } = props;
   const { summary } = info;
   const map = props.screen === "map" ? props : undefined;
   const view = map?.view;
@@ -80,7 +82,12 @@ export function ViewHeader(props: ViewHeaderProps) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-lg font-semibold break-words">{info.project.name}</h2>
-        <ScreenTabs screen={screen} focusOnMount={focusTab} onChange={onScreenChange} />
+        <ScreenTabs
+          screen={screen}
+          focusOnMount={focusTab}
+          taskCount={taskCount}
+          onChange={onScreenChange}
+        />
         {map && view && <Breadcrumb trail={view.trail} onNavigate={map.onNavigate} />}
         {map && view?.parentView !== undefined && (
           <button
@@ -164,15 +171,18 @@ function MapBar({ info, map }: { info: GraphInfo; map: MapProps }) {
 const SCREENS: readonly { id: Screen; label: string }[] = [
   { id: "report", label: "Informe" },
   { id: "map", label: "Mapa" },
+  { id: "tasks", label: "Tareas" },
 ];
 
 function ScreenTabs({
   screen,
   focusOnMount,
+  taskCount,
   onChange,
 }: {
   screen: Screen;
   focusOnMount: boolean;
+  taskCount: number | undefined;
   onChange: (screen: Screen) => void;
 }) {
   const active = useRef<HTMLButtonElement>(null);
@@ -186,18 +196,21 @@ function ScreenTabs({
       aria-label="Pantalla"
       className="flex gap-0.5 rounded-lg bg-sunken p-0.5 text-muted"
     >
-      {SCREENS.map(({ id, label }) => (
-        <button
-          key={id}
-          ref={screen === id ? active : undefined}
-          type="button"
-          aria-pressed={screen === id}
-          onClick={() => onChange(id)}
-          className={`rounded-md px-3 py-1 text-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${screen === id ? LENS_BUTTON_ON : ""}`}
-        >
-          {label}
-        </button>
-      ))}
+      {SCREENS.filter(({ id }) => id !== "tasks" || taskCount !== undefined).map(
+        ({ id, label }) => (
+          <button
+            key={id}
+            ref={screen === id ? active : undefined}
+            type="button"
+            aria-pressed={screen === id}
+            onClick={() => onChange(id)}
+            className={`rounded-md px-3 py-1 text-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${screen === id ? LENS_BUTTON_ON : ""}`}
+          >
+            {label}
+            {id === "tasks" && taskCount !== undefined && taskCount > 0 && ` (${taskCount})`}
+          </button>
+        ),
+      )}
     </div>
   );
 }

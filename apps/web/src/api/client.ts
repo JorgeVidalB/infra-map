@@ -21,6 +21,8 @@ export type MapEdit = { id: string } & (
 const OFFERS_MAX_BYTES = 512 * 1024;
 /** Cada propuesta lleva sus textos. */
 const EDITING_MAX_BYTES = 8 * 1024 * 1024;
+/** Las tareas llevan su texto y sus piezas. */
+const TASKS_MAX_BYTES = 16 * 1024 * 1024;
 /** La API habla varias veces con GitHub antes de contestar. */
 const PROPOSE_TIMEOUT_MS = 90_000;
 
@@ -207,6 +209,29 @@ export function createApiClient() {
     /** Mira en GitHub cómo está su PR. */
     refreshPiece: (ws: string, projectId: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/pieces/refresh`), { method: "POST" }),
+    /** Las tareas de un proyecto (ADR-064), de la más nueva a la más antigua. */
+    tasks: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/tasks`), parse.parseTasks, {
+        maxBytes: TASKS_MAX_BYTES,
+      }),
+    createTask: (ws: string, projectId: string, task: parse.NewTask) =>
+      json(inWorkspace(ws, `/projects/${projectId}/tasks`), parse.parseTask, {
+        method: "POST",
+        body: task,
+      }),
+    /** Cambia solo lo que se manda. */
+    updateTask: (
+      ws: string,
+      projectId: string,
+      id: string,
+      change: Partial<parse.TaskFields> & { state?: parse.TaskState },
+    ) =>
+      json(inWorkspace(ws, `/projects/${projectId}/tasks/${id}`), parse.parseTask, {
+        method: "PATCH",
+        body: change,
+      }),
+    deleteTask: (ws: string, projectId: string, id: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/tasks/${id}`), { method: "DELETE" }),
     /** Los archivos con los que nacería un proyecto (ADR-063). No crea nada. */
     previewStart: (ws: string, pieces: parse.StartPieces) =>
       json(inWorkspace(ws, "/start/preview"), parse.parseFiles, { method: "POST", body: pieces }),
