@@ -50,6 +50,10 @@ const WHO_LABELS: Readonly<Record<ReportWho, string>> = {
   "account-owner": "La persona que programa, con quien administre la cuenta de ese servicio.",
 };
 
+/** Proponer un arreglo no es hacerlo: quien programa decide en GitHub. */
+const FIX_NOTE =
+  " Desde aquí se puede proponer el arreglo sin saber programar; esa persona lo revisa y lo acepta en GitHub.";
+
 function headline({ light, problemCount }: ReportData): string {
   if (light === "green") return "No encontramos problemas en lo que revisamos";
   if (light === "gray") return "No podemos asegurar que todo esté bien";
@@ -194,6 +198,7 @@ function Problem({
             <p>
               <strong className="font-semibold">Quién puede hacerlo: </strong>
               {WHO_LABELS[help.who]}
+              {problem.fix && renderFix && FIX_NOTE}
             </p>
           </>
         ) : (

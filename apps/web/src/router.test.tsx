@@ -786,6 +786,7 @@ describe("análisis en segundo plano", () => {
       openReport();
       fireEvent.click(await screen.findByRole("button", { name: PROPOSE }));
       const confirm = within(screen.getByRole("region", { name: "Confirmar el arreglo" }));
+      expect(screen.getByText(/se puede proponer el arreglo sin saber/)).toBeInTheDocument();
       expect(confirm.getByText("src/client.ts")).toBeInTheDocument();
       expect(confirm.getByText(/Prueba lo que usa esa conexión/)).toBeInTheDocument();
       expect(calls.map((call) => call.route)).not.toContain(START);

@@ -155,9 +155,17 @@ export function ConfirmButton({
   );
 }
 
+/** Cuánto se ve «Copiado». */
+const COPIED_MS = 5000;
+
 /** Copia un texto. `failed`: el navegador no lo permite, y hay que enseñarlo para copiarlo a mano. */
 export function useCopy(value: string) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  useEffect(() => {
+    if (state !== "copied") return undefined;
+    const timer = setTimeout(() => setState("idle"), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [state]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);

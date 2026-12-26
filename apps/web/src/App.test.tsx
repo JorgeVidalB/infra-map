@@ -1,6 +1,6 @@
 import example from "@infra-map/graph-schema/examples/nova-store.graph.json?raw";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { App } from "./App.tsx";
 import { createLocalService } from "./worker/service.ts";
 
@@ -690,6 +690,8 @@ describe("informe (tarea 6B.1)", () => {
   });
 
   it("copia el problema para quien programa y, si el navegador no deja, lo enseña", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
     const writeText = vi.fn<(text: string) => Promise<void>>(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderApp();
@@ -698,6 +700,8 @@ describe("informe (tarea 6B.1)", () => {
     fireEvent.click(copy);
     expect(await screen.findByText(/^Copiado/)).toBeInTheDocument();
     expect(writeText.mock.calls[0]?.[0]).toContain("Hay que arreglar: Un aviso");
+    await vi.advanceTimersByTimeAsync(5000);
+    await waitFor(() => expect(screen.queryByText(/^Copiado/)).toBeNull());
     writeText.mockRejectedValue(new Error("sin permiso"));
     fireEvent.click(copy);
     expect(await screen.findByText(/Hay que arreglar: Un aviso/)).toBeInTheDocument();
