@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-26 · Fase 11 · Tarea 11.2: calcular los arreglos
+
+- Diseño A1–A9 aprobado ([ADR-061](decisiones/061-arreglar-avisos.md)): cuatro avisos se arreglan con un PR; los
+  demás tendrán instrucciones para copiar. Sin pedir a GitHub permiso para cambiar workflows.
+- `fixes.ts`, en la lente de seguridad, cambia el valor que dio el aviso y vuelve a analizar el archivo. Aún no
+  lo usa nadie: falta la API.
+- En los cinco repos reales de las fixtures no aparece ninguno de esos cuatro avisos.
+- **Siguiente:** la API de la 11.2 y, después, la web.
+
 ## 2026-12-26 · Fase 11 · Tarea 11.1: probada con GitHub real, y ajustes
 
 - PR #100, #105 y #106 fusionados en `develop`. App de desarrollo `infra-map-cambios-dev-jvb` creada.

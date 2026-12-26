@@ -80,12 +80,21 @@ export interface SecurityLensOptions {
   loadCatalog?: () => Promise<TechCatalog>;
 }
 
+/** Cambio de un valor ya escrito que arregla un aviso (ADR-061). Posiciones en el texto. */
+export interface Patch {
+  start: number;
+  end: number;
+  text: string;
+}
+
 /** Algo encontrado, antes de convertirlo en hallazgo. */
 type Hit = RuleVerdict & {
   owner: string;
   message: string;
   path?: string | undefined;
   line?: number | undefined;
+  /** Solo lo usa `fixes.ts`: nunca llega al grafo. */
+  patch?: Patch | undefined;
 };
 
 export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
@@ -279,10 +288,10 @@ function secretVerdict(
 // Manejo de tokens (S3)
 // ---------------------------------------------------------------------------
 
-type Compiled = Map<CodeLanguage, Map<QueryName, CodeQuery>>;
+export type Compiled = Map<CodeLanguage, Map<QueryName, CodeQuery>>;
 
 /** Compila las consultas de un lenguaje (una vez, al ver su primer archivo). */
-async function compileQueries(
+export async function compileQueries(
   code: CodeParser,
   language: CodeLanguage,
   compiled: Compiled,
@@ -308,7 +317,13 @@ const CALLS_BY_LANGUAGE: ReadonlyMap<CodeLanguage, ReadonlyMap<string, CallRule[
   }),
 );
 
-function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: CodeParser): Hit[] {
+/** Avisos de un archivo ya parseado, en orden de línea. */
+export function codeHits(
+  file: CodeFile,
+  root: SyntaxNode,
+  queries: Compiled,
+  code: CodeParser,
+): Hit[] {
   const byName = queries.get(file.language);
   if (!byName) return [];
   const run = (name: QueryName): Capture[][] => {
@@ -320,7 +335,11 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
   });
   const python = family(file.language) === "python";
   const hits: Hit[] = [];
-  const hit = (rule: Pick<CallRule, "id" | "severity" | "message">, node: SyntaxNode) =>
+  const hit = (
+    rule: Pick<CallRule, "id" | "severity" | "message">,
+    node: SyntaxNode,
+    value?: SyntaxNode,
+  ) =>
     hits.push({
       owner: file.owner,
       ruleId: rule.id,
@@ -328,6 +347,7 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
       message: rule.message,
       path: file.file.path,
       line: node.startPosition.row + 1,
+      patch: value && patchFor(value),
     });
 
   const callRules = CALLS_BY_LANGUAGE.get(file.language);
@@ -338,7 +358,7 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const callee = resolveName(calledName(match), bindings);
     if (callee === undefined) continue;
     for (const rule of callRules.get(callee) ?? []) {
-      if (checkCall(rule.check, args, python)) hit(rule, fn);
+      if (checkCall(rule.check, args, python)) hit(rule, fn, flagValue(rule.check, args));
     }
   }
 
@@ -352,13 +372,14 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
         hit(
           { ...DJANGO_RULE, message: `Cookie de Django sin protección: ${left.text} = False` },
           left,
+          value,
         );
       }
       continue;
     }
     const target = dottedName(left);
     for (const rule of ASSIGNMENT_RULES.filter((r) => r.target === target)) {
-      if (checkAssignment(rule.check, value)) hit(rule, left);
+      if (checkAssignment(rule.check, value)) hit(rule, left, value);
     }
   }
 
@@ -366,14 +387,18 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
     const key = captureText(match, "key");
     const node = captureNode(match, "key");
     if (key === undefined || !node) continue;
-    for (const rule of FALSE_OPTION_RULES.filter((r) => r.key === unquote(key))) hit(rule, node);
+    for (const rule of FALSE_OPTION_RULES.filter((r) => r.key === unquote(key))) {
+      hit(rule, node, captureNode(match, "value"));
+    }
   }
 
   for (const match of run("true-fields")) {
     const key = captureText(match, "key");
     const node = captureNode(match, "key");
     if (key === undefined || !node) continue;
-    for (const rule of TRUE_FIELD_RULES.filter((r) => r.key === key)) hit(rule, node);
+    for (const rule of TRUE_FIELD_RULES.filter((r) => r.key === key)) {
+      hit(rule, node, captureNode(match, "value"));
+    }
   }
 
   for (const match of run("patterns")) {
@@ -384,6 +409,29 @@ function codeHits(file: CodeFile, root: SyntaxNode, queries: Compiled, code: Cod
   }
 
   return hits.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));
+}
+
+/** Valor que da el aviso en una llamada, si está escrito. Si la opción falta, no hay qué cambiar. */
+function flagValue(check: CallCheck, args: SyntaxNode): SyntaxNode | undefined {
+  if (check.kind === "keyword-false") return keywordArg(args, check.keyword);
+  if (check.kind !== "cookie-flag") return undefined;
+  const options = positionalArgs(args)[2];
+  return options && pairs(options).find(([key]) => objectKey(key) === check.flag)?.[1];
+}
+
+/** El valor contrario: la lista cerrada de cambios que se saben hacer (ADR-061, A1). */
+const OPPOSITES: ReadonlyMap<string, string> = new Map([
+  ["false", "true"],
+  ["true", "false"],
+  ["False", "True"],
+  ["0", "1"],
+  ['"0"', '"1"'],
+  ["'0'", "'1'"],
+]);
+
+function patchFor(value: SyntaxNode): Patch | undefined {
+  const text = OPPOSITES.get(value.text);
+  return text === undefined ? undefined : { start: value.startIndex, end: value.endIndex, text };
 }
 
 /** `a.b.c` de la llamada: `@function`, o `@object.@method` (Java, donde no es un solo nodo). */
