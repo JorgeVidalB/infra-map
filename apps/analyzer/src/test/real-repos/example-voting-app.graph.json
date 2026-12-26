@@ -268,7 +268,7 @@
       "nodeId": "app:worker",
       "lens": "deployment",
       "severity": "ok",
-      "message": "Dockerfile: imagen base sin catalogar · 2 etapas",
+      "message": "Dockerfile: imagen base fuera de nuestro catálogo (no es un problema) · 2 etapas",
       "ruleId": "deployment/dockerfile",
       "location": {
         "repo": "example-voting-app",

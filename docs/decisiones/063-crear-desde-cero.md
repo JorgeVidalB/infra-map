@@ -50,5 +50,6 @@ Diseño N1–N9 aprobado por Jorge el 2026-12-26.
 
 - `src/github/starter.ts` es el único sitio que escribe en una rama principal.
 - La licencia MIT-0 de las plantillas cubre también el README general, y el README lo dice.
-- **Sin probar con GitHub real** (2026-12-26): que un repositorio vacío se pueda elegir al dar acceso a las apps, y
-  que la app de cambios escriba en él su primer archivo.
+- **Probado con GitHub real** (2026-12-26), con una web y una API en Go: las dos apps dejan elegir un repositorio
+  vacío y la de cambios escribe en él. 20 archivos en dos commits en unos 5 segundos, y el mapa unos 4 después. Con
+  un repositorio que ya tenía archivos no se escribió nada. Sin probar así: la API en Python, ni arrancar las piezas.

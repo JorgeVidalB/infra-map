@@ -39,6 +39,8 @@ function isActive(job: Job | undefined): boolean {
 }
 
 export interface Analyses {
+  /** Si la API ya respondió, o falló, alguna vez. */
+  checked: boolean;
   /** Si la API analiza repositorios. */
   enabled: boolean;
   of: (projectId: string) => Job | undefined;
@@ -51,10 +53,12 @@ export function useAnalyses(client: ApiClient, workspaceId: string): Analyses {
     enabled: false,
     items: [],
   });
+  const [checked, setChecked] = useState(false);
   const load = useCallback(async () => {
     const result = await client.jobs(workspaceId);
     // Si falla, se queda lo último que se supo y se vuelve a preguntar.
     if (result.ok) setData(result.value);
+    setChecked(true);
   }, [client, workspaceId]);
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- solo cambia el estado tras el await
@@ -64,6 +68,7 @@ export function useAnalyses(client: ApiClient, workspaceId: string): Analyses {
   const poll = useCallback(() => void load(), [load]);
   usePolling(poll, active ? POLL_MS : IDLE_POLL_MS);
   return {
+    checked,
     enabled: data.enabled,
     of: (projectId) => data.items.find((job) => job.projectId === projectId),
     reload: load,

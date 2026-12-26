@@ -94,7 +94,7 @@ function Choose({
     return (
       <Panel title={`Así nacerá «${name}»`}>
         <p className="text-sm">Con {describePieces(pieces)}.</p>
-        <details className="text-sm">
+        <details open className="text-sm">
           <summary className="cursor-pointer">Los {files.length} archivos que tendrá</summary>
           <ul className="mt-2 columns-1 font-mono text-xs break-all text-muted sm:columns-2">
             {files.map((file) => (
@@ -410,6 +410,20 @@ function GiveRead({
       onChosen(githubId);
     }
   };
+  const access = (
+    <>
+      <p className="text-muted">
+        En GitHub, añade «{name}» a los repositorios que podemos leer. Verás la frase «Act on your
+        behalf» (actuar en tu nombre): solo la usamos una vez, para saber qué repositorios ves.
+      </p>
+      <AskGithub
+        start={client.startGithub}
+        workspaceId={workspaceId}
+        main="Dar acceso de lectura"
+        check="Ya lo tiene: comprobarlo"
+      />
+    </>
+  );
   return (
     <div className="flex flex-col gap-3 text-sm">
       <Outcome outcome={outcome} />
@@ -438,7 +452,7 @@ function GiveRead({
           </Field>
           <button
             type="button"
-            className={`${same.length > 0 ? PRIMARY : SECONDARY} self-start`}
+            className={`${offer === undefined ? SECONDARY : PRIMARY} self-start`}
             disabled={busy || offer === undefined}
             onClick={() => offer && void accept(offer)}
           >
@@ -454,16 +468,15 @@ function GiveRead({
           />
         </>
       )}
-      <p className="text-muted">
-        En GitHub, añade «{name}» a los repositorios que podemos leer. Verás la frase «Act on your
-        behalf» (actuar en tu nombre): solo la usamos una vez, para saber qué repositorios ves.
-      </p>
-      <AskGithub
-        start={client.startGithub}
-        workspaceId={workspaceId}
-        main="Dar acceso de lectura"
-        check="Ya lo tiene: comprobarlo"
-      />
+      {/* Con el repositorio elegido ya solo falta usarlo: un único botón principal. */}
+      {offer === undefined ? (
+        access
+      ) : (
+        <details>
+          <summary className="cursor-pointer text-muted">¿No es este? Dar acceso a otro</summary>
+          <div className="mt-3 flex flex-col gap-3">{access}</div>
+        </details>
+      )}
       <button type="button" className={`${SMALL} self-start`} onClick={onBack}>
         Aún no lo he creado
       </button>
@@ -530,6 +543,20 @@ function Fill({
       onCreated();
     }
   };
+  // Volver a pulsar no serviría: solo se ofrece lo que sí.
+  if (error === "repository_not_empty") {
+    return (
+      <div className="flex flex-col gap-3 text-sm">
+        <ErrorText error={error} />
+        <p>
+          Puedes abrir {projectLink} y usar «Añadir pieza», que lo propone sin tocar lo que ya hay.
+        </p>
+        <button type="button" className={`${SECONDARY} self-start`} onClick={onOther}>
+          Usar otro repositorio
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p>
@@ -545,11 +572,6 @@ function Fill({
         </button>
       </div>
       <ErrorText error={error} messages={START_ERRORS} />
-      {error === "repository_not_empty" && (
-        <p>
-          Puedes abrir {projectLink} y usar «Añadir pieza», que lo propone sin tocar lo que ya hay.
-        </p>
-      )}
     </div>
   );
 }

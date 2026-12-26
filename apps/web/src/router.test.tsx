@@ -151,6 +151,31 @@ describe("rutas", () => {
       screen.getByText(/no tienes acceso o todavía no tiene ningún análisis/),
     ).toBeInTheDocument();
   });
+
+  it("un proyecto que aún se analiza no enseña antes un error", async () => {
+    const running = {
+      projectId: PROJECT,
+      state: "running",
+      reason: "created",
+      createdAt: "2027-01-02T12:00:00.000Z",
+      startsAt: "2027-01-02T12:00:00.000Z",
+      startedAt: "2027-01-02T12:00:00.000Z",
+    };
+    stubApi(
+      signedIn({
+        [`GET /workspaces/${WS}/projects/${PROJECT}/graph`]: failure(404),
+        [`GET /workspaces/${WS}/jobs`]: { enabled: true, items: [running] },
+      }),
+    );
+    let seen = "";
+    const observer = new MutationObserver(() => (seen += document.body.textContent));
+    observer.observe(document.body, { childList: true, subtree: true });
+    renderAt(`/w/${WS}/p/${PROJECT}`);
+    await screen.findByRole("heading", { name: "Estamos creando el mapa" });
+    observer.disconnect();
+    expect(seen).toContain("Abriendo el proyecto");
+    expect(seen).not.toContain("No se pudo abrir");
+  });
 });
 
 describe("entrar", () => {

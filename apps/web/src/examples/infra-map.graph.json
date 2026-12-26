@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-26T18:56:11.641Z",
+    "generatedAt": "2026-12-26T21:05:32.561Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -674,7 +674,7 @@
       "nodeId": "app:packages/templates",
       "lens": "deployment",
       "severity": "ok",
-      "message": "Dockerfile: imagen base sin catalogar · 2 etapas",
+      "message": "Dockerfile: imagen base mínima (distroless) · 2 etapas",
       "ruleId": "deployment/dockerfile",
       "location": {
         "repo": "infra-map",
@@ -992,7 +992,7 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 258,
+        "files": 266,
         "status": "analyzed"
       },
       {
