@@ -30,6 +30,7 @@ import type { NodeDependencies } from "../../detect/types.ts";
 import type { Diagnostics } from "../../diagnostics.ts";
 import { DEFAULT_CODE_LIMITS, type CodeLimits } from "../../limits.ts";
 import { compare, type RepoFile } from "../../repo/reader.ts";
+import { oppositeOf, type Patch } from "@infra-map/override/patches";
 import { secretShapesIn, type SecretShape } from "@infra-map/override/secrets";
 import { tableKey, type TechCatalog } from "../../tech/catalog.ts";
 import { loadStackAnalyserCatalog } from "../../tech/stack-analyser.ts";
@@ -78,13 +79,6 @@ export interface SecurityLensOptions {
   limits?: Partial<CodeLimits>;
   /** Catálogo de tecnologías; inyectable para tests. */
   loadCatalog?: () => Promise<TechCatalog>;
-}
-
-/** Cambio de un valor ya escrito que arregla un aviso (ADR-061). Posiciones en el texto. */
-export interface Patch {
-  start: number;
-  end: number;
-  text: string;
 }
 
 /** Algo encontrado, antes de convertirlo en hallazgo. */
@@ -419,18 +413,8 @@ function flagValue(check: CallCheck, args: SyntaxNode): SyntaxNode | undefined {
   return options && pairs(options).find(([key]) => objectKey(key) === check.flag)?.[1];
 }
 
-/** El valor contrario: la lista cerrada de cambios que se saben hacer (ADR-061, A1). */
-const OPPOSITES: ReadonlyMap<string, string> = new Map([
-  ["false", "true"],
-  ["true", "false"],
-  ["False", "True"],
-  ["0", "1"],
-  ['"0"', '"1"'],
-  ["'0'", "'1'"],
-]);
-
 function patchFor(value: SyntaxNode): Patch | undefined {
-  const text = OPPOSITES.get(value.text);
+  const text = oppositeOf(value.text);
   return text === undefined ? undefined : { start: value.startIndex, end: value.endIndex, text };
 }
 

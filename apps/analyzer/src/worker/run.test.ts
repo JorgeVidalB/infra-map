@@ -71,6 +71,12 @@ function fakeNetwork(answers: Answers = {}) {
   return { fetch: fakeFetch, calls, bodyOf };
 }
 
+/** Una API que manda arreglar algo. */
+const fixWork = (fix: object): Answers => ({
+  [`${API}/v1/jobs/trabajo/claim`]: () => Response.json({ fix }),
+  [`${API}/v1/jobs/trabajo/fix`]: () => new Response(null, { status: 204 }),
+});
+
 const signal = () => AbortSignal.timeout(20_000);
 
 describe("runJob", () => {
@@ -85,6 +91,33 @@ describe("runJob", () => {
       `${API}/v1/jobs/trabajo/result`,
     ]);
     expect(net.bodyOf("result")).toMatchObject({ analysis: { sources: [{ name: "web" }] } });
+  });
+
+  it("arregla los archivos que le manda la API, sin hablar con GitHub (ADR-061)", async () => {
+    const text = "f({ rejectUnauthorized: false });\n";
+    const files = [
+      { path: "src/a.js", text, lines: [1] },
+      { path: "src/b.js", text: "nada();\n", lines: [1] },
+    ];
+    const net = fakeNetwork(fixWork({ ruleId: "security/tls-verification-disabled", files }));
+    expect(await runJob({ ...JOB, dir }, { signal: signal(), fetch: net.fetch })).toBe(true);
+    const start = text.indexOf("false");
+    expect(net.bodyOf("fix")).toStrictEqual({
+      files: [
+        {
+          path: "src/a.js",
+          patches: [{ start, end: start + 5, text: "true" }],
+          fixed: [1],
+          pending: [],
+        },
+        { path: "src/b.js", patches: [], fixed: [], pending: [1] },
+      ],
+    });
+    expect(net.calls).toHaveLength(2);
+
+    const unknown = fakeNetwork(fixWork({ ruleId: "security/env-file", files }));
+    await runJob({ ...JOB, dir }, { signal: signal(), fetch: unknown.fetch });
+    expect(unknown.bodyOf("failure")).toStrictEqual({ code: "internal" });
   });
 
   it("cada destino recibe solo su credencial", async () => {

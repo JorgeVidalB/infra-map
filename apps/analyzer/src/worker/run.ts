@@ -1,12 +1,13 @@
 /**
  * Un análisis en segundo plano (ADR-050 y ADR-056): pide su trabajo a la API, descarga el código, lo
- * analiza y sube el mapa. No conoce la base de datos ni la clave de la app de GitHub.
+ * analiza y sube el mapa. Si el trabajo es un arreglo (ADR-061), calcula sus cambios. No conoce la base de datos ni la clave de la app de GitHub.
  */
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { SCHEMA_VERSION } from "@infra-map/graph-schema";
 import { analyze } from "../core/analyze.ts";
 import { downloadRepository, revokeToken, type Archive } from "./download.ts";
+import { fixFiles, readFixWork } from "./fix.ts";
 import { WorkerError, type WorkerFailure } from "./errors.ts";
 
 export interface WorkerJob {
@@ -41,7 +42,7 @@ function readArchive(data: unknown): Archive | undefined {
   return { token, fullName, commit };
 }
 
-/** Devuelve si subió un mapa. No lanza: los fallos se cuentan a la API. */
+/** Devuelve si subió un mapa o un arreglo. No lanza: los fallos se cuentan a la API. */
 export async function runJob(
   { api, jobId, secret, dir }: WorkerJob,
   { signal, fetch: fetchImpl = fetch }: RunOptions,
@@ -62,7 +63,16 @@ export async function runJob(
 
   let code: WorkerFailure;
   try {
-    const archive = readArchive(await claimed.json());
+    const work: unknown = await claimed.json();
+    const fix = readFixWork(work);
+    if (fix !== undefined) {
+      const sent = await post("fix", JSON.stringify({ files: await fixFiles(fix, signal) }));
+      await sent.body?.cancel();
+      if (sent.ok) return true;
+      if (sent.status === 404) return false;
+      throw new WorkerError("internal");
+    }
+    const archive = readArchive(work);
     if (archive === undefined) throw new WorkerError("internal");
     const root = path.join(dir, "repo");
     await mkdir(root);

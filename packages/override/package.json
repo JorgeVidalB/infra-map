@@ -9,6 +9,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./patches": "./src/patches.ts",
     "./secrets": "./src/secrets.ts",
     "./version": "./src/version.ts",
     "./yaml": "./src/yaml.ts"
