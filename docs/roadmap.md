@@ -323,7 +323,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
 - **Fase 12 · Fallas y pedidos** ([ADR-064](decisiones/064-tareas.md)): de hallazgos y pedidos del cliente a tareas (cubre la fase 9) y a propuestas de cambio en PR; salud por proyecto.
   - Tarea 12.1: tareas ligadas a las piezas del mapa.
     - [x] API: crear, ver, cambiar y borrar (2026-12-26).
-    - [ ] Web: lista, crear desde un pedido o un problema y número de tareas en cada pieza.
+    - [x] Web: lista, crear desde un pedido o un problema y número de tareas en cada pieza (2026-12-26).
     - [ ] Probarlo en local.
   - Tarea 12.2: de la tarea al cambio en GitHub, o copiar el encargo.
   - Tarea 12.3: salud en la lista de proyectos.

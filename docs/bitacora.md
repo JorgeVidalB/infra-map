@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-26 · Fase 12 · Tarea 12.1: tareas, la web
+
+- Pestaña «Tareas» en cada proyecto: apuntar un pedido con sus piezas, cambiar su estado, editarlo y borrarlo
+  ([ADR-064](decisiones/064-tareas.md)). Los lectores solo miran.
+- Un problema del informe se convierte en tarea con un clic. Cuando deja de salir, la tarea lo dice y no se cierra sola.
+- En el mapa, cada pieza cuenta sus tareas sin cerrar, también las de dentro, y su ficha las enseña.
+- Lo que se está escribiendo no se pierde al ir al mapa a elegir una pieza.
+- **Siguiente:** probarla en local y la 12.2 (de la tarea al cambio).
+
 ## 2026-12-26 · Fase 12 · Tarea 12.1: tareas, la API
 
 - Diseño T1–T10 aprobado ([ADR-064](decisiones/064-tareas.md)): pedidos del cliente y problemas del informe pasan a
