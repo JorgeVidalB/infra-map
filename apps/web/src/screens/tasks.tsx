@@ -6,7 +6,6 @@
  */
 import { useCallback, useEffect, useId, useState } from "react";
 import type { RemoteTasks, TaskMap } from "../App.tsx";
-import type { ApiClient } from "../api/client.ts";
 import type { ApiErrorCode, ApiResult } from "../api/errors.ts";
 import {
   isOpenTask,
@@ -41,6 +40,9 @@ import {
   taskPiece,
 } from "../graph/new-task.ts";
 import type { ReportData } from "../graph/report.ts";
+import { IDLE_POLL_MS, usePolling } from "./analysis.tsx";
+import { Inactive, type ProposeOptions } from "./proposals.tsx";
+import { ChangeOptions, PullStatus, WorkingBanner, type ChangeActions } from "./task-change.tsx";
 
 const STATES: Record<TaskState, string> = {
   pending: "Pendiente",
@@ -76,17 +78,18 @@ export function useTasks({
   client,
   workspaceId,
   projectId,
-  canWrite,
-}: {
-  client: ApiClient;
-  workspaceId: string;
-  projectId: string;
-  canWrite: boolean;
-}): RemoteTasks {
+  canPropose: canWrite,
+  editing,
+  connected,
+  activateLink,
+}: Omit<ProposeOptions, "task">): RemoteTasks & { change: ProposeOptions["task"] } {
   const [result, setResult] = useState<ApiResult<Task[]> | undefined>(undefined);
   const [members, setMembers] = useState<Member[]>([]);
   // Aquí y no en el formulario: se puede ir al mapa a buscar una pieza sin perder lo escrito.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
+
+  // La tarea para la que se prepara un cambio en el mapa.
+  const [workingId, setWorkingId] = useState<string | undefined>(undefined);
 
   const reload = useCallback(async () => {
     const next = await client.tasks(workspaceId, projectId);
@@ -97,6 +100,21 @@ export function useTasks({
     // oxlint-disable-next-line react/set-state-in-effect -- solo cambia el estado tras el await
     void reload();
   }, [reload]);
+  const tasks = result?.ok ? result.value : NO_TASKS;
+  // Quien solo mira ve lo último que se supo.
+  const follows = canWrite && tasks.some((task) => task.pull?.state === "open");
+  const check = useCallback(async () => {
+    if (follows) await client.refreshTasks(workspaceId, projectId);
+    await reload();
+  }, [client, workspaceId, projectId, follows, reload]);
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- solo cambia el estado tras el await
+    if (follows) void check();
+  }, [follows, check]);
+  usePolling(
+    useCallback(() => void check(), [check]),
+    IDLE_POLL_MS,
+  );
   useEffect(() => {
     if (!canWrite) return;
     void client.members(workspaceId).then((next) => {
@@ -112,7 +130,8 @@ export function useTasks({
   };
   const create = (task: NewTask) => save(() => client.createTask(workspaceId, projectId, task));
 
-  const tasks = result?.ok ? result.value : NO_TASKS;
+  const working = tasks.find((task) => task.id === workingId && isOpenTask(task));
+  const canChange = editing.data.enabled && connected;
   const addPiece = (piece: { id: string; name: string }) =>
     setDraft((current) => {
       const { task, fields } = current ?? { task: undefined, fields: EMPTY_TASK };
@@ -123,6 +142,16 @@ export function useTasks({
 
   return {
     items: tasks,
+    change: {
+      id: working?.id,
+      onProposed: async () => {
+        setWorkingId(undefined);
+        await reload();
+      },
+    },
+    banner: working && (
+      <WorkingBanner title={working.title} onStop={() => setWorkingId(undefined)} />
+    ),
     render: (map) => (
       <Loaded result={result}>
         {(items) => (
@@ -142,6 +171,16 @@ export function useTasks({
               save(() => client.updateTask(workspaceId, projectId, id, { state }))
             }
             onDelete={(id) => save(() => client.deleteTask(workspaceId, projectId, id))}
+            change={{
+              inactive:
+                canChange && !editing.data.projects.includes(projectId) ? (
+                  <Inactive activateLink={activateLink} />
+                ) : undefined,
+              onStart: canChange ? setWorkingId : undefined,
+              onLink: (id, number) =>
+                save(() => client.linkPull(workspaceId, projectId, id, number)),
+              onUnlink: (id) => save(() => client.unlinkPull(workspaceId, projectId, id)),
+            }}
           />
         )}
       </Loaded>
@@ -287,6 +326,7 @@ function TaskScreen({
   onSave,
   onState,
   onDelete,
+  change,
 }: {
   items: readonly Task[];
   map: TaskMap;
@@ -297,6 +337,7 @@ function TaskScreen({
   onSave: (draft: Draft) => Promise<ApiResult<Task>>;
   onState: (id: string, state: TaskState) => Promise<ApiResult<Task>>;
   onDelete: (id: string) => Promise<ApiResult<true>>;
+  change: ChangeActions;
 }) {
   const open = items.filter(isOpenTask).toSorted(byPriority);
   const closed = items.filter((task) => !isOpenTask(task));
@@ -320,7 +361,7 @@ function TaskScreen({
                 })
             : undefined
         }
-        actions={canWrite ? { onState, onDelete } : undefined}
+        actions={canWrite ? { onState, onDelete, change } : undefined}
       />
     </li>
   );
@@ -381,7 +422,7 @@ function isGone({ ruleId }: Task, report: ReportData): boolean {
 
 function TaskItem({
   task,
-  map: { nodes, report, onShowNode },
+  map,
   onEdit,
   actions,
 }: {
@@ -392,9 +433,11 @@ function TaskItem({
     | {
         onState: (id: string, state: TaskState) => Promise<ApiResult<Task>>;
         onDelete: (id: string) => Promise<ApiResult<true>>;
+        change: ChangeActions;
       }
     | undefined;
 }) {
+  const { nodes, report, onShowNode } = map;
   const { id, title, detail, kind, priority, state, pieces, assignee, author, createdAt } = task;
   const { busy, error, run } = useAction();
   const meta = [
@@ -473,6 +516,8 @@ function TaskItem({
           })}
         </ul>
       )}
+      <PullStatus task={task} onUnlink={actions?.change.onUnlink} />
+      {actions && isOpenTask(task) && <ChangeOptions task={task} map={map} {...actions.change} />}
       {actions && (
         <div className="flex flex-wrap gap-2">
           {onEdit && (

@@ -209,3 +209,38 @@ const DATE = new Intl.DateTimeFormat("es", { dateStyle: "medium" });
 export function formatDate(value: Date): string {
   return DATE.format(value);
 }
+
+/** Copia un texto para mandárselo a quien programa (ADR-061, A9). Si el navegador no deja, lo enseña. */
+export function CopyText({
+  label,
+  target,
+  text,
+}: {
+  label: string;
+  /** De qué es el texto, para quien usa un lector de pantalla. */
+  target: string;
+  text: string;
+}) {
+  const { state, copy } = useCopy(text);
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className={`${SMALL} self-start`}
+        aria-label={`${label}: ${target}`}
+        onClick={() => void copy()}
+      >
+        {label}
+      </button>
+      <span role="status" className="text-xs text-muted empty:hidden">
+        {state === "copied" && "Copiado: pégalo en un mensaje o en una tarea."}
+        {state === "failed" && "El navegador no deja copiar. Selecciona el texto y cópialo tú:"}
+      </span>
+      {state === "failed" && (
+        <pre className="max-h-60 overflow-y-auto rounded-md bg-sunken p-3 text-xs break-words whitespace-pre-wrap select-all">
+          {text}
+        </pre>
+      )}
+    </div>
+  );
+}

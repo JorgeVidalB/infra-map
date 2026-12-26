@@ -64,6 +64,7 @@ export function usePieces({
   canPropose,
   activateLink,
   connected,
+  task,
 }: ProposeOptions) {
   const [data, setData] = useState<{ enabled: boolean; items: Piece[] }>({
     enabled: false,
@@ -135,9 +136,13 @@ export function usePieces({
             }
             onPreview={(piece) => client.previewPiece(workspaceId, projectId, piece)}
             onSend={async (piece) => {
-              const result = await client.proposePiece(workspaceId, projectId, piece);
+              const result = await client.proposePiece(workspaceId, projectId, {
+                ...piece,
+                taskId: task.id,
+              });
               // Al fallar también: puede que ya no haya permiso o que otra persona haya propuesto una.
               await Promise.all([reload(), editing.reload()]);
+              if (result.ok) await task.onProposed();
               return result;
             }}
           />

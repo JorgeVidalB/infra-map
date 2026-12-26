@@ -91,6 +91,13 @@ const warning = (ruleId: string, message: string) => ({
 });
 const fixes = (...items: object[]) => ({ enabled: true, items });
 
+const taskPull = (state = "open") => ({
+  number: 12,
+  state,
+  url: "https://github.com/nova/web/pull/12",
+  checkedAt: DATE,
+});
+
 describe("portada", () => {
   it("sin API, es solo el visor", async () => {
     vi.stubGlobal(
@@ -1062,6 +1069,116 @@ describe("análisis en segundo plano", () => {
       expect(row.queryByRole("combobox")).toBeNull();
       expect(row.queryByRole("button", { name: /^(Editar|Borrar)/ })).toBeNull();
       expect(screen.queryByRole("button", { name: "Nueva tarea" })).toBeNull();
+    });
+
+    const solve = async () => {
+      const row = await item();
+      fireEvent.click(await row.findByText("Cómo resolverla"));
+      return row;
+    };
+
+    describe("de la tarea al cambio en GitHub", () => {
+      const LINK = `PUT /workspaces/${WS}/projects/${PROJECT}/tasks/${ANA}/pull`;
+      const UNLINK = `DELETE /workspaces/${WS}/projects/${PROJECT}/tasks/${ANA}/pull`;
+      const REFRESH_TASKS = `POST /workspaces/${WS}/projects/${PROJECT}/tasks/refresh`;
+      const PROPOSE_MAP = `POST /workspaces/${WS}/projects/${PROJECT}/proposals`;
+      const EDITABLE: Routes = {
+        [`GET /workspaces/${WS}/proposals`]: { enabled: true, projects: [PROJECT], items: [] },
+        [REFRESH_TASKS]: undefined,
+      };
+      it("un cambio del mapa hecho desde la tarea se enlaza con ella", async () => {
+        const answers = answersWith([task()], { ...EDITABLE, [PROPOSE_MAP]: undefined });
+        const calls = stubApi(answers);
+        open();
+        const row = await solve();
+        fireEvent.click(await row.findByRole("button", { name: "Hacer el cambio en el mapa" }));
+        expect(await screen.findByText(/^Cambio para la tarea/)).toBeInTheDocument();
+        expect(location.search).toBe("?vista=nova&nodo=web");
+        fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
+        type("Nombre", "Tienda nueva");
+        click("Guardar cambio");
+        answers[TASKS] = { items: [task({ state: "doing", pull: taskPull() })] };
+        click("Proponer cambio");
+        await vi.waitFor(() => expect(screen.queryByText(/^Cambio para la tarea/)).toBeNull());
+        expect(calls.find((call) => call.route === PROPOSE_MAP)?.body).toMatchObject({
+          taskId: ANA,
+        });
+        click("Tareas (1)");
+        const updated = await item();
+        expect(updated.getByText(/Cambio nº 12: pendiente de aceptar/)).toBeInTheDocument();
+        expect(updated.getByRole("link", { name: "Revisar en GitHub" })).toHaveAttribute(
+          "href",
+          taskPull().url,
+        );
+        // Con un cambio abierto no se ofrece otro.
+        expect(updated.queryByRole("button", { name: "Hacer el cambio en el mapa" })).toBeNull();
+      });
+
+      it("si se deja, el cambio ya no es de la tarea", async () => {
+        const calls = stubApi(answersWith([task()], { ...EDITABLE, [PROPOSE_MAP]: undefined }));
+        open();
+        const row = await solve();
+        fireEvent.click(await row.findByRole("button", { name: "Hacer el cambio en el mapa" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Dejarlo" }));
+        fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
+        type("Nombre", "Tienda nueva");
+        click("Guardar cambio");
+        click("Proponer cambio");
+        await vi.waitFor(() => expect(calls.some((c) => c.route === PROPOSE_MAP)).toBe(true));
+        expect(calls.find((call) => call.route === PROPOSE_MAP)?.body).not.toHaveProperty("taskId");
+      });
+
+      it("enlaza un cambio ajeno por su número, y explica si no existe", async () => {
+        const answers = answersWith([task()], {
+          ...EDITABLE,
+          [LINK]: failure(422, "pull_not_found"),
+        });
+        const calls = stubApi(answers);
+        open();
+        const row = await solve();
+        fireEvent.change(await row.findByLabelText(/Escribe su número/), {
+          target: { value: "12" },
+        });
+        fireEvent.click(row.getByRole("button", { name: "Enlazar" }));
+        expect(await row.findByRole("alert")).toHaveTextContent(/no es de ninguna propuesta/);
+        const linked = task({ state: "review", pull: taskPull("merged") });
+        answers[LINK] = linked;
+        answers[TASKS] = { items: [linked] };
+        fireEvent.click(row.getByRole("button", { name: "Enlazar" }));
+        expect(await screen.findByText(/Cambio nº 12: aceptado/)).toBeInTheDocument();
+        expect(calls.findLast((call) => call.route === LINK)?.body).toEqual({ number: 12 });
+        answers[UNLINK] = task();
+        answers[TASKS] = { items: [task()] };
+        click(`Quitar el cambio de ${TITLE}`);
+        await vi.waitFor(() => expect(screen.queryByText(/Cambio nº 12/)).toBeNull());
+      });
+
+      it("al abrir el proyecto mira en GitHub los cambios abiertos", async () => {
+        const answers = answersWith([task({ state: "doing", pull: taskPull() })], EDITABLE);
+        const calls = stubApi(answers);
+        open();
+        await item();
+        answers[TASKS] = { items: [task({ state: "review", pull: taskPull("merged") })] };
+        await vi.waitFor(() => expect(calls.some((c) => c.route === REFRESH_TASKS)).toBe(true));
+        expect(screen.getByRole("article", { name: TITLE })).toBeInTheDocument();
+      });
+
+      it("sin permiso para proponer lo dice, y el encargo se puede copiar igual", async () => {
+        const writeText = vi.fn<(text: string) => Promise<void>>(async () => {});
+        Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+        stubApi(
+          answersWith([task()], {
+            [`GET /workspaces/${WS}/proposals`]: { enabled: true, projects: [], items: [] },
+          }),
+        );
+        open();
+        const row = await solve();
+        expect(await row.findByText(/hace falta un permiso aparte/)).toBeInTheDocument();
+        expect(row.queryByRole("button", { name: "Hacer el cambio en el mapa" })).toBeNull();
+        fireEvent.click(row.getByRole("button", { name: /^Copiar el encargo/ }));
+        expect(await row.findByText(/^Copiado/)).toBeInTheDocument();
+        expect(writeText.mock.calls[0]?.[0]).toContain("> Desde ayer");
+      });
     });
   });
 

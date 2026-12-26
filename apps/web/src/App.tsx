@@ -179,11 +179,14 @@ export interface TaskMap {
   report: ReportData;
   /** Va al mapa con esa pieza seleccionada. */
   onShowNode: (viewId: string, nodeId: string) => void;
+  onShowScreen: (screen: "map" | "report") => void;
 }
 
 /** Las tareas del proyecto: su pestaña y lo que se pinta en el informe y en cada pieza. */
 export interface RemoteTasks {
   items: readonly Task[];
+  /** Sobre el informe y el mapa, mientras se prepara el cambio de una tarea. */
+  banner: ReactNode;
   render: (map: TaskMap) => ReactNode;
   renderProblem: (problem: ReportProblem, openTasks: () => void) => ReactNode;
   renderPiece: (piece: NodeDetail, openTasks: () => void) => ReactNode;
@@ -558,6 +561,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       <AppHeader nav={nav} />
       {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
       {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
+      {state.status === "ready" && screen !== "tasks" && tasks?.banner}
       {analysisId !== undefined && editor?.renderSummary(analysisId)}
       {state.status === "ready" &&
         screen !== "tasks" &&
@@ -579,6 +583,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             nodes={state.info.mapNodes}
             report={state.info.report}
             onShowNode={showNode}
+            onShowScreen={changeScreen}
           />
         </main>
       ) : state.status === "ready" && screen !== "map" ? (

@@ -56,6 +56,8 @@ export interface ProposeOptions {
   activateLink: ReactNode;
   /** Si el proyecto tiene un repositorio que podemos leer. */
   connected: boolean;
+  /** La tarea para la que se prepara el cambio (ADR-064), y a quién avisar cuando ya está propuesto. */
+  task: { id: string | undefined; onProposed: () => Promise<void> };
 }
 
 const OFF: Editing = { enabled: false, projects: [], items: [] };
@@ -87,6 +89,7 @@ export function useMapEditor({
   canPropose,
   activateLink,
   connected,
+  task,
 }: ProposeOptions) {
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
   const proposal = data.items.find((item) => item.projectId === projectId);
@@ -158,9 +161,13 @@ export function useMapEditor({
               const result = await client.propose(workspaceId, projectId, {
                 analysisId,
                 edits: drafts.map(toEdit),
+                taskId: task.id,
               });
               await reload();
-              if (result.ok) setDrafts([]);
+              if (result.ok) {
+                setDrafts([]);
+                await task.onProposed();
+              }
               return result;
             }}
           />
