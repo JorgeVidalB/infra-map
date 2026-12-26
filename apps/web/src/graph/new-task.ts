@@ -4,7 +4,7 @@
  */
 import type { TaskFields, TaskPiece } from "../api/parse.ts";
 import { oneLine } from "./instructions.ts";
-import type { ReportLevel } from "./report-cards.ts";
+import type { ProblemLevel } from "@infra-map/graph-schema/problems";
 import type { ReportProblem } from "./report.ts";
 
 /** Los máximos de la API. */
@@ -12,7 +12,7 @@ export const TASK_TITLE_MAX = 200;
 export const TASK_DETAIL_MAX = 5000;
 export const TASK_PIECES_MAX = 20;
 
-const PRIORITY: Record<ReportLevel, TaskFields["priority"]> = {
+const PRIORITY: Record<ProblemLevel, TaskFields["priority"]> = {
   urgent: "high",
   important: "normal",
   improvement: "low",
