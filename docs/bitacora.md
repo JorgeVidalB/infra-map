@@ -12,7 +12,7 @@
 - El estado «Operando» de una pieza pasa a «Sin avisos»: sale de leer el código, no de mirar si está en marcha.
 - «Añadir pieza» se ve también en el informe, y se explica por qué sale primero la API del lenguaje del proyecto.
 - El PR de una pieza cuenta qué añade con la frase de la web; la lista de archivos va plegada.
-- **Pendiente:** decidir la licencia de los archivos que crean las plantillas.
+- Las plantillas pasan a la licencia MIT-0: las piezas son código del cliente. El resto del repo sigue bajo la FSL.
 
 ## 2026-12-26 · Fase 11 · Tarea 11.3: añadir piezas desde la web
 

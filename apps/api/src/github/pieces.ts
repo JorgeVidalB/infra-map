@@ -133,6 +133,8 @@ function pullBody(piece: PieceRequest, paths: readonly string[]): string {
     "",
     `**Qué falta:** la pieza queda en el código, pero no se publica sola en internet ni se conecta con las demás. Cómo arrancarla está en ${quoted(`${path}/README.md`)}.`,
     "",
+    "**De quién es:** el código es tuyo. Puedes usarlo y cambiarlo sin condiciones ni citar a nadie (licencia MIT-0).",
+    "",
     "El mapa la muestra al aceptar este PR.",
     "",
     "<details>",
