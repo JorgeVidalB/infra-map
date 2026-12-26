@@ -191,12 +191,17 @@ describe("conectar y desconectar", () => {
     const calls = stubApi(answers);
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Conectar nova/web" }));
+    const analyses = `GET /workspaces/${WS}/jobs`;
+    const list = `GET ${API}/repositories`;
+    // Solo esas dos: la lista de proyectos aún puede estar pidiéndose al conectar.
     const after = () => {
       const made = calls.map((call) => call.route);
-      return made.slice(made.indexOf(`POST ${API}/repositories`) + 1);
+      return made
+        .slice(made.indexOf(`POST ${API}/repositories`) + 1)
+        .filter((route) => route === analyses || route === list);
     };
-    await vi.waitFor(() => expect(after()).toContain(`GET ${API}/repositories`));
-    expect(after()[0]).toBe(`GET /workspaces/${WS}/jobs`);
+    await vi.waitFor(() => expect(after()).toContain(list));
+    expect(after()).toStrictEqual([analyses, list]);
   });
 
   const OFFERS = {
