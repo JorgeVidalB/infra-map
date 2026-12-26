@@ -798,6 +798,33 @@ describe("análisis en segundo plano", () => {
       expect(screen.queryByRole("button", { name: "Añadir pieza" })).toBeNull();
     });
 
+    it("se ofrece también en el informe, que es lo primero que se ve", async () => {
+      stubApi(answersWith());
+      renderAt(`/w/${WS}/p/${PROJECT}`);
+      await openPieceForm();
+      expect(screen.getByRole("button", { name: "Informe", pressed: true })).toBeInTheDocument();
+      expect(screen.getByLabelText("Nombre")).toBeInTheDocument();
+    });
+
+    it("si ya hay una API, dice por qué su plantilla sale primero", async () => {
+      const { nodes, ...graph } = JSON.parse(example) as { nodes: object[] };
+      const api = {
+        id: "app:pagos",
+        level: 2,
+        kind: "backend",
+        name: "pagos",
+        parentId: "nova",
+        tech: [{ name: "Python" }],
+      };
+      stubApi(answersWith([], { [GRAPH]: JSON.stringify({ ...graph, nodes: [...nodes, api] }) }));
+      openMap();
+      await openPieceForm();
+      expect(screen.getAllByRole("radio")[0]).toBe(
+        screen.getByRole("radio", { name: /^API en Python/ }),
+      );
+      expect(screen.getByText(/Sale primero la API en Python/)).toBeInTheDocument();
+    });
+
     it("si no se puede, lo explica y conserva lo escrito", async () => {
       stubApi(answersWith([], { [PREVIEW]: failure(409, "js_workspace") }));
       openMap();

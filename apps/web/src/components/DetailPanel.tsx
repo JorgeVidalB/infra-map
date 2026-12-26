@@ -37,7 +37,8 @@ interface DetailPanelProps {
 
 const STATUS_LABELS: Readonly<Record<Severity | "none", string>> = {
   info: "Solo informativo",
-  ok: "Operando",
+  // Sale de leer el código: no dice si la pieza está en marcha.
+  ok: "Sin avisos",
   warn: "Requiere atención",
   error: "Con falla",
   none: "Sin hallazgos",
