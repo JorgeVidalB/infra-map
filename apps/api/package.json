@@ -27,10 +27,10 @@
     "typebox": "^1.4.9"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "@fastify/swagger": "9.10.0",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",
-    "tsdown": "^0.23.10"
+    "tsdown": "^0.23.11"
   }
 }
