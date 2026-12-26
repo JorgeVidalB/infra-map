@@ -14,6 +14,8 @@ describe("proyecto nuevo (ADR-063)", () => {
     expect(new Set(paths).size).toBe(paths.length);
     expect(files[0]?.text).toMatch(/^# Mi\.Tienda\n/);
     expect(files[0]?.text).toContain("Conectar la web con la API");
+    expect(files[0]?.text).toContain("«PowerShell» en Windows");
+    expect(files[0]?.text).toContain("`http://localhost`");
   });
 
   it("una sola pieza: el README no habla de la otra", () => {

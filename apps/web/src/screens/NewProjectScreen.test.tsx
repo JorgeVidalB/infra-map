@@ -117,6 +117,10 @@ describe("los pasos en GitHub", () => {
     const calls = stubApi(answers);
     const router = open("/repositorios?github=listo");
     expect(await screen.findByLabelText("Repositorio que acabas de crear")).toHaveValue("5");
+    // Ya solo hace falta usarlo: dar acceso a otro queda plegado.
+    expect(screen.getByText("Dar acceso de lectura").closest("details")).not.toHaveAttribute(
+      "open",
+    );
     expect(router.state.location.pathname).toBe(`/w/${WS}/nuevo`);
     answers[`GET ${API}/github/repositories`] = { enabled: true, items: [CONNECTION] };
     await press("Usar este repositorio");
@@ -135,6 +139,7 @@ describe("los pasos en GitHub", () => {
     open();
     expect(await screen.findByText(/Todavía no vemos «tienda»/)).toBeInTheDocument();
     expect(await button("Usar este repositorio")).toBeDisabled();
+    expect((await button("Dar acceso de lectura")).closest("details")).toBeNull();
     await press("Dar acceso de lectura");
     await vi.waitFor(() => expect(leaveTo).toHaveBeenCalledWith(AUTHORIZE));
   });
@@ -171,7 +176,12 @@ describe("crear los archivos", () => {
 
   it("si el repositorio ya tenía algo, lo dice y ofrece añadir piezas", async () => {
     save({ githubId: 5 });
-    stubApi(ready({ [START]: failure(409, "repository_not_empty") }));
+    stubApi(
+      ready({
+        [START]: failure(409, "repository_not_empty"),
+        [`GET ${API}/github/available`]: { items: [offer(5, "nova/tienda")] },
+      }),
+    );
     open();
     await press("Crear los archivos");
     expect(await screen.findByRole("alert")).toHaveTextContent("ya tiene archivos");
@@ -180,6 +190,10 @@ describe("crear los archivos", () => {
       `/w/${WS}/p/${PROJECT.id}`,
     );
     expect(readNewProject(WS)).toMatchObject({ githubId: 5 });
+    expect(screen.queryByText(/Todo listo/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crear los archivos" })).toBeNull();
+    await press("Usar otro repositorio");
+    expect(await screen.findByLabelText("Repositorio que acabas de crear")).toBeInTheDocument();
   });
 });
 

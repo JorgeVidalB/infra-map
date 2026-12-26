@@ -19,6 +19,7 @@ import { ALL_LENSES, type LensFilter } from "../graph/lenses.ts";
 import { safeUrl } from "../graph/safe-url.ts";
 import { KIND_LABELS, LENS_LABELS } from "../graph/summary.ts";
 import { CoverageGaps } from "./CoverageGaps.tsx";
+import { plural } from "./plural.ts";
 
 interface DetailPanelProps {
   /** Nodo que se muestra; `undefined` si no hay ninguno que mostrar (D1). */
@@ -148,7 +149,7 @@ function Findings({
       )}
       {detail.innerFindingCount > 0 && (
         <p className="text-xs text-muted">
-          {detail.innerFindingCount} hallazgos más dentro de este nodo
+          {plural(detail.innerFindingCount, "hallazgo", "hallazgos")} más dentro de este nodo
           {canEnter ? ": entra para verlos." : "."}
         </p>
       )}

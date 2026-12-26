@@ -408,6 +408,14 @@ function PendingAnalysis({
   useEffect(() => {
     if (ready) onReady();
   }, [ready, onReady]);
+  // Hasta saber si se está analizando no se da por error: en un proyecto nuevo sería un parpadeo.
+  if (!analyses.checked) {
+    return (
+      <p role="status" className="text-sm text-muted">
+        Abriendo el proyecto…
+      </p>
+    );
+  }
   if (!analyses.enabled || job === undefined) return problem;
   const status = (
     <AnalysisStatus

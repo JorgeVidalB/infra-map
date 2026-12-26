@@ -17,6 +17,7 @@
 import type { EdgeKind, Finding, Graph, Node, NodeKind, Severity } from "@infra-map/graph-schema";
 import { ROOT_VIEW_ID, type Lens } from "@infra-map/graph-schema/constants";
 import { isAlert, worseSeverity, type LensStat, type LensStats } from "./lenses.ts";
+import { leadTech } from "./lead-tech.ts";
 
 /** Id de la vista de nivel 1 (la misma clave que usa `layout`; reservado en el contrato). */
 export const ROOT_VIEW = ROOT_VIEW_ID;
@@ -137,7 +138,7 @@ function lineage(index: GraphIndex, id: string): Node[] {
 
 function metaOf(node: Node): string | undefined {
   if (node.activity) return `${node.activity.changes} cambios · ${node.activity.windowDays} d`;
-  const tech = node.tech?.[0];
+  const tech = leadTech(node);
   if (tech) return tech.version ? `${tech.name} ${tech.version}` : tech.name;
   return undefined;
 }

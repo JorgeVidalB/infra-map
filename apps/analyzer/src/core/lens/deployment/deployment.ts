@@ -237,6 +237,9 @@ function dockerfileHits(
   return hits;
 }
 
+/** Imágenes de Google con lo justo para arrancar: el catálogo no las trae. */
+const DISTROLESS = "gcr.io/distroless/";
+
 /** Imagen base para el mensaje: nombre del catálogo y versión segura, nunca el texto del repo. */
 function describeBase(base: BaseImage | undefined, catalog: TechCatalog): string {
   if (base === undefined || base.kind === "unknown" || base.kind === "stage") {
@@ -244,7 +247,10 @@ function describeBase(base: BaseImage | undefined, catalog: TechCatalog): string
   }
   if (base.kind === "scratch") return "sin imagen base (scratch)";
   const match = catalog.fromDependencies("docker", [base.full, base.short])[0];
-  if (match === undefined) return "imagen base sin catalogar";
+  if (match === undefined) {
+    if (base.full.startsWith(DISTROLESS)) return "imagen base mínima (distroless)";
+    return "imagen base fuera de nuestro catálogo (no es un problema)";
+  }
   const version = base.tag === "latest" ? undefined : safeVersion(base.tag);
   return `imagen base ${match.name}${version === undefined ? "" : ` ${version}`}`;
 }

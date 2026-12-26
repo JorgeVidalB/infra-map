@@ -197,7 +197,16 @@ describe("lente de despliegue (tarea 5.5, ADR-031)", () => {
     expect(text.includes("ghp_secreto")).toBe(false);
     expect(text.includes("registro.interno")).toBe(false);
     expect(summary(graph)).toContain(
-      "system deployment/dockerfile@Dockerfile: ok · Dockerfile: imagen base sin catalogar",
+      "system deployment/dockerfile@Dockerfile: ok · Dockerfile: imagen base fuera de nuestro catálogo (no es un problema)",
     );
+  });
+
+  it("reconoce las imágenes mínimas de Google", async () => {
+    const { graph } = await run({
+      Dockerfile: "FROM gcr.io/distroless/static-debian13:nonroot@sha256:" + "a".repeat(64) + "\n",
+    });
+    expect(summary(graph)).toEqual([
+      "system deployment/dockerfile@Dockerfile: ok · Dockerfile: imagen base mínima (distroless)",
+    ]);
   });
 });
