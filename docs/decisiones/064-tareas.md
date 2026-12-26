@@ -53,6 +53,9 @@ Diseño T1–T10 aprobado por Jorge el 2026-12-26.
 - **Seguir el cambio:** con la app de cambios y su permiso de lectura de PR, así que hace falta tenerla activada. Hasta
   20 cambios abiertos de cada vez, primero los que hace más que no se miran.
 - **Estado de la tarea:** proponer un cambio la pone en curso y aceptarlo, por comprobar. Una cerrada no se reabre.
+- **Salud (12.3):** la API calcula la luz al recibir cada mapa y la guarda con él. Usa las mismas reglas que el informe,
+  en `graph-schema/src/problems.ts`. Un mapa de antes no tiene luz hasta el siguiente análisis: no se recalculan los
+  guardados. Se descartó calcularla en el navegador, que tendría que bajar todos los mapas para pintar la lista.
 - **Solo personas:** un token de la API no lee ni crea tareas.
 
 ## Consecuencias

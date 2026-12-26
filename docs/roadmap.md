@@ -329,6 +329,8 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] API: enlazar una tarea con su PR y seguirlo (2026-12-26).
     - [x] Web: empezar el cambio desde la tarea, ver cómo va y copiar el encargo (2026-12-26).
   - Tarea 12.3: salud en la lista de proyectos.
+    - [x] API: luz del último mapa y tareas sin cerrar de cada proyecto (2026-12-26).
+    - [ ] Web: la lista, con lo urgente primero.
   - Tarea 12.4: que el cliente escriba sus pedidos. Después de publicar, con su propio diseño.
 - **Fase 13 · Fábrica y entrega:** un workspace por cliente, plantillas reutilizables, informe de entrega (arquitectura, seguridad, despliegue), transferencia del repo y la infraestructura, límites de coste por proyecto.
 - **Fase 10 · Crear desde cero (al final):** catálogo de blueprints (stacks aprobados con seguridad base, CI, tests, deploy y `graph.json` desde el día uno) y asistente gráfico que genera el repo.

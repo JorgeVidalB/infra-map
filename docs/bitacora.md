@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-26 · Fase 12 · Tarea 12.3: salud de los proyectos, la API
+
+- `GET …/health`: la luz del informe del último mapa de cada proyecto y sus tareas sin cerrar, urgentes y por comprobar
+  ([ADR-064](decisiones/064-tareas.md)). Las comprobaciones de GitHub ya las da `…/checks`.
+- Qué es un problema, su nivel y el semáforo pasan de la web a `graph-schema/src/problems.ts`, que comparten las dos.
+- Migración 0015 (tres columnas en `analysis_run`). Los mapas de antes no tienen luz hasta el siguiente análisis.
+- **Siguiente:** la web de la 12.3.
+
 ## 2026-12-26 · Fase 12 · Tarea 12.2: de la tarea al cambio, la web
 
 - «Cómo resolverla» en cada tarea sin cerrar ([ADR-064](decisiones/064-tareas.md)): hacer el cambio en el mapa, ver su
