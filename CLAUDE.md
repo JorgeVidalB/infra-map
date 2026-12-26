@@ -69,6 +69,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`; piezas
     comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta, equipo y
     repositorios de GitHub.
+  - `src/screens/proposals.tsx`: corregir el mapa (ADR-060); los cambios sin proponer viven solo en la
+    pantalla. `App.tsx` recibe qué pintar en `remote.editor`.
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.

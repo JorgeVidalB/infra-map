@@ -31,6 +31,8 @@ interface DetailPanelProps {
   lens: LensFilter;
   loadDetail: (nodeId: string, lens: Lens | undefined) => Promise<NodeDetail | undefined>;
   onEnter: (nodeId: string) => void;
+  /** Editar la pieza (ADR-060), bajo su nombre. */
+  renderEdit?: ((detail: NodeDetail) => ReactNode) | undefined;
 }
 
 const STATUS_LABELS: Readonly<Record<Severity | "none", string>> = {
@@ -190,8 +192,10 @@ function Detail({
   canEnter,
   onEnter,
   lens,
+  edit,
 }: {
   detail: NodeDetail;
+  edit: ReactNode;
   isContext: boolean;
   canEnter: boolean;
   onEnter: (nodeId: string) => void;
@@ -229,6 +233,7 @@ function Detail({
         </div>
       </div>
 
+      {edit}
       {detail.location && (
         <Section title="Ubicación">
           <LocationText location={detail.location} />
@@ -282,6 +287,7 @@ export function DetailPanel({
   lens,
   loadDetail,
   onEnter,
+  renderEdit,
 }: DetailPanelProps) {
   const [loaded, setLoaded] = useState<{
     id: string;
@@ -324,6 +330,7 @@ export function DetailPanel({
       {detail && (
         <Detail
           detail={detail}
+          edit={!pending && renderEdit?.(detail)}
           isContext={isContext && !pending}
           canEnter={canEnter && !pending}
           onEnter={onEnter}

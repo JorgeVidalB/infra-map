@@ -11,8 +11,18 @@ import * as parse from "./parse.ts";
 import type { Role } from "./parse.ts";
 import { askPasskey, createPasskey } from "./passkeys.ts";
 
+/** Un cambio en una pieza del mapa: su texto, o que deje de verse (ADR-060). */
+export type MapEdit = { id: string } & (
+  | { hide: true }
+  | { name?: string | undefined; description?: string | undefined }
+);
+
 /** Hasta 1000 repositorios, con nombres largos. */
 const OFFERS_MAX_BYTES = 512 * 1024;
+/** Cada propuesta lleva sus textos. */
+const EDITING_MAX_BYTES = 8 * 1024 * 1024;
+/** La API habla varias veces con GitHub antes de contestar. */
+const PROPOSE_TIMEOUT_MS = 90_000;
 
 export type SessionState =
   | { status: "loading" }
@@ -151,6 +161,26 @@ export function createApiClient() {
     checks: (ws: string) => json(inWorkspace(ws, "/checks"), parse.parseChecks),
     updateChecks: (ws: string, projectId: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/checks`), { method: "POST" }),
+
+    /** Dónde se pueden proponer cambios del mapa y la última propuesta de cada proyecto. */
+    editing: (ws: string) =>
+      json(inWorkspace(ws, "/proposals"), parse.parseEditing, { maxBytes: EDITING_MAX_BYTES }),
+    /** Abre un PR con los cambios. `analysisId`: el mapa que ve la persona. */
+    propose: (ws: string, projectId: string, body: { analysisId: string; edits: MapEdit[] }) =>
+      done(inWorkspace(ws, `/projects/${projectId}/proposals`), {
+        method: "POST",
+        body,
+        timeoutMs: PROPOSE_TIMEOUT_MS,
+      }),
+    /** Mira en GitHub cómo está el PR abierto. */
+    refreshProposal: (ws: string, projectId: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/proposals/refresh`), { method: "POST" }),
+    /** Como `startGithub`, para la app que propone cambios. */
+    startEditing: (ws: string, install: boolean) =>
+      json(inWorkspace(ws, "/github/edits"), parse.parseGithubUrl, {
+        method: "POST",
+        body: { install },
+      }),
 
     /** Los repositorios de GitHub conectados, y si la API tiene GitHub configurado. */
     github: (ws: string) => json(inWorkspace(ws, "/github/repositories"), parse.parseGithub),

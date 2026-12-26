@@ -22,6 +22,12 @@ const DOMAIN_CODES = [
   "last_owner",
   "last_passkey",
   "recent_login_required",
+  "editing_disabled",
+  "proposal_open",
+  "map_outdated",
+  "invalid_edit",
+  "invalid_file",
+  "no_changes",
 ] as const;
 
 export interface ApiRequest {
@@ -29,6 +35,8 @@ export interface ApiRequest {
   body?: unknown;
   maxBytes?: number;
   timeoutMs?: number;
+  /** Mira las cabeceras de una respuesta correcta. */
+  onHeaders?: (headers: Headers) => void;
 }
 
 /** Hace la petición y devuelve el texto de la respuesta (vacío con un 204). */
@@ -39,6 +47,7 @@ export async function apiText(
     body,
     maxBytes = JSON_MAX_BYTES,
     timeoutMs = REQUEST_TIMEOUT_MS,
+    onHeaders,
   }: ApiRequest = {},
 ): Promise<ApiResult<string>> {
   try {
@@ -61,6 +70,7 @@ export async function apiText(
       return failed(response.status >= 500 ? "server" : "unavailable");
     }
     const text = await readText(response, response.ok ? maxBytes : JSON_MAX_BYTES);
+    if (response.ok) onHeaders?.(response.headers);
     if (response.ok || !text.ok) return text;
     return failed(errorFor(response.status, text.value));
   } catch (error) {
@@ -86,15 +96,23 @@ export async function apiDone(path: string, request: ApiRequest): Promise<ApiRes
   return text.ok ? { ok: true, value: true } : text;
 }
 
-/** El último grafo de un proyecto, sin validar: lo pide el worker del grafo (ADR-022). */
+/** El último grafo de un proyecto, sin validar, y el id de su análisis (va en el ETag): lo pide el worker del grafo (ADR-022). */
 export async function fetchGraph(
   workspaceId: string,
   projectId: string,
-): Promise<ApiResult<string>> {
+): Promise<ApiResult<{ text: string; analysisId: string | undefined }>> {
   if (!isUuid(workspaceId) || !isUuid(projectId)) return failed("not_found");
-  return apiText(`/workspaces/${workspaceId}/projects/${projectId}/graph`, {
+  let etag = "";
+  const result = await apiText(`/workspaces/${workspaceId}/projects/${projectId}/graph`, {
     maxBytes: GRAPH_MAX_BYTES,
+    onHeaders: (headers) => {
+      etag = headers.get("etag") ?? "";
+    },
   });
+  if (!result.ok) return result;
+  // Al comprimir, un proxy añade `W/`.
+  const id = /^(?:W\/)?"(.*)"$/.exec(etag)?.[1];
+  return { ok: true, value: { text: result.value, analysisId: isUuid(id) ? id : undefined } };
 }
 
 function isJson(response: Response): boolean {

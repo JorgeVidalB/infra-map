@@ -6,6 +6,9 @@ import { vi } from "vitest";
 
 export type Routes = Record<string, unknown>;
 
+/** El análisis del que sale cualquier grafo de la API falsa. */
+export const ANALYSIS_ID = "cccccccc-0000-4000-8000-000000000003";
+
 export interface Failure {
   status: number;
   error?: string;
@@ -31,7 +34,10 @@ export function stubApi(routes: Routes) {
       const route = `${init?.method ?? "GET"} ${String(url).replace("/api/v1", "")}`;
       const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
       calls.push({ route, body });
-      const headers = { "content-type": "application/json" };
+      const headers = {
+        "content-type": "application/json",
+        ...(route.endsWith("/graph") ? { etag: `W/"${ANALYSIS_ID}"` } : {}),
+      };
       if (!(route in routes))
         return new Response('{"error":"not_found"}', { status: 404, headers });
       const value = routes[route];

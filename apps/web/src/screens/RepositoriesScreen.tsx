@@ -20,6 +20,7 @@ import {
   useResource,
 } from "../components/ui.tsx";
 import { type Analyses, AnalysisStatus, useAnalyses, useConnections } from "./analysis.tsx";
+import { useEditing } from "./proposals.tsx";
 import { leaveTo } from "../navigation/external.ts";
 
 interface ScreenProps {
@@ -32,9 +33,9 @@ const ROW =
 /** Con más, se pide filtrar: una cuenta puede tener cientos. */
 const SHOWN_MAX = 50;
 
-/** Cómo acabó la vuelta de GitHub, según `?github=` (entrada no confiable: solo estos valores). */
+/** Cómo acabó la vuelta de GitHub, según `?github=` y `?cambios=` (entrada no confiable: solo estos valores). */
 const PROBLEMS: Record<string, string> = {
-  cancelado: "No diste permiso en GitHub, así que no se ha conectado nada.",
+  cancelado: "No diste permiso en GitHub, así que no ha cambiado nada.",
   caducado: "La conexión con GitHub caducó o empezó en otra pestaña. Inténtalo otra vez.",
   error: "GitHub no respondió como esperábamos. Inténtalo otra vez en unos minutos.",
 };
@@ -45,11 +46,14 @@ export function RepositoriesScreen({
   isOwner,
   canAnalyze,
   outcome,
+  editingOutcome,
   renderProject,
 }: ScreenProps & {
   isOwner: boolean;
   canAnalyze: boolean;
   outcome: string | undefined;
+  /** Cómo acabó la vuelta de GitHub al activar los cambios (`?cambios=`). */
+  editingOutcome: string | undefined;
   renderProject: (project: Project) => ReactNode;
 }) {
   const { result, reload } = useConnections(client, workspaceId);
@@ -92,7 +96,58 @@ export function RepositoriesScreen({
           onChange={() => void onChange()}
         />
       )}
+      {isOwner && result?.ok && result.value.items.length > 0 && (
+        <ActivateEditing
+          client={client}
+          workspaceId={workspaceId}
+          connections={result.value.items}
+          outcome={editingOutcome}
+        />
+      )}
     </>
+  );
+}
+
+/** El permiso aparte para proponer cambios del mapa con un PR (ADR-060). */
+function ActivateEditing({
+  client,
+  workspaceId,
+  connections,
+  outcome,
+}: ScreenProps & { connections: GithubConnection[]; outcome: string | undefined }) {
+  const { data } = useEditing(client, workspaceId);
+  const { busy, error, go } = useGithub(client.startEditing, workspaceId);
+  if (!data.enabled) return null;
+  const active = connections.filter((item) => data.projects.includes(item.project.id));
+  return (
+    <Panel title="Corregir los mapas desde aquí">
+      <Problem outcome={outcome} />
+      {outcome === "listo" && active.length === 0 && (
+        <p role="status" className="text-sm">
+          GitHub no nos ha dado permiso en ningún repositorio conectado donde tú puedas escribir. Si
+          es de una organización, puede que su dueño tenga que aprobar la app.
+        </p>
+      )}
+      <p className="text-sm">
+        {active.length === 0
+          ? "Todavía no está activado en ningún repositorio."
+          : `Activado en ${active.map((item) => item.fullName).join(", ")}.`}
+      </p>
+      <p className="text-sm text-muted">
+        Es otra app de GitHub, con permiso para proponer cambios. Solo escribe el archivo{" "}
+        <code>.infra-map.yaml</code>, siempre en una propuesta (un PR) que tú aceptas: nunca cambia
+        tu código ni tu rama principal.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={SECONDARY} disabled={busy} onClick={() => void go(true)}>
+          Dar permiso en GitHub
+        </button>
+        <button type="button" className={SMALL} disabled={busy} onClick={() => void go(false)}>
+          Ya lo di: comprobarlo
+        </button>
+      </div>
+      <ErrorText error={error} />
+    </Panel>
   );
 }
 
@@ -177,18 +232,27 @@ function Connected({
   );
 }
 
+function Problem({ outcome }: { outcome: string | undefined }) {
+  if (outcome === undefined || !Object.hasOwn(PROBLEMS, outcome)) return null;
+  return (
+    <p role="alert" className="text-sm text-err">
+      {PROBLEMS[outcome]}
+    </p>
+  );
+}
+
 /** Vuelve a pasar por GitHub: el permiso de antes ya no vale. */
-function useGithub({ client, workspaceId }: ScreenProps) {
+function useGithub(start: ApiClient["startGithub"], workspaceId: string) {
   const { busy, error, run } = useAction();
   const go = async (install: boolean) => {
-    const url = await run(() => client.startGithub(workspaceId, install));
+    const url = await run(() => start(workspaceId, install));
     if (url !== undefined) leaveTo(url);
   };
   return { busy, error, go };
 }
 
-function Reconnect(props: ScreenProps) {
-  const { busy, error, go } = useGithub(props);
+function Reconnect({ client, workspaceId }: ScreenProps) {
+  const { busy, error, go } = useGithub(client.startGithub, workspaceId);
   return (
     <>
       <button type="button" className={SMALL} disabled={busy} onClick={() => void go(true)}>
@@ -212,16 +276,10 @@ function Connect({
 }) {
   const load = useCallback(() => client.githubOffers(workspaceId), [client, workspaceId]);
   const { result } = useResource(load);
-  const { busy, error, go } = useGithub({ client, workspaceId });
-  const problem =
-    outcome !== undefined && Object.hasOwn(PROBLEMS, outcome) ? PROBLEMS[outcome] : undefined;
+  const { busy, error, go } = useGithub(client.startGithub, workspaceId);
   return (
     <Panel title="Conectar un repositorio">
-      {problem && (
-        <p role="alert" className="text-sm text-err">
-          {problem}
-        </p>
-      )}
+      <Problem outcome={outcome} />
       <Loaded result={result}>
         {(offers) =>
           offers.length === 0 ? (

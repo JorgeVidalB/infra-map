@@ -1,10 +1,10 @@
 import example from "@infra-map/graph-schema/examples/nova-store.graph.json?raw";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api/client.ts";
 import { createAppRouter } from "./router.tsx";
-import { failure, stubApi, stubPasskeys, type Routes } from "./test-api.ts";
+import { ANALYSIS_ID, failure, stubApi, stubPasskeys, type Routes } from "./test-api.ts";
 import { createLocalService } from "./worker/service.ts";
 
 const WS = "11111111-2222-4333-8444-555555555555";
@@ -62,6 +62,10 @@ function renderAt(path: string) {
 
 function click(name: string | RegExp) {
   fireEvent.click(screen.getByRole("button", { name }));
+}
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
 beforeEach(() => {
@@ -508,11 +512,12 @@ describe("análisis en segundo plano", () => {
     expect(report).toBeInTheDocument();
   }, 10_000);
 
+  const RUN = "https://github.com/nova/store/actions/runs/9";
+  const check = (name: string, state: string) => ({ id: 1, name, state, at: DATE, url: RUN });
+
   describe("comprobaciones de GitHub (ADR-059)", () => {
     const CHECKS = `GET /workspaces/${WS}/checks`;
     const UPDATE = `POST /workspaces/${WS}/projects/${PROJECT}/checks`;
-    const RUN = "https://github.com/nova/store/actions/runs/9";
-    const check = (name: string, state: string) => ({ id: 1, name, state, at: DATE, url: RUN });
     const checked = (checks: object[], allowed = true) => ({
       enabled: true,
       items: [{ projectId: PROJECT, allowed, checkedAt: DATE, checks }],
@@ -578,6 +583,133 @@ describe("análisis en segundo plano", () => {
       renderAt(`/w/${WS}/p/${PROJECT}`);
       expect(await screen.findByText("Falló «CI» en GitHub.")).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Ver en GitHub" })).toBeNull();
+    });
+  });
+
+  describe("corregir el mapa (ADR-060)", () => {
+    const EDITING = `GET /workspaces/${WS}/proposals`;
+    const PROPOSE = `POST /workspaces/${WS}/projects/${PROJECT}/proposals`;
+    const REFRESH = `${PROPOSE}/refresh`;
+    const PULL = "https://github.com/nova/store/pull/12";
+    const editing = (items: object[] = [], projects = [PROJECT]) => ({
+      enabled: true,
+      projects,
+      items,
+    });
+    const proposal = (state: string, extra = {}) => ({
+      projectId: PROJECT,
+      state,
+      url: PULL,
+      edits: [{ id: "web", name: "Tienda" }],
+      checks: [],
+      author: "Bea",
+      createdAt: DATE,
+      checkedAt: DATE,
+      ...extra,
+    });
+    const answersWith = (value: object, extra: Routes = {}) =>
+      signedIn({ ...GITHUB, [GRAPH]: example, [EDITING]: value, ...extra });
+    const openNode = (node: string) => renderAt(`/w/${WS}/p/${PROJECT}?vista=nova&nodo=${node}`);
+
+    it("junta los cambios, enseña el antes y el después y los propone", async () => {
+      const answers = answersWith(editing(), { [PROPOSE]: undefined, [REFRESH]: undefined });
+      const calls = stubApi(answers);
+      openNode("web");
+      const edit = await screen.findByRole("button", { name: /^Editar / });
+      const before = edit.getAttribute("aria-label")?.replace("Editar ", "") ?? "";
+      fireEvent.click(edit);
+      click("Guardar cambio");
+      expect(screen.getByRole("alert")).toHaveTextContent("No has cambiado nada");
+      type("Nombre", " Tienda ");
+      click("Guardar cambio");
+      const summary = await screen.findByRole("region", { name: "1 cambio sin proponer" });
+      expect(within(summary).getByText(before, { selector: "del" })).toBeInTheDocument();
+      expect(within(summary).getByText("Tienda", { selector: "ins" })).toBeInTheDocument();
+      answers[EDITING] = editing([proposal("open")]);
+      click("Proponer cambio");
+      expect(await screen.findByRole("link", { name: "Revisar en GitHub" })).toHaveAttribute(
+        "href",
+        PULL,
+      );
+      expect(calls).toContainEqual({
+        route: PROPOSE,
+        body: { analysisId: ANALYSIS_ID, edits: [{ id: "web", name: "Tienda" }] },
+      });
+      await vi.waitFor(() =>
+        expect(screen.queryByRole("region", { name: /sin proponer/ })).toBeNull(),
+      );
+    });
+
+    it("oculta una pieza, y si falla conserva el cambio y lo explica", async () => {
+      const calls = stubApi(answersWith(editing(), { [PROPOSE]: failure(409, "map_outdated") }));
+      openNode("web");
+      fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
+      fireEvent.click(screen.getByRole("checkbox", { name: /Ocultar del mapa/ }));
+      click("Guardar cambio");
+      expect(await screen.findByText("Se oculta del mapa.")).toBeInTheDocument();
+      click("Proponer cambio");
+      expect(await screen.findByText(/cambiaron después de hacer este mapa/)).toBeInTheDocument();
+      expect(calls.find((call) => call.route === PROPOSE)?.body).toMatchObject({
+        edits: [{ id: "web", hide: true }],
+      });
+      click("Deshacer");
+      expect(screen.queryByText("Se oculta del mapa.")).toBeNull();
+    });
+
+    it("con una propuesta abierta la sigue, cuenta cómo acabó y no deja hacer otra", async () => {
+      const checks = [check("CI", "failed")];
+      const answers = answersWith(editing([proposal("open", { checks })]), {
+        [REFRESH]: undefined,
+      });
+      const calls = stubApi(answers);
+      openNode("web");
+      expect(await screen.findByText(/Propuesta pendiente.*1 cambio de Bea/)).toBeInTheDocument();
+      expect(screen.getByText("Falló «CI» en GitHub.")).toBeInTheDocument();
+      // Al abrir el proyecto se pregunta a GitHub.
+      await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(REFRESH));
+      fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
+      expect(screen.getByText(/ya tiene una propuesta/)).toBeInTheDocument();
+      answers[EDITING] = editing([proposal("merged")]);
+      click("Actualizar la propuesta");
+      expect(await screen.findByText(/La propuesta se aceptó/)).toBeInTheDocument();
+    });
+
+    it("una propuesta que ya había terminado no se enseña", async () => {
+      stubApi(answersWith(editing([proposal("merged")])));
+      openNode("web");
+      await screen.findByRole("button", { name: /^Editar / });
+      expect(screen.queryByText(/La propuesta se aceptó/)).toBeNull();
+    });
+
+    it("sin activar, un dueño ve dónde hacerlo y un editor a quién pedirlo", async () => {
+      const answers = answersWith(editing([], []));
+      stubApi(answers);
+      openNode("web");
+      fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
+      expect(screen.getByRole("link", { name: "Activarlo en Repositorios" })).toHaveAttribute(
+        "href",
+        `/w/${WS}/repositorios`,
+      );
+      cleanup();
+      answers["GET /auth/session"] = account("editor");
+      openNode("web");
+      fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
+      expect(screen.getByText(/Pide a un dueño/)).toBeInTheDocument();
+    });
+
+    it.each<[string, Routes]>([
+      ["quien solo mira", { "GET /auth/session": account("viewer") }],
+      ["una API sin la app", { [EDITING]: { enabled: false, projects: [], items: [] } }],
+      [
+        "un proyecto sin repositorio",
+        { [`GET /workspaces/${WS}/github/repositories`]: { enabled: true, items: [] } },
+      ],
+    ])("no se ofrece con %s", async (_name, extra) => {
+      const calls = stubApi(answersWith(editing(), extra));
+      openNode("web");
+      await screen.findByText("Nivel 2 · Contenedores");
+      await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(EDITING));
+      expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
     });
   });
 

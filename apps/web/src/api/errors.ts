@@ -19,6 +19,14 @@ export const ERROR_MESSAGES = {
   last_owner: "tiene que quedar al menos un dueño",
   last_passkey: "es tu única llave: añade otra antes de borrarla",
   recent_login_required: "confirma antes que eres tú",
+  editing_disabled: "GitHub no nos da permiso para proponer cambios en este repositorio",
+  proposal_open: "ya hay una propuesta sin aceptar en este proyecto",
+  map_outdated:
+    "las correcciones del repositorio cambiaron después de hacer este mapa; ábrelo otra vez cuando se actualice",
+  invalid_edit: "algún texto no se admite: quita claves, enlaces raros o símbolos invisibles",
+  invalid_file:
+    "el archivo .infra-map.yaml del repositorio tiene errores; hay que corregirlo a mano",
+  no_changes: "el repositorio ya tiene esos cambios",
   // Del navegador, al usar una llave.
   cancelled: "no se completó; puedes intentarlo otra vez",
   unsupported: "este navegador no admite llaves de acceso; actualízalo o usa otro",

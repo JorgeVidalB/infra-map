@@ -24,6 +24,8 @@ export type LoadSource =
 
 /** Lo que la interfaz necesita del grafo cargado, sin sus nodos. */
 export interface GraphInfo {
+  /** Id de su análisis, si viene de la API: hace falta para proponer cambios (ADR-060). */
+  analysisId?: string | undefined;
   project: { id: string; name: string; description?: string };
   schemaVersion: string;
   generator: { name: string; version: string };
