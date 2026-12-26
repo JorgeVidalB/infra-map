@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { secretShapesIn } from "../../secrets.ts";
+import { secretShapesIn } from "@infra-map/override/secrets";
 import { credentialNoise, isFalseKey } from "./noise.ts";
 
 /** Une las partes en tiempo de ejecución: así gitleaks no ve un secreto en el código fuente. */

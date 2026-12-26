@@ -225,6 +225,9 @@ importers:
       '@infra-map/graph-schema':
         specifier: workspace:*
         version: link:../../packages/graph-schema
+      '@infra-map/override':
+        specifier: workspace:*
+        version: link:../../packages/override
       '@specfy/stack-analyser':
         specifier: 1.27.6
         version: 1.27.6
@@ -386,6 +389,18 @@ importers:
       typebox:
         specifier: ^1.4.9
         version: 1.4.9
+
+  packages/override:
+    dependencies:
+      '@infra-map/graph-schema':
+        specifier: workspace:*
+        version: link:../graph-schema
+      typebox:
+        specifier: ^1.4.9
+        version: 1.4.9
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
 packages:
 

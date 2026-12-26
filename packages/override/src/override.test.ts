@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FAKE_SECRET } from "../../test/fixtures.ts";
+import { FAKE_SECRET } from "./fake-secret.ts";
 import { OVERRIDE_MAX_BYTES, OVERRIDE_MAX_NODES, parseOverride } from "./override.ts";
 
 const yaml = (...lines: string[]) => `${lines.join("\n")}\n`;

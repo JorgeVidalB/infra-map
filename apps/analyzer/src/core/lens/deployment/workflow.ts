@@ -3,7 +3,7 @@
  * YAML con `parseYaml` (entrada no confiable, ADR-015). De cada paso solo se mira `uses`, `with`
  * y si su `run` contiene un comando de despliegue conocido: el texto de `run` nunca sale de aquí.
  */
-import { parseYaml } from "../../manifest/yaml.ts";
+import { parseYaml } from "@infra-map/override/yaml";
 import {
   DEPLOY_TARGETS,
   FIRST_PARTY_OWNERS,

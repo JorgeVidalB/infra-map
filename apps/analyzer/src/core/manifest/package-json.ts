@@ -6,6 +6,7 @@
  * - Los objetos del manifiesto se recorren con `Object.entries` y se pasan a `Map`: claves como
  *   `__proto__` no tienen efecto.
  */
+import { safeVersion } from "@infra-map/override/version";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 
@@ -80,21 +81,6 @@ function addDependencies(target: Map<string, string>, value: unknown): void {
   for (const [name, version] of Object.entries(value)) {
     if (!target.has(name)) target.set(name, version);
   }
-}
-
-/**
- * Rango de versión simple: operador opcional y `x.y.z` con comodines y prerelease
- * (ej. `^19.1.0`, `~5`, `>=2.8.3`, `1.x`, `2.0.0-rc.1`). Nada más: un valor `git+https://`,
- * `file:`, `npm:`, `workspace:` o una URL puede llevar credenciales y nunca va al grafo (ADR-009).
- */
-const SAFE_RANGE =
-  /^(?:[~^]|[<>]=?|=)?v?\d{1,9}(?:\.(?:\d{1,9}|[xX*])){0,2}(?:-[0-9A-Za-z.]{1,30})?$/;
-
-/** La versión declarada si es un rango simple; si no, `undefined`. */
-export function safeVersion(declared: string | undefined): string | undefined {
-  if (declared === undefined) return undefined;
-  const version = declared.trim();
-  return SAFE_RANGE.test(version) ? version : undefined;
 }
 
 /** Gestores de paquetes de `packageManager` y su clave en el catálogo. */

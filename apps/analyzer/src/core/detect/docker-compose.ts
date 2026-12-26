@@ -19,7 +19,7 @@ import path from "node:path";
 import type { Edge, EdgeKind, NodeKind, Tech } from "@infra-map/graph-schema";
 import { makeId } from "../ids.ts";
 import { normalizeImage, parseCompose, type ComposeService } from "../manifest/compose.ts";
-import { safeVersion } from "../manifest/package-json.ts";
+import { safeVersion } from "@infra-map/override/version";
 import { isRequirementsFile } from "../manifest/python.ts";
 import { compare, type RepoFile, type RepoReader } from "../repo/reader.ts";
 import type { TechCatalog, TechMatch } from "../tech/catalog.ts";

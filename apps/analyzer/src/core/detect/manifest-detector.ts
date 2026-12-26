@@ -16,7 +16,7 @@ import type { Tech } from "@infra-map/graph-schema";
 import { makeId } from "../ids.ts";
 import type { AppManifest } from "../manifest/app-manifest.ts";
 import { compare, type RepoFile } from "../repo/reader.ts";
-import { isSafeName } from "../secrets.ts";
+import { isSafeName } from "@infra-map/override/secrets";
 import type { DependencyEcosystem, TechCatalog, TechInfo, TechMatch } from "../tech/catalog.ts";
 import { inferContainerKind, versionDescribesTech } from "../tech/kind.ts";
 import { loadStackAnalyserCatalog } from "../tech/stack-analyser.ts";

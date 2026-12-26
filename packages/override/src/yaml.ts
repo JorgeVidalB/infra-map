@@ -12,7 +12,8 @@ import { parseDocument, type DocumentOptions, type ParseOptions, type SchemaOpti
 /** Alias máximos al convertir a JS. Los archivos que leemos no los necesitan. */
 export const YAML_MAX_ALIAS_COUNT = 50;
 
-const PARSE_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = {
+/** También las usa quien cambia un archivo (`edit.ts`). */
+export const YAML_PARSE_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = {
   version: "1.2",
   schema: "core",
   customTags: [],
@@ -24,7 +25,7 @@ const PARSE_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = {
 /** El contenido como valor JS, o `undefined` si no es YAML válido bajo estas reglas. */
 export function parseYaml(text: string): unknown {
   try {
-    const document = parseDocument(text, PARSE_OPTIONS);
+    const document = parseDocument(text, YAML_PARSE_OPTIONS);
     if (document.errors.length > 0 || document.warnings.length > 0) return undefined;
     return document.toJS({ maxAliasCount: YAML_MAX_ALIAS_COUNT });
   } catch {

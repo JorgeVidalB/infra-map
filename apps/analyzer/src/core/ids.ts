@@ -4,11 +4,12 @@
  */
 import { createHash } from "node:crypto";
 import { ID_MAX_LENGTH } from "@infra-map/graph-schema";
+import { SYSTEM_NODE_ID } from "@infra-map/override";
 
 const INVALID = /[^A-Za-z0-9._:/@-]+/g;
 
 /** Id del nodo sistema (nivel 1) que crea el ensamblador. */
-export const ROOT_ID = "system";
+export const ROOT_ID = SYSTEM_NODE_ID;
 
 /**
  * Construye un id a partir de partes (ej. `makeId("app", "apps/web")` → `app:apps/web`).
