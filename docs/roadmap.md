@@ -308,11 +308,11 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] API: segunda GitHub App, propuesta y su estado (2026-12-25).
     - [x] Web: «Editar», resumen de cambios y seguimiento (2026-12-25).
     - [x] Probarlo con GitHub real en local (2026-12-26).
-  - Tarea 11.2, en curso ([ADR-061](decisiones/061-arreglar-avisos.md)): arreglar avisos del informe por PR.
+  - Tarea 11.2, cerrada el 2026-12-26 ([ADR-061](decisiones/061-arreglar-avisos.md)): arreglar avisos del informe por PR.
     - [x] Analizador: calcular y comprobar los cuatro arreglos (2026-12-26).
     - [x] API: preparar, proponer y seguir el PR (2026-12-26).
     - [x] Web: botones, confirmación, estado y copiar instrucciones (2026-12-26).
-    - [ ] Probarlo con GitHub real en local.
+    - [x] Probarlo con GitHub real en local (2026-12-26).
   - Tarea 11.3, en curso ([ADR-062](decisiones/062-anadir-piezas.md)): añadir piezas con plantillas.
     - [x] Plantillas: web en React, API en Go y API en Python, probadas en la CI (2026-12-26).
     - [ ] API: proponer la pieza y seguir el PR.

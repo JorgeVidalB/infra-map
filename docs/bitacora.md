@@ -22,7 +22,11 @@
   probar, y después sigue el PR y sus comprobaciones ([ADR-061](decisiones/061-arreglar-avisos.md)).
 - Todos tienen «Copiar para quien programa», también sin GitHub y en los archivos abiertos a mano.
 - Probado con la API simulada en Chromium: temas claro y oscuro, 800 px y la CSP de producción.
-- **Pendiente:** probarlo con GitHub real, en el repositorio de prueba.
+- Probado con GitHub real en un repositorio privado: el aviso salió a los 5 minutos y el PR se abrió en 6 segundos,
+  con un archivo y una línea. Al aceptarlo, el mapa nuevo llegó en 3 minutos y medio, ya sin el problema.
+- Ajustes tras la prueba: cada botón «Actualizar» dice qué actualiza, «Copiado» se quita solo y el informe explica
+  que proponer un arreglo no exige saber programar.
+- Con el arreglo aceptado ya no se ofrece «Proponer otra vez» hasta que haya un mapa posterior.
 - **Siguiente:** 11.3, añadir piezas con plantillas (proponer antes su diseño).
 
 ## 2026-12-26 · Fase 11 · Tarea 11.2: arreglar avisos desde la API

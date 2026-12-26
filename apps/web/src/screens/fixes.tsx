@@ -3,6 +3,7 @@
  * prepara y abre un PR, y aquí se sigue hasta que alguien lo acepta en GitHub.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { OpenedMap } from "../App.tsx";
 import type { ApiClient } from "../api/client.ts";
 import type { ApiErrorCode } from "../api/errors.ts";
 import type { Fix, FixError, FixPlace } from "../api/parse.ts";
@@ -62,11 +63,16 @@ export function useFixes({
 
   if (!data.enabled || !connected) return undefined;
 
-  return (analysisId: string, problem: ReportProblem): ReactNode => {
+  return ({ analysisId, generatedAt }: OpenedMap, problem: ReportProblem): ReactNode => {
     if (problem.fix === undefined) return null;
     const { ruleId } = problem.fix;
-    const current = fixes.find((item) => item.ruleId === ruleId);
-    const isPending = current?.state === "preparing" || current?.state === "open";
+    const last = fixes.find((item) => item.ruleId === ruleId);
+    // En un mapa posterior, un arreglo aceptado ya no dice nada: si el problema sigue, es otro.
+    const isOver = last?.state === "merged" && last.checkedAt < generatedAt;
+    const current = isOver ? undefined : last;
+    // Aceptado, falta el mapa nuevo: pedirlo otra vez no arreglaría nada.
+    const isPending =
+      current !== undefined && ["preparing", "open", "merged"].includes(current.state);
     return (
       <>
         {current && (
@@ -251,10 +257,9 @@ function FixStatus({
             type="button"
             className={SMALL}
             disabled={action.busy}
-            aria-label="Actualizar el arreglo"
             onClick={() => void action.run(onUpdate)}
           >
-            Actualizar
+            Actualizar el arreglo
           </button>
         )}
       </div>

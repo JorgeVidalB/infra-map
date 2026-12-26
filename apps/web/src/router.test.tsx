@@ -786,6 +786,7 @@ describe("análisis en segundo plano", () => {
       openReport();
       fireEvent.click(await screen.findByRole("button", { name: PROPOSE }));
       const confirm = within(screen.getByRole("region", { name: "Confirmar el arreglo" }));
+      expect(screen.getByText(/se puede proponer el arreglo sin saber/)).toBeInTheDocument();
       expect(confirm.getByText("src/client.ts")).toBeInTheDocument();
       expect(confirm.getByText(/Prueba lo que usa esa conexión/)).toBeInTheDocument();
       expect(calls.map((call) => call.route)).not.toContain(START);
@@ -809,7 +810,15 @@ describe("análisis en segundo plano", () => {
       answers[FIXES] = fixes(fix("merged"));
       click("Actualizar el arreglo");
       expect(await screen.findByText(/El arreglo se aceptó/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Proponer/ })).toBeNull();
       expect(calls.map((call) => call.route)).toContain(REFRESH);
+    });
+
+    it("si el problema sigue en un mapa posterior al arreglo, se puede proponer de nuevo", async () => {
+      stubApi(answersWith(fixes(fix("merged", { checkedAt: "2026-01-01T00:00:00.000Z" }))));
+      openReport();
+      expect(await screen.findByRole("button", { name: PROPOSE })).toBeInTheDocument();
+      expect(screen.queryByText(/El arreglo se aceptó/)).toBeNull();
     });
 
     it("si no se puede empezar, lo explica", async () => {
