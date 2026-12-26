@@ -125,9 +125,9 @@ export const proposalRoutes: FastifyPluginAsyncTypebox<ProposalRoutesOptions> = 
       if (userId === undefined) throw new HttpError(403);
       const { projectId } = request.params;
       const edits = request.body.edits.map(toEdit);
-      const { analysisId } = request.body;
+      const { analysisId, taskId } = request.body;
       const chooser = { workspaceId, userId };
-      const started = await startProposal(db, chooser, projectId, { analysisId, edits });
+      const started = await startProposal(db, chooser, projectId, { analysisId, edits, taskId });
       const { repo, ...proposal } = started;
       const { id } = proposal;
       let result;
@@ -142,7 +142,7 @@ export const proposalRoutes: FastifyPluginAsyncTypebox<ProposalRoutesOptions> = 
         if (result.problem === "editing_disabled") await disableEditing(db, workspaceId, repo);
         throw new DomainError(result.problem);
       }
-      await openProposal(db, workspaceId, id, result.number);
+      await openProposal(db, workspaceId, id, result.number, taskId);
       return reply.status(204).send(null);
     },
   );

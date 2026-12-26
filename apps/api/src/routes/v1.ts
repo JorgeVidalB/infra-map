@@ -20,6 +20,7 @@ import type { GithubClient } from "../github/client.ts";
 import type { Fixer } from "../github/fixes.ts";
 import type { PieceCreator } from "../github/pieces.ts";
 import type { ProjectStarter } from "../github/starter.ts";
+import type { PullReader } from "../github/pulls.ts";
 import type { Proposer } from "../github/proposals.ts";
 import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
@@ -60,6 +61,8 @@ export interface Editor {
   readonly pieces: PieceCreator | undefined;
   /** Sin él no se crean proyectos desde cero (ADR-063). */
   readonly starter: ProjectStarter | undefined;
+  /** Pregunta cómo están los PR de las tareas. */
+  readonly pulls: PullReader | undefined;
 }
 
 export interface V1Options {
@@ -166,7 +169,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   await app.register(pieceRoutes, { db, pieces: editor?.pieces, checks, rateLimit });
   await app.register(startRoutes, { db, starter: editor?.starter, dispatcher, rateLimit });
   await app.register(proposalRoutes, { db, proposer: editor?.proposer, checks, rateLimit });
-  await app.register(projectTaskRoutes, { db, rateLimit });
+  await app.register(projectTaskRoutes, { db, pulls: editor?.pulls, rateLimit });
 
   app.post(
     "/projects",

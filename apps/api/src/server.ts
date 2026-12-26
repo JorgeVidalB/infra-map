@@ -10,6 +10,7 @@ import { checksReader } from "./github/checks.ts";
 import { alertFixer } from "./github/fixes.ts";
 import { pieceCreator } from "./github/pieces.ts";
 import { projectStarter } from "./github/starter.ts";
+import { pullClient } from "./github/pulls.ts";
 import { mapProposer } from "./github/proposals.ts";
 import { repositoryOpener } from "./github/repository.ts";
 import { googleIdentity } from "./google/identity.ts";
@@ -78,6 +79,7 @@ function loadEditor({ editor }: Config) {
     fixer: alertFixer(key),
     pieces: pieceCreator(key),
     starter: projectStarter(key),
+    pulls: pullClient(key),
   };
 }
 

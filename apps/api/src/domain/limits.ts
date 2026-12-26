@@ -74,3 +74,5 @@ export const CHECK_NAME_MAX = 100;
 // Tareas (ADR-064): cuántas guarda un proyecto, cerradas incluidas, y cuántas piezas señala una.
 export const MAX_TASKS_PER_PROJECT = 300;
 export const MAX_TASK_PIECES = 20;
+/** Cambios abiertos que se miran en GitHub de una vez; en la siguiente, primero los demás. */
+export const MAX_TASK_PULLS_CHECKED = 20;

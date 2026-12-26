@@ -9,6 +9,7 @@ import type { Chooser } from "./github.ts";
 import type { PendingProposal, ProposalView } from "./proposals.ts";
 import { appUser, githubRepository, pieceProposal, type RepositoryCheck } from "./schema.ts";
 import { withScope } from "./scope.ts";
+import { assertTask, linkNewPull } from "./task-pulls.ts";
 
 // Piezas nuevas propuestas por PR (ADR-062). Dónde se puede proponer lo dice `listEditing`.
 
@@ -98,10 +99,12 @@ export async function startPiece(
   { workspaceId, userId }: Chooser,
   projectId: string,
   { template, name, folder }: PieceRequest,
+  taskId: string | undefined,
 ): Promise<{ readonly id: string; readonly repo: InstalledRepository }> {
   try {
     return await withScope(db, { workspaceId, userId }, async (tx) => {
       const repo = await editableRepository(tx, workspaceId, projectId);
+      if (taskId !== undefined) await assertTask(tx, { workspaceId, projectId, taskId });
       await tx
         .delete(pieceProposal)
         .where(
@@ -141,13 +144,17 @@ export async function openPiece(
   workspaceId: string,
   id: string,
   number: number,
+  taskId: string | undefined,
 ): Promise<void> {
-  await withScope(db, { workspaceId }, (tx) =>
-    tx
+  await withScope(db, { workspaceId }, async (tx) => {
+    const [opened] = await tx
       .update(pieceProposal)
       .set({ state: "open", number })
-      .where(inState(workspaceId, id, "creating")),
-  );
+      .where(inState(workspaceId, id, "creating"))
+      .returning({ projectId: pieceProposal.projectId });
+    if (opened === undefined || taskId === undefined) return;
+    await linkNewPull(tx, { workspaceId, ...opened }, { taskId }, number);
+  });
 }
 
 /** No se llegó a crear el PR. */

@@ -37,6 +37,8 @@ export const DOMAIN_ERRORS = {
   contains_secret: 422,
   // El responsable no es miembro del workspace.
   not_a_member: 422,
+  // Ese cambio no existe en el repositorio.
+  pull_not_found: 422,
 } as const;
 
 export type DomainErrorCode = keyof typeof DOMAIN_ERRORS;

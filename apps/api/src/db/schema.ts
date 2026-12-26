@@ -785,6 +785,9 @@ export const TASK_STATES = ["pending", "doing", "review", "done", "discarded"] a
 export type TaskState = (typeof TASK_STATES)[number];
 /** Las que ya no hay que atender. */
 export const CLOSED_TASK_STATES = ["done", "discarded"] as const satisfies readonly TaskState[];
+/** Cómo está en GitHub el cambio que resuelve una tarea. */
+export const TASK_PULL_STATES = ["open", "merged", "closed"] as const;
+export type TaskPullState = (typeof TASK_PULL_STATES)[number];
 /** Con su nombre: si desaparece del mapa, la tarea se sigue entendiendo. */
 export interface TaskPiece {
   readonly id: string;
@@ -808,6 +811,11 @@ export const projectTask = pgTable(
     ruleId: text("rule_id"),
     // Un miembro del workspace: lo comprueba la API, y al sacarlo se queda vacío.
     assigneeId: uuid("assignee_id").references(() => appUser.id, { onDelete: "set null" }),
+    // El PR que la resuelve y su repositorio: el proyecto se puede conectar a otro. Todo o nada.
+    pullRepositoryId: bigint("pull_repository_id", { mode: "number" }),
+    pullNumber: integer("pull_number"),
+    pullState: text("pull_state").$type<TaskPullState>(),
+    pullCheckedAt: timestamp("pull_checked_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => appUser.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -836,6 +844,12 @@ export const projectTask = pgTable(
       "project_task_detail_length",
       sql`char_length(${t.detail}) <= ${sql.raw(String(TASK_DETAIL_MAX))}`,
     ),
+    check(
+      "project_task_pull_complete",
+      sql`num_nulls(${t.pullRepositoryId}, ${t.pullNumber}, ${t.pullState}, ${t.pullCheckedAt}) in (0, 4)`,
+    ),
+    check("project_task_pull_ids_positive", sql`${t.pullRepositoryId} > 0 and ${t.pullNumber} > 0`),
+    check("project_task_pull_state_valid", sql`${t.pullState} in (${quoted(TASK_PULL_STATES)})`),
     check("project_task_rule_only_problem", sql`${t.ruleId} is null or ${t.kind} = 'problem'`),
     check("project_task_rule_id_length", sql`char_length(${t.ruleId}) between 1 and 200`),
     check(
