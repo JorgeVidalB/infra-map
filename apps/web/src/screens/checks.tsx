@@ -147,7 +147,7 @@ export function ChecksStatus({
           aria-label={`Actualizar comprobaciones: ${project.name}`}
           onClick={() => void update()}
         >
-          Actualizar
+          Actualizar comprobaciones
         </button>
       )}
       <ErrorText error={error} messages={ERRORS} />

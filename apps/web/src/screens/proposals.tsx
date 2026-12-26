@@ -443,14 +443,8 @@ function ProposalStatus({
         </a>
       )}
       {isOpen && canPropose && (
-        <button
-          type="button"
-          className={SMALL}
-          disabled={busy}
-          aria-label="Actualizar la propuesta"
-          onClick={() => void update()}
-        >
-          Actualizar
+        <button type="button" className={SMALL} disabled={busy} onClick={() => void update()}>
+          Actualizar la propuesta
         </button>
       )}
       <ErrorText error={error} messages={ERRORS} />

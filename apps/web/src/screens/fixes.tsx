@@ -251,10 +251,9 @@ function FixStatus({
             type="button"
             className={SMALL}
             disabled={action.busy}
-            aria-label="Actualizar el arreglo"
             onClick={() => void action.run(onUpdate)}
           >
-            Actualizar
+            Actualizar el arreglo
           </button>
         )}
       </div>
