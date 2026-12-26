@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-26 · Fase 11 · Tarea 11.3: prueba con GitHub real y ajustes
+
+- Probado con GitHub real, sin errores: una API en Python, 9 archivos nuevos; el mapa la enseñó unos 3 minutos después
+  de aceptar el PR ([ADR-062](decisiones/062-anadir-piezas.md)). Las otras dos plantillas solo se probaron en la CI.
+- El estado «Operando» de una pieza pasa a «Sin avisos»: sale de leer el código, no de mirar si está en marcha.
+- «Añadir pieza» se ve también en el informe, y se explica por qué sale primero la API del lenguaje del proyecto.
+- El PR de una pieza cuenta qué añade con la frase de la web; la lista de archivos va plegada.
+- **Pendiente:** decidir la licencia de los archivos que crean las plantillas.
+
 ## 2026-12-26 · Fase 11 · Tarea 11.3: añadir piezas desde la web
 
 - Sobre el mapa, «Añadir pieza»: plantilla, nombre y carpeta; después los archivos que se crearán y qué falta, y al

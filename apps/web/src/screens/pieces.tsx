@@ -42,6 +42,8 @@ const TEMPLATES: Record<TemplateId, { label: string; what: string }> = {
   },
 };
 
+const LANGUAGES = { go: "Go", python: "Python" } as const;
+
 /** La API del lenguaje que ya usa el proyecto va antes que la otra. */
 const orderFor = ({ apiLanguage }: PieceHints): TemplateId[] =>
   apiLanguage === "python"
@@ -53,7 +55,7 @@ const orderFor = ({ apiLanguage }: PieceHints): TemplateId[] =>
 const isPending = (piece: Piece | undefined) =>
   piece?.state === "open" || piece?.state === "creating";
 
-/** Qué pintar sobre el mapa para añadir piezas; nada si la API no puede. */
+/** Qué pintar sobre el informe y el mapa para añadir piezas; nada si la API no puede. */
 export function usePieces({
   client,
   workspaceId,
@@ -220,6 +222,12 @@ function AddPiece({
                 </span>
               </label>
             ))}
+            {hints.apiLanguage && (
+              <p className="text-xs text-muted">
+                Sale primero la API en {LANGUAGES[hints.apiLanguage]} porque el proyecto ya usa ese
+                lenguaje.
+              </p>
+            )}
           </fieldset>
           <div className="flex flex-wrap gap-3">
             <Field label="Nombre">

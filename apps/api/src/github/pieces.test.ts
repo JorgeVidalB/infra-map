@@ -109,6 +109,9 @@ describe("proponer una pieza", () => {
     expect(bodyOf(REFS)).toStrictEqual({ ref: "refs/heads/infra-map/n1", sha: sha("2") });
     expect(bodyOf(PULLS)).toMatchObject({ head: "infra-map/n1", base: "main" });
     expect(bodyOf(PULLS)?.["body"]).toContain("no se publica sola en internet");
+    expect(bodyOf(PULLS)?.["body"]).toContain(
+      "**Qué añade:** Un servicio que responde a peticiones",
+    );
     expect(routes().slice(-5)).toStrictEqual([TREES, COMMITS, REFS, PULLS, REVOKE]);
   });
 

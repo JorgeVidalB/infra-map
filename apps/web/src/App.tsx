@@ -186,7 +186,7 @@ export interface RemoteProject {
   };
   /** Arreglar los problemas del informe (ADR-061). */
   renderFix?: (map: OpenedMap, problem: ReportProblem) => ReactNode;
-  /** Añadir piezas nuevas (ADR-062), sobre el mapa. */
+  /** Añadir piezas nuevas (ADR-062), sobre el informe y el mapa. */
   renderPieces?: (map: OpenedMap, hints: PieceHints) => ReactNode;
   /** Envuelve el error si no se puede abrir: puede que su primer análisis esté en marcha. */
   renderProblem?: (problem: ReactNode) => ReactNode;
@@ -530,10 +530,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
       {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
       {analysisId !== undefined && editor?.renderSummary(analysisId)}
-      {/* Oculto en el informe, sin perder lo que se estaba escribiendo. */}
-      {state.status === "ready" && opened && remote?.renderPieces && (
-        <div hidden={screen !== "map"}>{remote.renderPieces(opened, state.info.pieces)}</div>
-      )}
+      {state.status === "ready" && opened && remote?.renderPieces?.(opened, state.info.pieces)}
       {state.status === "ready" && screen === "report" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
           <ViewHeader

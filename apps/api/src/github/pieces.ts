@@ -112,10 +112,14 @@ async function findProblem(
   return undefined;
 }
 
+/** Lo mismo que dice la web al elegirla (`screens/pieces.tsx`). */
 const KINDS: Readonly<Record<TemplateId, string>> = {
-  "web-react": "una web con React y Vite",
-  "api-go": "una API en Go con Gin",
-  "api-python": "una API en Python con FastAPI",
+  "web-react":
+    "Una web con una pantalla de inicio, lista para cambiar. Hecha con React, Vite y TypeScript.",
+  "api-go":
+    "Un servicio que responde a peticiones, con una ruta para saber si funciona. Hecho en Go con Gin.",
+  "api-python":
+    "Un servicio que responde a peticiones, con una ruta para saber si funciona. Hecho en Python con FastAPI.",
 };
 
 function pullBody(piece: PieceRequest, paths: readonly string[]): string {
@@ -123,13 +127,20 @@ function pullBody(piece: PieceRequest, paths: readonly string[]): string {
   return [
     "Propuesta hecha desde Infra Map.",
     "",
-    `Añade ${KINDS[piece.template]} en la carpeta nueva ${quoted(path)}. No cambia ningún archivo que ya exista.`,
+    `**Qué añade:** ${KINDS[piece.template]}`,
     "",
-    ...paths.map((file) => `- ${quoted(file)}`),
+    `Todo va en la carpeta nueva ${quoted(path)}. No cambia ningún archivo que ya exista.`,
     "",
     `**Qué falta:** la pieza queda en el código, pero no se publica sola en internet ni se conecta con las demás. Cómo arrancarla está en ${quoted(`${path}/README.md`)}.`,
     "",
     "El mapa la muestra al aceptar este PR.",
+    "",
+    "<details>",
+    `<summary>Los ${paths.length} archivos nuevos, para quien programa</summary>`,
+    "",
+    ...paths.map((file) => `- ${quoted(file)}`),
+    "",
+    "</details>",
   ].join("\n");
 }
 
