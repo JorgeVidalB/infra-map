@@ -117,6 +117,14 @@ export interface PiecePreview {
   files: string[];
 }
 
+export const START_APIS = ["api-go", "api-python"] as const;
+
+/** Con qué piezas nace un proyecto (ADR-063). */
+export interface StartPieces {
+  web: boolean;
+  api: (typeof START_APIS)[number] | null;
+}
+
 /** La última pieza propuesta en un proyecto. */
 export interface Piece {
   projectId: string;
@@ -384,13 +392,19 @@ export function parsePieces(data: unknown): { enabled: boolean; items: Piece[] }
   return { enabled: data.enabled, items };
 }
 
-export function parsePiecePreview(data: unknown): PiecePreview | undefined {
+/** Los archivos que se crearían. */
+export function parseFiles(data: unknown): string[] | undefined {
   if (!isRecord(data) || !Array.isArray(data.files) || data.files.length > ITEMS_MAX) {
     return undefined;
   }
-  const path = text(data.path);
   const files = data.files.map(text);
-  return path && files.every((file) => file !== undefined) ? { path, files } : undefined;
+  return files.every((file) => file !== undefined) ? files : undefined;
+}
+
+export function parsePiecePreview(data: unknown): PiecePreview | undefined {
+  const files = parseFiles(data);
+  const path = isRecord(data) ? text(data.path) : undefined;
+  return path && files ? { path, files } : undefined;
 }
 
 function parseFixPlace({ path, lines }: Record<string, unknown>): FixPlace | undefined {

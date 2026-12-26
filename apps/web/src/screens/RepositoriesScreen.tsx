@@ -22,6 +22,7 @@ import {
 import { type Analyses, AnalysisStatus, useAnalyses, useConnections } from "./analysis.tsx";
 import { useEditing } from "./proposals.tsx";
 import { leaveTo } from "../navigation/external.ts";
+import { saveNewProject } from "./new-project.ts";
 
 interface ScreenProps {
   client: ApiClient;
@@ -34,7 +35,7 @@ const ROW =
 const SHOWN_MAX = 50;
 
 /** Cómo acabó la vuelta de GitHub, según `?github=` y `?cambios=` (entrada no confiable: solo estos valores). */
-const PROBLEMS: Record<string, string> = {
+export const GITHUB_PROBLEMS: Record<string, string> = {
   cancelado: "No diste permiso en GitHub, así que no ha cambiado nada.",
   caducado: "La conexión con GitHub caducó o empezó en otra pestaña. Inténtalo otra vez.",
   error: "GitHub no respondió como esperábamos. Inténtalo otra vez en unos minutos.",
@@ -238,10 +239,10 @@ function Connected({
 }
 
 function Problem({ outcome }: { outcome: string | undefined }) {
-  if (outcome === undefined || !Object.hasOwn(PROBLEMS, outcome)) return null;
+  if (outcome === undefined || !Object.hasOwn(GITHUB_PROBLEMS, outcome)) return null;
   return (
     <p role="alert" className="text-sm text-err">
-      {PROBLEMS[outcome]}
+      {GITHUB_PROBLEMS[outcome]}
     </p>
   );
 }
@@ -250,6 +251,8 @@ function Problem({ outcome }: { outcome: string | undefined }) {
 function useGithub(start: ApiClient["startGithub"], workspaceId: string) {
   const { busy, error, run } = useAction();
   const go = async (install: boolean) => {
+    // Al volver se queda aquí, aunque hubiera un proyecto nuevo a medias (ADR-063).
+    saveNewProject(workspaceId, undefined);
     const url = await run(() => start(workspaceId, install));
     if (url !== undefined) leaveTo(url);
   };

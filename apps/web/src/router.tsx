@@ -6,6 +6,8 @@
  * - `/w`, `/w/$workspaceId` y `/w/$workspaceId/equipo`: mis workspaces, sus proyectos y su equipo;
  * - `/w/$workspaceId/repositorios`: los de GitHub, con `?github=` o `?cambios=` al volver de allí
  *   (ADR-055 y ADR-060);
+ * - `/w/$workspaceId/nuevo`: crear un proyecto desde cero (ADR-063); la vuelta de GitHub llega a
+ *   `repositorios`, que la pasa aquí si hay uno a medias;
  * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=`.
  *
  * Lo que exige sesión pide entrar en la misma dirección: no hay vueltas que validar.
@@ -20,6 +22,7 @@ import {
   createRoute,
   createRouter,
   Link,
+  Navigate,
   Outlet,
   useNavigate,
   type RouterHistory,
@@ -38,6 +41,8 @@ import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
+import { readNewProject } from "./screens/new-project.ts";
+import { NewProjectScreen } from "./screens/NewProjectScreen.tsx";
 import { useFixes } from "./screens/fixes.tsx";
 import { usePieces } from "./screens/pieces.tsx";
 import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
@@ -288,7 +293,9 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
   const { result: github } = useConnections(api, workspaceId);
   const analyses = useAnalyses(api, workspaceId);
   const checks = useChecks(api, workspaceId);
+  const { data: editing } = useEditing(api, workspaceId);
   const hasGithub = github?.ok === true && github.value.enabled;
+  const canCreate = hasGithub && analyses.enabled && editing.enabled && role === "owner";
   const connected = new Map(
     github?.ok ? github.value.items.map((item) => [item.project.id, item.access]) : [],
   );
@@ -297,6 +304,12 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
       {text}
     </Link>
   );
+  const createLink = (className: string) =>
+    canCreate && (
+      <Link to="/w/$workspaceId/nuevo" params={{ workspaceId }} className={className}>
+        Crear un proyecto desde cero
+      </Link>
+    );
   return (
     <>
       <Loaded result={result}>
@@ -309,6 +322,7 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
                   ? githubLink(PRIMARY, "Conectar un repositorio")
                   : undefined
               }
+              createLink={createLink(SECONDARY)}
             />
           ) : (
             <ul className="flex flex-col gap-3">
@@ -358,6 +372,7 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
           )
         }
       </Loaded>
+      {result?.ok && result.value.length > 0 && createLink(LINK)}
       {/* Sin GitHub en la API no se ofrece. */}
       {hasGithub && githubLink(LINK, "Repositorios de GitHub")}
     </>
@@ -509,6 +524,18 @@ const repositoriesRoute = createRoute({
         {({ workspaces }) => {
           const workspace = workspaces.find((item) => item.id === workspaceId);
           if (workspace === undefined) return <NotFound />;
+          // GitHub devuelve siempre aquí: si se estaba creando un proyecto, se sigue allí.
+          const isBack = github !== undefined || cambios !== undefined;
+          if (isBack && workspace.role === "owner" && readNewProject(workspaceId) !== undefined) {
+            return (
+              <Navigate
+                replace
+                to="/w/$workspaceId/nuevo"
+                params={{ workspaceId }}
+                search={{ ...(github ? { github } : {}), ...(cambios ? { cambios } : {}) }}
+              />
+            );
+          }
           return (
             <Shell api={api}>
               <Link to="/w/$workspaceId" params={{ workspaceId }} className={LINK}>
@@ -522,6 +549,54 @@ const repositoriesRoute = createRoute({
                 canAnalyze={workspace.role !== "viewer"}
                 outcome={github}
                 editingOutcome={cambios}
+                renderProject={(project) => (
+                  <Link
+                    to="/w/$workspaceId/p/$projectId"
+                    params={{ workspaceId, projectId: project.id }}
+                    className="text-accent underline"
+                  >
+                    {project.name}
+                  </Link>
+                )}
+              />
+            </Shell>
+          );
+        }}
+      </RequireSession>
+    );
+  },
+});
+
+const newProjectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/nuevo",
+  component: function NewProjectPage() {
+    const { api } = newProjectRoute.useRouteContext();
+    const { workspaceId } = newProjectRoute.useParams();
+    const { github, cambios } = newProjectRoute.useSearch() as Record<string, string | undefined>;
+    const navigate = useNavigate();
+    return (
+      <RequireSession api={api}>
+        {({ workspaces }) => {
+          const workspace = workspaces.find((item) => item.id === workspaceId);
+          if (workspace?.role !== "owner") return <NotFound />;
+          return (
+            <Shell api={api}>
+              <Link to="/w/$workspaceId" params={{ workspaceId }} className={LINK}>
+                Volver a {workspace.name}
+              </Link>
+              <NewProjectScreen
+                key={workspaceId}
+                client={api}
+                workspaceId={workspaceId}
+                outcome={github}
+                editingOutcome={cambios}
+                onCreated={(projectId) =>
+                  void navigate({
+                    to: "/w/$workspaceId/p/$projectId",
+                    params: { workspaceId, projectId },
+                  })
+                }
                 renderProject={(project) => (
                   <Link
                     to="/w/$workspaceId/p/$projectId"
@@ -665,6 +740,7 @@ const routeTree = rootRoute.addChildren([
   workspaceRoute,
   teamRoute,
   repositoriesRoute,
+  newProjectRoute,
   projectRoute,
 ]);
 

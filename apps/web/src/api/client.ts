@@ -207,6 +207,16 @@ export function createApiClient() {
     /** Mira en GitHub cómo está su PR. */
     refreshPiece: (ws: string, projectId: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/pieces/refresh`), { method: "POST" }),
+    /** Los archivos con los que nacería un proyecto (ADR-063). No crea nada. */
+    previewStart: (ws: string, pieces: parse.StartPieces) =>
+      json(inWorkspace(ws, "/start/preview"), parse.parseFiles, { method: "POST", body: pieces }),
+    /** Los escribe en el repositorio vacío del proyecto y pide su mapa. */
+    startProject: (ws: string, projectId: string, pieces: parse.StartPieces) =>
+      done(inWorkspace(ws, `/projects/${projectId}/start`), {
+        method: "POST",
+        body: pieces,
+        timeoutMs: PROPOSE_TIMEOUT_MS,
+      }),
     /** Como `startGithub`, para la app que propone cambios. */
     startEditing: (ws: string, install: boolean) =>
       json(inWorkspace(ws, "/github/edits"), parse.parseGithubUrl, {
