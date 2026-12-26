@@ -41,7 +41,7 @@ Se eligen las opciones en negrita (aprobadas el 2026-12-15). No cambia el contra
 ### Despliegue (primer PR)
 
 - **E2 — Dockerfiles** (`Dockerfile`, `Dockerfile.*`, `*.dockerfile`, `Containerfile`), línea a línea, con las continuaciones unidas. Solo se miran `FROM`, `USER`, `ADD` y `RUN`. El hallazgo va al contenedor de su carpeta, o al sistema.
-  - `ok`: imagen base de la etapa final (siguiendo `FROM <etapa>`) con el **nombre del catálogo** y la versión si es segura, y el número de etapas. Una imagen fuera del catálogo es "sin catalogar": su nombre nunca se copia.
+  - `ok`: imagen base de la etapa final (siguiendo `FROM <etapa>`) con el **nombre del catálogo** y la versión si es segura, y el número de etapas. Una imagen fuera del catálogo se dice así, y que no es un problema: su nombre nunca se copia. (2026-12-26: antes, "sin catalogar"; las `distroless` de Google se reconocen.)
   - `warn`: imagen base sin versión (`latest` o sin etiqueta, y sin digest); el contenedor corre como root (sin `USER`, `USER root` o `USER 0`, salvo las imágenes `nonroot`); `ADD` con una URL; `curl … | sh`.
 - **E3 — Workflows de GitHub Actions** (`.github/workflows/*.yml`), con `parseYaml`. Sobre el sistema:
   - `ok`: número de jobs y disparadores conocidos (lista cerrada de eventos);

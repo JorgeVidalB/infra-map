@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-26 · Fase 10 · Tarea 10.1: prueba con GitHub real y ajustes
+
+- Probado con GitHub real, sin errores: una web y una API en Go, 20 archivos en unos 5 segundos y el mapa poco después
+  ([ADR-063](decisiones/063-crear-desde-cero.md)). Sin probar: la API en Python y arrancar las piezas.
+- Al abrir un proyecto que aún se analiza ya no parpadea un error: antes se pregunta si hay un análisis en marcha.
+- Con el repositorio elegido queda un solo botón principal. Si ya tenía archivos, solo se ofrece lo que sirve.
+- La tarjeta de una pieza enseña su framework («React») y no el entorno («NodeJS»): `graph/lead-tech.ts`.
+- El hallazgo de un Dockerfile dice que una imagen fuera del catálogo no es un problema, y reconoce las `distroless`.
+- El README del proyecto nuevo explica dónde se escriben las órdenes.
+
 ## 2026-12-26 · Fase 10 · Tarea 10.1: crear desde cero, la web
 
 - «Crear un proyecto desde cero», para dueños: nombre y piezas, los archivos que tendrá y cuatro pasos guiados hasta
