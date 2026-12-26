@@ -43,6 +43,7 @@ Se eligen las opciones en negrita.
   - Esquema `core` de YAML 1.2, sin tags propios ni fusión `<<`, y con `uniqueKeys`.
   - Como mucho 50 alias al convertir a JS.
   - Si hay errores o avisos (tag desconocido, clave repetida, varios documentos, anidamiento excesivo), el archivo se ignora entero. Nunca se propaga el mensaje.
+  - _Nota (2026-12-26):_ antes de interpretarlo se limitan los niveles (100) y las claves por mapa (2000): `yaml` compara cada clave con todas las anteriores.
 - **Workspace** (`core/workspace/workspace.ts`):
   - Los patrones vienen de `pnpm-workspace.yaml` o, si no existe, de `workspaces` del `package.json` raíz.
   - Se comparan solo con las carpetas que tienen un `package.json` indexado; nunca se recorre el disco a partir de un patrón.
