@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-26 · Fase 12 · Tarea 12.3: salud de los proyectos, la web
+
+- La lista de proyectos dice, con palabras, qué pasa con el informe de cada uno y cuántas tareas tiene sin cerrar, con
+  un enlace a ellas ([ADR-064](decisiones/064-tareas.md)). Las comprobaciones de GitHub ya salían.
+- Primero va lo urgente: un problema urgente, una comprobación que falla o una tarea de prioridad alta. Sin una nota.
+- **Siguiente:** probar la fase 12 en local con GitHub real. La 12.4 (que escriba el cliente) espera a publicar.
+
 ## 2026-12-26 · Fase 12 · Tarea 12.3: salud de los proyectos, la API
 
 - `GET …/health`: la luz del informe del último mapa de cada proyecto y sus tareas sin cerrar, urgentes y por comprobar
