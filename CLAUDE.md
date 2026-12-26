@@ -61,7 +61,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `isTrustedOrigin`).
   - `src/graph/`: lógica pura que corre en el worker (vistas, layout, detalle, barra lateral,
     resumen, informe). El informe (ADR-047) toma los textos de `report-cards.ts`; una regla nueva
-    que avise va en `graph-schema/src/alert-rules.ts` y necesita su ficha, o no compila.
+    que avise va en `graph-schema/src/alert-rules.ts` y necesita su ficha y su nivel (`problems.ts`), o no compila.
   - `src/graph-view/`: el único sitio donde se usa React Flow.
   - `src/api/`: la API en el mismo origen, `/api` (ADR-053, L8): `http.ts` (peticiones con la
     cookie), `parse.ts` (toda respuesta se comprueba), `client.ts` (sesión y acciones) y
@@ -115,7 +115,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     aparte, nunca al arrancar). Tras cambiar rutas, `openapi` (un test lo comprueba).
   - Tests con PGlite; el job `api-postgres` los repite contra Postgres.
 - `packages/graph-schema`: contrato `graph.json` (TypeBox), validador y constantes
-  (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado.
+  (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado. `problems.ts` decide los problemas y la luz de un
+  grafo, para el informe de la web y la salud de la lista, que calcula la API (`src/db/health.ts`).
 - `packages/override`: lee y cambia `.infra-map.yaml` (ADR-060), y guarda lo que comparten el analizador y
   la API: `secrets.ts`, `yaml.ts` (lectura con límites) y `version.ts`. `edit.ts` cambia el texto en su
   sitio y comprueba el resultado volviéndolo a leer.

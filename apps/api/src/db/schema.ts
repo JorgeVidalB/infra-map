@@ -1,4 +1,5 @@
 import { FIXABLE_RULE_IDS, type FixableRuleId } from "@infra-map/graph-schema/alert-rules";
+import { type Light, LIGHTS } from "@infra-map/graph-schema/problems";
 import type { MapEdit } from "@infra-map/override";
 import { TEMPLATE_IDS, type TemplateId } from "@infra-map/templates";
 import { sql } from "drizzle-orm";
@@ -431,6 +432,10 @@ export const analysisRun = pgTable(
     sizeBytes: integer("size_bytes").notNull(),
     // SHA-256 del graph.json recibido, en hexadecimal: detecta subidas repetidas.
     sha256: text("sha256").notNull(),
+    // Resumen de su informe (ADR-064, T9), para la lista de proyectos. Vacío en los mapas de antes.
+    light: text("light").$type<Light>(),
+    problemCount: integer("problem_count"),
+    urgentCount: integer("urgent_count"),
     // Commit analizado, si lo analizó el servidor (ADR-056); vacío en lo que sube la CLI.
     commitSha: text("commit_sha"),
     createdAt: createdAt(),
@@ -454,6 +459,15 @@ export const analysisRun = pgTable(
     check(
       "analysis_run_size_bytes_range",
       sql`${t.sizeBytes} between 1 and ${sql.raw(String(GRAPH_MAX_BYTES))}`,
+    ),
+    check("analysis_run_light_valid", sql`${t.light} in (${quoted(LIGHTS)})`),
+    check(
+      "analysis_run_health_complete",
+      sql`num_nulls(${t.light}, ${t.problemCount}, ${t.urgentCount}) in (0, 3)`,
+    ),
+    check(
+      "analysis_run_problem_counts",
+      sql`${t.urgentCount} >= 0 and ${t.problemCount} >= ${t.urgentCount}`,
     ),
     check("analysis_run_commit_sha_format", sql`${t.commitSha} ~ ${COMMIT_SHA}`),
     check("analysis_run_sha256_format", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),

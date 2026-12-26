@@ -2,6 +2,9 @@
  * Informe en lenguaje simple (tarea 6B.1, ADR-047): el semáforo del proyecto y sus problemas. Lo
  * calcula el Web Worker al cargar el grafo y viaja en `GraphInfo`.
  *
+ * Qué es un problema, su nivel y el semáforo se deciden en `graph-schema/src/problems.ts`, que comparte con
+ * la API. Aquí se añaden los textos y los lugares:
+ *
  * - **Problema** (F2): los avisos (`warn` y `error`) de una misma regla, con los lugares donde
  *   aparece. Sin ficha para la regla, se agrupan por mensaje y se muestra el mensaje original:
  *   nunca se oculta un aviso.
@@ -16,15 +19,15 @@
  * Es lógica pura: se prueba en Node. Todo el texto se pinta como texto (ADR-009).
  */
 import type { Finding, Lens } from "@infra-map/graph-schema";
-import { isAlert } from "./lenses.ts";
 import {
-  REPORT_LEVELS,
-  reportCard,
-  reportFix,
-  type ReportCard,
-  type ReportFix,
-  type ReportLevel,
-} from "./report-cards.ts";
+  findProblems,
+  PROBLEM_LEVELS,
+  summarizeProblems,
+  type HealthSummary,
+  type Problem,
+  type ProblemLevel,
+} from "@infra-map/graph-schema/problems";
+import { reportCard, reportFix, type ReportCard, type ReportFix } from "./report-cards.ts";
 import { ROOT_VIEW, type GraphIndex } from "./views.ts";
 
 /** Problemas que se envían al hilo principal. */
@@ -32,8 +35,6 @@ export const MAX_REPORT_PROBLEMS = 100;
 
 /** Lugares que se envían de cada problema. */
 export const MAX_REPORT_PLACES = 20;
-
-export type ReportLight = "red" | "amber" | "green" | "gray";
 
 /** Dónde aparece un problema y cómo verlo en el mapa. */
 export interface ReportPlace {
@@ -52,7 +53,7 @@ export interface ReportProblem {
   key: string;
   /** Regla del analizador; ausente si el grafo no la trae. */
   ruleId?: string;
-  level: ReportLevel;
+  level: ProblemLevel;
   lens: Lens;
   /** De la ficha o, sin ella, el mensaje original. */
   title: string;
@@ -65,29 +66,12 @@ export interface ReportProblem {
   placeCount: number;
 }
 
-export interface ReportData {
-  light: ReportLight;
-  /** Urgentes e importantes: lo que cuenta el titular. */
-  problemCount: number;
-  urgentCount: number;
-  improvementCount: number;
+export interface ReportData extends HealthSummary {
   /** Ordenados, con las mejoras al final; como mucho `MAX_REPORT_PROBLEMS`. */
   problems: ReportProblem[];
 }
 
-function groupKey(finding: Finding, card: ReportCard | undefined): string {
-  return card === undefined
-    ? JSON.stringify([finding.lens, finding.ruleId ?? null, finding.message])
-    : JSON.stringify([finding.lens, finding.ruleId]);
-}
-
-function levelOf(finding: Finding, card: ReportCard | undefined): ReportLevel {
-  return finding.severity === "error" ? "urgent" : (card?.level ?? "important");
-}
-
-function rank(level: ReportLevel): number {
-  return REPORT_LEVELS.indexOf(level);
-}
+const rank = (level: ProblemLevel) => PROBLEM_LEVELS.indexOf(level);
 
 function toPlace(index: GraphIndex, { nodeId, message, location }: Finding): ReportPlace {
   const node = index.byId.get(nodeId);
@@ -110,50 +94,32 @@ function compareProblems(a: ReportProblem, b: ReportProblem): number {
   );
 }
 
-function lightOf(index: GraphIndex, urgent: number, problems: number): ReportLight {
-  if (urgent > 0) return "red";
-  if (problems > 0) return "amber";
-  return index.graph.coverage?.complete === true ? "green" : "gray";
+function toProblem(index: GraphIndex, { key, level, findings }: Problem): ReportProblem {
+  const [first] = findings;
+  const { ruleId, lens, message } = first;
+  const card = reportCard(ruleId);
+  const fix = reportFix(ruleId);
+  return {
+    key,
+    ...(ruleId === undefined ? {} : { ruleId }),
+    level,
+    lens,
+    title: card?.title ?? message,
+    ...(card === undefined ? {} : { help: { why: card.why, steps: card.steps, who: card.who } }),
+    ...(fix === undefined ? {} : { fix }),
+    places: findings.slice(0, MAX_REPORT_PLACES).map((finding) => toPlace(index, finding)),
+    placeCount: findings.length,
+  };
 }
 
 export function buildReport(index: GraphIndex): ReportData {
-  const byKey = new Map<string, ReportProblem>();
-  for (const finding of index.graph.findings) {
-    if (!isAlert(finding.severity)) continue;
-    const card = reportCard(finding.ruleId);
-    const key = groupKey(finding, card);
-    const level = levelOf(finding, card);
-    let problem = byKey.get(key);
-    if (!problem) {
-      const fix = reportFix(finding.ruleId);
-      problem = {
-        key,
-        ...(finding.ruleId === undefined ? {} : { ruleId: finding.ruleId }),
-        level,
-        lens: finding.lens,
-        title: card?.title ?? finding.message,
-        ...(card === undefined
-          ? {}
-          : { help: { why: card.why, steps: card.steps, who: card.who } }),
-        ...(fix === undefined ? {} : { fix }),
-        places: [],
-        placeCount: 0,
-      };
-      byKey.set(key, problem);
-    }
-    if (rank(level) < rank(problem.level)) problem.level = level;
-    problem.placeCount++;
-    if (problem.places.length < MAX_REPORT_PLACES) problem.places.push(toPlace(index, finding));
-  }
-  const all = [...byKey.values()].toSorted(compareProblems);
-  const urgentCount = all.filter((problem) => problem.level === "urgent").length;
-  const improvementCount = all.filter((problem) => problem.level === "improvement").length;
-  const problemCount = all.length - improvementCount;
+  const { findings, coverage } = index.graph;
+  const problems = findProblems(findings);
   return {
-    light: lightOf(index, urgentCount, problemCount),
-    problemCount,
-    urgentCount,
-    improvementCount,
-    problems: all.slice(0, MAX_REPORT_PROBLEMS),
+    ...summarizeProblems(problems, coverage),
+    problems: problems
+      .map((problem) => toProblem(index, problem))
+      .toSorted(compareProblems)
+      .slice(0, MAX_REPORT_PROBLEMS),
   };
 }

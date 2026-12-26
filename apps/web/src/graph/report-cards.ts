@@ -3,6 +3,7 @@
  * pasa, por qué importa, cómo se arregla y quién lo hace. Texto propio y fijo, sin IA.
  *
  * El tipo `Record<AlertRuleId, …>` obliga a escribir la ficha de cada regla nueva del analizador.
+ * El nivel de cada regla está en `graph-schema/src/problems.ts`: también lo usa la API.
  * Lo que es una sospecha y no una certeza (secretos por su forma, un `.env`) dice "revisa si…".
  */
 import {
@@ -12,16 +13,10 @@ import {
   type SecretShapeId,
 } from "@infra-map/graph-schema/alert-rules";
 
-/** Nivel de un problema, del más al menos grave (F4). */
-export const REPORT_LEVELS = ["urgent", "important", "improvement"] as const;
-export type ReportLevel = (typeof REPORT_LEVELS)[number];
-
 /** Quién puede arreglarlo: quien programa, o con ayuda de quien administra una cuenta. */
 export type ReportWho = "developer" | "account-owner";
 
 export interface ReportCard {
-  /** Nivel de un aviso `warn`. Un `error` es siempre urgente, diga lo que diga la ficha. */
-  level: Exclude<ReportLevel, "urgent">;
   title: string;
   why: string;
   steps: readonly string[];
@@ -37,7 +32,6 @@ const LEAKED_KEY_STEPS = [
 /** Clave de un proveedor concreto. `what` va con artículo: "un token de GitHub". */
 function leakedKey(what: string, danger: string): ReportCard {
   return {
-    level: "important",
     title: `Revisa si hay ${what} a la vista en los archivos`,
     why: danger,
     steps: LEAKED_KEY_STEPS,
@@ -71,7 +65,6 @@ const SECRET_CARDS: Readonly<Record<SecretShapeId, ReportCard>> = {
       "una clave de prueba de Stripe",
       "No mueve dinero real, pero deja ver y cambiar los datos de prueba, y es fácil que la clave real acabe en el mismo sitio.",
     ),
-    level: "improvement",
   },
   "slack-token": leakedKey(
     "un token de Slack",
@@ -86,7 +79,6 @@ const SECRET_CARDS: Readonly<Record<SecretShapeId, ReportCard>> = {
     "Otra persona puede usar el servicio y el gasto se carga a tu cuenta.",
   ),
   jwt: {
-    level: "important",
     title: "Revisa si hay una sesión iniciada guardada en los archivos",
     why: "Es un pase de acceso. Si no ha caducado, quien lo vea puede entrar como esa persona.",
     steps: [
@@ -101,7 +93,6 @@ const SECRET_CARDS: Readonly<Record<SecretShapeId, ReportCard>> = {
     "Permite hacerse pasar por tu servidor o entrar en él, según para qué se use.",
   ),
   "url-credentials": {
-    level: "important",
     title: "Revisa si hay una contraseña escrita dentro de una dirección",
     why: "Si es la contraseña real, por ejemplo de la base de datos, quien vea el código puede usarla.",
     steps: [
@@ -117,7 +108,6 @@ type FixedRuleId = Exclude<AlertRuleId, `security/secret-${SecretShapeId}`>;
 
 const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
   "security/jwt-hardcoded-secret": {
-    level: "important",
     title: "La clave que protege los inicios de sesión está escrita en el código",
     why: "Quien vea el código puede fabricar un pase y entrar como cualquier usuario.",
     steps: [
@@ -128,7 +118,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "security/jwt-verification-disabled": {
-    level: "important",
     title: "La aplicación acepta pases de acceso sin comprobar que sean auténticos",
     why: "Alguien podría fabricar un pase falso y entrar como otra persona.",
     steps: [
@@ -139,7 +128,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "security/jwt-none-algorithm": {
-    level: "important",
     title: "La aplicación acepta pases de acceso sin firma",
     why: "Cualquiera puede escribir un pase sin firma y entrar como otra persona.",
     steps: [
@@ -149,7 +137,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "security/tls-verification-disabled": {
-    level: "important",
     title: "Una conexión segura no comprueba con quién habla",
     why: "Alguien en medio de la red podría hacerse pasar por el otro servicio y leer o cambiar los datos.",
     steps: [
@@ -159,7 +146,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "security/token-in-web-storage": {
-    level: "important",
     title: "La sesión del usuario se guarda en un lugar poco protegido del navegador",
     why: "Si se cuela un programa malicioso en la página, puede copiar la sesión y usarla.",
     steps: [
@@ -169,21 +155,18 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "security/token-cookie-from-js": {
-    level: "important",
     title: "La cookie de la sesión se crea desde la página y no desde el servidor",
     why: "Así cualquier programa que se cuele en la página puede leerla y usar la sesión.",
     steps: ["Crea la cookie en el servidor, con las opciones httpOnly, Secure y SameSite."],
     who: "developer",
   },
   "security/cookie-without-httponly": {
-    level: "important",
     title: "La cookie de la sesión se puede leer desde la página",
     why: "Si se cuela un programa malicioso en la página, puede copiar la sesión y usarla.",
     steps: ["Activa la opción httpOnly en la cookie de los lugares indicados."],
     who: "developer",
   },
   "security/cookie-without-secure": {
-    level: "important",
     title: "La cookie de la sesión puede viajar sin cifrar",
     why: "En una red abierta, otra persona podría verla y usar la sesión.",
     steps: [
@@ -193,7 +176,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "security/django-insecure-cookie": {
-    level: "important",
     title: "Las cookies de la aplicación tienen una protección desactivada",
     why: "La sesión de un usuario podría viajar sin cifrar o leerse desde la página.",
     steps: [
@@ -203,7 +185,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "security/env-file": {
-    level: "important",
     title: "Revisa si un archivo de claves (.env) se está compartiendo con el código",
     why: "Ese archivo suele tener contraseñas y claves. Si está en el repositorio, las ve todo el que tenga acceso.",
     steps: [
@@ -214,7 +195,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "data/django-runsql": {
-    level: "improvement",
     title: "Hay cambios de la base de datos escritos a mano",
     why: "Pueden ser difíciles de deshacer si algo sale mal, o fallar en otra base de datos.",
     steps: [
@@ -224,7 +204,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "data/django-no-migrations": {
-    level: "important",
     title: "Falta el historial de cambios de una parte de la base de datos",
     why: "Al instalar la aplicación de nuevo podrían faltar tablas, y esa parte no funcionaría.",
     steps: [
@@ -234,7 +213,6 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "deployment/pull-request-target": {
-    level: "important",
     title: "Una tarea automática trabaja con claves cuando alguien de fuera propone un cambio",
     why: "Si además ejecuta el código propuesto, esa persona podría robar las claves del proyecto.",
     steps: [
@@ -244,14 +222,12 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "deployment/workflow-permissions": {
-    level: "improvement",
     title: "Las tareas automáticas pueden tener más permisos de los que necesitan",
     why: "Si una tarea falla o la manipulan, cuantos menos permisos tenga, menos daño puede hacer.",
     steps: ["Añade a cada tarea un bloque permissions con lo mínimo que necesita."],
     who: "developer",
   },
   "deployment/unpinned-action": {
-    level: "improvement",
     title: "Las tareas automáticas usan piezas de terceros que pueden cambiar sin aviso",
     why: "Si alguien modifica una de esas piezas, el cambio entra en tu proyecto sin que nadie lo revise.",
     steps: [
@@ -261,14 +237,12 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "deployment/docker-unpinned": {
-    level: "improvement",
     title: "La aplicación se construye sobre una base sin versión fija",
     why: "La base puede cambiar de un día a otro, y la aplicación dejar de funcionar sin haberla tocado.",
     steps: ["Escribe la versión exacta de la imagen base en el Dockerfile."],
     who: "developer",
   },
   "deployment/docker-root": {
-    level: "improvement",
     title: "La aplicación funciona con permisos de administrador dentro de su contenedor",
     why: "Si alguien logra entrar en ella, tendría más facilidades para hacer daño.",
     steps: [
@@ -278,14 +252,12 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     who: "developer",
   },
   "deployment/docker-add-url": {
-    level: "improvement",
     title: "Al construir la aplicación se descarga un archivo sin comprobarlo",
     why: "Si alguien cambia ese archivo en su origen, entraría en tu aplicación sin que se note.",
     steps: ["Descarga el archivo comprobando su huella (checksum)."],
     who: "developer",
   },
   "deployment/docker-pipe-shell": {
-    level: "improvement",
     title: "Al construir la aplicación se ejecuta un programa de internet sin comprobarlo",
     why: "Si alguien cambia ese programa en su origen, se ejecutaría en tu aplicación sin que se note.",
     steps: [

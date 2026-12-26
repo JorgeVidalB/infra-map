@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { looksLikeSecret } from "@infra-map/override/secrets";
 
 import type { Db } from "../db/database.ts";
+import { listHealth } from "../db/health.ts";
 import {
   createTask,
   deleteTask,
@@ -20,6 +21,7 @@ import { type Identity, identityOf } from "./identity.ts";
 import { asUnavailable } from "./proposals.ts";
 import {
   CreateTaskBody,
+  HealthList,
   LinkPullBody,
   NoContent,
   ProjectParams,
@@ -27,6 +29,7 @@ import {
   TaskList,
   TaskParams,
   UpdateTaskBody,
+  WorkspaceParams,
 } from "./schemas.ts";
 
 // Tareas de un proyecto (ADR-064): pedidos del cliente y problemas del informe. Las de Cloud Tasks,
@@ -64,6 +67,24 @@ export const projectTaskRoutes: FastifyPluginAsyncTypebox<ProjectTaskRoutesOptio
     permission: "write",
     rateLimit: { max: rateLimit.write, timeWindow: MINUTE_MS },
   } as const;
+
+  app.get(
+    "/health",
+    {
+      config: { permission: "read", rateLimit: { max: rateLimit.read, timeWindow: MINUTE_MS } },
+      schema: {
+        summary: "Cómo está cada proyecto: la luz de su informe y sus tareas sin cerrar",
+        security: SECURITY,
+        params: WorkspaceParams,
+        response: { 200: HealthList },
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId } = personOf(request);
+      reply.header("cache-control", "no-store");
+      return { items: await listHealth(db, workspaceId) };
+    },
+  );
 
   app.get(
     "/projects/:projectId/tasks",

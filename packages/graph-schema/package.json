@@ -13,6 +13,7 @@
     ".": "./src/index.ts",
     "./constants": "./src/constants.ts",
     "./alert-rules": "./src/alert-rules.ts",
+    "./problems": "./src/problems.ts",
     "./graph.schema.json": "./graph.schema.json",
     "./examples/*": "./examples/*"
   },
