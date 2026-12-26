@@ -168,7 +168,11 @@ export function createApiClient() {
     editing: (ws: string) =>
       json(inWorkspace(ws, "/proposals"), parse.parseEditing, { maxBytes: EDITING_MAX_BYTES }),
     /** Abre un PR con los cambios. `analysisId`: el mapa que ve la persona. */
-    propose: (ws: string, projectId: string, body: { analysisId: string; edits: MapEdit[] }) =>
+    propose: (
+      ws: string,
+      projectId: string,
+      body: { analysisId: string; edits: MapEdit[]; taskId?: string | undefined },
+    ) =>
       done(inWorkspace(ws, `/projects/${projectId}/proposals`), {
         method: "POST",
         body,
@@ -200,7 +204,11 @@ export function createApiClient() {
         timeoutMs: PROPOSE_TIMEOUT_MS,
       }),
     /** Abre un PR con la pieza. */
-    proposePiece: (ws: string, projectId: string, piece: parse.NewPiece) =>
+    proposePiece: (
+      ws: string,
+      projectId: string,
+      piece: parse.NewPiece & { taskId?: string | undefined },
+    ) =>
       done(inWorkspace(ws, `/projects/${projectId}/pieces`), {
         method: "POST",
         body: piece,
@@ -219,6 +227,19 @@ export function createApiClient() {
         method: "POST",
         body: task,
       }),
+    /** Enlaza la tarea con el PR que la resuelve, por su número. */
+    linkPull: (ws: string, projectId: string, id: string, number: number) =>
+      json(inWorkspace(ws, `/projects/${projectId}/tasks/${id}/pull`), parse.parseTask, {
+        method: "PUT",
+        body: { number },
+      }),
+    unlinkPull: (ws: string, projectId: string, id: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/tasks/${id}/pull`), parse.parseTask, {
+        method: "DELETE",
+      }),
+    /** Mira en GitHub los cambios abiertos de las tareas. */
+    refreshTasks: (ws: string, projectId: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/tasks/refresh`), { method: "POST" }),
     /** Cambia solo lo que se manda. */
     updateTask: (
       ws: string,

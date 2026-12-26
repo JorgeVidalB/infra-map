@@ -645,11 +645,12 @@ function ProjectViewer({
   const reopen = useCallback(() => setOpened((count) => count + 1), []);
   const canRequest = role !== undefined && role !== "viewer";
   const { result: github } = useConnections(api, workspaceId);
-  const propose: ProposeOptions = {
+  const editing = useEditing(api, workspaceId);
+  const project = {
     client: api,
     workspaceId,
     projectId,
-    editing: useEditing(api, workspaceId),
+    editing,
     canPropose: canRequest,
     connected:
       github?.ok === true &&
@@ -665,10 +666,11 @@ function ProjectViewer({
         </Link>
       ) : undefined,
   };
+  const tasks = useTasks(project);
+  const propose: ProposeOptions = { ...project, task: tasks.change };
   const editor = useMapEditor(propose);
   const renderFix = useFixes(propose);
   const renderPieces = usePieces(propose);
-  const tasks = useTasks({ client: api, workspaceId, projectId, canWrite: canRequest });
   const openNew = () => {
     editor?.forget();
     reopen();

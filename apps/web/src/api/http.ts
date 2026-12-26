@@ -35,6 +35,7 @@ const DOMAIN_CODES = [
   "js_workspace",
   "contains_secret",
   "not_a_member",
+  "pull_not_found",
   "repository_not_empty",
 ] as const;
 

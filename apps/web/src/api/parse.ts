@@ -118,6 +118,15 @@ export interface TaskFields {
   assigneeId: string | null;
 }
 
+const PULL_STATES = ["open", "merged", "closed"] as const;
+
+export interface TaskPull {
+  number: number;
+  state: (typeof PULL_STATES)[number];
+  url: string;
+  checkedAt: Date;
+}
+
 export interface NewTask extends TaskFields {
   kind: (typeof TASK_KINDS)[number];
   ruleId: string | null;
@@ -129,6 +138,8 @@ export interface Task extends Omit<NewTask, "assigneeId" | "ruleId"> {
   /** El aviso del informe del que salió. */
   ruleId: string | undefined;
   assignee: { userId: string; name: string } | undefined;
+  /** El cambio de GitHub que la resuelve. */
+  pull: TaskPull | undefined;
   /** Quién la creó, si sigue teniendo cuenta. */
   author: string | undefined;
   createdAt: Date;
@@ -509,6 +520,16 @@ function taskText(value: unknown, max: number): string | undefined {
   return typeof value === "string" && value.length <= max ? value : undefined;
 }
 
+function parsePull(data: unknown): TaskPull | undefined {
+  if (!isRecord(data)) return undefined;
+  const state = PULL_STATES.find((value) => value === data.state);
+  const url = parseGithubUrl(data);
+  const checkedAt = date(data.checkedAt);
+  const { number } = data;
+  if (!isGithubId(number) || !state || !url || !checkedAt) return undefined;
+  return { number, state, url, checkedAt };
+}
+
 export function parseTask(data: unknown): Task | undefined {
   if (!isRecord(data) || !isUuid(data.id)) return undefined;
   const kind = TASK_KINDS.find((value) => value === data.kind);
@@ -531,6 +552,8 @@ export function parseTask(data: unknown): Task | undefined {
     if (!isUuid(data.assignee.userId) || !name) return undefined;
     assignee = { userId: data.assignee.userId, name };
   }
+  const pull = parsePull(data.pull);
+  if (isRecord(data.pull) && !pull) return undefined;
   return {
     id: data.id,
     kind,
@@ -541,6 +564,7 @@ export function parseTask(data: unknown): Task | undefined {
     pieces,
     ruleId: text(data.ruleId),
     assignee,
+    pull,
     author: text(data.author),
     createdAt,
   };

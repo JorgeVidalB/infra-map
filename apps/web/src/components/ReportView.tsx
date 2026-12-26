@@ -13,7 +13,7 @@ import { instructions, placeText } from "../graph/instructions.ts";
 import type { ReportData, ReportLight, ReportPlace, ReportProblem } from "../graph/report.ts";
 import { CoverageGaps } from "./CoverageGaps.tsx";
 import { plural } from "./plural.ts";
-import { SMALL, useCopy } from "./ui.tsx";
+import { CopyText } from "./ui.tsx";
 
 interface ReportViewProps {
   report: ReportData;
@@ -225,37 +225,14 @@ function Problem({
         )}
         {renderFix?.(problem)}
         {renderTask?.(problem)}
-        <CopyInstructions problem={problem} />
+        <CopyText
+          label="Copiar para quien programa"
+          target={problem.title}
+          text={instructions(problem)}
+        />
         <Places places={places} placeCount={placeCount} onShowPlace={onShowPlace} />
       </div>
     </details>
-  );
-}
-
-/** El problema como texto, para mandárselo a quien programa (ADR-061, A9). */
-function CopyInstructions({ problem }: { problem: ReportProblem }) {
-  const text = instructions(problem);
-  const { state, copy } = useCopy(text);
-  return (
-    <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        className={`${SMALL} self-start`}
-        aria-label={`Copiar para quien programa: ${problem.title}`}
-        onClick={() => void copy()}
-      >
-        Copiar para quien programa
-      </button>
-      <span role="status" className="text-xs text-muted empty:hidden">
-        {state === "copied" && "Copiado: pégalo en un mensaje o en una tarea."}
-        {state === "failed" && "El navegador no deja copiar. Selecciona el texto y cópialo tú:"}
-      </span>
-      {state === "failed" && (
-        <pre className="max-h-60 overflow-y-auto rounded-md bg-sunken p-3 text-xs break-words whitespace-pre-wrap select-all">
-          {text}
-        </pre>
-      )}
-    </div>
   );
 }
 
