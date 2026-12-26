@@ -1,0 +1,86 @@
+# Plantillas de piezas (ADR-062, P9): se crea una pieza de cada una, con otro nombre, y se instala, se
+# prueba y se construye como lo haría el cliente. Que el mapa las reconoce lo comprueba el analizador.
+name: Plantillas
+
+on:
+  push:
+    branches: [main, develop]
+    paths: &paths
+      - packages/templates/**
+      - .github/workflows/templates.yml
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: templates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-react:
+    name: web-react
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: node packages/templates/scripts/render.ts web-react zona-clientes "$RUNNER_TEMP/zona-clientes"
+      - working-directory: ${{ runner.temp }}/zona-clientes
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+          npm audit --audit-level=high
+
+  api:
+    name: ${{ matrix.template }}
+    strategy:
+      fail-fast: false
+      matrix:
+        template: [api-go, api-python]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEMPLATE: ${{ matrix.template }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: node packages/templates/scripts/render.ts "$TEMPLATE" zona-clientes "$RUNNER_TEMP/zona-clientes"
+      - name: Tests
+        working-directory: ${{ runner.temp }}/zona-clientes
+        run: |
+          set -euo pipefail
+          if [ "$TEMPLATE" = "api-go" ]; then
+            test -z "$(gofmt -l .)"
+            go mod tidy -diff
+            go vet ./...
+            go test ./...
+          else
+            pipx run --spec uv==0.13.17 uv run --locked pytest
+          fi
+      - name: Imagen
+        run: docker build --pull -t pieza "$RUNNER_TEMP/zona-clientes"
+      - name: Arranca y responde, sin ser administrador
+        run: |
+          set -euo pipefail
+          docker run -d --name pieza --read-only --cap-drop ALL -e PORT=9000 -p 9000:9000 pieza
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 http://localhost:9000/health
+          case "$(docker inspect --format '{{.Config.User}}' pieza)" in ""|root|0) exit 1 ;; esac
+      # Falla con vulnerabilidades altas o críticas que ya tengan arreglo.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: pieza
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

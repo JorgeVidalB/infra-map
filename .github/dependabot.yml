@@ -30,6 +30,70 @@ updates:
       prefix: chore
       include: scope
 
+  # Plantillas de piezas (ADR-062). Tras cada cambio hay que regenerar su JSON:
+  #   pnpm --filter @infra-map/templates generate
+  - package-ecosystem: npm
+    directory: /packages/templates/templates/web-react
+    target-branch: develop # ADR-043
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 2
+    groups:
+      templates:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /packages/templates/templates/api-go
+    target-branch: develop # ADR-043
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 2
+    groups:
+      templates:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: uv
+    directory: /packages/templates/templates/api-python
+    target-branch: develop # ADR-043
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 2
+    groups:
+      templates:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: docker
+    directories:
+      - /packages/templates/templates/api-go
+      - /packages/templates/templates/api-python
+    target-branch: develop # ADR-043
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 2
+    groups:
+      templates:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop # ADR-043

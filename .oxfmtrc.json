@@ -7,6 +7,8 @@
     "pnpm-lock.yaml",
     "packages/graph-schema/graph.schema.json",
     "packages/graph-schema/examples/**",
+    "packages/templates/src/templates.generated.json",
+    "packages/templates/templates/**/package-lock.json",
     "apps/analyzer/src/test/real-repos/**"
   ]
 }

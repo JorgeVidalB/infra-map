@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-26 · Fase 11 · Tarea 11.3: plantillas de piezas
+
+- Diseño P1–P9 aprobado ([ADR-062](decisiones/062-anadir-piezas.md)): una pieza nueva es una carpeta nueva que
+  llega por PR, sin tocar archivos que ya existen.
+- `packages/templates`: web (React + Vite), API en Go (Gin) y API en Python (FastAPI). Solo cambia el nombre.
+- El workflow `Plantillas` crea una pieza de cada una, pasa sus tests, construye y arranca las imágenes y las
+  escanea. Un test del analizador comprueba que salen en el mapa y sin problemas en el informe.
+- Dependabot propone versiones nuevas una vez al mes; después hay que ejecutar `generate`.
+- **Siguiente:** la API de la 11.3 y, después, la web.
+
 ## 2026-12-26 · Fase 11 · Tarea 11.2: arreglar avisos desde la web
 
 - PR #110 fusionado en `develop`, con la CI en verde.
