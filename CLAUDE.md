@@ -114,6 +114,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     el PR que resuelve cada una, en `src/db/task-pulls.ts`; su texto nunca va a GitHub. `src/routes/tasks.ts` es otra cosa: lo que llama Cloud Tasks.
   - Entregas (ADR-065): `src/routes/deliveries.ts` y `src/db/deliveries.ts`, solo para personas; qué dice del mapa, en
     `src/domain/delivery.ts`. Una entrega guardada no cambia nunca.
+  - Traspaso (ADR-065): `src/routes/handover.ts` y `src/db/handover.ts` apuntan qué pasos y cuentas están pasados; no
+    transfieren nada ni guardan claves.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
     otro workspace responde 404.
   - Esquema en `src/db/schema.ts`, migraciones SQL en `drizzle/` (`db:generate`; `db:migrate`

@@ -57,6 +57,11 @@ Diseño C1–C11 aprobado por Jorge el 2026-12-27.
 - **Pantalla (13.2):** el informe se ve debajo del formulario mientras se escribe, con el mismo componente que luego se
   imprime. Los textos salen de la última entrega, menos el motivo de lo urgente, que se escribe cada vez.
 - **PDF (13.2):** lo hace el navegador, siempre en claro y con el nombre de la entrega. No se guarda ningún archivo.
+- **Traspaso (13.3):** seis pasos fijos (antes, código, claves, accesos, protección e Infra Map) y una cuenta por servicio
+  del último mapa, más las que se añadan. Tabla `handover_step`: solo tiene fila lo que alguien tocó, así que un servicio
+  nuevo en el mapa sale solo en la lista. Hasta 100 cuentas con fila por proyecto.
+- **Marcar (13.3):** pendiente, hecho o no aplica, con una nota corta, quién lo cerró y cuándo. Solo un dueño. Una nota o
+  un nombre que parezcan una clave se rechazan. La API no comprueba nada en GitHub ni en las cuentas.
 
 ## Consecuencias
 

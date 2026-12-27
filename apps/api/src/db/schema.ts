@@ -47,6 +47,9 @@ const SHA256_HEX = sql.raw("'^[0-9a-f]{64}$'");
 // Tareas (ADR-064).
 export const TASK_TITLE_MAX = 200;
 export const TASK_DETAIL_MAX = 5000;
+// Traspaso (ADR-065).
+export const HANDOVER_ACCOUNT_MAX = 200;
+export const HANDOVER_NOTE_MAX = 500;
 
 // SHA-1 o, en repositorios nuevos, SHA-256.
 const COMMIT_SHA = sql.raw("'^[0-9a-f]{40}([0-9a-f]{24})?$'");
@@ -906,6 +909,54 @@ export const delivery = pgTable(
       sql`jsonb_typeof(${t.content}) = 'object' and pg_column_size(${t.content}) <= 1048576`,
     ),
     inWorkspace("delivery_workspace", t.workspaceId),
+  ],
+);
+
+/** Los pasos del traspaso (ADR-065, C9 y C10), en orden. Las cuentas van aparte: una por servicio. */
+export const HANDOVER_STEPS = ["before", "code", "keys", "access", "protection", "map"] as const;
+export type HandoverStep = (typeof HANDOVER_STEPS)[number];
+export const HANDOVER_STATES = ["pending", "done", "skipped"] as const;
+export type HandoverState = (typeof HANDOVER_STATES)[number];
+const HANDOVER_ROWS = [...HANDOVER_STEPS, "account"] as const;
+
+/** Un paso o una cuenta que alguien ha tocado; los demás están pendientes y no tienen fila. */
+export const handoverStep = pgTable(
+  "handover_step",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    step: text("step").notNull().$type<(typeof HANDOVER_ROWS)[number]>(),
+    // El nombre de la cuenta; vacío en los pasos.
+    account: text("account").notNull().default(""),
+    state: text("state").notNull().default("pending").$type<HandoverState>(),
+    note: text("note").notNull().default(""),
+    // Quién lo cerró y cuándo.
+    closedBy: uuid("closed_by").references(() => appUser.id, { onDelete: "set null" }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "handover_step_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    unique("handover_step_key").on(t.workspaceId, t.projectId, t.step, t.account),
+    index("handover_step_closed_by_idx").on(t.closedBy),
+    check("handover_step_step_valid", sql`${t.step} in (${quoted(HANDOVER_ROWS)})`),
+    check("handover_step_state_valid", sql`${t.state} in (${quoted(HANDOVER_STATES)})`),
+    check("handover_step_account_only", sql`(${t.step} = 'account') = (${t.account} <> '')`),
+    check(
+      "handover_step_account_length",
+      sql`char_length(${t.account}) <= ${sql.raw(String(HANDOVER_ACCOUNT_MAX))}`,
+    ),
+    check(
+      "handover_step_note_length",
+      sql`char_length(${t.note}) <= ${sql.raw(String(HANDOVER_NOTE_MAX))}`,
+    ),
+    check("handover_step_closed_at", sql`(${t.state} = 'pending') = (${t.closedAt} is null)`),
+    inWorkspace("handover_step_workspace", t.workspaceId),
   ],
 );
 

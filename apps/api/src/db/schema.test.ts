@@ -87,6 +87,7 @@ describe("migraciones", () => {
       "delivery",
       "github_offer",
       "github_repository",
+      "handover_step",
       "invitation",
       "map_proposal",
       "membership",
