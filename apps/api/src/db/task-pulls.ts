@@ -107,7 +107,10 @@ export function linkPull(
   });
 }
 
-/** Quita el enlace. En GitHub no cambia nada. */
+/**
+ * Quita el enlace. En GitHub no cambia nada. Sin cambio no hay nada en curso ni por comprobar: la tarea
+ * vuelve a estar pendiente, salvo que ya esté cerrada.
+ */
 export function unlinkPull(db: Db, key: TaskKey): Promise<TaskView> {
   return withScope(db, { workspaceId: key.workspaceId }, async (tx) => {
     await tx
@@ -117,6 +120,8 @@ export function unlinkPull(db: Db, key: TaskKey): Promise<TaskView> {
         pullNumber: null,
         pullState: null,
         pullCheckedAt: null,
+        state: sql`case when ${projectTask.state} in ${["doing", "review"]} then 'pending'
+          else ${projectTask.state} end`,
         updatedAt: sql`now()`,
       })
       .where(sameTask(key));

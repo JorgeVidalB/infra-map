@@ -177,6 +177,7 @@ export const projectTaskRoutes: FastifyPluginAsyncTypebox<ProjectTaskRoutesOptio
       config: WRITE,
       schema: {
         summary: "Quita de la tarea su cambio de GitHub, sin tocarlo allí",
+        description: "Una tarea sin cerrar vuelve a `pending`.",
         security: SECURITY,
         params: TaskParams,
         response: { 200: Task },
