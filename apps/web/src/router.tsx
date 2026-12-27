@@ -51,8 +51,8 @@ import { useTasks } from "./screens/tasks.tsx";
 import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
-import { ROLE_NAMES } from "./screens/roles.ts";
 import { TeamScreen } from "./screens/TeamScreen.tsx";
+import { WorkspacesScreen } from "./screens/WorkspacesScreen.tsx";
 import type { GraphService } from "./worker/protocol.ts";
 
 export interface RouterContext {
@@ -254,34 +254,24 @@ const workspacesRoute = createRoute({
   path: "/w",
   component: function WorkspacesPage() {
     const { api } = workspacesRoute.useRouteContext();
+    const navigate = useNavigate();
     return (
       <RequireSession api={api}>
-        {({ workspaces }) => (
+        {({ user, workspaces }) => (
           <Shell api={api}>
-            <Panel title="Mis workspaces">
-              {workspaces.length === 0 ? (
-                <p className="text-sm text-muted">
-                  No perteneces a ningún workspace. Pide una invitación a quien lo gestione.
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {workspaces.map((workspace) => (
-                    <li key={workspace.id}>
-                      <Link
-                        to="/w/$workspaceId"
-                        params={{ workspaceId: workspace.id }}
-                        className={CARD}
-                      >
-                        <span className="font-medium">{workspace.name}</span>
-                        <span className="block text-xs text-muted">
-                          {ROLE_NAMES[workspace.role]}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+            <WorkspacesScreen
+              client={api}
+              workspaces={workspaces}
+              canCreate={user.canCreateWorkspaces}
+              renderLink={({ id }, content) => (
+                <Link to="/w/$workspaceId" params={{ workspaceId: id }} className={CARD}>
+                  {content}
+                </Link>
               )}
-            </Panel>
+              onCreated={(workspaceId) =>
+                void navigate({ to: "/w/$workspaceId", params: { workspaceId } })
+              }
+            />
           </Shell>
         )}
       </RequireSession>

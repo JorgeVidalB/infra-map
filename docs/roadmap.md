@@ -335,7 +335,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
 - **Fase 13 · Fábrica y entrega** ([ADR-065](decisiones/065-entregar-a-clientes.md)): un workspace por cliente, informe de entrega y traspaso del repo y las cuentas. Las plantillas ya están (11.3); los límites de coste, al publicar.
   - Tarea 13.1: un workspace por cliente.
     - [x] API: crear, cambiar el nombre y resumen de todos (2026-12-27).
-    - [ ] Web: crear, cambiar el nombre y ver a todos los clientes.
+    - [x] Web: crear, cambiar el nombre y ver a todos los clientes (2026-12-27).
   - Tarea 13.2: informe de entrega.
     - [ ] API: prepararlo y guardar versiones.
     - [ ] Web: escribir los textos, revisarlo e imprimirlo.

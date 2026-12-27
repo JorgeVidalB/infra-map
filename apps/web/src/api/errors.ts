@@ -16,6 +16,7 @@ export const ERROR_MESSAGES = {
   // Del dominio de la API.
   already_exists: "ya existe",
   quota_exceeded: "has llegado al máximo permitido",
+  workspaces_not_allowed: "tu cuenta no puede crear workspaces",
   last_owner: "tiene que quedar al menos un dueño",
   last_passkey: "es tu única llave: añade otra antes de borrarla",
   recent_login_required: "confirma antes que eres tú",

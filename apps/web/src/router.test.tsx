@@ -362,6 +362,86 @@ describe("mi cuenta", () => {
   });
 });
 
+const workspaceSummary = (
+  workspaceId: string,
+  projectCount: number,
+  urgentCount = 0,
+  openTasks = 0,
+) => ({
+  workspaceId,
+  projectCount,
+  urgentCount,
+  openTasks,
+});
+const listTexts = () => screen.getAllByRole("listitem").map((item) => item.textContent);
+
+describe("un workspace por cliente (ADR-065)", () => {
+  const SOL = "22222222-2222-4333-8444-555555555555";
+  const two = (canCreateWorkspaces: boolean) => ({
+    user: { ...account().user, canCreateWorkspaces },
+    workspaces: [
+      { id: WS, name: "Equipo", role: "owner" },
+      { id: SOL, name: "Panadería Sol", role: "editor" },
+    ],
+  });
+
+  it("pone primero a quien tiene algo urgente y dice cómo va cada uno", async () => {
+    stubApi(
+      signedIn({
+        "GET /auth/session": two(false),
+        "GET /me/workspaces/summary": {
+          items: [workspaceSummary(WS, 0), workspaceSummary(SOL, 3, 1, 2)],
+        },
+      }),
+    );
+    renderAt("/w");
+    await screen.findByText("3 proyectos · 1 urgente · 2 tareas sin cerrar");
+    expect(listTexts()[0]).toContain("Panadería Sol");
+    expect(listTexts()[1]).toContain("Sin proyectos");
+    expect(screen.queryByRole("button", { name: "Crear" })).toBeNull();
+  });
+
+  it("si no se sabe cómo van, la lista sale igual", async () => {
+    stubApi(
+      signedIn({ "GET /auth/session": two(false), "GET /me/workspaces/summary": failure(500) }),
+    );
+    renderAt("/w");
+    expect(await screen.findByRole("link", { name: /Equipo/ })).toHaveAttribute("href", `/w/${WS}`);
+  });
+
+  it("con permiso crea uno y lo abre", async () => {
+    const routes = signedIn({
+      "GET /auth/session": two(true),
+      "GET /me/workspaces/summary": { items: [] },
+      "POST /me/workspaces": { id: SOL, name: "Panadería Sol" },
+      [`GET /workspaces/${SOL}/projects`]: { items: [] },
+    });
+    const calls = stubApi(routes);
+    const router = renderAt("/w");
+    await screen.findByRole("heading", { name: "Crear un workspace" });
+    type("Nombre del cliente", " Panadería Sol ");
+    click("Crear");
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/w/${SOL}`));
+    expect(calls.find((call) => call.route === "POST /me/workspaces")?.body).toEqual({
+      name: "Panadería Sol",
+    });
+  });
+
+  it("un dueño le cambia el nombre", async () => {
+    const calls = stubApi(signedIn({ [`PATCH /workspaces/${WS}`]: undefined }));
+    renderAt(`/w/${WS}/equipo`);
+    await screen.findByRole("heading", { name: "Nombre del workspace" });
+    expect(screen.getByRole("button", { name: "Cambiar el nombre" })).toBeDisabled();
+    type("Nombre nuevo", "Panadería Luna");
+    click("Cambiar el nombre");
+    await vi.waitFor(() =>
+      expect(calls.find((call) => call.route === `PATCH /workspaces/${WS}`)?.body).toEqual({
+        name: "Panadería Luna",
+      }),
+    );
+  });
+});
+
 describe("workspace sin proyectos", () => {
   const empty = { [`GET /workspaces/${WS}/projects`]: { items: [] } };
 

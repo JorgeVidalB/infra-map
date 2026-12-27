@@ -11,7 +11,7 @@ describe("respuestas de la API (ADR-009)", () => {
       workspaces: [{ id: ID, name: "Equipo", role: "owner" }],
     };
     expect(parse.parseAccount(data)).toStrictEqual({
-      user: { id: ID, email: "ana@example.com", name: undefined },
+      user: { id: ID, email: "ana@example.com", name: undefined, canCreateWorkspaces: false },
       workspaces: [{ id: ID, name: "Equipo", role: "owner" }],
     });
     const admin = [{ id: ID, name: "Equipo", role: "admin" }];

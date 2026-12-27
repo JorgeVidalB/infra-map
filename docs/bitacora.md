@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-27 · Fase 13 · Tarea 13.1: un workspace por cliente, la web
+
+- «Mis workspaces» dice cuántos proyectos, urgentes y tareas abiertas tiene cada cliente, con lo urgente primero
+  ([ADR-065](decisiones/065-entregar-a-clientes.md)). Quien tiene permiso crea otro ahí mismo.
+- El nombre se cambia en «Equipo», solo un dueño.
+- **Siguiente:** la 13.2 (informe de entrega).
+
 ## 2026-12-27 · Fase 13 · Tarea 13.1: un workspace por cliente, la API
 
 - Diseño C1–C11 aprobado ([ADR-065](decisiones/065-entregar-a-clientes.md)): un workspace por cliente, informe de entrega
