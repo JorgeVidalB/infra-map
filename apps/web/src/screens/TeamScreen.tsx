@@ -18,6 +18,7 @@ import {
 import { ChangeError } from "./ChangeError.tsx";
 import { ConfirmDelete } from "./ConfirmDelete.tsx";
 import { ROLE_NAMES } from "./roles.ts";
+import { WORKSPACE_NAME_MAX } from "./WorkspacesScreen.tsx";
 
 interface TeamProps {
   client: ApiClient;
@@ -65,6 +66,7 @@ export function TeamScreen({
       />
       <Invitations client={client} workspaceId={workspaceId} />
       <Tokens client={client} workspaceId={workspaceId} />
+      <Rename client={client} workspaceId={workspaceId} workspaceName={workspaceName} />
       <Panel title="Borrar el workspace">
         <ConfirmDelete
           button="Borrar el workspace"
@@ -81,6 +83,40 @@ export function TeamScreen({
         </ConfirmDelete>
       </Panel>
     </>
+  );
+}
+
+function Rename({ client, workspaceId, workspaceName }: TeamProps & { workspaceName: string }) {
+  const { busy, error, run } = useAction();
+  const [name, setName] = useState(workspaceName);
+  const next = name.trim();
+  const rename = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (await run(() => client.renameWorkspace(workspaceId, next))) setName(next);
+  };
+  return (
+    <Panel title="Nombre del workspace">
+      <form onSubmit={(event) => void rename(event)} className={FORM}>
+        <Field label="Nombre nuevo">
+          <input
+            required
+            maxLength={WORKSPACE_NAME_MAX}
+            autoComplete="off"
+            className={INPUT}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+        <button
+          type="submit"
+          className={PRIMARY}
+          disabled={busy || next === "" || next === workspaceName}
+        >
+          Cambiar el nombre
+        </button>
+      </form>
+      <ErrorText error={error} messages={{ bad_response: "revisa el nombre" }} />
+    </Panel>
   );
 }
 

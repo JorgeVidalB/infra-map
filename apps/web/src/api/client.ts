@@ -145,6 +145,16 @@ export function createApiClient() {
     renewRecoveryCodes: () =>
       json("/auth/recovery-codes", parse.parseRecoveryCodes, { method: "POST" }),
 
+    /** Cómo va cada workspace de la persona (ADR-065). */
+    workspaceSummaries: () => json("/me/workspaces/summary", parse.parseWorkspaceSummaries),
+    /** Crea uno y devuelve su id. */
+    createWorkspace: async (name: string) =>
+      thenRefresh(
+        await json("/me/workspaces", parse.parseCreatedId, { method: "POST", body: { name } }),
+      ),
+    renameWorkspace: async (ws: string, name: string) =>
+      thenRefresh(await done(inWorkspace(ws, ""), { method: "PATCH", body: { name } })),
+
     projects: (ws: string) => json(inWorkspace(ws, "/projects"), parse.parseProjects),
     /** Para siempre, con todos sus mapas. */
     deleteWorkspace: (ws: string) => done(inWorkspace(ws, ""), { method: "DELETE" }),

@@ -16,8 +16,22 @@ export interface Workspace {
 }
 
 export interface Account {
-  user: { id: string; email: string; name: string | undefined };
+  user: {
+    id: string;
+    email: string;
+    name: string | undefined;
+    /** Si puede crear workspaces (ADR-065). */
+    canCreateWorkspaces: boolean;
+  };
   workspaces: Workspace[];
+}
+
+/** Cómo va un workspace, con todos sus proyectos (ADR-065). */
+export interface WorkspaceSummary {
+  workspaceId: string;
+  projectCount: number;
+  urgentCount: number;
+  openTasks: number;
 }
 
 export interface Project {
@@ -333,7 +347,8 @@ export function parseAccount(data: unknown): Account | undefined {
     return isUuid(item.id) && label && role ? { id: item.id, name: label, role } : undefined;
   });
   if (!isUuid(id) || !email || !workspaces) return undefined;
-  return { user: { id, email, name: text(name) }, workspaces };
+  const canCreateWorkspaces = data.user.canCreateWorkspaces === true;
+  return { user: { id, email, name: text(name), canCreateWorkspaces }, workspaces };
 }
 
 function parseProject(item: Record<string, unknown>): Project | undefined {
@@ -574,6 +589,16 @@ export function parseTask(data: unknown): Task | undefined {
 
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+export const parseWorkspaceSummaries = parseItems((item): WorkspaceSummary | undefined => {
+  const { workspaceId, projectCount, urgentCount, openTasks } = item;
+  return isUuid(workspaceId) && isCount(projectCount) && isCount(urgentCount) && isCount(openTasks)
+    ? { workspaceId, projectCount, urgentCount, openTasks }
+    : undefined;
+});
+
+export const parseCreatedId = (data: unknown): string | undefined =>
+  isRecord(data) && isUuid(data.id) ? data.id : undefined;
 
 export const parseHealth = parseItems((item): Health | undefined => {
   const { projectId, report, tasks } = item;

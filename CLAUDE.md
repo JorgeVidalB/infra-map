@@ -68,7 +68,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `passkeys.ts` (llaves con la API del navegador). Sin API detrás, la web es solo el visor.
   - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`; piezas
     comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta, equipo y
-    repositorios de GitHub.
+    repositorios de GitHub y `WorkspacesScreen` (los clientes, ADR-065).
   - `src/screens/proposals.tsx`: corregir el mapa (ADR-060); los cambios sin proponer viven solo en la
     pantalla. `App.tsx` recibe qué pintar en `remote.editor`. `fixes.tsx` (ADR-061) arregla los problemas del
     informe; qué cambia y qué probar está en `report-cards.ts`. `pieces.tsx` (ADR-062) añade piezas nuevas.

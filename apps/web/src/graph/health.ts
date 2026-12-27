@@ -12,7 +12,8 @@ export interface Health {
   tasks: { open: number; high: number; review: number };
 }
 
-const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
+export const count = (total: number, one: string, many: string) =>
+  `${total} ${total === 1 ? one : many}`;
 
 export function reportText({ light, problemCount, urgentCount }: NonNullable<Health["report"]>) {
   if (light === "green") return "Sin avisos en lo que revisamos";
