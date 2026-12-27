@@ -1,6 +1,8 @@
 // Cuotas y límites de la API (ADR-033, B4 y B6). El plan gratis de Neon tiene 0,5 GB: las cuotas
 // acotan lo que un workspace puede guardar sin borrar historial (la fase 8 lo necesita).
 export const MAX_PROJECTS_PER_WORKSPACE = 50;
+// Los que tiene como dueña una persona (ADR-065).
+export const MAX_WORKSPACES_PER_OWNER = 50;
 export const MAX_ANALYSES_PER_PROJECT = 200;
 
 // Grafos: 5 MiB por defecto (saleor ocupa 97 KB) y nunca más que el validador del contrato.

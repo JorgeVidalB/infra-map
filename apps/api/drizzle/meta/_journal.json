@@ -113,6 +113,13 @@
       "when": 1798321343137,
       "tag": "0015_salud_de_proyectos",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798390638007,
+      "tag": "0016_espacios_por_cliente",
+      "breakpoints": true
     }
   ]
 }

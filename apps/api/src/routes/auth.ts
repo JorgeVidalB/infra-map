@@ -46,6 +46,7 @@ import {
   SignupBody,
   SignupResult,
 } from "./schemas.ts";
+import { sessionReader } from "./session.ts";
 
 // Alta, entrada, recuperación y salida (ADR-053 y ADR-054), bajo /v1/auth. Solo existen si el login
 // está configurado. Todo cambio exige el `Origin` de la web.
@@ -71,13 +72,7 @@ export const authRoutes: FastifyPluginAsyncTypebox<AuthOptions> = async (
     if (request.method !== "GET") requireSameOrigin(request, webOrigin);
   });
 
-  const requireSession = async (request: FastifyRequest, reply: FastifyReply): Promise<Session> => {
-    const secret = readSession(request);
-    const session = secret === undefined ? undefined : await resumeSession(db, secret);
-    if (session !== undefined) return session;
-    if (secret !== undefined) clearSession(reply);
-    throw new HttpError(401);
-  };
+  const requireSession = sessionReader(db);
 
   // Abre la sesión y cierra la anterior de este navegador, si la había.
   const openSession = async (request: FastifyRequest, reply: FastifyReply, userId: string) => {

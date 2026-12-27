@@ -1,0 +1,55 @@
+# ADR-065: Entregar proyectos a clientes
+
+- **Estado:** Aceptada
+- **Fecha:** 2026-12-27
+
+## Contexto
+
+La fase 13 separa a cada cliente, prepara lo que se le entrega y guía el traspaso del código y de las cuentas. Los
+workspaces ya aíslan los datos ([ADR-053](053-login-sesiones-roles.md)), pero solo se crean con un comando y no hay forma
+de verlos juntos. Sin contratar servicios: publicar sigue en pausa.
+
+## Opciones consideradas
+
+| Tema                | Opción                                             | A favor                                   | En contra                                 |
+| ------------------- | -------------------------------------------------- | ----------------------------------------- | ----------------------------------------- |
+| Qué es un cliente   | **Un workspace** (elegida)                         | Ya está aislado; traspasar es ceder dueño | GitHub se conecta en cada uno             |
+| Qué es un cliente   | Una etiqueta en los proyectos de un solo workspace | Todo en una lista                         | Un cliente invitado vería a los demás     |
+| Informe de entrega  | **Los datos del mapa y textos propios** (elegida)  | No inventa nada y no cuesta               | Lo que el mapa no ve, se escribe          |
+| Informe de entrega  | Escrito por una IA                                 | Más a medida                              | Coste y privacidad, sin decidir           |
+| PDF                 | **El navegador, al imprimir** (elegida)            | Sin dependencias                          | Un clic más                               |
+| PDF                 | El servidor                                        | Siempre igual                             | Dependencia grande y más superficie       |
+| Traspaso del código | **La persona en GitHub, con una guía** (elegida)   | Sin permisos nuevos                       | Pasos a mano                              |
+| Traspaso del código | Infra Map con la API de GitHub                     | Un clic                                   | Exige administrar los repositorios ajenos |
+
+## Decisión
+
+Diseño C1–C11 aprobado por Jorge el 2026-12-27.
+
+- **C1 Un cliente es un workspace.**
+- **C2 Quién los crea:** solo personas con ese permiso. Lo tienen los dueños que ya había; a otras se lo da
+  `admin allow-workspaces`. Un cliente que reciba el suyo no puede crear más.
+- **C3 Todos los clientes:** la pantalla de inicio resume cada workspace: proyectos, urgentes y tareas abiertas.
+- **C4 Proyectos que ya existen:** se conecta su repositorio en el workspace nuevo. No se mueven tareas ni mapas.
+- **C5 Informe:** lo que sabe el mapa y unos pocos textos propios.
+- **C6 Formato:** una página que el navegador guarda como PDF.
+- **C7 Versiones:** cada entrega queda congelada, con su fecha y su commit.
+- **C8 Problemas sin resolver:** se puede entregar y salen en el informe; con alguno urgente hay que escribir el motivo.
+- **C9 Código:** lo transfiere la persona en GitHub, con una guía.
+- **C10 Cuentas:** una lista creada con los servicios del mapa, que se puede completar. Nunca se guardan claves.
+- **C11 Después:** el cliente queda como dueño y el equipo como editor, o sale. Necesita publicar (13.4).
+
+### Detalles
+
+- **Crear (13.1):** `POST /v1/me/workspaces`, fuera de `/v1/workspaces/:id` porque aún no hay workspace. Hasta 50 por
+  dueño; ser miembro de otros no cuenta. El nombre se puede repetir y cambiar.
+- **Permiso (13.1):** `app_user.can_create_workspaces`. La API lo lee, y ninguna ruta lo cambia.
+- **Resumen (13.1):** `GET /v1/me/workspaces/summary` lee cada workspace desde su propio ámbito, sin una excepción en
+  RLS. Un proyecto es urgente por lo mismo que lo pone arriba en su lista.
+
+## Consecuencias
+
+- Una persona con muchos workspaces hace varias consultas por cada uno al abrir la pantalla de inicio. Con 50 basta.
+- Volver a conectar un repositorio ya transferido no se puede probar en local: la app de desarrollo es privada y solo se
+  instala en la cuenta de su dueño.
+- Fuera de esta fase: límites de coste por proyecto (no hay nada de pago que limitar) y más plantillas.

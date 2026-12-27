@@ -83,6 +83,13 @@ WEB_ORIGIN=http://localhost:5173 pnpm --filter @infra-map/api admin invite \
   --workspace-id <id> --email <correo>        # --role owner por defecto
 ```
 
+Crear workspaces desde la web, uno por cliente, exige un permiso (ADR-065). Se da con este comando y se quita con
+`--off`:
+
+```sh
+pnpm --filter @infra-map/api admin allow-workspaces --workspace-id <id> --email <correo>
+```
+
 El enlace se muestra una vez, sirve una vez, caduca a los 7 días y lo puede usar quien lo tenga: envíalo solo a esa persona.
 
 | Ruta bajo `/v1/workspaces/<id>`                         | Quién | Qué hace                              |

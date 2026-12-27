@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-27 · Fase 13 · Tarea 13.1: un workspace por cliente, la API
+
+- Diseño C1–C11 aprobado ([ADR-065](decisiones/065-entregar-a-clientes.md)): un workspace por cliente, informe de entrega
+  y traspaso guiado, sin contratar nada.
+- `POST /v1/me/workspaces` crea uno, `PATCH /v1/workspaces/:id` le cambia el nombre y `GET /v1/me/workspaces/summary` dice
+  cómo va cada uno. Crear exige un permiso que da `admin allow-workspaces`.
+- Migración 0016 (una columna en `app_user`): lo activa para quien ya es dueño de alguno. Ninguna dependencia nueva.
+- **Siguiente:** la web de la 13.1.
+
 ## 2026-12-27 · Fase 12 · Ajustes tras probarla con GitHub real
 
 - Al quitar el cambio de una tarea, la tarea vuelve a pendiente; antes seguía «Por comprobar» sin nada que comprobar.

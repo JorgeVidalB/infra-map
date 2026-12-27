@@ -5,7 +5,7 @@ import { createInvitation, listInvitations, revokeInvitation } from "../db/invit
 import { listMembers, removeMember, setMemberRole } from "../db/members.ts";
 import { deleteProject } from "../db/projects.ts";
 import { listTokens, revokeToken } from "../db/tokens.ts";
-import { deleteWorkspace } from "../db/workspaces.ts";
+import { deleteWorkspace, renameWorkspace } from "../db/workspaces.ts";
 import { DomainError } from "../domain/errors.ts";
 import { invitationUrl } from "../domain/invitations.ts";
 import { TOKEN_DEFAULT_DAYS } from "../domain/limits.ts";
@@ -25,11 +25,12 @@ import {
   SetRoleBody,
   TokenList,
   TokenParams,
+  WorkspaceBody,
   WorkspaceParams,
 } from "./schemas.ts";
 
 // Lo que solo hace un dueño con su sesión: miembros, invitaciones y tokens (ADR-053, L4–L6) y borrar
-// proyectos (ADR-056, J1 y J2) o el workspace entero (ADR-058, P8). Se registra dentro de v1.ts y hereda su autenticación; ningún token `im_…` tiene este permiso.
+// proyectos (ADR-056, J1 y J2), el workspace entero (ADR-058, P8) o cambiarle el nombre (ADR-065). Se registra dentro de v1.ts y hereda su autenticación; ningún token `im_…` tiene este permiso.
 
 export interface ManageOptions {
   readonly db: Db;
@@ -54,6 +55,24 @@ export const manageRoutes: FastifyPluginAsyncTypebox<ManageOptions> = async (
   app.addHook("onRequest", async (_request, reply) => {
     reply.header("cache-control", "no-store");
   });
+
+  app.patch(
+    "",
+    {
+      config: WRITE,
+      schema: {
+        summary: "Cambia el nombre del workspace",
+        security: SECURITY,
+        params: WorkspaceParams,
+        body: WorkspaceBody,
+        response: { 204: NoContent },
+      },
+    },
+    async (request, reply) => {
+      await renameWorkspace(db, identityOf(request).workspaceId, request.body.name);
+      return reply.status(204).send(null);
+    },
+  );
 
   app.delete(
     "",

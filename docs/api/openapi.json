@@ -366,7 +366,7 @@
                   "properties": {
                     "user": {
                       "type": "object",
-                      "required": ["id", "email", "name"],
+                      "required": ["id", "email", "name", "canCreateWorkspaces"],
                       "properties": {
                         "id": {
                           "type": "string"
@@ -383,6 +383,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "canCreateWorkspaces": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -804,6 +807,107 @@
         }
       }
     },
+    "/v1/me/workspaces": {
+      "post": {
+        "summary": "Crea un workspace, con la persona de la sesión como dueña",
+        "description": "403 si no tiene permiso para crearlos; 409 `quota_exceeded` si ya es dueña de demasiados.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[^\\s\\p{Cc}](?:[^\\p{Cc}]*[^\\s\\p{Cc}])?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "name"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/workspaces/summary": {
+      "get": {
+        "summary": "Cómo va cada workspace de la persona: proyectos, los urgentes y tareas abiertas",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["workspaceId", "projectCount", "urgentCount", "openTasks"],
+                        "properties": {
+                          "workspaceId": {
+                            "type": "string"
+                          },
+                          "projectCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "urgentCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "openTasks": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/github/callback": {
       "get": {
         "summary": "Vuelta de GitHub tras confirmar quién es la persona",
@@ -845,6 +949,50 @@
       }
     },
     "/v1/workspaces/{workspaceId}": {
+      "patch": {
+        "summary": "Cambia el nombre del workspace",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[^\\s\\p{Cc}](?:[^\\p{Cc}]*[^\\s\\p{Cc}])?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      },
       "delete": {
         "summary": "Borra el workspace con todo lo que tiene; no se puede deshacer",
         "description": "403 `recent_login_required` si hay que volver a entrar.",

@@ -27,58 +27,58 @@ export interface HealthView {
 }
 
 export function listHealth(db: Db, workspaceId: string): Promise<HealthView[]> {
-  return withScope(db, { workspaceId }, async (tx) => {
-    const latest = tx
-      .select({
-        light: analysisRun.light,
-        problemCount: analysisRun.problemCount,
-        urgentCount: analysisRun.urgentCount,
-      })
-      .from(analysisRun)
-      .where(
-        and(
-          eq(analysisRun.workspaceId, project.workspaceId),
-          eq(analysisRun.projectId, project.id),
-        ),
-      )
-      .orderBy(desc(analysisRun.createdAt), desc(analysisRun.id))
-      .limit(1)
-      .as("latest");
-    const maps = await tx
-      .select({
-        projectId: project.id,
-        light: latest.light,
-        problemCount: latest.problemCount,
-        urgentCount: latest.urgentCount,
-      })
-      .from(project)
-      .leftJoinLateral(latest, sql`true`)
-      .where(eq(project.workspaceId, workspaceId))
-      .orderBy(asc(project.name))
-      .limit(MAX_PROJECTS_PER_WORKSPACE);
-    const tasks = await tx
-      .select({
-        projectId: projectTask.projectId,
-        open: sql<number>`count(*)::int`,
-        high: sql<number>`(count(*) filter (where ${projectTask.priority} = 'high'))::int`,
-        review: sql<number>`(count(*) filter (where ${projectTask.state} = 'review'))::int`,
-      })
-      .from(projectTask)
-      .where(
-        and(
-          eq(projectTask.workspaceId, workspaceId),
-          notInArray(projectTask.state, [...CLOSED_TASK_STATES]),
-        ),
-      )
-      .groupBy(projectTask.projectId);
-    const byProject = new Map(tasks.map(({ projectId, ...counts }) => [projectId, counts]));
-    return maps.map(({ projectId, light, problemCount, urgentCount }) => ({
-      projectId,
-      report:
-        light === null || problemCount === null || urgentCount === null
-          ? null
-          : { light, problemCount, urgentCount },
-      tasks: byProject.get(projectId) ?? { open: 0, high: 0, review: 0 },
-    }));
-  });
+  return withScope(db, { workspaceId }, (tx) => healthIn(tx, workspaceId));
+}
+
+/** Como `listHealth`, dentro de una transacción que ya tiene el ámbito del workspace. */
+export async function healthIn(tx: Db, workspaceId: string): Promise<HealthView[]> {
+  const latest = tx
+    .select({
+      light: analysisRun.light,
+      problemCount: analysisRun.problemCount,
+      urgentCount: analysisRun.urgentCount,
+    })
+    .from(analysisRun)
+    .where(
+      and(eq(analysisRun.workspaceId, project.workspaceId), eq(analysisRun.projectId, project.id)),
+    )
+    .orderBy(desc(analysisRun.createdAt), desc(analysisRun.id))
+    .limit(1)
+    .as("latest");
+  const maps = await tx
+    .select({
+      projectId: project.id,
+      light: latest.light,
+      problemCount: latest.problemCount,
+      urgentCount: latest.urgentCount,
+    })
+    .from(project)
+    .leftJoinLateral(latest, sql`true`)
+    .where(eq(project.workspaceId, workspaceId))
+    .orderBy(asc(project.name))
+    .limit(MAX_PROJECTS_PER_WORKSPACE);
+  const tasks = await tx
+    .select({
+      projectId: projectTask.projectId,
+      open: sql<number>`count(*)::int`,
+      high: sql<number>`(count(*) filter (where ${projectTask.priority} = 'high'))::int`,
+      review: sql<number>`(count(*) filter (where ${projectTask.state} = 'review'))::int`,
+    })
+    .from(projectTask)
+    .where(
+      and(
+        eq(projectTask.workspaceId, workspaceId),
+        notInArray(projectTask.state, [...CLOSED_TASK_STATES]),
+      ),
+    )
+    .groupBy(projectTask.projectId);
+  const byProject = new Map(tasks.map(({ projectId, ...counts }) => [projectId, counts]));
+  return maps.map(({ projectId, light, problemCount, urgentCount }) => ({
+    projectId,
+    report:
+      light === null || problemCount === null || urgentCount === null
+        ? null
+        : { light, problemCount, urgentCount },
+    tasks: byProject.get(projectId) ?? { open: 0, high: 0, review: 0 },
+  }));
 }
