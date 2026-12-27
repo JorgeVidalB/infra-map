@@ -1,7 +1,8 @@
 /**
  * Los nodos del mapa, para elegir a qué piezas afecta una tarea (ADR-064). Se calcula en el worker, al
- * cargar el grafo: solo el id, el nombre y dónde está cada uno.
+ * cargar el grafo: solo el id, el nombre y dónde está cada uno, en el mapa y en el código.
  */
+import type { Location, Source } from "@infra-map/graph-schema";
 import type { GraphIndex } from "./views.ts";
 import { ROOT_VIEW } from "./views.ts";
 
@@ -11,6 +12,8 @@ export interface MapNode {
   parentId: string | undefined;
   /** Su nombre y el de los que lo contienen, sin el sistema. */
   path: string;
+  /** Su carpeta o archivo; con varios repositorios, también en cuál. */
+  place?: string | undefined;
 }
 
 export interface MapNodes {
@@ -18,11 +21,16 @@ export interface MapNodes {
   items: MapNode[];
   /** Están todos los del mapa. */
   complete: boolean;
+  /** Los repositorios del mapa: su dirección o, si no se sabe, su nombre. */
+  repos: string[];
 }
 
 export const MAP_NODES_MAX = 1000;
 
-export function buildMapNodes(index: Pick<GraphIndex, "byId">): MapNodes {
+export function buildMapNodes(
+  index: Pick<GraphIndex, "byId">,
+  sources: readonly Source[],
+): MapNodes {
   const pathOf = (id: string): string[] => {
     const names: string[] = [];
     let node = index.byId.get(id);
@@ -36,9 +44,21 @@ export function buildMapNodes(index: Pick<GraphIndex, "byId">): MapNodes {
   const nodes = [...index.byId.values()].toSorted((a, b) => a.level - b.level);
   const items = nodes
     .slice(0, MAP_NODES_MAX)
-    .map(({ id, name, parentId }) => ({ id, name, parentId, path: pathOf(id).join(" › ") }))
+    .map(({ id, name, parentId, location }) => ({
+      id,
+      name,
+      parentId,
+      path: pathOf(id).join(" › "),
+      place: location && placeOf(location, sources.length > 1),
+    }))
     .toSorted((a, b) => a.path.localeCompare(b.path, "es"));
-  return { items, complete: nodes.length <= MAP_NODES_MAX };
+  const repos = sources.map(({ name, url }) => url ?? name);
+  return { items, complete: nodes.length <= MAP_NODES_MAX, repos };
+}
+
+function placeOf({ repo, path }: Location, manyRepos: boolean): string {
+  const place = path === "./" ? "la raíz del repositorio" : path;
+  return manyRepos ? `${place} (${repo})` : place;
 }
 
 /** Vista del mapa en la que sale un nodo. */

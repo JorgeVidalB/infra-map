@@ -1141,7 +1141,9 @@ describe("análisis en segundo plano", () => {
         const calls = stubApi(answers);
         open();
         const row = await solve();
-        fireEvent.click(await row.findByRole("button", { name: "Hacer el cambio en el mapa" }));
+        fireEvent.click(
+          await row.findByRole("button", { name: "Corregir el mapa o añadir una pieza" }),
+        );
         expect(await screen.findByText(/^Cambio para la tarea/)).toBeInTheDocument();
         expect(location.search).toBe("?vista=nova&nodo=web");
         fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
@@ -1161,14 +1163,18 @@ describe("análisis en segundo plano", () => {
           taskPull().url,
         );
         // Con un cambio abierto no se ofrece otro.
-        expect(updated.queryByRole("button", { name: "Hacer el cambio en el mapa" })).toBeNull();
+        expect(
+          updated.queryByRole("button", { name: "Corregir el mapa o añadir una pieza" }),
+        ).toBeNull();
       });
 
       it("si se deja, el cambio ya no es de la tarea", async () => {
         const calls = stubApi(answersWith([task()], { ...EDITABLE, [PROPOSE_MAP]: undefined }));
         open();
         const row = await solve();
-        fireEvent.click(await row.findByRole("button", { name: "Hacer el cambio en el mapa" }));
+        fireEvent.click(
+          await row.findByRole("button", { name: "Corregir el mapa o añadir una pieza" }),
+        );
         fireEvent.click(await screen.findByRole("button", { name: "Dejarlo" }));
         fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
         type("Nombre", "Tienda nueva");
@@ -1196,6 +1202,8 @@ describe("análisis en segundo plano", () => {
         answers[TASKS] = { items: [linked] };
         fireEvent.click(row.getByRole("button", { name: "Enlazar" }));
         expect(await screen.findByText(/Cambio nº 12: aceptado/)).toBeInTheDocument();
+        await vi.waitFor(() => expect(row.getByLabelText(/Escribe su número/)).toHaveValue(""));
+        expect(screen.getByText(/Si lo quitas, la tarea vuelve a «Pendiente»/)).toBeInTheDocument();
         expect(calls.findLast((call) => call.route === LINK)?.body).toEqual({ number: 12 });
         answers[UNLINK] = task();
         answers[TASKS] = { items: [task()] };
@@ -1224,7 +1232,9 @@ describe("análisis en segundo plano", () => {
         open();
         const row = await solve();
         expect(await row.findByText(/hace falta un permiso aparte/)).toBeInTheDocument();
-        expect(row.queryByRole("button", { name: "Hacer el cambio en el mapa" })).toBeNull();
+        expect(
+          row.queryByRole("button", { name: "Corregir el mapa o añadir una pieza" }),
+        ).toBeNull();
         fireEvent.click(row.getByRole("button", { name: /^Copiar el encargo/ }));
         expect(await row.findByText(/^Copiado/)).toBeInTheDocument();
         expect(writeText.mock.calls[0]?.[0]).toContain("> Desde ayer");

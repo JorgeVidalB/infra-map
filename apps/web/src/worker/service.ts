@@ -117,7 +117,7 @@ function infoOf(index: GraphIndex): GraphInfo {
     coverage: buildCoverage(graph),
     report: buildReport(index),
     pieces: buildPieceHints(graph),
-    mapNodes: buildMapNodes(index),
+    mapNodes: buildMapNodes(index, index.graph.analysis.sources),
   };
 }
 

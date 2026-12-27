@@ -29,6 +29,7 @@ import {
   SMALL,
   useAction,
 } from "../components/ui.tsx";
+import { PRIORITY_LABELS } from "../graph/brief.ts";
 import { viewOf, type MapNodes } from "../graph/map-nodes.ts";
 import {
   cleanDetail,
@@ -51,10 +52,10 @@ const STATES: Record<TaskState, string> = {
   done: "Hecha",
   discarded: "Descartada",
 };
-const PRIORITIES: Record<TaskFields["priority"], { label: string; tone: string }> = {
-  high: { label: "Alta", tone: "bg-err-soft text-err" },
-  normal: { label: "Normal", tone: "bg-sunken text-muted" },
-  low: { label: "Baja", tone: "bg-sunken text-muted" },
+const PRIORITY_TONES: Record<TaskFields["priority"], string> = {
+  high: "bg-err-soft text-err",
+  normal: "bg-sunken text-muted",
+  low: "bg-sunken text-muted",
 };
 const KINDS: Record<Task["kind"], string> = {
   request: "Pedido",
@@ -454,8 +455,8 @@ function TaskItem({
         <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
           <h4 className="font-medium break-words">{title}</h4>
           <p className="text-xs break-words text-muted">
-            <span className={`mr-1 rounded-md px-2 py-0.5 ${PRIORITIES[priority].tone}`}>
-              Prioridad {PRIORITIES[priority].label.toLowerCase()}
+            <span className={`mr-1 rounded-md px-2 py-0.5 ${PRIORITY_TONES[priority]}`}>
+              Prioridad {PRIORITY_LABELS[priority].toLowerCase()}
             </span>
             {meta.join(" · ")}
           </p>
@@ -615,7 +616,7 @@ function TaskForm({
           >
             {TASK_PRIORITIES.map((value) => (
               <option key={value} value={value}>
-                {PRIORITIES[value].label}
+                {PRIORITY_LABELS[value]}
               </option>
             ))}
           </select>
