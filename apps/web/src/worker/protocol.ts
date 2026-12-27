@@ -7,6 +7,7 @@
  */
 import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
 import type { CoverageData } from "../graph/coverage.ts";
+import type { ComparisonData } from "../graph/comparison.ts";
 import type { NodeDetail } from "../graph/detail.ts";
 import type { LaidOutView } from "../graph/layout.ts";
 import type { MapNodes } from "../graph/map-nodes.ts";
@@ -57,6 +58,17 @@ export type LoadResult =
   | { ok: true; info: GraphInfo; warnings: ValidationIssue[] }
   | { ok: false; errors: ValidationIssue[]; warnings: ValidationIssue[] };
 
+/** Dos mapas guardados de un proyecto de la API, por su id (ADR-066). */
+export interface CompareSource {
+  workspaceId: string;
+  projectId: string;
+  from: string;
+  to: string;
+}
+
+/** `message` no cita el contenido de los mapas (ADR-009). */
+export type CompareResult = { ok: true; data: ComparisonData } | { ok: false; message: string };
+
 /** Operaciones sobre el grafo. Las implementa el worker (cliente) y, en los tests, el propio hilo. */
 export interface GraphService {
   /** Lee y valida un grafo; si es válido, sustituye al anterior. */
@@ -68,6 +80,8 @@ export interface GraphService {
    * solo los hallazgos de esa lente (tarea 5.4).
    */
   node: (nodeId: string, lens?: Lens) => Promise<NodeDetail | undefined>;
+  /** Qué cambió entre dos mapas. Los descarga aparte: no toca el grafo cargado. */
+  compare: (source: CompareSource) => Promise<CompareResult>;
   /** Libera el grafo. En el worker, lo termina: así se cancela una validación o un layout largos. */
   dispose: () => void;
 }
@@ -75,7 +89,8 @@ export interface GraphService {
 export type WorkerRequestBody =
   | { type: "load"; source: LoadSource }
   | { type: "view"; viewId: string }
-  | { type: "node"; nodeId: string; lens?: Lens | undefined };
+  | { type: "node"; nodeId: string; lens?: Lens | undefined }
+  | { type: "compare"; source: CompareSource };
 
 export type WorkerRequest = WorkerRequestBody & { id: number };
 
@@ -84,6 +99,7 @@ export type WorkerResponse = (
   | { type: "load"; result: LoadResult }
   | { type: "view"; view?: LaidOutView }
   | { type: "node"; node?: NodeDetail }
+  | { type: "compare"; result: CompareResult }
   | { type: "error" }
 ) & { id: number };
 

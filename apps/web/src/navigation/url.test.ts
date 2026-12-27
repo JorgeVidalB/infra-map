@@ -4,6 +4,7 @@ import {
   historyState,
   readHistoryState,
   readUrl,
+  readCompare,
   readVersion,
   readViewParams,
   routeSearchFor,
@@ -210,6 +211,24 @@ describe("rutas de la API (ADR-034, D5)", () => {
     expect(routeSearchFor({ view: "nova", node: "web", lens: "data", screen: "map" })).toBe(
       "?vista=nova&nodo=web&lente=datos",
     );
+  });
+
+  it("los dos mapas que se comparan van solo en su pestaña (ADR-066)", () => {
+    const from = "cccccccc-0000-4000-8000-000000000003";
+    const to = "dddddddd-0000-4000-8000-000000000004";
+    const target = { ...ON_MAP, view: ROOT_VIEW, compare: { from, to } };
+    const search = routeSearchFor({ ...target, screen: "changes" });
+    expect(search).toBe(`?pantalla=cambios&desde=${from}&hasta=${to}`);
+    expect(readCompare(search)).toEqual({ from, to });
+    expect(routeSearchFor(target)).toBe("?pantalla=mapa");
+    for (const bad of [
+      "",
+      `?desde=${from}`,
+      `?desde=${from}&hasta=${from}`,
+      `?desde=x&hasta=${to}`,
+    ]) {
+      expect(readCompare(bad)).toBeUndefined();
+    }
   });
 
   it("un mapa anterior va en `version`, y solo vale un UUID (ADR-066)", () => {

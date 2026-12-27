@@ -39,6 +39,7 @@ import { GraphCanvas } from "./graph-view/index.ts";
 import {
   historyState,
   readHistoryState,
+  readCompare,
   readUrl,
   readVersion,
   readViewParams,
@@ -199,8 +200,8 @@ export interface RemoteHistory {
   version: string | undefined;
   /** "Atrás" lleva a otro mapa del proyecto. */
   onVersionChange: (version: string | undefined) => void;
-  /** Su pestaña. */
-  render: (openedId: string | undefined) => ReactNode;
+  /** Su pestaña. `onShowNode` va a una pieza del mapa abierto. */
+  render: (openedId: string | undefined, onShowNode: TaskMap["onShowNode"]) => ReactNode;
 }
 
 /** Proyecto de la API que abre el visor (ADR-034). */
@@ -268,6 +269,8 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       node,
       lens: lensParam(lensRef.current),
       screen: screenRef.current,
+      // Los elige la pestaña de cambios, que los escribe en la URL.
+      compare: readCompare(location.search),
     };
     const search = remote
       ? routeSearchFor(target, remote.history?.version)
@@ -607,7 +610,9 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             onClose={reset}
           />
           {tab === "changes"
-            ? remote?.history?.render(analysisId)
+            ? remote?.history && (
+                <HistoryTab history={remote.history} openedId={analysisId} onShowNode={showNode} />
+              )
             : tasks && (
                 <TasksTab
                   tasks={tasks}
@@ -729,6 +734,18 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
 
 function TasksTab({ tasks, ...map }: TaskMap & { tasks: RemoteTasks }) {
   return tasks.render(map);
+}
+
+function HistoryTab({
+  history: { render },
+  openedId,
+  onShowNode,
+}: {
+  history: RemoteHistory;
+  openedId: string | undefined;
+  onShowNode: TaskMap["onShowNode"];
+}) {
+  return render(openedId, onShowNode);
 }
 
 const LEGEND_KINDS = [

@@ -38,6 +38,7 @@ import { AppHeader } from "./components/AppHeader.tsx";
 import { ErrorText, Loaded, Panel, PRIMARY, SECONDARY, useResource } from "./components/ui.tsx";
 import { ROOT_VIEW } from "./graph/views.ts";
 import { readVersion, routeSearchFor, type Screen } from "./navigation/url.ts";
+import { createWorkerService } from "./worker/client.ts";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
 import { ChangesTab, OldMapNotice } from "./screens/changes.tsx";
 import { ChecksStatus, ProjectChecksNotice, useChecks } from "./screens/checks.tsx";
@@ -696,6 +697,9 @@ function ProjectViewer({
   const canRequest = role !== undefined && role !== "viewer";
   const { result: github } = useConnections(api, workspaceId);
   const editing = useEditing(api, workspaceId);
+  const repository = github?.ok
+    ? github.value.items.find((item) => item.project.id === projectId)?.fullName
+    : undefined;
   const project = {
     client: api,
     workspaceId,
@@ -755,12 +759,15 @@ function ProjectViewer({
         history: {
           version,
           onVersionChange: setVersion,
-          render: (openedId) => (
+          render: (openedId, onShowNode) => (
             <ChangesTab
               client={api}
               workspaceId={workspaceId}
               projectId={projectId}
               openedId={openedId}
+              repository={repository}
+              createService={createService ?? createWorkerService}
+              onShowNode={onShowNode}
               onOpen={(id) => openVersion(id, "report")}
             />
           ),

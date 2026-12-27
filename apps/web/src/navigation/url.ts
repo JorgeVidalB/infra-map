@@ -20,6 +20,7 @@
  *   `tareas` (ADR-064) solo vale en un proyecto de la API.
  *   `cambios` (ADR-066), lo mismo.
  * - `version` (ADR-066): el id de un mapa anterior de un proyecto de la API, un UUID.
+ * - `desde` y `hasta` (ADR-066): los dos mapas que se comparan en `cambios`, dos UUID distintos.
  * - Cualquier otro parámetro se descarta: la URL se reescribe en su forma canónica.
  */
 import type { Lens } from "@infra-map/graph-schema/constants";
@@ -35,6 +36,8 @@ export const NODE_PARAM = "nodo";
 export const LENS_PARAM = "lente";
 export const SCREEN_PARAM = "pantalla";
 export const VERSION_PARAM = "version";
+export const FROM_PARAM = "desde";
+export const TO_PARAM = "hasta";
 
 /** Pestaña del visor: el informe en lenguaje simple, el mapa o, en un proyecto de la API, las tareas y los cambios. */
 export type Screen = "report" | "map" | "tasks" | "changes";
@@ -89,8 +92,25 @@ function readScreen(value: string | null, onMap: boolean): Screen {
   return onMap ? "map" : "report";
 }
 
+/** Los dos mapas que se comparan. */
+export interface ComparePair {
+  from: string;
+  to: string;
+}
+
+/** Los mapas que pide comparar la URL, si pide dos. */
+export function readCompare(search: string): ComparePair | undefined {
+  const params = new URLSearchParams(search);
+  const from = params.get(FROM_PARAM);
+  const to = params.get(TO_PARAM);
+  return isUuid(from) && isUuid(to) && from !== to ? { from, to } : undefined;
+}
+
 /** Lo que se ve en el visor, para escribirlo en la URL. */
-export type ViewTarget = Omit<UrlTarget, "example">;
+export interface ViewTarget extends Omit<UrlTarget, "example"> {
+  /** Solo en `changes`. */
+  compare?: ComparePair | undefined;
+}
 
 /**
  * Parte `?…` canónica para un estado: el ejemplo, la vista (omitida si es `root`), el nodo
@@ -117,7 +137,8 @@ export function readVersion(search: string): string | undefined {
   return isUuid(value) ? value : undefined;
 }
 
-function paramsFor(params: URLSearchParams, { view, node, lens, screen }: ViewTarget): string {
+function paramsFor(params: URLSearchParams, target: ViewTarget): string {
+  const { view, node, lens, screen, compare } = target;
   if (screen === "map") {
     if (view !== ROOT_VIEW) params.set(VIEW_PARAM, view);
     if (node !== undefined) params.set(NODE_PARAM, node);
@@ -127,7 +148,13 @@ function paramsFor(params: URLSearchParams, { view, node, lens, screen }: ViewTa
     }
   }
   if (screen === "tasks") params.set(SCREEN_PARAM, "tareas");
-  if (screen === "changes") params.set(SCREEN_PARAM, "cambios");
+  if (screen === "changes") {
+    params.set(SCREEN_PARAM, "cambios");
+    if (compare !== undefined) {
+      params.set(FROM_PARAM, compare.from);
+      params.set(TO_PARAM, compare.to);
+    }
+  }
   const search = params.toString();
   return search === "" ? "" : `?${search}`;
 }

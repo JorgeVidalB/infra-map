@@ -1,4 +1,5 @@
 import example from "@infra-map/graph-schema/examples/nova-store.graph.json?raw";
+import type { Finding, Graph } from "@infra-map/graph-schema";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1589,6 +1590,77 @@ describe("análisis en segundo plano", () => {
       await screen.findByRole("list", { name: "Mapas guardados" });
       expect(location.search).toBe("?pantalla=cambios");
       expect(screen.queryByText(/un mapa anterior/)).toBeNull();
+    });
+
+    describe("comparar dos mapas", () => {
+      const LAST_GRAPH = `GET /workspaces/${WS}/projects/${PROJECT}/analyses/${ANALYSIS_ID}/graph`;
+      const REPOSITORIES = `GET /workspaces/${WS}/github/repositories`;
+      const base = JSON.parse(example) as Graph;
+      const before: Graph = {
+        ...base,
+        nodes: base.nodes.map((node) => (node.id === "redis" ? { ...node, name: "Caché" } : node)),
+        findings: [...base.findings, warning("security/cookie-without-secure", "x") as Finding],
+      };
+      const routes = () =>
+        signedIn({
+          [SAVED]: { items: [ITEMS[0], saved(BEA, { commitSha: "b".repeat(40) })] },
+          [LAST_GRAPH]: example,
+          [OLD_GRAPH]: JSON.stringify(before),
+          [REPOSITORIES]: {
+            enabled: true,
+            items: [
+              {
+                id: ANA,
+                githubId: 1,
+                fullName: "nova/store",
+                access: "ok",
+                project: { id: PROJECT, name: "Nova Store" },
+                connectedAt: DATE,
+              },
+            ],
+          },
+        });
+
+      it("con el anterior: dice qué cambió, avisa de lo dudoso y enlaza al código", async () => {
+        stubApi(routes());
+        renderAt(`${path}?pantalla=cambios`);
+        await screen.findByRole("list", { name: "Mapas guardados" });
+        click(/^Ver qué cambió/);
+        const pieces = await screen.findByRole("region", { name: "Piezas distintas" });
+        expect(pieces).toHaveTextContent("Antes se llamaba Caché");
+        expect(screen.getByRole("region", { name: "Avisos que ya no aparecen" })).toHaveTextContent(
+          "src/client.ts",
+        );
+        expect(screen.getByRole("list", { name: "Ten en cuenta" })).toHaveTextContent(
+          "no dice con qué versión",
+        );
+        expect(await screen.findByRole("link", { name: /Ver en GitHub/ })).toHaveAttribute(
+          "href",
+          `https://github.com/nova/store/compare/${"b".repeat(40)}...${"a".repeat(40)}`,
+        );
+        expect(location.search).toBe(`?pantalla=cambios&desde=${BEA}&hasta=${ANALYSIS_ID}`);
+        fireEvent.click(within(pieces).getByRole("button", { name: /^Ver en el mapa/ }));
+        expect(await screen.findByRole("button", { name: "Mapa", pressed: true })).toBeVisible();
+        expect(location.search).toContain("nodo=redis");
+      });
+
+      it("se abre desde un enlace y se cierra", async () => {
+        stubApi(routes());
+        renderAt(`${path}?pantalla=cambios&desde=${BEA}&hasta=${ANALYSIS_ID}`);
+        await screen.findByRole("region", { name: "Piezas distintas" });
+        expect(location.search).toContain(`desde=${BEA}`);
+        click("Cerrar la comparación");
+        expect(screen.queryByRole("region", { name: "Piezas distintas" })).toBeNull();
+        expect(location.search).toBe("?pantalla=cambios");
+      });
+
+      it("si uno de los dos ya no está, lo explica", async () => {
+        const answers = routes();
+        delete answers[OLD_GRAPH];
+        stubApi(answers);
+        renderAt(`${path}?pantalla=cambios&desde=${BEA}&hasta=${ANALYSIS_ID}`);
+        expect(await screen.findByRole("alert")).toHaveTextContent("ya no está guardado");
+      });
     });
 
     it("si ese mapa ya no está, lo explica", async () => {

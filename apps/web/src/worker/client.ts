@@ -58,6 +58,12 @@ export function createWorkerService(): GraphService {
       });
       return response.type === "node" ? response.node : undefined;
     },
+    compare: async (source) => {
+      const response = await request({ type: "compare", source });
+      return response.type === "compare"
+        ? response.result
+        : { ok: false, message: "no se pudieron leer los mapas" };
+    },
     dispose: () => {
       worker.terminate();
       failAll();
