@@ -104,6 +104,10 @@ const projectHealth = (projectId: string, light: string | null, tasks = {}) => (
   tasks: { open: 0, high: 0, review: 0, ...tasks },
 });
 
+/** Los mapas del historial (ADR-066). */
+const rows = () =>
+  within(screen.getByRole("list", { name: "Mapas guardados" })).getAllByRole("listitem");
+
 describe("portada", () => {
   it("sin API, es solo el visor", async () => {
     vi.stubGlobal(
@@ -1523,6 +1527,74 @@ describe("análisis en segundo plano", () => {
       await screen.findByRole("region", { name: "Qué arreglar" });
       await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(FIXES));
       expect(screen.queryByRole("button", { name: PROPOSE })).toBeNull();
+    });
+  });
+
+  describe("historial de un proyecto (ADR-066)", () => {
+    const SAVED = `GET /workspaces/${WS}/projects/${PROJECT}/analyses?limit=200`;
+    const OLD_GRAPH = `GET /workspaces/${WS}/projects/${PROJECT}/analyses/${BEA}/graph`;
+    const path = `/w/${WS}/p/${PROJECT}`;
+    const NONE = {
+      nodesAdded: 0,
+      nodesRemoved: 0,
+      nodesChanged: 0,
+      edgesAdded: 0,
+      edgesRemoved: 0,
+      problemsAdded: 0,
+      problemsRemoved: 0,
+    };
+    const saved = (id: string, more = {}) => ({
+      id,
+      createdAt: DATE,
+      commitSha: "a".repeat(40),
+      analyzerVersion: "0.0.0+a",
+      report: { light: "green", problemCount: 0, urgentCount: 0 },
+      changes: NONE,
+      ...more,
+    });
+    const ITEMS = [
+      saved(ANALYSIS_ID, { changes: { ...NONE, nodesAdded: 1 }, analyzerVersion: "0.0.0+b" }),
+      saved(ANA),
+      saved(BEA, { changes: null, report: null }),
+    ];
+
+    it("dice qué cambió en cada mapa y esconde los que no cambiaron nada", async () => {
+      stubApi(signedIn({ [SAVED]: { items: ITEMS } }));
+      renderAt(`${path}?pantalla=cambios`);
+      await screen.findByRole("list", { name: "Mapas guardados" });
+      const [first, last, ...rest] = rows();
+      expect(rest).toEqual([]);
+      expect(first).toHaveTextContent("1 pieza nueva");
+      expect(first).toHaveTextContent("Abierto");
+      expect(first).toHaveTextContent("cambió su forma de analizar");
+      expect(last).toHaveTextContent("El primero que se guarda");
+      click("Ver también los mapas sin cambios (1)");
+      expect(rows()).toHaveLength(3);
+    });
+
+    it("abre un mapa anterior solo para mirar, y vuelve al último", async () => {
+      const FIX = `GET /workspaces/${WS}/projects/${PROJECT}/fixes`;
+      const calls = stubApi(
+        signedIn({ [SAVED]: { items: ITEMS }, [OLD_GRAPH]: example, [FIX]: fixes() }),
+      );
+      renderAt(`${path}?pantalla=cambios`);
+      await screen.findByRole("list", { name: "Mapas guardados" });
+      fireEvent.click(within(rows()[1]!).getByRole("button"));
+      expect(await screen.findByText(/un mapa anterior, solo para mirar/)).toBeInTheDocument();
+      await screen.findByRole("button", { name: "Informe" });
+      expect(calls.map((call) => call.route)).toContain(OLD_GRAPH);
+      expect(location.search).toBe(`?version=${BEA}`);
+      expect(screen.queryByRole("button", { name: /^Tareas/ })).toBeNull();
+      click("Volver al último mapa");
+      await screen.findByRole("list", { name: "Mapas guardados" });
+      expect(location.search).toBe("?pantalla=cambios");
+      expect(screen.queryByText(/un mapa anterior/)).toBeNull();
+    });
+
+    it("si ese mapa ya no está, lo explica", async () => {
+      stubApi(signedIn());
+      renderAt(`${path}?version=${BEA}`);
+      expect(await screen.findByText(/ese mapa ya no está guardado/)).toBeInTheDocument();
     });
   });
 

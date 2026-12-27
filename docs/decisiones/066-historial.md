@@ -49,6 +49,8 @@ Diseño H1–H10 aprobado por Jorge el 2026-12-27.
   `packages/override` (`apps/analyzer/scripts/fingerprint.ts`). Sin empaquetar no se pone: el mapa de ejemplo no cambia.
 - **Al borrar** uno sin cambios, las cuentas del siguiente siguen valiendo: su anterior era igual.
 - **API:** `GET …/analyses` añade el commit, la versión del analizador, la luz del informe y las cuentas.
+- **Web** (`screens/changes.tsx`): un mapa anterior va en la URL como `?version=<id>`. Con él abierto no hay tareas,
+  arreglos, piezas ni ediciones. Los mapas sin cambios se esconden, salvo el último y el abierto.
 
 ## Consecuencias
 

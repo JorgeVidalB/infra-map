@@ -38,21 +38,23 @@ const DOTS: Record<Light, string> = {
   gray: "bg-muted",
 };
 
+/** La luz de un informe y lo que significa. */
+export function ReportStatus({ report }: { report: NonNullable<Health["report"]> }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${DOTS[report.light]}`} />
+      {reportText(report)}
+    </span>
+  );
+}
+
 /** El color solo acompaña: lo que pasa se dice siempre con palabras. */
 export function HealthStatus({ health, tasks }: { health: Health; tasks: ReactNode }) {
   const { report } = health;
   if (report === undefined && !tasks) return null;
   return (
     <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      {report && (
-        <span className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`size-2.5 shrink-0 rounded-full ${DOTS[report.light]}`}
-          />
-          {reportText(report)}
-        </span>
-      )}
+      {report && <ReportStatus report={report} />}
       {tasks}
     </div>
   );

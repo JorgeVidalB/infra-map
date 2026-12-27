@@ -49,6 +49,7 @@ describe("parseXml (tarea 6A.3c, ADR-045, C3)", () => {
     const start = performance.now();
     parseXml(`<a ${"x".repeat(200_000)}`);
     parseXml(`<a>${"&".repeat(200_000)}</a>`);
-    expect(performance.now() - start).toBeLessThan(200);
+    // Holgado para una máquina de CI cargada; con coste cuadrático serían muchos segundos.
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });

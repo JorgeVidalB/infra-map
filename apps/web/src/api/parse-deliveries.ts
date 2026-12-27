@@ -8,6 +8,7 @@ import {
 } from "@infra-map/graph-schema/problems";
 import { isUuid } from "./ids.ts";
 import {
+  COMMIT,
   CHECK_STATES,
   date,
   isCount,
@@ -97,7 +98,6 @@ export const MAX_DELIVERY_SITES = 10;
 export const MAX_DELIVERY_TASKS = 100;
 // En unidades UTF-16, y con margen: los nombres y mensajes salen del mapa.
 const LINE_MAX = 4000;
-const COMMIT = /^[0-9a-f]{7,64}$/;
 
 const line = (value: unknown) => longText(value, LINE_MAX) || undefined;
 

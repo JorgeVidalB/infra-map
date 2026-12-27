@@ -76,9 +76,10 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `NewProjectScreen.tsx` (ADR-063) crea un proyecto desde cero; lo elegido espera en `sessionStorage`.
     `tasks.tsx` (ADR-064) son las tareas de un proyecto: entran en `App.tsx` por `remote.tasks`. Las piezas que se pueden
     elegir las prepara el worker (`graph/map-nodes.ts`). El paso de tarea a cambio está en `task-change.tsx`, y la
-    salud de la lista de proyectos, en `health.tsx` y `graph/health.ts`.
+    salud de la lista de proyectos, en `health.tsx` y `graph/health.ts`. `changes.tsx` es el historial (ADR-066): entra
+    por `remote.history`; con un mapa anterior abierto no se pasa nada que edite.
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
-  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=` con la History API, todo validado.
+  - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=&version=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.
 - `apps/edge`: el Worker de Cloudflare que sirve la web y reenvía `/api` con una clave (ADR-058). Sin
   dependencias; su entrada solo exporta el handler.

@@ -18,9 +18,12 @@
  *   o una lente abre el mapa, y los demás el informe. Solo se escribe `mapa`, y solo si hace falta:
  *   con el informe abierto, la URL no lleva la vista, el nodo ni la lente.
  *   `tareas` (ADR-064) solo vale en un proyecto de la API.
+ *   `cambios` (ADR-066), lo mismo.
+ * - `version` (ADR-066): el id de un mapa anterior de un proyecto de la API, un UUID.
  * - Cualquier otro parámetro se descarta: la URL se reescribe en su forma canónica.
  */
 import type { Lens } from "@infra-map/graph-schema/constants";
+import { isUuid } from "../api/ids.ts";
 import { EXAMPLES } from "../graph/examples.ts";
 import { LENS_SLUGS, lensFromSlug } from "../graph/lenses.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
@@ -31,9 +34,10 @@ export const VIEW_PARAM = "vista";
 export const NODE_PARAM = "nodo";
 export const LENS_PARAM = "lente";
 export const SCREEN_PARAM = "pantalla";
+export const VERSION_PARAM = "version";
 
-/** Pestaña del visor: el informe en lenguaje simple, el mapa o, en un proyecto de la API, las tareas. */
-export type Screen = "report" | "map" | "tasks";
+/** Pestaña del visor: el informe en lenguaje simple, el mapa o, en un proyecto de la API, las tareas y los cambios. */
+export type Screen = "report" | "map" | "tasks" | "changes";
 
 export interface UrlTarget {
   /** Id de un ejemplo de la lista, o `undefined` si la URL no abre ninguno. */
@@ -57,8 +61,9 @@ export function readUrl(search: string): UrlTarget {
     return { example, view: ROOT_VIEW, node: undefined, lens: undefined, screen: "report" };
   }
   const target = readViewParams(search);
-  // Un ejemplo no tiene tareas.
-  return { example, ...target, screen: target.screen === "tasks" ? "report" : target.screen };
+  // Un ejemplo no tiene tareas ni historial.
+  const isApiOnly = target.screen === "tasks" || target.screen === "changes";
+  return { example, ...target, screen: isApiOnly ? "report" : target.screen };
 }
 
 /**
@@ -80,6 +85,7 @@ function readScreen(value: string | null, onMap: boolean): Screen {
   if (value === "mapa") return "map";
   if (value === "informe") return "report";
   if (value === "tareas") return "tasks";
+  if (value === "cambios") return "changes";
   return onMap ? "map" : "report";
 }
 
@@ -96,9 +102,19 @@ export function searchFor(example: string | undefined, target: ViewTarget): stri
   return paramsFor(new URLSearchParams({ [EXAMPLE_PARAM]: example }), target);
 }
 
-/** Como `searchFor`, para un grafo que identifica la ruta: sin `ejemplo` (ADR-034, D5). */
-export function routeSearchFor(target: ViewTarget): string {
-  return paramsFor(new URLSearchParams(), target);
+/**
+ * Como `searchFor`, para un grafo que identifica la ruta: sin `ejemplo` (ADR-034, D5). Con `version`, un mapa anterior
+ * del proyecto.
+ */
+export function routeSearchFor(target: ViewTarget, version?: string): string {
+  const params = new URLSearchParams(version === undefined ? {} : { [VERSION_PARAM]: version });
+  return paramsFor(params, target);
+}
+
+/** El mapa anterior que pide la URL, si pide uno. */
+export function readVersion(search: string): string | undefined {
+  const value = new URLSearchParams(search).get(VERSION_PARAM);
+  return isUuid(value) ? value : undefined;
 }
 
 function paramsFor(params: URLSearchParams, { view, node, lens, screen }: ViewTarget): string {
@@ -111,6 +127,7 @@ function paramsFor(params: URLSearchParams, { view, node, lens, screen }: ViewTa
     }
   }
   if (screen === "tasks") params.set(SCREEN_PARAM, "tareas");
+  if (screen === "changes") params.set(SCREEN_PARAM, "cambios");
   const search = params.toString();
   return search === "" ? "" : `?${search}`;
 }
@@ -141,6 +158,6 @@ export function readHistoryState(state: unknown): HistoryEntry | undefined {
   if (typeof entry !== "object" || entry === null) return undefined;
   const { graph, view, node, screen: tab } = entry as Record<string, unknown>;
   if (typeof graph !== "string" || !isViewId(view)) return undefined;
-  const screen: Screen = tab === "report" || tab === "tasks" ? tab : "map";
+  const screen: Screen = tab === "report" || tab === "tasks" || tab === "changes" ? tab : "map";
   return isNodeId(node) ? { graph, view, node, screen } : { graph, view, screen };
 }

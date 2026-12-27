@@ -64,26 +64,31 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
     return { id, type: "load", source: { type: "example", id: source.id } };
   }
   if (source.type === "api" && isUuid(source.workspaceId) && isUuid(source.projectId)) {
-    const { workspaceId, projectId } = source;
-    return { id, type: "load", source: { type: "api", workspaceId, projectId } };
+    const { workspaceId, projectId, analysisId } = source;
+    if (analysisId !== undefined && !isUuid(analysisId)) return undefined;
+    return { id, type: "load", source: { type: "api", workspaceId, projectId, analysisId } };
   }
   return undefined;
 }
 
 const NO_GRAPH = "no existe, no tienes acceso o todavía no tiene ningún análisis";
 
+const NO_OLD_GRAPH = "ese mapa ya no está guardado o no tienes acceso";
+
 type ReadResult = (ValidationResult | LoadResult) & { analysisId?: string | undefined };
 
 async function read(source: LoadSource): Promise<ReadResult> {
   if (source.type === "file") return readGraphFile(source.file);
   if (source.type === "api") {
-    const response = await fetchGraph(source.workspaceId, source.projectId);
+    const { workspaceId, projectId, analysisId: saved } = source;
+    const response = await fetchGraph(workspaceId, projectId, saved);
     if (response.ok) {
       const { text, analysisId } = response.value;
       return { ...parseGraphJson(text), analysisId };
     }
+    if (response.error !== "not_found") return failure(ERROR_MESSAGES[response.error]);
     // Un proyecto recién conectado a GitHub aún no tiene ninguno.
-    return failure(response.error === "not_found" ? NO_GRAPH : ERROR_MESSAGES[response.error]);
+    return failure(saved === undefined ? NO_GRAPH : NO_OLD_GRAPH);
   }
   // Solo ejemplos de la lista: el id no se usa para construir ninguna ruta.
   const example = EXAMPLES.find((candidate) => candidate.id === source.id);

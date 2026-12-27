@@ -37,6 +37,8 @@ interface CommonProps {
   focusTab: boolean;
   /** Tareas sin cerrar (ADR-064); sin valor no hay pestaña de tareas. */
   taskCount?: number | undefined;
+  /** Tiene historial (ADR-066). */
+  hasChanges?: boolean | undefined;
   onClose: () => void;
 }
 
@@ -51,7 +53,7 @@ interface MapProps {
   onLensChange: (lens: LensFilter) => void;
 }
 
-type ViewHeaderProps = CommonProps & (MapProps | { screen: "report" | "tasks" });
+type ViewHeaderProps = CommonProps & (MapProps | { screen: Exclude<Screen, "map"> });
 
 function CoverageNotice({ info }: { info: GraphInfo }) {
   const gaps = info.coverage?.gapCount ?? 0;
@@ -86,6 +88,7 @@ export function ViewHeader(props: ViewHeaderProps) {
           screen={screen}
           focusOnMount={focusTab}
           taskCount={taskCount}
+          hasChanges={props.hasChanges === true}
           onChange={onScreenChange}
         />
         {map && view && <Breadcrumb trail={view.trail} onNavigate={map.onNavigate} />}
@@ -172,17 +175,20 @@ const SCREENS: readonly { id: Screen; label: string }[] = [
   { id: "report", label: "Informe" },
   { id: "map", label: "Mapa" },
   { id: "tasks", label: "Tareas" },
+  { id: "changes", label: "Cambios" },
 ];
 
 function ScreenTabs({
   screen,
   focusOnMount,
   taskCount,
+  hasChanges,
   onChange,
 }: {
   screen: Screen;
   focusOnMount: boolean;
   taskCount: number | undefined;
+  hasChanges: boolean;
   onChange: (screen: Screen) => void;
 }) {
   const active = useRef<HTMLButtonElement>(null);
@@ -190,27 +196,27 @@ function ScreenTabs({
     if (focusOnMount) active.current?.focus();
   });
   useEffect(() => onMount(), []);
+  const isShown = (id: Screen) =>
+    id === "tasks" ? taskCount !== undefined : id !== "changes" || hasChanges;
   return (
     <div
       role="group"
       aria-label="Pantalla"
       className="flex gap-0.5 rounded-lg bg-sunken p-0.5 text-muted"
     >
-      {SCREENS.filter(({ id }) => id !== "tasks" || taskCount !== undefined).map(
-        ({ id, label }) => (
-          <button
-            key={id}
-            ref={screen === id ? active : undefined}
-            type="button"
-            aria-pressed={screen === id}
-            onClick={() => onChange(id)}
-            className={`rounded-md px-3 py-1 text-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${screen === id ? LENS_BUTTON_ON : ""}`}
-          >
-            {label}
-            {id === "tasks" && taskCount !== undefined && taskCount > 0 && ` (${taskCount})`}
-          </button>
-        ),
-      )}
+      {SCREENS.filter(({ id }) => isShown(id)).map(({ id, label }) => (
+        <button
+          key={id}
+          ref={screen === id ? active : undefined}
+          type="button"
+          aria-pressed={screen === id}
+          onClick={() => onChange(id)}
+          className={`rounded-md px-3 py-1 text-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${screen === id ? LENS_BUTTON_ON : ""}`}
+        >
+          {label}
+          {id === "tasks" && taskCount !== undefined && taskCount > 0 && ` (${taskCount})`}
+        </button>
+      ))}
     </div>
   );
 }
