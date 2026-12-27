@@ -19,10 +19,10 @@ export type LoadSource =
   | { type: "file"; file: File }
   | { type: "example"; id: string }
   /**
-   * Último grafo de un proyecto de la API. Lo descarga este worker, con la cookie de la sesión: el
+   * Un grafo de un proyecto de la API: el último o, con `analysisId`, uno anterior. Lo descarga este worker, con la cookie de la sesión: el
    * texto no pasa por el hilo principal (ADR-053, L8).
    */
-  | { type: "api"; workspaceId: string; projectId: string };
+  | { type: "api"; workspaceId: string; projectId: string; analysisId?: string | undefined };
 
 /** Lo que la interfaz necesita del grafo cargado, sin el contenido de sus nodos. */
 export interface GraphInfo {

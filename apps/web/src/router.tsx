@@ -8,7 +8,8 @@
  *   (ADR-055 y ADR-060);
  * - `/w/$workspaceId/nuevo`: crear un proyecto desde cero (ADR-063); la vuelta de GitHub llega a
  *   `repositorios`, que la pasa aquí si hay uno a medias;
- * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=`;
+ * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=` y, si es uno anterior,
+ *   `&version=` (ADR-066);
  * - `/w/$workspaceId/p/$projectId/entregas`, y con `/$deliveryId`: los informes de entrega y el traspaso (ADR-065).
  *
  * Lo que exige sesión pide entrar en la misma dirección: no hay vueltas que validar.
@@ -35,7 +36,10 @@ import { isUuid } from "./api/ids.ts";
 import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { ErrorText, Loaded, Panel, PRIMARY, SECONDARY, useResource } from "./components/ui.tsx";
+import { ROOT_VIEW } from "./graph/views.ts";
+import { readVersion, routeSearchFor, type Screen } from "./navigation/url.ts";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
+import { ChangesTab, OldMapNotice } from "./screens/changes.tsx";
 import { ChecksStatus, ProjectChecksNotice, useChecks } from "./screens/checks.tsx";
 import { AnalysisStatus, NewMapNotice, useAnalyses, useConnections } from "./screens/analysis.tsx";
 import { DeliveriesScreen, DeliveryScreen } from "./screens/DeliveriesScreen.tsx";
@@ -666,7 +670,9 @@ const newProjectRoute = createRoute({
   },
 });
 
-/** El visor con el último mapa de un proyecto, sus avisos y sus cambios. */
+const FIRST_VIEW = { view: ROOT_VIEW, node: undefined, lens: undefined };
+
+/** El visor con el último mapa de un proyecto, o uno anterior, sus avisos y sus cambios. */
 function ProjectViewer({
   api,
   createService,
@@ -685,6 +691,8 @@ function ProjectViewer({
   // en la misma vista de la URL.
   const [opened, setOpened] = useState(0);
   const reopen = useCallback(() => setOpened((count) => count + 1), []);
+  // Un mapa anterior (ADR-066): la URL manda, y el visor se abre otra vez al cambiar.
+  const [version, setVersion] = useState(() => readVersion(location.search));
   const canRequest = role !== undefined && role !== "viewer";
   const { result: github } = useConnections(api, workspaceId);
   const editing = useEditing(api, workspaceId);
@@ -717,9 +725,17 @@ function ProjectViewer({
     editor?.forget();
     reopen();
   };
+  const openVersion = (next: string | undefined, screen: Screen) => {
+    const target = { ...FIRST_VIEW, screen };
+    history.pushState(null, "", `${location.pathname}${routeSearchFor(target, next)}`);
+    // El último puede haber cambiado desde que se abrió.
+    if (next === version) openNew();
+    else setVersion(next);
+  };
+  const isOld = version !== undefined;
   return (
     <App
-      key={opened}
+      key={`${opened}/${version ?? ""}`}
       {...(createService ? { createService } : {})}
       nav={
         <SessionNav api={api}>
@@ -736,7 +752,22 @@ function ProjectViewer({
         workspaceId,
         projectId,
         onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
-        notice: (
+        history: {
+          version,
+          onVersionChange: setVersion,
+          render: (openedId) => (
+            <ChangesTab
+              client={api}
+              workspaceId={workspaceId}
+              projectId={projectId}
+              openedId={openedId}
+              onOpen={(id) => openVersion(id, "report")}
+            />
+          ),
+        },
+        notice: isOld ? (
+          <OldMapNotice onClose={() => openVersion(undefined, "changes")} />
+        ) : (
           <>
             <ProjectChecksNotice
               client={api}
@@ -753,20 +784,25 @@ function ProjectViewer({
             />
           </>
         ),
-        ...(editor ? { editor } : {}),
-        ...(renderFix ? { renderFix } : {}),
-        ...(renderPieces ? { renderPieces } : {}),
-        tasks,
-        renderProblem: (problem) => (
-          <PendingAnalysis
-            problem={problem}
-            api={api}
-            workspaceId={workspaceId}
-            projectId={projectId}
-            canRequest={canRequest}
-            onReady={reopen}
-          />
-        ),
+        // Desde un mapa anterior no se cambia nada: podría pisar algo más nuevo (H9).
+        ...(isOld
+          ? {}
+          : {
+              ...(editor ? { editor } : {}),
+              ...(renderFix ? { renderFix } : {}),
+              ...(renderPieces ? { renderPieces } : {}),
+              tasks,
+              renderProblem: (problem: ReactNode) => (
+                <PendingAnalysis
+                  problem={problem}
+                  api={api}
+                  workspaceId={workspaceId}
+                  projectId={projectId}
+                  canRequest={canRequest}
+                  onReady={reopen}
+                />
+              ),
+            }),
       }}
     />
   );

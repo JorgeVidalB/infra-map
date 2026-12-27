@@ -3,6 +3,8 @@
  * `undefined` si algo no es lo esperado.
  */
 import { LIGHTS } from "@infra-map/graph-schema/problems";
+import type { ChangeCounts } from "@infra-map/graph-schema/compare";
+import type { SavedMap } from "../graph/changes.ts";
 import type { Health } from "../graph/health.ts";
 import { isUuid } from "./ids.ts";
 
@@ -591,6 +593,8 @@ export function parseTask(data: unknown): Task | undefined {
   };
 }
 
+export const COMMIT = /^[0-9a-f]{7,64}$/;
+
 export const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
@@ -611,10 +615,48 @@ export const parseHealth = parseItems((item): Health | undefined => {
   if (!isCount(open) || !isCount(high) || !isCount(review)) return undefined;
   const health = { projectId, report: undefined, tasks: { open, high, review } };
   if (!isRecord(report)) return health;
-  const { problemCount, urgentCount } = report;
-  const light = LIGHTS.find((value) => value === report.light);
+  const parsed = parseReport(report);
+  return parsed && { ...health, report: parsed };
+});
+
+function parseReport(data: Record<string, unknown>): Health["report"] {
+  const { problemCount, urgentCount } = data;
+  const light = LIGHTS.find((value) => value === data.light);
   if (!light || !isCount(problemCount) || !isCount(urgentCount)) return undefined;
-  return { ...health, report: { light, problemCount, urgentCount } };
+  return { light, problemCount, urgentCount };
+}
+
+function parseChanges(data: Record<string, unknown>): ChangeCounts | undefined {
+  const { nodesAdded, nodesRemoved, nodesChanged, edgesAdded, edgesRemoved } = data;
+  const { problemsAdded, problemsRemoved } = data;
+  if (!isCount(nodesAdded) || !isCount(nodesRemoved) || !isCount(nodesChanged)) return undefined;
+  if (!isCount(edgesAdded) || !isCount(edgesRemoved)) return undefined;
+  if (!isCount(problemsAdded) || !isCount(problemsRemoved)) return undefined;
+  return {
+    nodesAdded,
+    nodesRemoved,
+    nodesChanged,
+    edgesAdded,
+    edgesRemoved,
+    problemsAdded,
+    problemsRemoved,
+  };
+}
+
+/** Los mapas guardados de un proyecto, del más reciente al más antiguo (ADR-066). */
+export const parseSavedMaps = parseItems((item): SavedMap | undefined => {
+  const { id } = item;
+  const createdAt = date(item.createdAt);
+  const commit = text(item.commitSha);
+  if (!isUuid(id) || !createdAt) return undefined;
+  return {
+    id,
+    createdAt,
+    commitSha: commit !== undefined && COMMIT.test(commit) ? commit : undefined,
+    analyzerVersion: text(item.analyzerVersion),
+    report: isRecord(item.report) ? parseReport(item.report) : undefined,
+    changes: isRecord(item.changes) ? parseChanges(item.changes) : undefined,
+  };
 });
 
 export const parseTasks = parseItems(parseTask);

@@ -4,6 +4,7 @@ import {
   historyState,
   readHistoryState,
   readUrl,
+  readVersion,
   readViewParams,
   routeSearchFor,
   searchFor,
@@ -83,6 +84,7 @@ describe("readUrl (tarea 4.3, N4: la URL es entrada no confiable)", () => {
       ["&pantalla=mapa", "map"],
       ["&pantalla=informe", "report"],
       ["&pantalla=tareas", "report"],
+      ["&pantalla=cambios", "report"],
       ["&pantalla=%3Cb%3E", "report"],
       ["&vista=nova", "map"],
       ["&nodo=redis", "map"],
@@ -204,8 +206,19 @@ describe("rutas de la API (ADR-034, D5)", () => {
       "?pantalla=tareas",
     );
     expect(readViewParams("?pantalla=tareas").screen).toBe("tasks");
+    expect(readViewParams("?pantalla=cambios").screen).toBe("changes");
     expect(routeSearchFor({ view: "nova", node: "web", lens: "data", screen: "map" })).toBe(
       "?vista=nova&nodo=web&lente=datos",
     );
+  });
+
+  it("un mapa anterior va en `version`, y solo vale un UUID (ADR-066)", () => {
+    const id = "cccccccc-0000-4000-8000-000000000003";
+    const search = routeSearchFor({ ...ON_MAP, view: ROOT_VIEW, screen: "changes" }, id);
+    expect(search).toBe(`?version=${id}&pantalla=cambios`);
+    expect(readVersion(search)).toBe(id);
+    for (const bad of ["", "?version=", "?version=../x", `?version=${id.toUpperCase()}`]) {
+      expect(readVersion(bad)).toBeUndefined();
+    }
   });
 });

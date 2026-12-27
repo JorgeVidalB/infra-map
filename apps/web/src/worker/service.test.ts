@@ -169,9 +169,12 @@ describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
     const project = "66666666-7777-4888-9999-aaaaaaaaaaaa";
     const source = { type: "api", workspaceId: ws, projectId: project };
     expect(parseRequest({ id: 6, type: "load", source })?.type).toBe("load");
+    const old = { ...source, analysisId: ws };
+    expect(parseRequest({ id: 6, type: "load", source: old })).toMatchObject({ source: old });
     for (const bad of [
       { ...source, workspaceId: "../x" },
       { ...source, projectId: project.toUpperCase() },
+      { ...source, analysisId: "../x" },
     ]) {
       expect(parseRequest({ id: 6, type: "load", source: bad })).toBeUndefined();
     }

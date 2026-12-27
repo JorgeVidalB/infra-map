@@ -168,6 +168,9 @@ export function createApiClient() {
     /** El id del último mapa de un proyecto, en una lista de uno o ninguno. */
     lastAnalysis: (ws: string, projectId: string) =>
       json(inWorkspace(ws, `/projects/${projectId}/analyses?limit=1`), parse.parseAnalysisIds),
+    /** Sus mapas guardados (ADR-066): la API guarda como mucho 200. */
+    savedMaps: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/analyses?limit=200`), parse.parseSavedMaps),
     /** Los análisis en segundo plano, y si la API los hace. */
     jobs: (ws: string) => json(inWorkspace(ws, "/jobs"), parse.parseJobs),
     requestAnalysis: (ws: string, projectId: string) =>

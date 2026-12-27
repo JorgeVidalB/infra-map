@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-27 · Fase 8 · Tarea 8.1: historial, la web
+
+- Pestaña «Cambios» en cada proyecto: sus mapas, con su luz y qué cambió en cada uno; los que no cambiaron nada se esconden
+  ([ADR-066](decisiones/066-historial.md)). Un mapa anterior se abre solo para mirar, con `?version=` en la URL.
+- **Pendiente:** comparar dos mapas (8.2) y probar la fase en el Mac.
+
 ## 2026-12-27 · Fase 8 · Tarea 8.1: historial, la API
 
 - Cada mapa guarda qué cambió respecto al anterior y con qué versión del analizador se hizo

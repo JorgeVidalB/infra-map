@@ -105,14 +105,17 @@ export async function apiDone(path: string, request: ApiRequest): Promise<ApiRes
   return text.ok ? { ok: true, value: true } : text;
 }
 
-/** El último grafo de un proyecto, sin validar, y el id de su análisis (va en el ETag): lo pide el worker del grafo (ADR-022). */
+/** Un grafo de un proyecto (sin `analysisId`, el último), sin validar, y el id de su análisis (va en el ETag): lo pide el worker del grafo (ADR-022). */
 export async function fetchGraph(
   workspaceId: string,
   projectId: string,
+  analysisId?: string,
 ): Promise<ApiResult<{ text: string; analysisId: string | undefined }>> {
   if (!isUuid(workspaceId) || !isUuid(projectId)) return failed("not_found");
+  if (analysisId !== undefined && !isUuid(analysisId)) return failed("not_found");
+  const saved = analysisId === undefined ? "" : `/analyses/${analysisId}`;
   let etag = "";
-  const result = await apiText(`/workspaces/${workspaceId}/projects/${projectId}/graph`, {
+  const result = await apiText(`/workspaces/${workspaceId}/projects/${projectId}${saved}/graph`, {
     maxBytes: GRAPH_MAX_BYTES,
     onHeaders: (headers) => {
       etag = headers.get("etag") ?? "";

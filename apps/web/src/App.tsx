@@ -40,6 +40,7 @@ import {
   historyState,
   readHistoryState,
   readUrl,
+  readVersion,
   readViewParams,
   routeSearchFor,
   searchFor,
@@ -192,10 +193,21 @@ export interface RemoteTasks {
   renderPiece: (piece: NodeDetail, openTasks: () => void) => ReactNode;
 }
 
+/** Los mapas anteriores del proyecto (ADR-066). */
+export interface RemoteHistory {
+  /** El mapa anterior que se ve; sin valor, el último. */
+  version: string | undefined;
+  /** "Atrás" lleva a otro mapa del proyecto. */
+  onVersionChange: (version: string | undefined) => void;
+  /** Su pestaña. */
+  render: (openedId: string | undefined) => ReactNode;
+}
+
 /** Proyecto de la API que abre el visor (ADR-034). */
 export interface RemoteProject {
   workspaceId: string;
   projectId: string;
+  history?: RemoteHistory;
   /** Cerrar el grafo: vuelve a la lista de proyectos. */
   onClose: () => void;
   /** Aviso sobre el mapa abierto, bajo la cabecera. */
@@ -257,7 +269,9 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       lens: lensParam(lensRef.current),
       screen: screenRef.current,
     };
-    const search = isRemote ? routeSearchFor(target) : searchFor(exampleId.current, target);
+    const search = remote
+      ? routeSearchFor(target, remote.history?.version)
+      : searchFor(exampleId.current, target);
     const url = `${location.pathname}${search}`;
     const entry = historyState({ graph, view: viewId, node, screen: screenRef.current });
     if (mode === "push") history.pushState(entry, "", url);
@@ -416,7 +430,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
     const target = readViewParams(location.search);
     void load(
       REMOTE_SOURCE,
-      { type: "api", workspaceId, projectId },
+      { type: "api", workspaceId, projectId, analysisId: project.history?.version },
       { view: target.view, ...(target.node === undefined ? {} : { node: target.node }), mode },
     );
   };
@@ -494,6 +508,13 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
     const entry = readHistoryState(event.state);
     const target = readUrl(location.search);
     const open = service.current !== undefined && graphKey.current !== undefined;
+    if (remote?.history && location.pathname === remotePath.current) {
+      const version = readVersion(location.search);
+      if (version !== remote.history.version) {
+        remote.history.onVersionChange(version);
+        return;
+      }
+    }
     // Una entrada del grafo abierto (también de un archivo, que no va en la URL).
     if (open && entry !== undefined && entry.graph === graphKey.current) {
       applyScreen(entry.screen);
@@ -545,6 +566,12 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
     [nodes, openTasks],
   );
   const showTasks = () => changeScreen("tasks");
+  // Un enlace a una pestaña que este proyecto no tiene abre el informe.
+  const tab =
+    (screen === "tasks" && !remote?.tasks) || (screen === "changes" && !remote?.history)
+      ? "report"
+      : screen;
+  const isOnMap = tab === "map" || tab === "report";
 
   // Sin saber de qué análisis es el mapa no se puede proponer nada.
   const analysisId = state.status === "ready" ? state.info.analysisId : undefined;
@@ -561,32 +588,37 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       <AppHeader nav={nav} />
       {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
       {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
-      {state.status === "ready" && screen !== "tasks" && tasks?.banner}
+      {state.status === "ready" && isOnMap && tasks?.banner}
       {analysisId !== undefined && editor?.renderSummary(analysisId)}
       {state.status === "ready" &&
-        screen !== "tasks" &&
+        isOnMap &&
         opened &&
         remote?.renderPieces?.(opened, state.info.pieces)}
-      {state.status === "ready" && screen === "tasks" && tasks ? (
+      {state.status === "ready" && !isOnMap ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
           <ViewHeader
-            screen="tasks"
+            screen={tab}
             focusTab={focusTab}
             onScreenChange={changeScreen}
             info={state.info}
             warnings={state.warnings}
             taskCount={openTasks?.length}
+            hasChanges={remote?.history !== undefined}
             onClose={reset}
           />
-          <TasksTab
-            tasks={tasks}
-            nodes={state.info.mapNodes}
-            report={state.info.report}
-            onShowNode={showNode}
-            onShowScreen={changeScreen}
-          />
+          {tab === "changes"
+            ? remote?.history?.render(analysisId)
+            : tasks && (
+                <TasksTab
+                  tasks={tasks}
+                  nodes={state.info.mapNodes}
+                  report={state.info.report}
+                  onShowNode={showNode}
+                  onShowScreen={changeScreen}
+                />
+              )}
         </main>
-      ) : state.status === "ready" && screen !== "map" ? (
+      ) : state.status === "ready" && tab === "report" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
           <ViewHeader
             screen="report"
@@ -595,6 +627,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             info={state.info}
             warnings={state.warnings}
             taskCount={openTasks?.length}
+            hasChanges={remote?.history !== undefined}
             onClose={reset}
           />
           <ReportView
@@ -622,6 +655,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
               failed={state.failed}
               onNavigate={navigate}
               taskCount={openTasks?.length}
+              hasChanges={remote?.history !== undefined}
               onClose={reset}
               lens={lens}
               onLensChange={changeLens}
