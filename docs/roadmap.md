@@ -338,7 +338,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] Web: crear, cambiar el nombre y ver a todos los clientes (2026-12-27).
   - Tarea 13.2: informe de entrega.
     - [x] API: prepararlo y guardar versiones (2026-12-27).
-    - [ ] Web: escribir los textos, revisarlo e imprimirlo.
+    - [x] Web: escribir los textos, revisarlo e imprimirlo (2026-12-27).
   - Tarea 13.3: traspaso guiado.
     - [ ] API: los pasos y las cuentas.
     - [ ] Web: la lista.

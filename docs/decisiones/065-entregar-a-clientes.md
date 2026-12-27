@@ -54,6 +54,9 @@ Diseño C1–C11 aprobado por Jorge el 2026-12-27.
   datos los arma la API: el navegador no puede quitar un problema.
 - **Borrar (13.2):** un dueño puede borrar una entrega, por si lleva algo que no debía. Su número no se repite, porque
   puede que ya se haya enviado. Hasta 20 por proyecto.
+- **Pantalla (13.2):** el informe se ve debajo del formulario mientras se escribe, con el mismo componente que luego se
+  imprime. Los textos salen de la última entrega, menos el motivo de lo urgente, que se escribe cada vez.
+- **PDF (13.2):** lo hace el navegador, siempre en claro y con el nombre de la entrega. No se guarda ningún archivo.
 
 ## Consecuencias
 

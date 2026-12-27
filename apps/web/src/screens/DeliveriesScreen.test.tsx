@@ -1,0 +1,247 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApiClient } from "../api/client.ts";
+import { failure, stubApi, type Routes } from "../test-api.ts";
+import { DeliveriesScreen, DeliveryScreen } from "./DeliveriesScreen.tsx";
+
+const WS = "11111111-2222-4333-8444-555555555555";
+const PROJECT = "66666666-7777-4888-9999-aaaaaaaaaaaa";
+const MAP = "aaaaaaaa-0000-4000-8000-000000000001";
+const NEW_MAP = "aaaaaaaa-0000-4000-8000-000000000002";
+const DELIVERY = "bbbbbbbb-0000-4000-8000-000000000001";
+const TASK = "cccccccc-0000-4000-8000-000000000001";
+const OTHER_TASK = "cccccccc-0000-4000-8000-000000000002";
+const DATE = "2027-01-02T12:00:00.000Z";
+const BASE = `/workspaces/${WS}/projects/${PROJECT}`;
+
+const report = (urgentCount = 0) => ({
+  light: urgentCount === 0 ? "amber" : "red",
+  problemCount: 1,
+  urgentCount,
+  problems: [
+    { ruleId: "security/env-file", level: "important", message: "Archivo .env", placeCount: 2 },
+    { ruleId: null, level: "improvement", message: "<b>Sin ficha</b>", placeCount: 1 },
+  ],
+});
+const facts = (urgentCount = 0) => ({
+  repository: "sol/tienda",
+  commitSha: "a".repeat(40),
+  analyzedAt: DATE,
+  report: report(urgentCount),
+  parts: [{ id: "web", name: "Tienda web", kind: "frontend", tech: ["React", "Vite"] }],
+  partCount: 3,
+  services: [{ id: "external:stripe", name: "Stripe", kind: "external", tech: [] }],
+  databases: [],
+  tableCount: 0,
+  deployment: ["Dockerfile: imagen base NodeJS 24"],
+  coverage: { complete: true, languages: ["Elixir"], fileCount: 4 },
+  checks: [{ name: "ci", state: "ok" }],
+});
+const texts = {
+  intro: "Tu tienda.\nLista.",
+  sites: ["https://sol.example.com/"],
+  support: "hola@example.com",
+  warranty: "",
+  urgentReason: "",
+};
+const summary = { id: DELIVERY, version: 1, createdAt: DATE, author: "Ana" };
+const full = {
+  ...summary,
+  content: {
+    projectName: "Tienda",
+    facts: facts(),
+    texts,
+    tasks: [
+      { title: "Carrito", state: "done" },
+      { title: "Cupones", state: "pending" },
+    ],
+  },
+};
+const task = (id: string, title: string, state = "done") => ({
+  id,
+  kind: "request",
+  title,
+  detail: "Nota interna",
+  priority: "normal",
+  state,
+  pieces: [],
+  ruleId: null,
+  assignee: null,
+  pull: null,
+  author: null,
+  createdAt: DATE,
+  updatedAt: DATE,
+});
+
+function routes(extra: Routes = {}): Routes {
+  return {
+    [`GET ${BASE}/deliveries`]: { items: [] },
+    [`GET ${BASE}/deliveries/preview`]: { analysisId: MAP, facts: facts() },
+    [`GET ${BASE}/tasks`]: {
+      items: [
+        task(TASK, "Carrito"),
+        task(OTHER_TASK, "Cupones", "pending"),
+        task(DELIVERY, "Descartada", "discarded"),
+      ],
+    },
+    ...extra,
+  };
+}
+
+const PROPS = { workspaceId: WS, projectId: PROJECT };
+
+function renderList(canDeliver = true) {
+  const onSaved = vi.fn<(id: string) => void>();
+  render(
+    <DeliveriesScreen
+      client={createApiClient()}
+      {...PROPS}
+      projectName="Tienda"
+      canDeliver={canDeliver}
+      renderLink={(_delivery, content) => content}
+      onSaved={onSaved}
+    />,
+  );
+  return onSaved;
+}
+
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("preparar una entrega", () => {
+  it("enseña cómo queda mientras se escribe, y guarda lo revisado", async () => {
+    const calls = stubApi(routes({ [`POST ${BASE}/deliveries`]: summary }));
+    const onSaved = renderList();
+    await screen.findByText("Todavía no hay ninguna.");
+    click("Preparar entrega");
+    await screen.findByLabelText("Qué se entrega");
+    type("Qué se entrega", "Una tienda");
+    type("Direcciones, una por línea", " https://sol.example.com \n\nhttps://sol.example.com");
+    const preview = screen.getByRole("article", { name: "Informe de entrega" });
+    expect(within(preview).getByText("Una tienda")).toBeInTheDocument();
+    expect(within(preview).getByText("Borrador")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Descartada/)).toBeNull();
+    expect(document.body.textContent).not.toContain("Nota interna");
+    fireEvent.click(screen.getByLabelText(/Cupones/));
+    expect(within(preview).queryByText("Cupones")).toBeNull();
+    click("Guardar entrega");
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DELIVERY));
+    expect(calls.find((call) => call.route === `POST ${BASE}/deliveries`)?.body).toEqual({
+      analysisId: MAP,
+      texts: {
+        intro: "Una tienda",
+        sites: ["https://sol.example.com"],
+        support: "",
+        warranty: "",
+        urgentReason: "",
+      },
+      taskIds: [TASK],
+    });
+  });
+
+  it("parte de los textos de la última, menos el motivo", async () => {
+    const last = {
+      ...full,
+      content: { ...full.content, texts: { ...texts, urgentReason: "Antes" } },
+    };
+    stubApi(
+      routes({
+        [`GET ${BASE}/deliveries`]: { items: [summary] },
+        [`GET ${BASE}/deliveries/${DELIVERY}`]: last,
+        [`GET ${BASE}/deliveries/preview`]: { analysisId: MAP, facts: facts(1) },
+      }),
+    );
+    renderList();
+    await screen.findByText("Versión 1");
+    click("Preparar entrega");
+    expect(await screen.findByRole("textbox", { name: "Soporte" })).toHaveValue("hola@example.com");
+    expect(screen.getByLabelText(/Por qué se entrega con problemas urgentes/)).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Guardar entrega" })).toBeDisabled();
+    type(/Por qué se entrega con problemas urgentes/, "Se arregla el lunes");
+    expect(screen.getByRole("button", { name: "Guardar entrega" })).toBeEnabled();
+  });
+
+  it("una dirección que no es web no se guarda ni se enlaza", async () => {
+    stubApi(routes());
+    renderList();
+    await screen.findByText("Todavía no hay ninguna.");
+    click("Preparar entrega");
+    await screen.findByLabelText("Qué se entrega");
+    type("Direcciones, una por línea", "javascript:alert(1)");
+    expect(screen.getByRole("alert")).toHaveTextContent("no es una dirección completa");
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole("button", { name: "Guardar entrega" })).toBeDisabled();
+  });
+
+  it("con un mapa más nuevo deja cargarlo sin perder lo escrito", async () => {
+    const api = routes({ [`POST ${BASE}/deliveries`]: failure(409, "map_outdated") });
+    const calls = stubApi(api);
+    renderList();
+    await screen.findByText("Todavía no hay ninguna.");
+    click("Preparar entrega");
+    await screen.findByLabelText("Garantía");
+    type("Garantía", "Tres meses");
+    click("Guardar entrega");
+    await screen.findByText(/Hay un mapa más nuevo/);
+    api[`GET ${BASE}/deliveries/preview`] = { analysisId: NEW_MAP, facts: facts() };
+    api[`POST ${BASE}/deliveries`] = summary;
+    click("Cargar el mapa nuevo");
+    await waitFor(() =>
+      expect(calls.filter((call) => call.route.endsWith("/preview"))).toHaveLength(2),
+    );
+    await waitFor(() => expect(screen.queryByText(/Hay un mapa más nuevo/)).toBeNull());
+    expect(screen.getByRole("textbox", { name: "Garantía" })).toHaveValue("Tres meses");
+    click("Guardar entrega");
+    await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ analysisId: NEW_MAP }));
+  });
+
+  it("sin mapa lo explica", async () => {
+    stubApi(routes({ [`GET ${BASE}/deliveries/preview`]: failure(404, "not_found") }));
+    renderList();
+    await screen.findByText("Todavía no hay ninguna.");
+    click("Preparar entrega");
+    expect(await screen.findByText(/todavía no tiene mapa/)).toBeInTheDocument();
+  });
+
+  it("quien no es dueño las ve, sin prepararlas ni borrarlas", async () => {
+    stubApi(routes({ [`GET ${BASE}/deliveries`]: { items: [summary] } }));
+    renderList(false);
+    await screen.findByText("Versión 1");
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("una entrega guardada", () => {
+  it("se lee entera, con los problemas explicados y el texto del mapa como texto", async () => {
+    stubApi(routes({ [`GET ${BASE}/deliveries/${DELIVERY}`]: full }));
+    const print = vi.fn<() => void>();
+    vi.stubGlobal("print", print);
+    render(<DeliveryScreen client={createApiClient()} {...PROPS} deliveryId={DELIVERY} />);
+    const article = await screen.findByRole("article", { name: "Informe de entrega" });
+    const has = (title: string) => within(article).getByRole("region", { name: title }).textContent;
+    expect(article).toHaveTextContent("Versión 1");
+    expect(has("Qué partes tiene")).toContain("Tienda web · Frontend · React, ViteY 2 más.");
+    expect(has("Seguridad y problemas conocidos")).toContain("Hay 1 problema sin resolver");
+    expect(has("Seguridad y problemas conocidos")).toContain("Revisa si un archivo de claves");
+    expect(has("Seguridad y problemas conocidos")).toContain("<b>Sin ficha</b>");
+    expect(has("Trabajo hecho")).toContain("Carrito");
+    expect(has("Trabajo pendiente")).toContain("Cupones");
+    expect(has("Qué no se pudo revisar")).toContain("Elixir");
+    expect(within(article).queryByRole("region", { name: "Garantía" })).toBeNull();
+    expect(document.title).toBe("Entrega 1 - Tienda");
+    click("Imprimir o guardar en PDF");
+    expect(print).toHaveBeenCalledOnce();
+  });
+
+  it("una respuesta con otra forma no se pinta", async () => {
+    const broken = { ...full, content: { ...full.content, facts: { ...facts(), parts: [{}] } } };
+    stubApi(routes({ [`GET ${BASE}/deliveries/${DELIVERY}`]: broken }));
+    render(<DeliveryScreen client={createApiClient()} {...PROPS} deliveryId={DELIVERY} />);
+    expect(await screen.findByText(/algo inesperado/)).toBeInTheDocument();
+  });
+});

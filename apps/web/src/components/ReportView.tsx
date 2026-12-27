@@ -8,12 +8,12 @@
  */
 import type { ReactNode } from "react";
 import type { CoverageData } from "../graph/coverage.ts";
-import type { Light, ProblemLevel } from "@infra-map/graph-schema/problems";
 import type { ReportWho } from "../graph/report-cards.ts";
 import { instructions, placeText } from "../graph/instructions.ts";
 import type { ReportData, ReportPlace, ReportProblem } from "../graph/report.ts";
 import { CoverageGaps } from "./CoverageGaps.tsx";
 import { plural } from "./plural.ts";
+import { LEVEL_LABELS, LEVEL_STYLES, LIGHT_STYLES } from "./report-styles.ts";
 import { CopyText } from "./ui.tsx";
 
 interface ReportViewProps {
@@ -29,25 +29,6 @@ interface ReportViewProps {
 
 export type RenderFix = (problem: ReportProblem) => ReactNode;
 export type RenderTask = (problem: ReportProblem) => ReactNode;
-
-const LIGHT_STYLES: Readonly<Record<Light, { box: string; dot: string }>> = {
-  red: { box: "border-err/40 bg-err-soft", dot: "bg-err" },
-  amber: { box: "border-warn/40 bg-warn-soft", dot: "bg-warn" },
-  green: { box: "border-ok/40 bg-ok-soft", dot: "bg-ok" },
-  gray: { box: "border-line bg-sunken", dot: "bg-muted" },
-};
-
-const LEVEL_LABELS: Readonly<Record<ProblemLevel, string>> = {
-  urgent: "Urgente",
-  important: "Importante",
-  improvement: "Mejora",
-};
-
-const LEVEL_STYLES: Readonly<Record<ProblemLevel, string>> = {
-  urgent: "bg-err-soft text-err",
-  important: "bg-warn-soft text-warn",
-  improvement: "bg-sunken text-muted",
-};
 
 const WHO_LABELS: Readonly<Record<ReportWho, string>> = {
   developer: "La persona que programa.",
