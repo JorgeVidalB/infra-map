@@ -25,8 +25,12 @@ describe("salud en la lista de proyectos (ADR-064, T9)", () => {
   it("cuenta las tareas, y calla si no hay", () => {
     expect(tasksText(NONE)).toBeUndefined();
     expect(tasksText({ open: 1, high: 0, review: 0 })).toBe("1 tarea sin cerrar");
+    expect(tasksText({ open: 1, high: 1, review: 1 })).toBe(
+      "1 tarea por comprobar, de prioridad alta",
+    );
+    expect(tasksText({ open: 2, high: 0, review: 0 })).toBe("2 tareas sin cerrar");
     expect(tasksText({ open: 4, high: 2, review: 1 })).toBe(
-      "4 tareas sin cerrar, 2 de prioridad alta, 1 por comprobar",
+      "4 tareas sin cerrar (2 de prioridad alta, 1 por comprobar)",
     );
   });
 

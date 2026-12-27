@@ -296,13 +296,8 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
   const { result: github } = useConnections(api, workspaceId);
   const analyses = useAnalyses(api, workspaceId);
   const checks = useChecks(api, workspaceId);
-  const health = useHealth(api, workspaceId);
+  const health = useHealth(api, workspaceId, analyses.lastMaps);
   const { data: editing } = useEditing(api, workspaceId);
-  const urgencyOf = ({ id }: { id: string }) =>
-    urgency(
-      health.get(id),
-      checks.of(id)?.checks.some((check) => check.state === "failed") === true,
-    );
   const taskLink = (projectId: string) => {
     const item = health.get(projectId);
     const label = item && tasksText(item.tasks);
@@ -324,6 +319,13 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
   const connected = new Map(
     github?.ok ? github.value.items.map((item) => [item.project.id, item.access]) : [],
   );
+  const urgencyOf = ({ id }: { id: string }) =>
+    urgency(
+      health.get(id),
+      checks.of(id)?.checks.some((check) => check.state === "failed") === true ||
+        analyses.of(id)?.state === "failed" ||
+        (connected.get(id) ?? "ok") !== "ok",
+    );
   const githubLink = (className: string, text: string) => (
     <Link to="/w/$workspaceId/repositorios" params={{ workspaceId }} className={className}>
       {text}

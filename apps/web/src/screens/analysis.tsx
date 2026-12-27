@@ -44,6 +44,8 @@ export interface Analyses {
   /** Si la API analiza repositorios. */
   enabled: boolean;
   of: (projectId: string) => Job | undefined;
+  /** Cambia cuando termina un análisis; nada hasta la primera respuesta. */
+  lastMaps: string | undefined;
   reload: () => Promise<void>;
 }
 
@@ -71,6 +73,14 @@ export function useAnalyses(client: ApiClient, workspaceId: string): Analyses {
     checked,
     enabled: data.enabled,
     of: (projectId) => data.items.find((job) => job.projectId === projectId),
+    lastMaps: !checked
+      ? undefined
+      : data.items
+          .flatMap((job) =>
+            job.state === "done" ? [`${job.projectId} ${job.finishedAt.getTime()}`] : [],
+          )
+          .toSorted()
+          .join(),
     reload: load,
   };
 }

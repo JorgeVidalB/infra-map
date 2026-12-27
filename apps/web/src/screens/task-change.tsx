@@ -28,7 +28,8 @@ const ERRORS: Partial<Record<ApiErrorCode, string>> = {
 
 const PULLS: Record<TaskPull["state"], string> = {
   open: "pendiente de aceptar en GitHub",
-  merged: "aceptado. Comprueba que todo funciona y cierra la tarea",
+  merged:
+    "aceptado. Comprueba que todo funciona y cierra la tarea; el mapa nuevo puede tardar un par de minutos",
   closed: "cerrado sin aceptar",
 };
 

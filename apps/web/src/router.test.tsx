@@ -949,8 +949,56 @@ describe("análisis en segundo plano", () => {
         .map((link) => link.textContent);
       expect(names).toEqual(["Beta", "Gamma", "Alfa"]);
       expect(
-        screen.getByRole("link", { name: "2 tareas sin cerrar, 1 por comprobar" }),
+        screen.getByRole("link", { name: "2 tareas sin cerrar (1 por comprobar)" }),
       ).toHaveAttribute("href", `/w/${WS}/p/${BEA}?pantalla=tareas`);
+    });
+
+    it("un proyecto sin permiso en GitHub va antes: su mapa no se puede actualizar", async () => {
+      const connection = {
+        id: ANA,
+        githubId: 5,
+        fullName: "nova/gamma",
+        access: "removed",
+        project: { id: BEA, name: "Gamma" },
+        connectedAt: DATE,
+      };
+      stubApi(
+        signedIn({
+          ...PROJECTS,
+          ...GITHUB,
+          [`GET /workspaces/${WS}/github/repositories`]: {
+            enabled: true,
+            canConnect: true,
+            canEdit: true,
+            items: [connection],
+          },
+          [HEALTH]: { items: [projectHealth(PROJECT, "amber")] },
+        }),
+      );
+      renderAt(`/w/${WS}`);
+      await vi.waitFor(() =>
+        expect(
+          screen
+            .getAllByRole("link", { name: /^(Alfa|Beta|Gamma)$/ })
+            .map((link) => link.textContent),
+        ).toEqual(["Gamma", "Alfa", "Beta"]),
+      );
+    });
+
+    it("al terminar un análisis pide el informe nuevo, sin recargar", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const answers = signedIn({
+        ...PROJECTS,
+        [JOBS]: jobs(job("running")),
+        [HEALTH]: { items: [projectHealth(PROJECT, null)] },
+      });
+      const calls = stubApi(answers);
+      renderAt(`/w/${WS}`);
+      await vi.waitFor(() => expect(calls.some((call) => call.route === HEALTH)).toBe(true));
+      answers[JOBS] = jobs(job("done"));
+      answers[HEALTH] = { items: [projectHealth(PROJECT, "green")] };
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await screen.findByText("Sin avisos en lo que revisamos")).toBeInTheDocument();
     });
 
     it("si no se sabe, la lista sale igual, por nombre", async () => {

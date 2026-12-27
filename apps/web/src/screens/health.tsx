@@ -5,8 +5,15 @@ import type { ApiClient } from "../api/client.ts";
 import { reportText, type Health } from "../graph/health.ts";
 import { IDLE_POLL_MS, usePolling } from "./analysis.tsx";
 
-/** La salud por proyecto. Se pone al día sola; vacía hasta la primera respuesta. */
-export function useHealth(client: ApiClient, workspaceId: string): ReadonlyMap<string, Health> {
+/**
+ * La salud por proyecto; vacía hasta la primera respuesta. Se pone al día sola, y también en cuanto cambia
+ * `lastMaps`: con un mapa nuevo hay otro informe. Espera a saberlo para no preguntar dos veces.
+ */
+export function useHealth(
+  client: ApiClient,
+  workspaceId: string,
+  lastMaps: string | undefined,
+): ReadonlyMap<string, Health> {
   const [data, setData] = useState<ReadonlyMap<string, Health>>(new Map());
   const load = useCallback(async () => {
     const result = await client.health(workspaceId);
@@ -15,8 +22,8 @@ export function useHealth(client: ApiClient, workspaceId: string): ReadonlyMap<s
   }, [client, workspaceId]);
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- solo cambia el estado tras el await
-    void load();
-  }, [load]);
+    if (lastMaps !== undefined) void load();
+  }, [load, lastMaps]);
   usePolling(
     useCallback(() => void load(), [load]),
     IDLE_POLL_MS,
