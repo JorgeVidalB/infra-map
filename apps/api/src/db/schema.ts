@@ -22,6 +22,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { DeliveryContent } from "../domain/delivery.ts";
+
 // Modelo de datos (ADR-005 y ADR-032, A7–A10; personas, roles y RLS, ADR-053).
 //
 // - Todas las tablas de un workspace llevan `workspace_id`, y sus índices empiezan por él.
@@ -302,6 +304,8 @@ export const project = pgTable(
       .notNull()
       .references(() => workspace.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    // Número de la última entrega (ADR-065); no baja al borrarla.
+    lastDelivery: integer("last_delivery").notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
@@ -873,6 +877,35 @@ export const projectTask = pgTable(
       sql`jsonb_typeof(${t.pieces}) = 'array' and pg_column_size(${t.pieces}) <= 65536`,
     ),
     inWorkspace("project_task_workspace", t.workspaceId),
+  ],
+);
+
+// Entregas a un cliente (ADR-065). El contenido se congela: no se actualiza nunca.
+export const delivery = pgTable(
+  "delivery",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    version: integer("version").notNull(),
+    content: jsonb("content").notNull().$type<DeliveryContent>(),
+    createdBy: uuid("created_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "delivery_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    unique("delivery_project_version_key").on(t.workspaceId, t.projectId, t.version),
+    index("delivery_created_by_idx").on(t.createdBy),
+    check("delivery_version_positive", sql`${t.version} > 0`),
+    check(
+      "delivery_content_size",
+      sql`jsonb_typeof(${t.content}) = 'object' and pg_column_size(${t.content}) <= 1048576`,
+    ),
+    inWorkspace("delivery_workspace", t.workspaceId),
   ],
 );
 

@@ -47,6 +47,14 @@ Diseño C1–C11 aprobado por Jorge el 2026-12-27.
 - **Resumen (13.1):** `GET /v1/me/workspaces/summary` lee cada workspace desde su propio ámbito, sin una excepción en
   RLS. Un proyecto es urgente por lo mismo que lo pone arriba en su lista.
 
+- **Qué se congela (13.2):** tabla `delivery`, con el resumen del mapa, los textos y el título de las tareas elegidas.
+  Nunca su texto, que puede llevar notas del equipo, ni rutas del código, ni correos del equipo. De cada problema se
+  guarda su regla; la explicación la pone la web, así que una ficha corregida también se corrige en entregas antiguas.
+- **Lo revisado es lo que se guarda (13.2):** se manda el id del mapa que se vio, y si hay otro más nuevo se rechaza. Los
+  datos los arma la API: el navegador no puede quitar un problema.
+- **Borrar (13.2):** un dueño puede borrar una entrega, por si lleva algo que no debía. Su número no se repite, porque
+  puede que ya se haya enviado. Hasta 20 por proyecto.
+
 ## Consecuencias
 
 - Una persona con muchos workspaces hace varias consultas por cada uno al abrir la pantalla de inicio. Con 50 basta.

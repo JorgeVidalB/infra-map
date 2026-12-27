@@ -3371,6 +3371,939 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/projects/{projectId}/deliveries": {
+      "get": {
+        "summary": "Lista las entregas del proyecto, de la última a la primera",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "version", "createdAt", "author"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "author": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Guarda una entrega nueva, que ya no cambia",
+        "description": "409 `map_outdated` si hay un mapa más nuevo que el revisado y `quota_exceeded` si no caben más. 422 `reason_required` si hay problemas urgentes y no se dice por qué se entrega, y `contains_secret` si el texto lleva una clave.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["analysisId", "texts", "taskIds"],
+                "properties": {
+                  "analysisId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "texts": {
+                    "type": "object",
+                    "required": ["intro", "sites", "support", "warranty", "urgentReason"],
+                    "properties": {
+                      "intro": {
+                        "type": "string",
+                        "maxLength": 3000,
+                        "pattern": "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$"
+                      },
+                      "sites": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300,
+                          "pattern": "^https?://[^\\s\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]+$"
+                        },
+                        "maxItems": 10,
+                        "uniqueItems": true
+                      },
+                      "support": {
+                        "type": "string",
+                        "maxLength": 3000,
+                        "pattern": "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$"
+                      },
+                      "warranty": {
+                        "type": "string",
+                        "maxLength": 3000,
+                        "pattern": "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$"
+                      },
+                      "urgentReason": {
+                        "type": "string",
+                        "maxLength": 3000,
+                        "pattern": "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "taskIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "maxItems": 100,
+                    "uniqueItems": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "version", "createdAt", "author"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects/{projectId}/deliveries/preview": {
+      "get": {
+        "summary": "Lo que diría del proyecto una entrega hecha ahora; no guarda nada",
+        "description": "404 si el proyecto todavía no tiene mapa.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["analysisId", "facts"],
+                  "properties": {
+                    "analysisId": {
+                      "type": "string"
+                    },
+                    "facts": {
+                      "type": "object",
+                      "required": [
+                        "repository",
+                        "commitSha",
+                        "analyzedAt",
+                        "report",
+                        "parts",
+                        "partCount",
+                        "services",
+                        "databases",
+                        "tableCount",
+                        "deployment",
+                        "coverage",
+                        "checks"
+                      ],
+                      "properties": {
+                        "repository": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "commitSha": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "analyzedAt": {
+                          "type": "string"
+                        },
+                        "report": {
+                          "type": "object",
+                          "required": ["light", "problemCount", "urgentCount", "problems"],
+                          "properties": {
+                            "light": {
+                              "enum": ["red", "amber", "green", "gray"]
+                            },
+                            "problemCount": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "urgentCount": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "problems": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["ruleId", "level", "message", "placeCount"],
+                                "properties": {
+                                  "ruleId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "level": {
+                                    "enum": ["urgent", "important", "improvement"]
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "placeCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "parts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": ["id", "name", "kind", "tech"],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "actor",
+                                  "system",
+                                  "frontend",
+                                  "backend",
+                                  "database",
+                                  "cloud",
+                                  "external",
+                                  "module",
+                                  "file",
+                                  "endpoint",
+                                  "table"
+                                ]
+                              },
+                              "tech": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "partCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": ["id", "name", "kind", "tech"],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "actor",
+                                  "system",
+                                  "frontend",
+                                  "backend",
+                                  "database",
+                                  "cloud",
+                                  "external",
+                                  "module",
+                                  "file",
+                                  "endpoint",
+                                  "table"
+                                ]
+                              },
+                              "tech": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "databases": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": ["id", "name", "kind", "tech"],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "actor",
+                                  "system",
+                                  "frontend",
+                                  "backend",
+                                  "database",
+                                  "cloud",
+                                  "external",
+                                  "module",
+                                  "file",
+                                  "endpoint",
+                                  "table"
+                                ]
+                              },
+                              "tech": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "tableCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "deployment": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "coverage": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": ["complete", "languages", "fileCount"],
+                              "properties": {
+                                "complete": {
+                                  "type": "boolean"
+                                },
+                                "languages": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "fileCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "checks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": ["name", "state"],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "enum": ["ok", "failed", "running", "stopped"]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects/{projectId}/deliveries/{deliveryId}": {
+      "get": {
+        "summary": "Lee una entrega, tal como se guardó",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "deliveryId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "version", "createdAt", "author", "content"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "content": {
+                      "type": "object",
+                      "required": ["projectName", "facts", "texts", "tasks"],
+                      "properties": {
+                        "projectName": {
+                          "type": "string"
+                        },
+                        "facts": {
+                          "type": "object",
+                          "required": [
+                            "repository",
+                            "commitSha",
+                            "analyzedAt",
+                            "report",
+                            "parts",
+                            "partCount",
+                            "services",
+                            "databases",
+                            "tableCount",
+                            "deployment",
+                            "coverage",
+                            "checks"
+                          ],
+                          "properties": {
+                            "repository": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "commitSha": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "analyzedAt": {
+                              "type": "string"
+                            },
+                            "report": {
+                              "type": "object",
+                              "required": ["light", "problemCount", "urgentCount", "problems"],
+                              "properties": {
+                                "light": {
+                                  "enum": ["red", "amber", "green", "gray"]
+                                },
+                                "problemCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "urgentCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["ruleId", "level", "message", "placeCount"],
+                                    "properties": {
+                                      "ruleId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "level": {
+                                        "enum": ["urgent", "important", "improvement"]
+                                      },
+                                      "message": {
+                                        "type": "string"
+                                      },
+                                      "placeCount": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "parts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["id", "name", "kind", "tech"],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "actor",
+                                      "system",
+                                      "frontend",
+                                      "backend",
+                                      "database",
+                                      "cloud",
+                                      "external",
+                                      "module",
+                                      "file",
+                                      "endpoint",
+                                      "table"
+                                    ]
+                                  },
+                                  "tech": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "partCount": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "services": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["id", "name", "kind", "tech"],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "actor",
+                                      "system",
+                                      "frontend",
+                                      "backend",
+                                      "database",
+                                      "cloud",
+                                      "external",
+                                      "module",
+                                      "file",
+                                      "endpoint",
+                                      "table"
+                                    ]
+                                  },
+                                  "tech": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "databases": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["id", "name", "kind", "tech"],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "actor",
+                                      "system",
+                                      "frontend",
+                                      "backend",
+                                      "database",
+                                      "cloud",
+                                      "external",
+                                      "module",
+                                      "file",
+                                      "endpoint",
+                                      "table"
+                                    ]
+                                  },
+                                  "tech": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "tableCount": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "deployment": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "coverage": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "required": ["complete", "languages", "fileCount"],
+                                  "properties": {
+                                    "complete": {
+                                      "type": "boolean"
+                                    },
+                                    "languages": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "fileCount": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "checks": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["name", "state"],
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "state": {
+                                    "enum": ["ok", "failed", "running", "stopped"]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "texts": {
+                          "type": "object",
+                          "required": ["intro", "sites", "support", "warranty", "urgentReason"],
+                          "properties": {
+                            "intro": {
+                              "type": "string",
+                              "maxLength": 3000,
+                              "pattern": "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$"
+                            },
+                            "sites": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 300,
+                                "pattern": "^https?://[^\\s\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]+$"
+                              },
+                              "maxItems": 10,
+                              "uniqueItems": true
+                            },
+                            "support": {
+                              "type": "string",
+                              "maxLength": 3000,
+                              "pattern": "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$"
+                            },
+                            "warranty": {
+                              "type": "string",
+                              "maxLength": 3000,
+                              "pattern": "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$"
+                            },
+                            "urgentReason": {
+                              "type": "string",
+                              "maxLength": 3000,
+                              "pattern": "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": ["title", "state"],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "enum": ["pending", "doing", "review", "done", "discarded"]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Borra una entrega; no se puede deshacer y su número no se repite",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "in": "path",
+            "name": "deliveryId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/health": {
       "get": {
         "summary": "Cómo está cada proyecto: la luz de su informe y sus tareas sin cerrar",

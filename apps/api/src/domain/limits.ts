@@ -73,6 +73,12 @@ export const FIX_STALE_MINUTES = 12;
 export const MAX_CHECKS_PER_REPOSITORY = 20;
 export const CHECK_NAME_MAX = 100;
 
+// Entregas (ADR-065): cuántas guarda un proyecto y cuántas direcciones y tareas lleva una.
+export const MAX_DELIVERIES_PER_PROJECT = 20;
+export const MAX_DELIVERY_SITES = 10;
+export const MAX_DELIVERY_TASKS = 100;
+export const DELIVERY_TEXT_MAX = 3000;
+
 // Tareas (ADR-064): cuántas guarda un proyecto, cerradas incluidas, y cuántas piezas señala una.
 export const MAX_TASKS_PER_PROJECT = 300;
 export const MAX_TASK_PIECES = 20;

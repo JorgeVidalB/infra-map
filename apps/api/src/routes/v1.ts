@@ -26,6 +26,7 @@ import { HttpError } from "../http-error.ts";
 import type { Dispatcher } from "../jobs/dispatcher.ts";
 import type { FixRunner } from "../jobs/fixes.ts";
 import { checkRoutes } from "./checks.ts";
+import { deliveryRoutes } from "./deliveries.ts";
 import { fixRoutes } from "./fixes.ts";
 import { githubRoutes } from "./github.ts";
 import { type Identity, identityOf, ROLE_PERMISSIONS } from "./identity.ts";
@@ -169,6 +170,7 @@ export const v1Routes: FastifyPluginAsyncTypebox<V1Options> = async (
   await app.register(pieceRoutes, { db, pieces: editor?.pieces, checks, rateLimit });
   await app.register(startRoutes, { db, starter: editor?.starter, dispatcher, rateLimit });
   await app.register(proposalRoutes, { db, proposer: editor?.proposer, checks, rateLimit });
+  await app.register(deliveryRoutes, { db, rateLimit });
   await app.register(projectTaskRoutes, { db, pulls: editor?.pulls, rateLimit });
 
   app.post(

@@ -1,0 +1,283 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { buildApp } from "../app.ts";
+import { addAnalysis } from "../db/analyses.ts";
+import { createProject } from "../db/projects.ts";
+import {
+  delivery,
+  githubRepository,
+  membership,
+  project,
+  projectTask,
+  repositoryChecks,
+  type Role,
+} from "../db/schema.ts";
+import { createWorkspace } from "../db/workspaces.ts";
+import { ingestGraph } from "../domain/ingest.ts";
+import { MAX_DELIVERIES_PER_PROJECT } from "../domain/limits.ts";
+import { createToken } from "../domain/tokens.ts";
+import { testDatabase, type TestDatabase } from "../test/db.ts";
+import { newPerson, type Person } from "../test/people.ts";
+
+// Informe de entrega (ADR-065, C5–C8).
+
+const WEB = "https://web.example.com";
+const EXAMPLE = JSON.parse(
+  readFileSync(
+    new URL(import.meta.resolve("@infra-map/graph-schema/examples/nova-store.graph.json")),
+    "utf8",
+  ),
+) as { findings: object[] };
+
+function graphWith(findings: object[]) {
+  const result = ingestGraph(JSON.stringify({ ...EXAMPLE, findings }), 1024 * 1024);
+  if (!result.ok) throw new Error("el ejemplo no es válido");
+  return result.graph;
+}
+const alert = (severity: string) => ({
+  nodeId: "redis",
+  lens: "security",
+  severity,
+  ruleId: "security/env-file",
+  message: "Archivo .env",
+  location: { repo: "nova-web", path: "secreto/ruta.ts" },
+});
+
+const TEXTS = {
+  intro: "Tu tienda.\nLista para vender.",
+  sites: ["https://sol.example.com"],
+  support: "hola@example.com",
+  warranty: "Tres meses.",
+  urgentReason: "",
+};
+
+let database: TestDatabase;
+let app: ReturnType<typeof buildApp>;
+
+beforeAll(async () => {
+  database = await testDatabase();
+  app = buildApp({ logLevel: "silent", graphMaxBytes: 1024 * 1024 }, database.db, {
+    rateLimit: { write: 100_000, read: 100_000 },
+    login: { webOrigin: WEB },
+  });
+});
+
+afterAll(async () => {
+  await app.close();
+  await database.close();
+});
+
+async function join(workspaceId: string, role: Role): Promise<Person> {
+  const person = await newPerson(database);
+  await database.asOwner((db) =>
+    db.insert(membership).values({ workspaceId, userId: person.userId, role }),
+  );
+  return person;
+}
+
+async function setup(findings: object[] = []) {
+  const workspaceId = await createWorkspace(database.db, "Panadería Sol");
+  const owner = await join(workspaceId, "owner");
+  const { id: projectId } = await createProject(database.db, workspaceId, "Tienda");
+  const map = async (next: object[]) =>
+    (await addAnalysis(database.db, workspaceId, projectId, graphWith(next))).analysis.id;
+  const analysisId = await map(findings);
+  const call = (
+    method: "GET" | "POST" | "DELETE",
+    path = "",
+    payload?: object,
+    person: Person = owner,
+  ) =>
+    app.inject({
+      method,
+      url: `/v1/workspaces/${workspaceId}/projects/${projectId}/deliveries${path}`,
+      headers: { origin: WEB },
+      cookies: { "__Host-im_session": person.secret },
+      ...(payload === undefined ? {} : { payload }),
+    });
+  const deliver = (body: object = {}) =>
+    call("POST", "", { analysisId, texts: TEXTS, taskIds: [], ...body });
+  return { workspaceId, projectId, analysisId, owner, map, call, deliver };
+}
+
+describe("preparar una entrega", () => {
+  it("resume el mapa sin rutas del código, y no guarda nada", async () => {
+    const { workspaceId, projectId, analysisId, call } = await setup([alert("warn")]);
+    await database.asOwner(async (db) => {
+      const repo = { workspaceId, projectId, githubId: 1, installationId: 1 };
+      await db.insert(githubRepository).values({ ...repo, fullName: "sol/tienda" });
+      const items = [{ id: 1, name: "ci", state: "ok" as const, runId: 1, at: "2026-12-27" }];
+      await db.insert(repositoryChecks).values({ workspaceId, projectId, allowed: true, items });
+    });
+    const response = await call("GET", "/preview");
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      analysisId,
+      facts: {
+        repository: "sol/tienda",
+        report: {
+          light: "amber",
+          problems: [{ ruleId: "security/env-file", level: "important", placeCount: 1 }],
+        },
+        services: [{ name: "Stripe" }, { name: "AWS" }],
+        databases: [{ name: "PostgreSQL" }, { name: "Redis" }],
+        checks: [{ name: "ci", state: "ok" }],
+      },
+    });
+    expect(response.body).not.toContain("secreto/ruta.ts");
+    expect((await call("GET")).json()).toEqual({ items: [] });
+  });
+
+  it("sin mapa no se puede", async () => {
+    const { workspaceId, owner } = await setup();
+    const { id } = await createProject(database.db, workspaceId, "Vacío");
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/workspaces/${workspaceId}/projects/${id}/deliveries/preview`,
+      cookies: { "__Host-im_session": owner.secret },
+    });
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe("guardar una entrega", () => {
+  it("queda congelada aunque cambien el mapa, el nombre y las tareas", async () => {
+    const { workspaceId, projectId, owner, map, call, deliver } = await setup();
+    const [task] = await database.asOwner((db) =>
+      db
+        .insert(projectTask)
+        .values({
+          workspaceId,
+          projectId,
+          kind: "request",
+          title: "Carrito",
+          detail: "Nota interna",
+        })
+        .returning({ id: projectTask.id }),
+    );
+    const created = await deliver({ taskIds: [task!.id] });
+    expect(created.statusCode).toBe(201);
+    const { id } = created.json<{ id: string }>();
+    await map([alert("error")]);
+    await database.asOwner(async (db) => {
+      await db.update(project).set({ name: "Otro" }).where(eq(project.id, projectId));
+      await db.delete(projectTask).where(eq(projectTask.id, task!.id));
+    });
+    const read = await call("GET", `/${id}`);
+    expect(read.json()).toMatchObject({
+      version: 1,
+      author: "Persona",
+      content: {
+        projectName: "Tienda",
+        texts: TEXTS,
+        facts: { report: { problemCount: 0 } },
+        tasks: [{ title: "Carrito", state: "pending" }],
+      },
+    });
+    expect(read.body).not.toContain("Nota interna");
+    expect(read.body).not.toContain(owner.email);
+  });
+
+  it("si hay un mapa más nuevo que el revisado, no se guarda", async () => {
+    const { map, deliver } = await setup();
+    await map([alert("warn")]);
+    expect((await deliver()).json()).toMatchObject({ error: "map_outdated" });
+  });
+
+  it("con problemas urgentes pide el motivo", async () => {
+    const { deliver } = await setup([alert("error")]);
+    expect((await deliver()).json()).toMatchObject({ error: "reason_required" });
+    const blank = await deliver({ texts: { ...TEXTS, urgentReason: " \n" } });
+    expect(blank.json()).toMatchObject({ error: "reason_required" });
+    const texts = { ...TEXTS, urgentReason: "Se arregla el lunes." };
+    expect((await deliver({ texts })).statusCode).toBe(201);
+  });
+
+  it.each([
+    ["una clave en el texto", { support: `ghp_${"a".repeat(36)}` }],
+    ["una contraseña en una dirección", { sites: ["https://ana:clave@sol.example.com"] }],
+  ])("rechaza %s", async (_name, change) => {
+    const { deliver } = await setup();
+    const response = await deliver({ texts: { ...TEXTS, ...change } });
+    expect(response.json()).toMatchObject({ error: "contains_secret" });
+  });
+
+  it.each([["javascript:alert(1)"], ["https://"], ["https://a b"]])(
+    "rechaza la dirección %s",
+    async (site) => {
+      const { deliver } = await setup();
+      expect((await deliver({ texts: { ...TEXTS, sites: [site] } })).statusCode).toBe(400);
+    },
+  );
+
+  it("no admite una tarea de otro proyecto", async () => {
+    const { deliver } = await setup();
+    expect((await deliver({ taskIds: [randomUUID()] })).statusCode).toBe(404);
+  });
+
+  it("no repite el número de una borrada, y una rechazada no gasta número", async () => {
+    const { call, deliver } = await setup();
+    await deliver();
+    const { id } = (await deliver()).json<{ id: string }>();
+    expect((await call("DELETE", `/${id}`)).statusCode).toBe(204);
+    expect((await call("DELETE", `/${id}`)).statusCode).toBe(404);
+    expect((await deliver({ analysisId: randomUUID() })).statusCode).toBe(409);
+    expect((await deliver()).json()).toMatchObject({ version: 3 });
+    const list = (await call("GET")).json<{ items: { version: number }[] }>();
+    expect(list.items.map((item) => item.version)).toEqual([3, 1]);
+  });
+
+  it("tiene un máximo por proyecto", async () => {
+    const { workspaceId, projectId, deliver, call } = await setup();
+    const { id } = (await deliver()).json<{ id: string }>();
+    await database.asOwner(async (db) => {
+      const [first] = await db.select().from(delivery).where(eq(delivery.id, id));
+      await db.insert(delivery).values(
+        Array.from({ length: MAX_DELIVERIES_PER_PROJECT - 1 }, (_, i) => ({
+          workspaceId,
+          projectId,
+          version: 100 + i,
+          content: first!.content,
+        })),
+      );
+    });
+    expect((await deliver()).json()).toMatchObject({ error: "quota_exceeded" });
+    expect((await call("GET")).statusCode).toBe(200);
+  });
+});
+
+describe("quién puede", () => {
+  it("los demás miembros solo leen", async () => {
+    const { workspaceId, call, deliver, analysisId } = await setup();
+    const { id } = (await deliver()).json<{ id: string }>();
+    const [editor, viewer] = [await join(workspaceId, "editor"), await join(workspaceId, "viewer")];
+    const body = { analysisId, texts: TEXTS, taskIds: [] };
+    expect((await call("GET", `/${id}`, undefined, viewer)).statusCode).toBe(200);
+    expect((await call("GET", "/preview", undefined, editor)).statusCode).toBe(403);
+    expect((await call("POST", "", body, editor)).statusCode).toBe(403);
+    expect((await call("DELETE", `/${id}`, undefined, editor)).statusCode).toBe(403);
+    expect((await call("GET", `/${id}`, undefined, await newPerson(database))).statusCode).toBe(
+      404,
+    );
+  });
+
+  it("un token no las lee", async () => {
+    const { workspaceId, projectId } = await setup();
+    const { token } = await createToken(database.db, {
+      workspaceId,
+      name: "ci",
+      scopes: ["read", "write"],
+      days: 1,
+    });
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/workspaces/${workspaceId}/projects/${projectId}/deliveries`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(response.statusCode).toBe(403);
+  });
+});
