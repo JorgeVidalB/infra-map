@@ -38,6 +38,7 @@ export const ERROR_MESSAGES = {
   repository_not_empty: "ese repositorio ya tiene archivos, y no se ha cambiado nada",
   contains_secret:
     "el texto parece llevar una clave o una contraseña; quítala y vuelve a intentarlo",
+  reason_required: "hay problemas urgentes: explica por qué se entrega así",
   pull_not_found: "ese número no es de ninguna propuesta (PR) de este repositorio",
   not_a_member: "esa persona ya no está en el equipo",
   // Del navegador, al usar una llave.

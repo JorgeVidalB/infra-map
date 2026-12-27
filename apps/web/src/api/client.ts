@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { type ApiErrorCode, type ApiResult } from "./errors.ts";
 import { apiDone, apiJson, type ApiRequest } from "./http.ts";
+import * as deliveries from "./parse-deliveries.ts";
 import * as parse from "./parse.ts";
 import type { Role } from "./parse.ts";
 import { askPasskey, createPasskey } from "./passkeys.ts";
@@ -23,6 +24,8 @@ const OFFERS_MAX_BYTES = 512 * 1024;
 const EDITING_MAX_BYTES = 8 * 1024 * 1024;
 /** Las tareas llevan su texto y sus piezas. */
 const TASKS_MAX_BYTES = 16 * 1024 * 1024;
+/** Una entrega lleva el resumen del mapa. */
+const DELIVERY_MAX_BYTES = 2 * 1024 * 1024;
 /** La API habla varias veces con GitHub antes de contestar. */
 const PROPOSE_TIMEOUT_MS = 90_000;
 
@@ -265,6 +268,27 @@ export function createApiClient() {
       }),
     deleteTask: (ws: string, projectId: string, id: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/tasks/${id}`), { method: "DELETE" }),
+    /** Las entregas de un proyecto (ADR-065), de la última a la primera. */
+    deliveries: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/deliveries`), deliveries.parseDeliveries),
+    delivery: (ws: string, projectId: string, id: string) =>
+      json(
+        inWorkspace(ws, `/projects/${projectId}/deliveries/${id}`),
+        deliveries.parseFullDelivery,
+        { maxBytes: DELIVERY_MAX_BYTES },
+      ),
+    /** Lo que diría el mapa en una entrega hecha ahora. */
+    previewDelivery: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/deliveries/preview`), deliveries.parsePreview, {
+        maxBytes: DELIVERY_MAX_BYTES,
+      }),
+    createDelivery: (ws: string, projectId: string, delivery: deliveries.NewDelivery) =>
+      json(inWorkspace(ws, `/projects/${projectId}/deliveries`), deliveries.parseDelivery, {
+        method: "POST",
+        body: delivery,
+      }),
+    deleteDelivery: (ws: string, projectId: string, id: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/deliveries/${id}`), { method: "DELETE" }),
     /** Los archivos con los que nacería un proyecto (ADR-063). No crea nada. */
     previewStart: (ws: string, pieces: parse.StartPieces) =>
       json(inWorkspace(ws, "/start/preview"), parse.parseFiles, { method: "POST", body: pieces }),

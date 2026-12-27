@@ -298,16 +298,16 @@ export function isInvitationSecret(value: string): boolean {
   return SECRET.test(value);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function text(value: unknown): string | undefined {
+export function text(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length === 0 || value.length > TEXT_MAX) return undefined;
   return CONTROL.test(value) ? undefined : value;
 }
 
-function date(value: unknown): Date | undefined {
+export function date(value: unknown): Date | undefined {
   if (typeof value !== "string") return undefined;
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
@@ -318,7 +318,7 @@ function parseRole(value: unknown): Role | undefined {
 }
 
 /** Todos los elementos o ninguno: una lista a medias engañaría. */
-function parseList<T>(
+export function parseList<T>(
   value: unknown,
   parse: (item: Record<string, unknown>) => T | undefined,
   max = ITEMS_MAX,
@@ -333,7 +333,10 @@ function parseList<T>(
   return items;
 }
 
-function parseItems<T>(parse: (item: Record<string, unknown>) => T | undefined, max?: number) {
+export function parseItems<T>(
+  parse: (item: Record<string, unknown>) => T | undefined,
+  max?: number,
+) {
   return (data: unknown) => (isRecord(data) ? parseList(data.items, parse, max) : undefined);
 }
 
@@ -533,7 +536,8 @@ export function parseGithubUrl(data: unknown): string | undefined {
 const TASK_TITLE_MAX = 2 * 200;
 const TASK_DETAIL_MAX = 2 * 5000;
 
-function taskText(value: unknown, max: number): string | undefined {
+/** Un texto que puede tener saltos de línea o estar vacío. */
+export function longText(value: unknown, max: number): string | undefined {
   return typeof value === "string" && value.length <= max ? value : undefined;
 }
 
@@ -552,12 +556,12 @@ export function parseTask(data: unknown): Task | undefined {
   const kind = TASK_KINDS.find((value) => value === data.kind);
   const priority = TASK_PRIORITIES.find((value) => value === data.priority);
   const state = TASK_STATES.find((value) => value === data.state);
-  const title = taskText(data.title, TASK_TITLE_MAX);
-  const detail = taskText(data.detail, TASK_DETAIL_MAX);
+  const title = longText(data.title, TASK_TITLE_MAX);
+  const detail = longText(data.detail, TASK_DETAIL_MAX);
   const createdAt = date(data.createdAt);
   const pieces = parseList(data.pieces, (item) => {
     const id = text(item.id);
-    const name = taskText(item.name, TASK_TITLE_MAX);
+    const name = longText(item.name, TASK_TITLE_MAX);
     return id && name ? { id, name } : undefined;
   });
   if (!kind || !priority || !state || !title || detail === undefined || !createdAt || !pieces) {
@@ -587,7 +591,7 @@ export function parseTask(data: unknown): Task | undefined {
   };
 }
 
-const isCount = (value: unknown): value is number =>
+export const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 export const parseWorkspaceSummaries = parseItems((item): WorkspaceSummary | undefined => {

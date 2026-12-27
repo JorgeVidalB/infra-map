@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-27 · Fase 13 · Tarea 13.2: informe de entrega, la web
+
+- «Entregas» en cada proyecto: preparar el informe viendo cómo queda, guardarlo, leerlo e imprimirlo o guardarlo en PDF
+  ([ADR-065](decisiones/065-entregar-a-clientes.md)). Solo un dueño prepara y borra.
+- El papel sale siempre en claro. Ninguna dependencia nueva.
+- **Siguiente:** la 13.3 (traspaso guiado).
+
 ## 2026-12-27 · Fase 13 · Tarea 13.2: informe de entrega, la API
 
 - `GET …/deliveries/preview` resume el último mapa y `POST …/deliveries` guarda una entrega, que ya no cambia

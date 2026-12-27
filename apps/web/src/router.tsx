@@ -8,7 +8,8 @@
  *   (ADR-055 y ADR-060);
  * - `/w/$workspaceId/nuevo`: crear un proyecto desde cero (ADR-063); la vuelta de GitHub llega a
  *   `repositorios`, que la pasa aquí si hay uno a medias;
- * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=`.
+ * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=`;
+ * - `/w/$workspaceId/p/$projectId/entregas`, y con `/$deliveryId`: los informes de entrega (ADR-065).
  *
  * Lo que exige sesión pide entrar en la misma dirección: no hay vueltas que validar.
  *
@@ -37,6 +38,7 @@ import { ErrorText, Loaded, Panel, PRIMARY, SECONDARY, useResource } from "./com
 import { AccountScreen } from "./screens/AccountScreen.tsx";
 import { ChecksStatus, ProjectChecksNotice, useChecks } from "./screens/checks.tsx";
 import { AnalysisStatus, NewMapNotice, useAnalyses, useConnections } from "./screens/analysis.tsx";
+import { DeliveriesScreen, DeliveryScreen } from "./screens/DeliveriesScreen.tsx";
 import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
@@ -79,7 +81,7 @@ const LINK = "text-sm text-accent underline";
 const NAV_LINK = "text-sm text-muted hover:text-ink hover:underline";
 
 /** Enlaces de la sesión. Si la web no tiene API, no hay ninguno. */
-function SessionNav({ api }: { api: ApiClient }) {
+function SessionNav({ api, children }: { api: ApiClient; children?: ReactNode }) {
   const session = useSession(api);
   const navigate = useNavigate();
   if (session.status !== "in" && session.status !== "out") return null;
@@ -95,6 +97,7 @@ function SessionNav({ api }: { api: ApiClient }) {
         </Link>
       ) : (
         <>
+          {children}
           <Link to="/w" className={NAV_LINK}>
             Mis workspaces
           </Link>
@@ -112,9 +115,11 @@ function SessionNav({ api }: { api: ApiClient }) {
 
 function Shell({ api, children }: { api?: ApiClient; children: ReactNode }) {
   return (
-    <div className="flex h-screen flex-col bg-bg text-ink">
-      <AppHeader nav={api && <SessionNav api={api} />} />
-      <main className="flex flex-1 flex-col items-center gap-6 overflow-auto p-6 *:first:mt-auto *:last:mb-auto">
+    <div className="flex h-screen flex-col bg-bg text-ink print:block print:h-auto print:bg-panel">
+      <div className="print:hidden">
+        <AppHeader nav={api && <SessionNav api={api} />} />
+      </div>
+      <main className="flex flex-1 flex-col items-center gap-6 overflow-auto p-6 *:first:mt-auto *:last:mb-auto print:block print:overflow-visible print:p-0">
         {children}
       </main>
     </div>
@@ -354,6 +359,14 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
                       className={`${CARD} min-w-0 flex-1 font-medium break-words`}
                     >
                       {project.name}
+                    </Link>
+                    <Link
+                      to="/w/$workspaceId/p/$projectId/entregas"
+                      params={{ workspaceId, projectId: project.id }}
+                      aria-label={`Entregas de ${project.name}`}
+                      className={LINK}
+                    >
+                      Entregas
                     </Link>
                     {role === "owner" && (
                       <DeleteProject
@@ -702,7 +715,17 @@ function ProjectViewer({
     <App
       key={opened}
       {...(createService ? { createService } : {})}
-      nav={<SessionNav api={api} />}
+      nav={
+        <SessionNav api={api}>
+          <Link
+            to="/w/$workspaceId/p/$projectId/entregas"
+            params={{ workspaceId, projectId }}
+            className={NAV_LINK}
+          >
+            Entregas
+          </Link>
+        </SessionNav>
+      }
       remote={{
         workspaceId,
         projectId,
@@ -767,6 +790,126 @@ const projectRoute = createRoute({
   },
 });
 
+/** Una pantalla de las entregas, con el nombre del proyecto y si se es dueño. */
+function DeliveriesShell({
+  api,
+  workspaceId,
+  projectId,
+  renderBack,
+  children,
+}: {
+  api: ApiClient;
+  workspaceId: string;
+  projectId: string;
+  renderBack: (projectName: string) => ReactNode;
+  children: (projectName: string, role: Role) => ReactNode;
+}) {
+  const load = useCallback(() => api.projects(workspaceId), [api, workspaceId]);
+  const { result } = useResource(load);
+  const session = useSession(api);
+  const role =
+    session.status === "in"
+      ? session.account.workspaces.find((item) => item.id === workspaceId)?.role
+      : undefined;
+  if (role === undefined) return <NotFound />;
+  if (!result?.ok) {
+    return (
+      <Shell api={api}>
+        <Loaded result={result}>{() => null}</Loaded>
+      </Shell>
+    );
+  }
+  const project = result.value.find((item) => item.id === projectId);
+  if (project === undefined) return <NotFound />;
+  return (
+    <Shell api={api}>
+      <div className="print:hidden">{renderBack(project.name)}</div>
+      {children(project.name, role)}
+    </Shell>
+  );
+}
+
+const deliveriesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/p/$projectId/entregas",
+  component: function DeliveriesPage() {
+    const { api } = deliveriesRoute.useRouteContext();
+    const { workspaceId, projectId } = deliveriesRoute.useParams();
+    const navigate = useNavigate();
+    if (!isUuid(workspaceId) || !isUuid(projectId)) return <NotFound />;
+    const project = { workspaceId, projectId };
+    return (
+      <RequireSession api={api}>
+        {() => (
+          <DeliveriesShell
+            key={projectId}
+            api={api}
+            {...project}
+            renderBack={(name) => (
+              <Link to="/w/$workspaceId/p/$projectId" params={project} className={LINK}>
+                Volver a {name}
+              </Link>
+            )}
+          >
+            {(projectName, role) => (
+              <DeliveriesScreen
+                client={api}
+                {...project}
+                projectName={projectName}
+                canDeliver={role === "owner"}
+                renderLink={({ id }, content) => (
+                  <Link
+                    to="/w/$workspaceId/p/$projectId/entregas/$deliveryId"
+                    params={{ ...project, deliveryId: id }}
+                    className="font-medium text-accent underline"
+                  >
+                    {content}
+                  </Link>
+                )}
+                onSaved={(deliveryId) =>
+                  void navigate({
+                    to: "/w/$workspaceId/p/$projectId/entregas/$deliveryId",
+                    params: { ...project, deliveryId },
+                  })
+                }
+              />
+            )}
+          </DeliveriesShell>
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+const deliveryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/p/$projectId/entregas/$deliveryId",
+  component: function DeliveryPage() {
+    const { api } = deliveryRoute.useRouteContext();
+    const { workspaceId, projectId, deliveryId } = deliveryRoute.useParams();
+    if (![workspaceId, projectId, deliveryId].every(isUuid)) return <NotFound />;
+    const project = { workspaceId, projectId };
+    return (
+      <RequireSession api={api}>
+        {() => (
+          <DeliveriesShell
+            key={deliveryId}
+            api={api}
+            {...project}
+            renderBack={() => (
+              <Link to="/w/$workspaceId/p/$projectId/entregas" params={project} className={LINK}>
+                Volver a las entregas
+              </Link>
+            )}
+          >
+            {() => <DeliveryScreen client={api} {...project} deliveryId={deliveryId} />}
+          </DeliveriesShell>
+        )}
+      </RequireSession>
+    );
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   invitationRoute,
@@ -778,6 +921,8 @@ const routeTree = rootRoute.addChildren([
   repositoriesRoute,
   newProjectRoute,
   projectRoute,
+  deliveriesRoute,
+  deliveryRoute,
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {

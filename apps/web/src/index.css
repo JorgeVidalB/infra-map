@@ -34,7 +34,8 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Solo en pantalla: en papel, siempre claro (ADR-065). */
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --bg: #0e131b;
     --panel: #151c27;

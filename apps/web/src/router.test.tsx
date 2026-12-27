@@ -375,6 +375,24 @@ const workspaceSummary = (
 });
 const listTexts = () => screen.getAllByRole("listitem").map((item) => item.textContent);
 
+describe("las entregas (ADR-065)", () => {
+  const PATH = `/w/${WS}/p/${PROJECT}/entregas`;
+  const LIST = `GET /workspaces/${WS}/projects/${PROJECT}/deliveries`;
+
+  it("un dueño puede preparar una", async () => {
+    stubApi(signedIn({ [LIST]: { items: [] } }));
+    renderAt(PATH);
+    expect(await screen.findByRole("button", { name: "Preparar entrega" })).toBeInTheDocument();
+  });
+
+  it("un editor solo las lee", async () => {
+    stubApi(signedIn({ "GET /auth/session": account("editor"), [LIST]: { items: [] } }));
+    renderAt(PATH);
+    await screen.findByText("Todavía no hay ninguna.");
+    expect(screen.queryByRole("button", { name: "Preparar entrega" })).toBeNull();
+  });
+});
+
 describe("un workspace por cliente (ADR-065)", () => {
   const SOL = "22222222-2222-4333-8444-555555555555";
   const two = (canCreateWorkspaces: boolean) => ({
