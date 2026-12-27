@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-27 · Fase 8 · Tarea 8.2: comparar dos mapas
+
+- «Ver qué cambió» compara un mapa con el anterior, o dos cualesquiera: piezas, conexiones y avisos, con la luz de antes y de
+  después y un enlace al código en GitHub ([ADR-066](decisiones/066-historial.md)). Lo calcula un worker aparte.
+- Avisa si alguno de los dos quedó incompleto o si se hicieron con versiones distintas del analizador.
+- **Pendiente:** probar la fase 8 en el Mac. Después se decide si el informe de entrega dice qué cambió.
+
 ## 2026-12-27 · Fase 8 · Tarea 8.1: historial, la web
 
 - Pestaña «Cambios» en cada proyecto: sus mapas, con su luz y qué cambió en cada uno; los que no cambiaron nada se esconden

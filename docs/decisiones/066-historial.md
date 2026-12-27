@@ -51,6 +51,9 @@ Diseño H1–H10 aprobado por Jorge el 2026-12-27.
 - **API:** `GET …/analyses` añade el commit, la versión del analizador, la luz del informe y las cuentas.
 - **Web** (`screens/changes.tsx`): un mapa anterior va en la URL como `?version=<id>`. Con él abierto no hay tareas,
   arreglos, piezas ni ediciones. Los mapas sin cambios se esconden, salvo el último y el abierto.
+- **Comparación** (`graph/comparison.ts`, en un worker que se cierra al terminar): los dos mapas van en la URL como
+  `?desde=<id>&hasta=<id>` y se ordenan por fecha. Lo que lleva dentro una pieza nueva se cuenta, no se repite. Cada lista
+  enseña 100 como mucho, con su total. El enlace a GitHub usa el repositorio conectado y los commits guardados.
 
 ## Consecuencias
 

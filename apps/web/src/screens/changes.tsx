@@ -1,33 +1,65 @@
-/** El historial de un proyecto (ADR-066): sus mapas guardados y qué cambió en cada uno. */
+/** El historial de un proyecto (ADR-066): sus mapas guardados, qué cambió en cada uno y la comparación de dos. */
 import { useCallback, useState } from "react";
 import type { ApiClient } from "../api/client.ts";
 import { Loaded, Panel, SMALL, useResource } from "../components/ui.tsx";
 import { changesText, isUnchanged, sameAnalyzer, type SavedMap } from "../graph/changes.ts";
+import { readCompare, readViewParams, routeSearchFor, readVersion } from "../navigation/url.ts";
 import { TIME } from "./analysis.tsx";
+import { Comparison, type ComparisonProps, type MapPair } from "./comparison.tsx";
 import { ReportStatus } from "./health.tsx";
 
-interface ChangesProps {
+interface ChangesProps extends Pick<
+  ComparisonProps,
+  "workspaceId" | "projectId" | "repository" | "createService"
+> {
   client: ApiClient;
-  workspaceId: string;
-  projectId: string;
   /** El mapa abierto, si se sabe cuál es. */
   openedId: string | undefined;
   /** Abre un mapa; sin id, el último. */
   onOpen: (analysisId: string | undefined) => void;
+  /** Va a una pieza del mapa abierto. */
+  onShowNode: (viewId: string, nodeId: string) => void;
 }
 
-export function ChangesTab({ client, workspaceId, projectId, openedId, onOpen }: ChangesProps) {
+/** La comparación va en la URL, sin añadir entradas al historial del navegador. */
+function writePair(compare: MapPair | undefined) {
+  const target = { ...readViewParams(location.search), screen: "changes", compare } as const;
+  const search = routeSearchFor(target, readVersion(location.search));
+  history.replaceState(history.state, "", `${location.pathname}${search}`);
+}
+
+export function ChangesTab({ client, openedId, onOpen, onShowNode, ...project }: ChangesProps) {
+  const { workspaceId, projectId } = project;
+  const [pair, setPair] = useState(() => readCompare(location.search));
+  const compare = (next: MapPair | undefined) => {
+    writePair(next);
+    setPair(next);
+  };
   const load = useCallback(
     () => client.savedMaps(workspaceId, projectId),
     [client, workspaceId, projectId],
   );
   const { result } = useResource(load);
   return (
-    <Panel title="Historial del mapa">
-      <Loaded result={result}>
-        {(maps) => <History maps={maps} openedId={openedId} onOpen={onOpen} />}
-      </Loaded>
-    </Panel>
+    <>
+      {pair && result?.ok && (
+        <Comparison
+          {...project}
+          maps={result.value}
+          pair={pair}
+          onShowNode={pair.to === openedId ? onShowNode : undefined}
+          onChange={compare}
+          onClose={() => compare(undefined)}
+        />
+      )}
+      <Panel title="Historial del mapa">
+        <Loaded result={result}>
+          {(maps) => (
+            <History maps={maps} openedId={openedId} onOpen={onOpen} onCompare={compare} />
+          )}
+        </Loaded>
+      </Panel>
+    </>
   );
 }
 
@@ -35,7 +67,11 @@ function History({
   maps,
   openedId,
   onOpen,
-}: Pick<ChangesProps, "openedId" | "onOpen"> & { maps: SavedMap[] }) {
+  onCompare,
+}: Pick<ChangesProps, "openedId" | "onOpen"> & {
+  maps: SavedMap[];
+  onCompare: (pair: MapPair) => void;
+}) {
   const [showAll, setShowAll] = useState(false);
   // El último y el abierto se ven siempre, aunque no cambiaran nada.
   const isQuiet = (map: SavedMap, i: number) => i > 0 && map.id !== openedId && isUnchanged(map);
@@ -56,6 +92,7 @@ function History({
               isLast={i === 0}
               isOpen={map.id === openedId}
               onOpen={() => onOpen(i === 0 ? undefined : map.id)}
+              onCompare={onCompare}
             />
           ),
         )}
@@ -82,12 +119,14 @@ function MapRow({
   isLast,
   isOpen,
   onOpen,
+  onCompare,
 }: {
   map: SavedMap;
   previous: SavedMap | undefined;
   isLast: boolean;
   isOpen: boolean;
   onOpen: () => void;
+  onCompare: (pair: MapPair) => void;
 }) {
   const when = TIME.format(map.createdAt);
   return (
@@ -104,6 +143,15 @@ function MapRow({
         {map.report && <ReportStatus report={map.report} />}
         {previous && map.changes && !isUnchanged(map) && <AnalyzerNote from={previous} to={map} />}
       </div>
+      {previous && !isUnchanged(map) && (
+        <button
+          type="button"
+          className={SMALL}
+          onClick={() => onCompare({ from: previous.id, to: map.id })}
+        >
+          Ver qué cambió<span className="sr-only"> en el mapa del {when}</span>
+        </button>
+      )}
       {isOpen ? (
         <span className="text-xs text-muted">Abierto</span>
       ) : (

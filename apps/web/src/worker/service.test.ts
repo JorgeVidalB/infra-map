@@ -113,6 +113,7 @@ describe("handleRequest", () => {
       load: () => Promise.reject(new Error("SECRETO del archivo")),
       view: () => Promise.reject(new Error("SECRETO")),
       node: () => Promise.reject(new Error("SECRETO")),
+      compare: () => Promise.reject(new Error("SECRETO")),
       dispose: () => {},
     };
     const response = await handleRequest(broken, {
@@ -177,6 +178,20 @@ describe("mensajes al worker (defensa en profundidad, ADR-009)", () => {
       { ...source, analysisId: "../x" },
     ]) {
       expect(parseRequest({ id: 6, type: "load", source: bad })).toBeUndefined();
+    }
+  });
+
+  it("compara dos mapas de un proyecto, con todos los ids UUID (ADR-066)", () => {
+    const id = "11111111-2222-4333-8444-555555555555";
+    const source = { workspaceId: id, projectId: id, from: id, to: id };
+    expect(parseRequest({ id: 7, type: "compare", source: { ...source, extra: 1 } })).toEqual({
+      id: 7,
+      type: "compare",
+      source,
+    });
+    for (const key of Object.keys(source)) {
+      const bad = { ...source, [key]: "../x" };
+      expect(parseRequest({ id: 7, type: "compare", source: bad })).toBeUndefined();
     }
   });
 

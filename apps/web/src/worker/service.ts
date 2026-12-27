@@ -11,6 +11,7 @@ import { LENSES } from "@infra-map/graph-schema/constants";
 import { isUuid } from "../api/ids.ts";
 import { ERROR_MESSAGES } from "../api/errors.ts";
 import { fetchGraph } from "../api/http.ts";
+import { buildComparison } from "../graph/comparison.ts";
 import { buildDetail } from "../graph/detail.ts";
 import { EXAMPLES } from "../graph/examples.ts";
 import { layoutView, type LaidOutView } from "../graph/layout.ts";
@@ -26,6 +27,8 @@ import { summarize } from "../graph/summary.ts";
 import { buildView, indexGraph, type GraphIndex } from "../graph/views.ts";
 import {
   failure,
+  type CompareResult,
+  type CompareSource,
   type GraphInfo,
   type GraphService,
   type LoadResult,
@@ -55,8 +58,15 @@ export function parseRequest(data: unknown): WorkerRequest | undefined {
       ? { id, type: "node", nodeId: data.nodeId, lens: data.lens }
       : undefined;
   }
-  if (data.type !== "load" || !isObject(data.source)) return undefined;
+  if (!isObject(data.source)) return undefined;
   const { source } = data;
+  if (data.type === "compare") {
+    const { workspaceId, projectId, from, to } = source;
+    return isUuid(workspaceId) && isUuid(projectId) && isUuid(from) && isUuid(to)
+      ? { id, type: "compare", source: { workspaceId, projectId, from, to } }
+      : undefined;
+  }
+  if (data.type !== "load") return undefined;
   if (source.type === "file" && source.file instanceof File) {
     return { id, type: "load", source: { type: "file", file: source.file } };
   }
@@ -94,6 +104,29 @@ async function read(source: LoadSource): Promise<ReadResult> {
   const example = EXAMPLES.find((candidate) => candidate.id === source.id);
   if (!example) return failure("ejemplo desconocido");
   return parseGraphJson(await example.load());
+}
+
+/** Descarga y valida un mapa guardado; si no se puede, dice por qué. */
+async function readSaved(
+  { workspaceId, projectId }: CompareSource,
+  analysisId: string,
+): Promise<Graph | string> {
+  const response = await fetchGraph(workspaceId, projectId, analysisId);
+  if (!response.ok) {
+    return response.error === "not_found" ? NO_OLD_GRAPH : ERROR_MESSAGES[response.error];
+  }
+  const result = parseGraphJson(response.value.text);
+  return result.ok ? result.graph : "uno de los dos mapas no se puede leer";
+}
+
+async function compareSaved(source: CompareSource): Promise<CompareResult> {
+  const [before, after] = await Promise.all([
+    readSaved(source, source.from),
+    readSaved(source, source.to),
+  ]);
+  if (typeof before === "string") return { ok: false, message: before };
+  if (typeof after === "string") return { ok: false, message: after };
+  return { ok: true, data: buildComparison(before, after) };
 }
 
 /** Lentes con algún hallazgo o alguna arista que resaltan, en el orden del contrato. */
@@ -173,6 +206,7 @@ export function createLocalService(): GraphService {
       return pending;
     },
     node: async (nodeId, lens) => (index ? buildDetail(index, nodeId, lens) : undefined),
+    compare: compareSaved,
     dispose: () => {
       index = undefined;
       views = new Map();
@@ -188,6 +222,9 @@ export async function handleRequest(
   try {
     if (request.type === "load") {
       return { id: request.id, type: "load", result: await service.load(request.source) };
+    }
+    if (request.type === "compare") {
+      return { id: request.id, type: "compare", result: await service.compare(request.source) };
     }
     if (request.type === "node") {
       const node = await service.node(request.nodeId, request.lens);
