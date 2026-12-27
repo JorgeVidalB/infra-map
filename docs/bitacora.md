@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-27 · Fase 13 · Tarea 13.3: traspaso guiado, la web
+
+- «Traspaso al cliente», debajo de las entregas: qué hacer en cada paso, con la guía de GitHub, y las cuentas que tienen que
+  quedar a nombre del cliente ([ADR-065](decisiones/065-entregar-a-clientes.md)). Un dueño marca; los demás leen.
+- Avisa de que un cliente invitado al workspace vería las tareas enteras.
+- **Pendiente:** probar la fase 13 en el Mac con GitHub real. Volver a conectar un repositorio transferido solo se puede
+  probar al publicar, y la 13.4 (que entre el cliente) espera a eso.
+
 ## 2026-12-27 · Fase 13 · Tarea 13.3: traspaso guiado, la API
 
 - `GET …/handover` da los pasos y las cuentas que hay que pasar al cliente, sacadas de los servicios del mapa

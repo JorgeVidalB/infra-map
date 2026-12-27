@@ -43,11 +43,14 @@ export function DeliveriesScreen({
   canDeliver,
   renderLink,
   onSaved,
+  children,
 }: ProjectProps & {
   projectName: string;
   canDeliver: boolean;
   renderLink: (delivery: Delivery, content: ReactNode) => ReactNode;
   onSaved: (deliveryId: string) => void;
+  /** Lo que va debajo de la lista; no sale mientras se prepara una. */
+  children?: ReactNode;
 }) {
   const load = useCallback(
     () => client.deliveries(workspaceId, projectId),
@@ -72,55 +75,58 @@ export function DeliveriesScreen({
     );
   }
   return (
-    <Panel title={`Entregas de ${projectName}`}>
-      <p className="text-sm text-muted">
-        Un informe para el cliente con lo que se entrega, qué servicios usa y qué queda pendiente.
-        Cada entrega se guarda como está ese día y no cambia después.
-      </p>
-      <Loaded result={result}>
-        {(deliveries) =>
-          deliveries.length === 0 ? (
-            <p className="text-sm">Todavía no hay ninguna.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {deliveries.map((delivery) => (
-                <li
-                  key={delivery.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm"
-                >
-                  <span className="min-w-0 break-words">
-                    {renderLink(delivery, `Versión ${delivery.version}`)}
-                    <span className="block text-xs text-muted">
-                      {[formatDate(delivery.createdAt), delivery.author]
-                        .filter(Boolean)
-                        .join(" · ")}
+    <>
+      <Panel title={`Entregas de ${projectName}`}>
+        <p className="text-sm text-muted">
+          Un informe para el cliente con lo que se entrega, qué servicios usa y qué queda pendiente.
+          Cada entrega se guarda como está ese día y no cambia después.
+        </p>
+        <Loaded result={result}>
+          {(deliveries) =>
+            deliveries.length === 0 ? (
+              <p className="text-sm">Todavía no hay ninguna.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {deliveries.map((delivery) => (
+                  <li
+                    key={delivery.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm"
+                  >
+                    <span className="min-w-0 break-words">
+                      {renderLink(delivery, `Versión ${delivery.version}`)}
+                      <span className="block text-xs text-muted">
+                        {[formatDate(delivery.createdAt), delivery.author]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </span>
-                  </span>
-                  {canDeliver && (
-                    <ConfirmButton
-                      label="Borrar"
-                      target={`la versión ${delivery.version}`}
-                      disabled={busy}
-                      onConfirm={() => void remove(delivery.id)}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Loaded>
-      <ErrorText error={error} />
-      {canDeliver && result?.ok && (
-        <button
-          type="button"
-          className={`${PRIMARY} self-start`}
-          onClick={() => setPreparing(true)}
-        >
-          Preparar entrega
-        </button>
-      )}
-    </Panel>
+                    {canDeliver && (
+                      <ConfirmButton
+                        label="Borrar"
+                        target={`la versión ${delivery.version}`}
+                        disabled={busy}
+                        onConfirm={() => void remove(delivery.id)}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </Loaded>
+        <ErrorText error={error} />
+        {canDeliver && result?.ok && (
+          <button
+            type="button"
+            className={`${PRIMARY} self-start`}
+            onClick={() => setPreparing(true)}
+          >
+            Preparar entrega
+          </button>
+        )}
+      </Panel>
+      {children}
+    </>
   );
 }
 

@@ -8,6 +8,7 @@ import { useSyncExternalStore } from "react";
 import { type ApiErrorCode, type ApiResult } from "./errors.ts";
 import { apiDone, apiJson, type ApiRequest } from "./http.ts";
 import * as deliveries from "./parse-deliveries.ts";
+import { parseHandover, type HandoverMark, type HandoverStep } from "./parse-handover.ts";
 import * as parse from "./parse.ts";
 import type { Role } from "./parse.ts";
 import { askPasskey, createPasskey } from "./passkeys.ts";
@@ -289,6 +290,28 @@ export function createApiClient() {
       }),
     deleteDelivery: (ws: string, projectId: string, id: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/deliveries/${id}`), { method: "DELETE" }),
+    /** Los pasos del traspaso y las cuentas que pasan al cliente (ADR-065). */
+    handover: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/handover`), parseHandover),
+    markHandoverStep: (ws: string, projectId: string, step: HandoverStep, mark: HandoverMark) =>
+      json(inWorkspace(ws, `/projects/${projectId}/handover/steps/${step}`), parseHandover, {
+        method: "PUT",
+        body: mark,
+      }),
+    /** Una cuenta que no está se añade. */
+    markHandoverAccount: (
+      ws: string,
+      projectId: string,
+      account: HandoverMark & { name: string },
+    ) =>
+      json(inWorkspace(ws, `/projects/${projectId}/handover/accounts`), parseHandover, {
+        method: "PUT",
+        body: account,
+      }),
+    deleteHandoverAccount: (ws: string, projectId: string, id: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/handover/accounts/${id}`), {
+        method: "DELETE",
+      }),
     /** Los archivos con los que nacería un proyecto (ADR-063). No crea nada. */
     previewStart: (ws: string, pieces: parse.StartPieces) =>
       json(inWorkspace(ws, "/start/preview"), parse.parseFiles, { method: "POST", body: pieces }),
