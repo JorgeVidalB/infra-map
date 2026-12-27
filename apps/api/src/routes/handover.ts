@@ -54,7 +54,8 @@ export const handoverRoutes: FastifyPluginAsyncTypebox<HandoverRoutesOptions> = 
       },
       schema: {
         summary: "Los pasos del traspaso y las cuentas que hay que pasar al cliente",
-        description: "Las cuentas son los servicios del último mapa y las añadidas a mano.",
+        description:
+          "Las cuentas son los servicios y las bases de datos del último mapa, y las añadidas a mano.",
         security: SECURITY,
         params: ProjectParams,
         response: { 200: Handover },

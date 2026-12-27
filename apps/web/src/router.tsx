@@ -361,6 +361,11 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
                     >
                       {project.name}
                     </Link>
+                    {urgencyOf(project) === 0 && (
+                      <span className="rounded-md bg-err-soft px-2 py-0.5 text-xs text-err">
+                        Urgente
+                      </span>
+                    )}
                     <Link
                       to="/w/$workspaceId/p/$projectId/entregas"
                       params={{ workspaceId, projectId: project.id }}

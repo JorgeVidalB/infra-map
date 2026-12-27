@@ -131,6 +131,7 @@ export const deliveryRoutes: FastifyPluginAsyncTypebox<DeliveryRoutesOptions> = 
     },
     async (request, reply) => {
       const person = personOf(request);
+      if (looksLikeSecret(request.body.projectName)) throw new DomainError("contains_secret");
       assertClean(request.body.texts);
       reply.status(201);
       return createDelivery(db, person, request.params.projectId, request.body);

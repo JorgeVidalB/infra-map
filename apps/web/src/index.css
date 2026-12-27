@@ -34,6 +34,25 @@
   color-scheme: light;
 }
 
+/*
+ * El informe de entrega en papel (ADR-065): sin margen de página, el navegador no tiene dónde escribir la fecha ni
+ * la dirección. El margen lo pone el propio informe, en cada hoja.
+ */
+@page entrega {
+  margin: 0;
+}
+@media print {
+  body:has(.delivery-sheet) {
+    background: var(--panel);
+  }
+  .delivery-sheet {
+    page: entrega;
+    padding: 15mm;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+}
+
 /* Solo en pantalla: en papel, siempre claro (ADR-065). */
 @media screen and (prefers-color-scheme: dark) {
   :root {

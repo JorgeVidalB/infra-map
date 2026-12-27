@@ -34,6 +34,8 @@ export interface DeliveryPart {
   name: string;
   kind: NodeKind;
   tech: string[];
+  /** Para qué sirve, si alguien lo escribió en el mapa. */
+  description: string | undefined;
 }
 
 export interface DeliveryProblem {
@@ -83,10 +85,13 @@ export interface DeliveryContent {
 
 export interface NewDelivery {
   analysisId: string;
+  /** El nombre que leerá el cliente. */
+  projectName: string;
   texts: DeliveryTexts;
   taskIds: string[];
 }
 
+export const DELIVERY_NAME_MAX = 100;
 export const DELIVERY_TEXT_MAX = 3000;
 export const MAX_DELIVERY_SITES = 10;
 export const MAX_DELIVERY_TASKS = 100;
@@ -118,7 +123,9 @@ function parsePart(item: Record<string, unknown>): DeliveryPart | undefined {
   const name = line(item.name);
   const kind = NODE_KINDS.find((value) => value === item.kind);
   const tech = lines(item.tech);
-  return id && name && kind && tech ? { id, name, kind, tech } : undefined;
+  return id && name && kind && tech
+    ? { id, name, kind, tech, description: line(item.description) }
+    : undefined;
 }
 
 function parseReport(data: unknown): DeliveryFacts["report"] | undefined {

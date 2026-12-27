@@ -120,6 +120,7 @@ describe("preparar una entrega", () => {
     await screen.findByText("Todavía no hay ninguna.");
     click("Preparar entrega");
     await screen.findByLabelText("Qué se entrega");
+    type("Nombre del proyecto en el informe", " La tienda de Sol ");
     type("Qué se entrega", "Una tienda");
     type("Direcciones, una por línea", " https://sol.example.com \n\nhttps://sol.example.com");
     const preview = screen.getByRole("article", { name: "Informe de entrega" });
@@ -133,6 +134,7 @@ describe("preparar una entrega", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DELIVERY));
     expect(calls.find((call) => call.route === `POST ${BASE}/deliveries`)?.body).toEqual({
       analysisId: MAP,
+      projectName: "La tienda de Sol",
       texts: {
         intro: "Una tienda",
         sites: ["https://sol.example.com"],
@@ -164,6 +166,21 @@ describe("preparar una entrega", () => {
     expect(screen.getByRole("button", { name: "Guardar entrega" })).toBeDisabled();
     type(/Por qué se entrega con problemas urgentes/, "Se arregla el lunes");
     expect(screen.getByRole("button", { name: "Guardar entrega" })).toBeEnabled();
+  });
+
+  it("una tarea que no salió en la última no vuelve marcada, y lo dice", async () => {
+    const content = { ...full.content, tasks: [{ title: "Carrito", state: "done" }] };
+    stubApi(
+      routes({
+        [`GET ${BASE}/deliveries`]: { items: [summary] },
+        [`GET ${BASE}/deliveries/${DELIVERY}`]: { ...full, content },
+      }),
+    );
+    renderList();
+    await screen.findByText("Versión 1");
+    click("Preparar entrega");
+    expect(await screen.findByLabelText(/Carrito/)).toBeChecked();
+    expect(screen.getByLabelText(/Cupones · pendiente · no salió/)).not.toBeChecked();
   });
 
   it("una dirección que no es web no se guarda ni se enlaza", async () => {
@@ -225,13 +242,18 @@ describe("una entrega guardada", () => {
     const article = await screen.findByRole("article", { name: "Informe de entrega" });
     const has = (title: string) => within(article).getByRole("region", { name: title }).textContent;
     expect(article).toHaveTextContent("Versión 1");
-    expect(has("Qué partes tiene")).toContain("Tienda web · Frontend · React, ViteY 2 más.");
+    expect(has("Qué partes tiene")).toBe(
+      "Qué partes tieneTienda webLa parte que se ve y se usa en la pantalla.Y 2 más.",
+    );
+    expect(has("Anexo técnico")).toContain("Tienda web: React, Vite");
+    expect(has("Anexo técnico")).toContain(`Referencia del código: ${"a".repeat(12)}`);
     expect(has("Seguridad y problemas conocidos")).toContain("Hay 1 problema sin resolver");
     expect(has("Seguridad y problemas conocidos")).toContain("Revisa si un archivo de claves");
     expect(has("Seguridad y problemas conocidos")).toContain("<b>Sin ficha</b>");
     expect(has("Trabajo hecho")).toContain("Carrito");
     expect(has("Trabajo pendiente")).toContain("Cupones");
-    expect(has("Qué no se pudo revisar")).toContain("Elixir");
+    expect(has("Qué no se pudo revisar")).toContain("1 lenguaje de programación");
+    expect(has("Anexo técnico")).toContain("Elixir");
     expect(within(article).queryByRole("region", { name: "Garantía" })).toBeNull();
     expect(document.title).toBe("Entrega 1 - Tienda");
     click("Imprimir o guardar en PDF");

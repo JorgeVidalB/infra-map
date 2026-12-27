@@ -101,6 +101,8 @@ describe("ver el traspaso", () => {
     expect(accounts).toMatchObject([
       { id: null, name: "Stripe", fromMap: true, state: "pending" },
       { id: null, name: "AWS", fromMap: true, state: "pending" },
+      { id: null, name: "PostgreSQL", fromMap: true, state: "pending" },
+      { id: null, name: "Redis", fromMap: true, state: "pending" },
     ]);
   });
 
@@ -132,12 +134,19 @@ describe("marcar el traspaso", () => {
     expect(accounts.map((item) => [item.name, item.state])).toEqual([
       ["Stripe", "done"],
       ["AWS", "pending"],
+      ["PostgreSQL", "pending"],
+      ["Redis", "pending"],
       ["Dominio", "pending"],
     ]);
     expect((await call("DELETE", `/accounts/${accounts[0]!.id}`)).statusCode).toBe(204);
-    expect((await call("DELETE", `/accounts/${accounts[2]!.id}`)).statusCode).toBe(204);
-    expect((await call("DELETE", `/accounts/${accounts[2]!.id}`)).statusCode).toBe(404);
-    expect((await read()).accounts.map((item) => item.state)).toEqual(["pending", "pending"]);
+    expect((await call("DELETE", `/accounts/${accounts[4]!.id}`)).statusCode).toBe(204);
+    expect((await call("DELETE", `/accounts/${accounts[4]!.id}`)).statusCode).toBe(404);
+    expect((await read()).accounts.map((item) => item.state)).toEqual([
+      "pending",
+      "pending",
+      "pending",
+      "pending",
+    ]);
   });
 
   it("no guarda claves, ni pasos que no existen", async () => {

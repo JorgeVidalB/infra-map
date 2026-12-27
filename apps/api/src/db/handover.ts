@@ -1,7 +1,7 @@
 import type { Graph } from "@infra-map/graph-schema";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 
-import { servicesOf } from "../domain/delivery.ts";
+import { databasesOf, servicesOf } from "../domain/delivery.ts";
 import { DomainError } from "../domain/errors.ts";
 import { MAX_HANDOVER_ACCOUNTS } from "../domain/limits.ts";
 import type { Db } from "./database.ts";
@@ -30,7 +30,7 @@ interface HandoverItem {
 export interface HandoverView {
   /** Todos, en su orden. */
   readonly steps: (HandoverItem & { readonly step: HandoverStep; readonly account?: undefined })[];
-  /** Los servicios del último mapa y las cuentas añadidas a mano. */
+  /** Los servicios y las bases de datos del último mapa, y las cuentas añadidas a mano. */
   readonly accounts: (HandoverItem & {
     /** `null` si nadie la ha tocado: sale del mapa. */
     readonly id: string | null;
@@ -63,7 +63,10 @@ async function mapAccounts(tx: Db, workspaceId: string, projectId: string): Prom
     .limit(1);
   if (run === undefined) return [];
   // Se validó al guardarlo.
-  const names = servicesOf(run.graph as unknown as Graph).map((node) => node.name);
+  const graph = run.graph as unknown as Graph;
+  // SQLite es un archivo del propio programa: no tiene cuenta.
+  const databases = databasesOf(graph).filter((item) => item.name !== "SQLite");
+  const names = [...servicesOf(graph), ...databases].map((item) => item.name);
   return [...new Set(names)].slice(0, MAX_HANDOVER_ACCOUNTS);
 }
 

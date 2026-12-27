@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import {
+  DELIVERY_NAME_MAX,
   DELIVERY_TEXT_MAX,
   MAX_DELIVERY_SITES,
   MAX_DELIVERY_TASKS,
   type Delivery,
+  type DeliveryContent,
   type DeliveryFacts,
   type DeliveryTexts,
 } from "../api/parse-deliveries.ts";
@@ -25,6 +27,7 @@ import {
   useResource,
 } from "../components/ui.tsx";
 import { safeUrl } from "../graph/safe-url.ts";
+import { TASK_STATE_NAMES } from "./task-states.ts";
 
 interface ProjectProps {
   client: ApiClient;
@@ -33,6 +36,23 @@ interface ProjectProps {
 }
 
 const EMPTY: DeliveryTexts = { intro: "", sites: [], support: "", warranty: "", urgentReason: "" };
+
+/**
+ * Las tareas que ya estaban en la última entrega y no salieron en ella: no vuelven a salir solas. Una entrega
+ * solo guarda los títulos, así que una tarea con otro título también cuenta; por eso se dice al lado.
+ */
+function leftOut(
+  tasks: readonly Task[],
+  last: { createdAt: Date; content: DeliveryContent } | undefined,
+): ReadonlySet<string> {
+  if (last === undefined) return new Set();
+  const shown = new Set(last.content.tasks.map((task) => task.title));
+  return new Set(
+    tasks
+      .filter((task) => task.createdAt <= last.createdAt && !shown.has(task.title))
+      .map((task) => task.id),
+  );
+}
 
 /** La lista y, para un dueño, el botón de preparar otra. */
 export function DeliveriesScreen({
@@ -152,7 +172,13 @@ function PrepareDelivery({
     if (previous && !previous.ok) return previous;
     // El motivo era de los problemas de entonces.
     const texts = previous ? { ...previous.value.content.texts, urgentReason: "" } : EMPTY;
-    const value = { tasks: tasks.value.filter((task) => task.state !== "discarded"), texts };
+    const offered = tasks.value.filter((task) => task.state !== "discarded");
+    const value = {
+      tasks: offered,
+      texts,
+      name: previous?.value.content.projectName,
+      skipped: leftOut(offered, previous?.value),
+    };
     return { ok: true as const, value };
   }, [client, workspaceId, projectId, lastId]);
   const { result } = useResource(load);
@@ -186,6 +212,8 @@ function PrepareDelivery({
       {...preview.value}
       tasks={result.value.tasks}
       initial={result.value.texts}
+      initialName={result.value.name ?? props.projectName}
+      skipped={result.value.skipped}
       onReloadMap={refresh}
       cancel={back}
     />
@@ -234,20 +262,23 @@ function DeliveryForm({
   client,
   workspaceId,
   projectId,
-  projectName,
   analysisId,
   facts,
   tasks,
   initial,
+  initialName,
+  skipped,
   onReloadMap,
   onSaved,
   cancel,
 }: ProjectProps & {
-  projectName: string;
   analysisId: string;
   facts: DeliveryFacts;
   tasks: Task[];
   initial: DeliveryTexts;
+  initialName: string;
+  /** Las que no salieron en la última entrega. */
+  skipped: ReadonlySet<string>;
   onReloadMap: () => void;
   onSaved: (deliveryId: string) => void;
   cancel: ReactNode;
@@ -256,9 +287,16 @@ function DeliveryForm({
   const [texts, setTexts] = useState(initial);
   /** El mapa con el que se intentó guardar: al cargar otro, su aviso ya no vale. */
   const [triedMap, setTriedMap] = useState<string | undefined>(undefined);
+  const [name, setName] = useState(initialName);
   const [siteText, setSiteText] = useState(initial.sites.join("\n"));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
-    () => new Set(tasks.slice(0, MAX_DELIVERY_TASKS).map((task) => task.id)),
+    () =>
+      new Set(
+        tasks
+          .map((task) => task.id)
+          .filter((id) => !skipped.has(id))
+          .slice(0, MAX_DELIVERY_TASKS),
+      ),
   );
   const set = (key: keyof DeliveryTexts) => (value: string) =>
     setTexts((now) => ({ ...now, [key]: value }));
@@ -267,7 +305,9 @@ function DeliveryForm({
   const isOutdated = error === "map_outdated" && triedMap === analysisId;
   const isUrgent = facts.report.urgentCount > 0;
   const chosenTasks = tasks.filter((task) => chosen.has(task.id));
+  const projectName = name.trim();
   const ready =
+    projectName !== "" &&
     wrongSite === undefined &&
     sites.length <= MAX_DELIVERY_SITES &&
     chosenTasks.length <= MAX_DELIVERY_TASKS &&
@@ -285,7 +325,12 @@ function DeliveryForm({
     setTriedMap(analysisId);
     const taskIds = chosenTasks.map((task) => task.id);
     const saved = await run(() =>
-      client.createDelivery(workspaceId, projectId, { analysisId, texts: complete, taskIds }),
+      client.createDelivery(workspaceId, projectId, {
+        analysisId,
+        projectName,
+        texts: complete,
+        taskIds,
+      }),
     );
     if (saved) onSaved(saved.id);
   };
@@ -293,6 +338,16 @@ function DeliveryForm({
     <>
       <Panel title="Preparar entrega">
         <form onSubmit={(event) => void save(event)} className="flex flex-col gap-4">
+          <Field label="Nombre del proyecto en el informe">
+            <input
+              required
+              maxLength={DELIVERY_NAME_MAX}
+              autoComplete="off"
+              className={INPUT}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
           <LongField
             label="Qué se entrega"
             hint="Para qué sirve y qué incluye, en pocas frases."
@@ -355,7 +410,8 @@ function DeliveryForm({
                   <span className="min-w-0 break-words">
                     {task.title}
                     <span className="text-muted">
-                      {task.state === "done" ? " · hecha" : " · pendiente"}
+                      {` · ${TASK_STATE_NAMES[task.state].toLowerCase()}`}
+                      {skipped.has(task.id) && " · no salió en la entrega anterior"}
                     </span>
                   </span>
                 </label>
@@ -429,7 +485,8 @@ export function DeliveryScreen({
               Imprimir o guardar en PDF
             </button>
             <p className="text-sm text-muted">
-              En la ventana de imprimir, elige «Guardar como PDF».
+              En la ventana de imprimir, elige «Guardar como PDF». Si salen la fecha o la dirección
+              de esta página, desmarca «Encabezados y pies de página».
             </p>
           </div>
           <DeliveryReport {...delivery} />

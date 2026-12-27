@@ -685,6 +685,7 @@ const DeliveryTexts = Type.Object(
 export const CreateDeliveryBody = Type.Object(
   {
     analysisId: Uuid,
+    projectName: Name,
     texts: DeliveryTexts,
     taskIds: Type.Array(Uuid, { maxItems: MAX_DELIVERY_TASKS, uniqueItems: true }),
   },
@@ -708,6 +709,7 @@ const DeliveryParts = Type.Array(
     name: Type.String(),
     kind: Type.Enum([...NODE_KINDS]),
     tech: Type.Array(Type.String()),
+    description: Type.Optional(Type.String()),
   }),
 );
 

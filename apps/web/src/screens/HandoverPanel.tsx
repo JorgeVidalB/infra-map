@@ -1,7 +1,7 @@
 /** La lista guiada del traspaso (ADR-065). Aquí no se transfiere nada: se apunta lo que ya se hizo. */
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
-import type { ApiResult } from "../api/errors.ts";
+import type { ApiErrorCode, ApiResult } from "../api/errors.ts";
 import {
   HANDOVER_ACCOUNT_MAX,
   HANDOVER_NOTE_MAX,
@@ -32,6 +32,11 @@ const STATES: Record<HandoverState, string> = {
   skipped: "No aplica",
 };
 
+const ERRORS: Partial<Record<ApiErrorCode, string>> = {
+  contains_secret: "parece una clave o una contraseña y no se ha guardado; quítala",
+  quota_exceeded: "este proyecto no admite más cuentas; quita alguna antes",
+};
+
 const TRANSFER_GUIDE =
   "https://docs.github.com/es/repositories/creating-and-managing-repositories/transferring-a-repository";
 
@@ -59,15 +64,15 @@ const STEPS: Record<HandoverStep, { title: string; help: ReactNode }> = {
   },
   keys: {
     title: "Cambiar las claves",
-    help: "GitHub conserva los secretos, los webhooks y las claves de despliegue al transferir. Crea claves nuevas y anula las antiguas.",
+    help: "Al pasar el repositorio, GitHub conserva las claves guardadas, las conexiones con otros servicios (webhooks) y las claves con las que se publica. Crea claves nuevas y anula las antiguas.",
   },
   access: {
     title: "Revisar quién entra",
     help: "GitHub te deja dentro como colaborador. Decide con el cliente si sigues o si sales.",
   },
   protection: {
-    title: "Proteger la rama principal",
-    help: "Un repositorio privado pierde sus reglas si pasa a una cuenta gratuita. Compruébalas después de transferir.",
+    title: "Proteger la versión principal del código",
+    help: "La rama principal es la versión buena del código, y sus reglas evitan cambios sin revisar. Un repositorio privado las pierde si pasa a una cuenta gratuita: compruébalas después de transferir.",
   },
   map: {
     title: "Volver a conectar Infra Map",
@@ -81,6 +86,7 @@ function Item({
   help,
   item: { state, note, closedAt, closedBy },
   busy,
+  error,
   onMark,
   children,
 }: {
@@ -88,6 +94,8 @@ function Item({
   help?: ReactNode;
   item: HandoverItem;
   busy: boolean;
+  /** El fallo del último intento, si fue aquí. */
+  error: ApiErrorCode | undefined;
   /** Sin él, solo se lee. */
   onMark: ((mark: HandoverMark) => void) | undefined;
   children?: ReactNode;
@@ -147,9 +155,14 @@ function Item({
       ) : (
         note !== "" && <p className="break-words whitespace-pre-wrap">{note}</p>
       )}
+      <ErrorText error={error} messages={ERRORS} />
     </li>
   );
 }
+
+const isClosed = (item: HandoverItem) => item.state !== "pending";
+const closedOf = (items: readonly HandoverItem[]) =>
+  `${items.filter(isClosed).length} de ${items.length}`;
 
 export function HandoverPanel({
   client,
@@ -171,22 +184,28 @@ export function HandoverPanel({
   const [latest, setLatest] = useState<Handover | undefined>(undefined);
   const { busy, error, run } = useAction();
   const [name, setName] = useState("");
-  const change = async (action: () => Promise<ApiResult<Handover>>) => {
+  // Dónde fue el último intento: el aviso sale ahí mismo. Vacío, al añadir una cuenta.
+  const [place, setPlace] = useState("");
+  const errorAt = (key: string) => (key === place ? error : undefined);
+  const change = async (key: string, action: () => Promise<ApiResult<Handover>>) => {
+    setPlace(key);
     const next = await run(action);
     if (next) setLatest(next);
     return next !== undefined;
   };
-  const markAccount = (account: string, mark: HandoverMark) =>
-    change(() => client.markHandoverAccount(workspaceId, projectId, { name: account, ...mark }));
+  const markAccount = (account: string, mark: HandoverMark, key = `account:${account}`) =>
+    change(key, () =>
+      client.markHandoverAccount(workspaceId, projectId, { name: account, ...mark }),
+    );
   const add = async (event: FormEvent<HTMLFormElement>, taken: boolean) => {
     event.preventDefault();
     const account = name.trim();
     // Marcar una que ya está la dejaría otra vez pendiente.
     if (account === "" || taken) return;
-    if (await markAccount(account, { state: "pending", note: "" })) setName("");
+    if (await markAccount(account, { state: "pending", note: "" }, "")) setName("");
   };
-  const remove = (id: string) =>
-    change(async () => {
+  const remove = (id: string, account: string) =>
+    change(`account:${account}`, async () => {
       const removed = await client.deleteHandoverAccount(workspaceId, projectId, id);
       return removed.ok ? load() : removed;
     });
@@ -194,21 +213,20 @@ export function HandoverPanel({
     <Panel title="Traspaso al cliente">
       <p className="text-sm text-muted">
         Lo que hay que hacer para que el proyecto quede a nombre del cliente. Cada paso lo haces tú
-        en su sitio; aquí apuntas qué está hecho.
+        en su sitio; aquí apuntas qué está hecho o no aplica.
       </p>
       <Loaded result={latest ? { ok: true, value: latest } : result}>
         {({ steps, accounts }) => {
-          const all = [...steps, ...accounts];
-          const closedCount = all.filter((item) => item.state !== "pending").length;
+          const isFinished = [...steps, ...accounts].every(isClosed);
           const taken = accounts.some(
             (item) => item.name.toLowerCase() === name.trim().toLowerCase(),
           );
           return (
             <>
               <p className="text-sm font-medium">
-                {closedCount === all.length
+                {isFinished
                   ? "Traspaso terminado."
-                  : `${closedCount} de ${all.length} cerrados`}
+                  : `Pasos: ${closedOf(steps)} · Cuentas: ${closedOf(accounts)}`}
               </p>
               <ul aria-label="Pasos del traspaso" className="flex flex-col gap-2">
                 {steps.map(({ step, ...item }) => (
@@ -217,10 +235,11 @@ export function HandoverPanel({
                     {...STEPS[step]}
                     item={item}
                     busy={busy}
+                    error={errorAt(step)}
                     onMark={
                       canMark
                         ? (mark) =>
-                            void change(() =>
+                            void change(step, () =>
                               client.markHandoverStep(workspaceId, projectId, step, mark),
                             )
                         : undefined
@@ -230,8 +249,8 @@ export function HandoverPanel({
               </ul>
               <h3 className="font-semibold">Cuentas a nombre del cliente</h3>
               <p className="text-sm text-muted">
-                Salen de los servicios del mapa. Añade las que falten, como el dominio, el hosting o
-                la base de datos.
+                Salen de los servicios y las bases de datos del mapa. Añade las que falten, como el
+                dominio o el hosting.
               </p>
               <ul aria-label="Cuentas" className="flex flex-col gap-2">
                 {accounts.map(({ id, name: account, fromMap, ...item }) => (
@@ -240,6 +259,7 @@ export function HandoverPanel({
                     title={account}
                     item={item}
                     busy={busy}
+                    error={errorAt(`account:${account}`)}
                     onMark={canMark ? (mark) => void markAccount(account, mark) : undefined}
                   >
                     {id !== undefined && !fromMap && (
@@ -247,7 +267,7 @@ export function HandoverPanel({
                         label="Quitar"
                         target={account}
                         disabled={busy}
-                        onConfirm={() => void remove(id)}
+                        onConfirm={() => void remove(id, account)}
                       />
                     )}
                   </Item>
@@ -281,10 +301,7 @@ export function HandoverPanel({
           );
         }}
       </Loaded>
-      <ErrorText
-        error={error}
-        messages={{ quota_exceeded: "este proyecto no admite más cuentas; quita alguna antes" }}
-      />
+      <ErrorText error={errorAt("")} messages={ERRORS} />
     </Panel>
   );
 }
