@@ -324,7 +324,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
   - Tarea 12.1: tareas ligadas a las piezas del mapa.
     - [x] API: crear, ver, cambiar y borrar (2026-12-26).
     - [x] Web: lista, crear desde un pedido o un problema y número de tareas en cada pieza (2026-12-26).
-    - [ ] Probarlo en local.
+    - [x] Probarlo en local con GitHub real (2026-12-27); falta crear una tarea desde un problema.
   - Tarea 12.2: de la tarea al cambio en GitHub, o copiar el encargo.
     - [x] API: enlazar una tarea con su PR y seguirlo (2026-12-26).
     - [x] Web: empezar el cambio desde la tarea, ver cómo va y copiar el encargo (2026-12-26).

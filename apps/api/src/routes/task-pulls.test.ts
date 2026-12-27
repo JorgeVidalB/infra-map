@@ -225,7 +225,16 @@ describe("el cambio que resuelve una tarea (ADR-064)", () => {
     expect(linked.statusCode).toBe(200);
     expect(linked.json()).toMatchObject({ state: "review", pull: { number: 8, state: "merged" } });
     const removed = await call(team, "DELETE", `tasks/${id}/pull`);
-    expect(removed.json()).toMatchObject({ state: "review", pull: null });
+    expect(removed.json()).toMatchObject({ state: "pending", pull: null });
+  });
+
+  it("quitar el cambio de una tarea cerrada no la reabre", async () => {
+    const team = await setup();
+    const id = await create(team);
+    await link(team, id);
+    await call(team, "PATCH", `tasks/${id}`, { state: "done" });
+    const removed = await call(team, "DELETE", `tasks/${id}/pull`);
+    expect(removed.json()).toMatchObject({ state: "done", pull: null });
   });
 
   it("uno cerrado sin aceptar no cambia el estado de la tarea", async () => {

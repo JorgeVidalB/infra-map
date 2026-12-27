@@ -4022,6 +4022,7 @@
     "/v1/workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/pull": {
       "delete": {
         "summary": "Quita de la tarea su cambio de GitHub, sin tocarlo allí",
+        "description": "Una tarea sin cerrar vuelve a `pending`.",
         "parameters": [
           {
             "schema": {

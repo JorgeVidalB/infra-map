@@ -28,13 +28,14 @@ const ERRORS: Partial<Record<ApiErrorCode, string>> = {
 
 const PULLS: Record<TaskPull["state"], string> = {
   open: "pendiente de aceptar en GitHub",
-  merged: "aceptado. Comprueba que todo funciona y cierra la tarea",
+  merged:
+    "aceptado. Comprueba que todo funciona y cierra la tarea; el mapa nuevo puede tardar un par de minutos",
   closed: "cerrado sin aceptar",
 };
 
 /** El cambio de una tarea y cómo va. */
 export function PullStatus({
-  task: { id, title, pull },
+  task: { id, title, state: taskState, pull },
   onUnlink,
 }: {
   task: Task;
@@ -64,6 +65,11 @@ export function PullStatus({
         >
           Quitar de la tarea
         </button>
+      )}
+      {onUnlink && (taskState === "doing" || taskState === "review") && (
+        <span className="basis-full text-xs text-muted">
+          Si lo quitas, la tarea vuelve a «Pendiente». En GitHub no cambia nada.
+        </span>
       )}
       <ErrorText error={error} messages={ERRORS} />
     </div>
@@ -101,20 +107,20 @@ export function ChangeOptions({
         )}
         {!hasOpenPull && onStart && inactive === undefined && (
           <>
-            <Option text="Cambia el nombre o la descripción de una pieza, ocúltala o añade una nueva.">
+            <Option text="Corrige cómo sale una pieza en el mapa (no cambia lo que ven tus clientes) o añade al proyecto una pieza nueva.">
               <button type="button" className={SMALL} onClick={() => start(onStart)}>
-                Hacer el cambio en el mapa
+                Corregir el mapa o añadir una pieza
               </button>
             </Option>
             <LinkPull onLink={(number) => onLink(task.id, number)} />
           </>
         )}
         {!hasOpenPull && inactive !== undefined && <p>{inactive}</p>}
-        <Option text="Para lo demás, mándale el encargo a quien programa.">
+        <Option text="Para cambiar el producto, como un texto, un color o una función, mándale el encargo a quien programa.">
           <CopyText
             label="Copiar el encargo"
             target={task.title}
-            text={brief(task, nodes.items, problem)}
+            text={brief(task, nodes, problem)}
           />
         </Option>
       </div>
@@ -136,12 +142,15 @@ const NUMBER = /^[1-9][0-9]{0,8}$/;
 function LinkPull({ onLink }: { onLink: (number: number) => Promise<ApiResult<Task>> }) {
   const [number, setNumber] = useState("");
   const { busy, error, run } = useAction();
+  const link = async () => {
+    if ((await run(() => onLink(Number(number)))) !== undefined) setNumber("");
+  };
   return (
     <form
       className="flex flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (NUMBER.test(number)) void run(() => onLink(Number(number)));
+        if (NUMBER.test(number)) void link();
       }}
     >
       <Field label="¿Ya hay un cambio en GitHub? Escribe su número">
@@ -160,6 +169,9 @@ function LinkPull({ onLink }: { onLink: (number: number) => Promise<ApiResult<Ta
       <button type="submit" className={SMALL} disabled={busy}>
         {busy ? "Buscando…" : "Enlazar"}
       </button>
+      <p className="basis-full text-xs text-muted">
+        Al enlazarlo, la tarea pasa a «En curso» o, si ya está aceptado, a «Por comprobar».
+      </p>
       <ErrorText error={error} messages={ERRORS} />
     </form>
   );
@@ -170,8 +182,8 @@ export function WorkingBanner({ title, onStop }: { title: string; onStop: () => 
   return (
     <div className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-accent px-3 py-2 text-sm">
       <span role="status" className="min-w-0 flex-1 basis-60 break-words">
-        Cambio para la tarea «{title}»: edita una pieza o añade una nueva. Al proponerlo, quedará
-        enlazado con ella.
+        Cambio para la tarea «{title}»: corrige cómo sale una pieza en el mapa o añade una nueva. Al
+        proponerlo, quedará enlazado con ella.
       </span>
       <button type="button" className={SMALL} onClick={onStop}>
         Dejarlo

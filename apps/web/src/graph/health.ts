@@ -26,16 +26,24 @@ export function reportText({ light, problemCount, urgentCount }: NonNullable<Hea
 /** Nada si no hay ninguna sin cerrar. */
 export function tasksText({ open, high, review }: Health["tasks"]): string | undefined {
   if (open === 0) return undefined;
-  return [
-    count(open, "tarea sin cerrar", "tareas sin cerrar"),
+  if (open === 1) {
+    const state = review === 0 ? "sin cerrar" : "por comprobar";
+    return `1 tarea ${state}${high === 0 ? "" : ", de prioridad alta"}`;
+  }
+  // Entre paréntesis, porque son parte del total.
+  const some = [
     ...(high === 0 ? [] : [`${high} de prioridad alta`]),
     ...(review === 0 ? [] : [`${review} por comprobar`]),
   ].join(", ");
+  return `${open} tareas sin cerrar${some === "" ? "" : ` (${some})`}`;
 }
 
-/** Cuánto urge, de más a menos: 0, algo está mal; 1, conviene mirarlo; 2, nada pendiente. */
-export function urgency(health: Health | undefined, checksFailed: boolean): 0 | 1 | 2 {
-  if (checksFailed) return 0;
+/**
+ * Cuánto urge, de más a menos: 0, algo está mal; 1, conviene mirarlo; 2, nada pendiente. `failing`: falla una
+ * comprobación, o el mapa no se puede actualizar.
+ */
+export function urgency(health: Health | undefined, failing: boolean): 0 | 1 | 2 {
+  if (failing) return 0;
   if (health === undefined) return 2;
   const { report, tasks } = health;
   if (report?.light === "red" || tasks.high > 0) return 0;
