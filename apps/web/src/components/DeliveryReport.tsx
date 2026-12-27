@@ -8,10 +8,17 @@ import type { DeliveryContent, DeliveryFacts, DeliveryPart } from "../api/parse-
 import type { Check, TaskState } from "../api/parse.ts";
 import { reportCard } from "../graph/report-cards.ts";
 import { safeUrl } from "../graph/safe-url.ts";
-import { KIND_LABELS } from "../graph/summary.ts";
 import { plural } from "./plural.ts";
 import { LEVEL_LABELS, LEVEL_STYLES, LIGHT_STYLES } from "./report-styles.ts";
 import { formatDate } from "./ui.tsx";
+
+/** Para qué sirve una parte, si nadie lo escribió en el mapa. */
+const PURPOSES: Partial<Record<DeliveryPart["kind"], string>> = {
+  frontend: "La parte que se ve y se usa en la pantalla.",
+  backend: "El programa que trabaja por detrás.",
+  module: "Código de apoyo.",
+  cloud: "Un servicio en la nube.",
+};
 
 const CHECK_TEXTS: Record<Check["state"], string> = {
   ok: "Bien",
@@ -46,18 +53,17 @@ function Written({ text }: { text: string }) {
 function Parts({ parts }: { parts: readonly DeliveryPart[] }) {
   return (
     <ul className="flex flex-col gap-2">
-      {parts.map((part) => (
-        <li key={part.id} className="break-inside-avoid break-words">
-          <span className="font-medium">{part.name}</span>
-          <span className="text-muted">
-            {" · "}
-            {[KIND_LABELS[part.kind], part.tech.join(", ")].filter(Boolean).join(" · ")}
-          </span>
+      {parts.map(({ id, name, kind, description = PURPOSES[kind] }) => (
+        <li key={id} className="break-inside-avoid break-words">
+          <span className="font-medium">{name}</span>
+          {description && <span className="block text-sm">{description}</span>}
         </li>
       ))}
     </ul>
   );
 }
+
+const LIST = new Intl.ListFormat("es", { type: "conjunction" });
 
 function Names({ names }: { names: readonly string[] }) {
   return (
@@ -73,9 +79,12 @@ function Names({ names }: { names: readonly string[] }) {
 
 function Security({
   report,
+  failedCount,
   urgentReason,
 }: {
   report: DeliveryFacts["report"];
+  /** Comprobaciones de GitHub que fallan. */
+  failedCount: number;
   urgentReason: string;
 }) {
   const { light, problems, problemCount, urgentCount } = report;
@@ -86,6 +95,14 @@ function Security({
         <span aria-hidden="true" className={`size-4 shrink-0 rounded-full ${style.dot}`} />
         {lightText(light, problemCount, urgentCount)}
       </p>
+      {failedCount > 0 && (
+        <p>
+          {failedCount === 1
+            ? "Falla una comprobación automática del código."
+            : `Fallan ${failedCount} comprobaciones automáticas del código.`}{" "}
+          El detalle está en el anexo técnico.
+        </p>
+      )}
       {urgentReason !== "" && (
         <div>
           <h4 className="font-semibold">Por qué se entrega con algo urgente</h4>
@@ -118,24 +135,102 @@ function Security({
   );
 }
 
+/** Así llama el analizador a los archivos que preparan la base de datos. */
+const MIGRATIONS = "SQL (migraciones)";
+
 function Unreviewed({ coverage }: { coverage: DeliveryFacts["coverage"] }) {
   if (coverage === undefined) return <p>El análisis no dice qué partes se revisaron.</p>;
   const { complete, languages, fileCount } = coverage;
   if (complete && languages.length === 0 && fileCount === 0) {
     return <p>El análisis leyó todo el código que encontró.</p>;
   }
+  const otherCount = languages.filter((language) => language !== MIGRATIONS).length;
   return (
     <ul className="flex list-disc flex-col gap-1 pl-5">
       {!complete && <li>El análisis se cortó antes de terminar.</li>}
-      {languages.length > 0 && (
-        <li className="break-words">
-          Lenguajes que no se analizan a fondo: {languages.join(", ")}.
+      {languages.includes(MIGRATIONS) && (
+        <li>No revisamos a fondo los archivos que preparan la base de datos.</li>
+      )}
+      {otherCount > 0 && (
+        <li>
+          No revisamos a fondo {plural(otherCount, "lenguaje", "lenguajes")} de programación. Está
+          en el anexo técnico.
         </li>
       )}
-      {fileCount > 0 && <li>{plural(fileCount, "archivo", "archivos")} sin entender.</li>}
+      {fileCount > 0 && (
+        <li>{plural(fileCount, "archivo", "archivos")} que no pudimos entender.</li>
+      )}
     </ul>
   );
 }
+
+/** Lo que solo le sirve a quien programe: al final y aparte. */
+function Technical({ facts }: { facts: DeliveryFacts }) {
+  const { repository, commitSha, tableCount, coverage } = facts;
+  const technologies = [...facts.parts, ...facts.services, ...facts.databases]
+    .filter((part) => part.tech.length > 0)
+    .map((part) => ({ id: part.id, text: `${part.name}: ${part.tech.join(", ")}` }));
+  const groups = [
+    { title: "Tecnología de cada parte", items: technologies },
+    {
+      title: "Cómo se construye y se publica",
+      items: facts.deployment.map((text) => ({ id: text, text })),
+    },
+    {
+      title: "Comprobaciones automáticas en GitHub",
+      items: facts.checks.map(({ name, state }) => ({
+        id: name,
+        text: `${name}: ${CHECK_TEXTS[state]}`,
+      })),
+    },
+    {
+      title: "Datos",
+      items:
+        tableCount === 0 ? [] : [{ id: "tables", text: plural(tableCount, "tabla", "tablas") }],
+    },
+    {
+      title: "Lenguajes que no se analizan a fondo",
+      items: (coverage?.languages ?? []).map((text) => ({ id: text, text })),
+    },
+    {
+      title: "Código",
+      items: [
+        ...(repository === undefined
+          ? []
+          : [{ id: "repository", text: `Repositorio: github.com/${repository}` }]),
+        ...(commitSha === undefined
+          ? []
+          : [{ id: "commit", text: `Referencia del código: ${commitSha.slice(0, 12)}` }]),
+      ],
+    },
+  ].filter((group) => group.items.length > 0);
+  if (groups.length === 0) return null;
+  return (
+    <div className="break-before-page">
+      <Section title="Anexo técnico">
+        <p className="text-sm text-muted">Para la persona que siga programando el proyecto.</p>
+        {groups.map(({ title, items }) => (
+          <div key={title} className="text-sm">
+            <h4 className="break-after-avoid font-semibold">{title}</h4>
+            <ul className="flex list-disc flex-col gap-1 pl-5">
+              {items.map(({ id, text }) => (
+                <li key={id} className="break-words">
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </Section>
+    </div>
+  );
+}
+
+/** Lo que falta de una tarea que no está hecha. */
+const PENDING_NOTES: Partial<Record<TaskState, string>> = {
+  doing: " (en curso)",
+  review: " (hecho, falta comprobarlo)",
+};
 
 const isDone = (state: TaskState) => state === "done";
 
@@ -152,12 +247,14 @@ export function DeliveryReport({
   author?: string | undefined;
 }) {
   const done = tasks.filter((task) => isDone(task.state)).map((task) => task.title);
-  const pending = tasks.filter((task) => !isDone(task.state)).map((task) => task.title);
+  const pending = tasks
+    .filter((task) => !isDone(task.state))
+    .map((task) => `${task.title}${PENDING_NOTES[task.state] ?? ""}`);
   const sites = texts.sites.map((site) => safeUrl(site)).filter((site) => site !== undefined);
   return (
     <article
       aria-label="Informe de entrega"
-      className="flex w-full max-w-3xl flex-col gap-8 rounded-xl border border-line bg-panel p-8 print:max-w-none print:border-0 print:p-0"
+      className="delivery-sheet flex w-full max-w-3xl flex-col gap-8 rounded-xl border border-line bg-panel p-8 print:max-w-none print:border-0"
     >
       <header className="flex flex-col gap-1">
         <p className="text-sm text-muted">Informe de entrega</p>
@@ -215,21 +312,18 @@ export function DeliveryReport({
       )}
       {(facts.databases.length > 0 || facts.tableCount > 0) && (
         <Section title="Dónde guarda los datos">
-          <Parts parts={facts.databases} />
-          {facts.tableCount > 0 && <p>{plural(facts.tableCount, "tabla", "tablas")} de datos.</p>}
+          <p>
+            {facts.databases.length > 0
+              ? `Los datos se guardan en ${LIST.format(facts.databases.map(({ name }) => name))}.`
+              : "Los datos se guardan en una base de datos."}
+          </p>
         </Section>
       )}
-      {facts.deployment.length > 0 && (
-        <Section title="Cómo se construye y se publica">
-          <Names names={facts.deployment} />
-        </Section>
-      )}
-      <Security report={facts.report} urgentReason={texts.urgentReason} />
-      {facts.checks.length > 0 && (
-        <Section title="Comprobaciones automáticas en GitHub">
-          <Names names={facts.checks.map(({ name, state }) => `${name}: ${CHECK_TEXTS[state]}`)} />
-        </Section>
-      )}
+      <Security
+        report={facts.report}
+        failedCount={facts.checks.filter((check) => check.state === "failed").length}
+        urgentReason={texts.urgentReason}
+      />
       {done.length > 0 && (
         <Section title="Trabajo hecho">
           <Names names={done} />
@@ -253,16 +347,7 @@ export function DeliveryReport({
           <Written text={texts.warranty} />
         </Section>
       )}
-      {(facts.repository !== undefined || facts.commitSha !== undefined) && (
-        <footer className="border-t border-line pt-3 text-xs break-all text-muted">
-          {[
-            facts.repository && `Código: github.com/${facts.repository}`,
-            facts.commitSha && `versión ${facts.commitSha.slice(0, 12)}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </footer>
-      )}
+      <Technical facts={facts} />
     </article>
   );
 }

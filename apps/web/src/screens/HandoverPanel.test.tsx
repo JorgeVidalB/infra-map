@@ -47,14 +47,14 @@ describe("el traspaso", () => {
       [`PUT ${BASE}/steps/code`]: handover(DONE),
     });
     renderPanel();
-    expect(await screen.findByText("0 de 7 cerrados")).toBeInTheDocument();
+    expect(await screen.findByText("Pasos: 0 de 6 · Cuentas: 0 de 1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Guía de GitHub" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^https:\/\/docs\.github\.com\//),
     );
     type("Nota de Pasar el código", "Aceptado ");
     type("Estado de Pasar el código", "done");
-    expect(await screen.findByText("1 de 7 cerrados")).toBeInTheDocument();
+    expect(await screen.findByText("Pasos: 1 de 6 · Cuentas: 0 de 1")).toBeInTheDocument();
     expect(calls.at(-1)?.body).toEqual({ state: "done", note: "Aceptado" });
     expect(screen.getByText(/2027 · Ana/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Guardar nota" })).toBeNull();
@@ -91,7 +91,10 @@ describe("el traspaso", () => {
     await screen.findByText("Stripe");
     type("Nota de Cambiar las claves", "algo");
     click("Guardar nota");
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    const alert = await screen.findByText(/Parece una clave/);
+    // Junto a la nota que se rechazó, no al final.
+    expect(alert.closest("li")).toHaveTextContent("Cambiar las claves");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(screen.getByLabelText("Nota de Cambiar las claves")).toHaveValue("algo");
   });
 

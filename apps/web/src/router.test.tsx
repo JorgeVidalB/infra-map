@@ -418,7 +418,7 @@ describe("un workspace por cliente (ADR-065)", () => {
       }),
     );
     renderAt("/w");
-    await screen.findByText("3 proyectos · 1 urgente · 2 tareas sin cerrar");
+    await screen.findByText("3 proyectos · 1 proyecto urgente · 2 tareas sin cerrar");
     expect(listTexts()[0]).toContain("Panadería Sol");
     expect(listTexts()[1]).toContain("Sin proyectos");
     expect(screen.queryByRole("button", { name: "Crear" })).toBeNull();

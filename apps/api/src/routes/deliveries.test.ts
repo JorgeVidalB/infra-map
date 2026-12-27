@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import type { Graph } from "@infra-map/graph-schema";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -17,6 +18,7 @@ import {
   type Role,
 } from "../db/schema.ts";
 import { createWorkspace } from "../db/workspaces.ts";
+import { deliveryFacts } from "../domain/delivery.ts";
 import { ingestGraph } from "../domain/ingest.ts";
 import { MAX_DELIVERIES_PER_PROJECT } from "../domain/limits.ts";
 import { createToken } from "../domain/tokens.ts";
@@ -46,6 +48,9 @@ const alert = (severity: string) => ({
   message: "Archivo .env",
   location: { repo: "nova-web", path: "secreto/ruta.ts" },
 });
+
+const GRAPH = EXAMPLE as unknown as Graph;
+const withPostgres = <T extends object>(node: T) => ({ ...node, tech: [{ name: "Postgres" }] });
 
 const TEXTS = {
   intro: "Tu tienda.\nLista para vender.",
@@ -100,7 +105,13 @@ async function setup(findings: object[] = []) {
       ...(payload === undefined ? {} : { payload }),
     });
   const deliver = (body: object = {}) =>
-    call("POST", "", { analysisId, texts: TEXTS, taskIds: [], ...body });
+    call("POST", "", {
+      analysisId,
+      projectName: "La tienda de Sol",
+      texts: TEXTS,
+      taskIds: [],
+      ...body,
+    });
   return { workspaceId, projectId, analysisId, owner, map, call, deliver };
 }
 
@@ -130,6 +141,17 @@ describe("preparar una entrega", () => {
     });
     expect(response.body).not.toContain("secreto/ruta.ts");
     expect((await call("GET")).json()).toEqual({ items: [] });
+  });
+
+  it("sin una base de datos dibujada, dice la que usa el código", async () => {
+    const nodes = GRAPH.nodes
+      .filter((node) => node.kind !== "database")
+      .map((node) => (node.kind === "backend" ? withPostgres(node) : node));
+    const known = { repository: null, commitSha: null, checks: [] };
+    const { databases } = deliveryFacts({ ...GRAPH, nodes }, known);
+    expect(databases).toEqual([
+      { id: "tech:Postgres", name: "Postgres", kind: "database", tech: [] },
+    ]);
   });
 
   it("sin mapa no se puede", async () => {
@@ -172,7 +194,7 @@ describe("guardar una entrega", () => {
       version: 1,
       author: "Persona",
       content: {
-        projectName: "Tienda",
+        projectName: "La tienda de Sol",
         texts: TEXTS,
         facts: { report: { problemCount: 0 } },
         tasks: [{ title: "Carrito", state: "pending" }],

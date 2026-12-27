@@ -3454,11 +3454,17 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["analysisId", "texts", "taskIds"],
+                "required": ["analysisId", "projectName", "texts", "taskIds"],
                 "properties": {
                   "analysisId": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "projectName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[^\\s\\p{Cc}](?:[^\\p{Cc}]*[^\\s\\p{Cc}])?$"
                   },
                   "texts": {
                     "type": "object",
@@ -3734,6 +3740,9 @@
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "description": {
+                                "type": "string"
                               }
                             }
                           }
@@ -3774,6 +3783,9 @@
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "description": {
+                                "type": "string"
                               }
                             }
                           }
@@ -3810,6 +3822,9 @@
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "description": {
+                                "type": "string"
                               }
                             }
                           }
@@ -4067,6 +4082,9 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "description": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -4107,6 +4125,9 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "description": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -4143,6 +4164,9 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "description": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -4307,7 +4331,7 @@
     "/v1/workspaces/{workspaceId}/projects/{projectId}/handover": {
       "get": {
         "summary": "Los pasos del traspaso y las cuentas que hay que pasar al cliente",
-        "description": "Las cuentas son los servicios del último mapa y las añadidas a mano.",
+        "description": "Las cuentas son los servicios y las bases de datos del último mapa, y las añadidas a mano.",
         "parameters": [
           {
             "schema": {

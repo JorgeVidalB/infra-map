@@ -42,16 +42,10 @@ import {
 } from "../graph/new-task.ts";
 import type { ReportData } from "../graph/report.ts";
 import { IDLE_POLL_MS, usePolling } from "./analysis.tsx";
+import { TASK_STATE_NAMES } from "./task-states.ts";
 import { Inactive, type ProposeOptions } from "./proposals.tsx";
 import { ChangeOptions, PullStatus, WorkingBanner, type ChangeActions } from "./task-change.tsx";
 
-const STATES: Record<TaskState, string> = {
-  pending: "Pendiente",
-  doing: "En curso",
-  review: "Por comprobar",
-  done: "Hecha",
-  discarded: "Descartada",
-};
 const PRIORITY_TONES: Record<TaskFields["priority"], string> = {
   high: "bg-err-soft text-err",
   normal: "bg-sunken text-muted",
@@ -243,7 +237,7 @@ function ProblemTask({
   if (task !== undefined || created) {
     return (
       <p role="status" className="flex flex-wrap items-center gap-2">
-        {task ? `Tiene una tarea: ${STATES[task.state].toLowerCase()}.` : "Tarea creada."}
+        {task ? `Tiene una tarea: ${TASK_STATE_NAMES[task.state].toLowerCase()}.` : "Tarea creada."}
         <button type="button" className={SMALL} onClick={onOpen}>
           Ver las tareas
         </button>
@@ -288,7 +282,7 @@ function PieceTasks({
           <ul className="flex flex-col gap-1 text-sm">
             {tasks.map(({ id, title, state }) => (
               <li key={id} className="break-words">
-                {title} <span className="text-xs text-muted">· {STATES[state]}</span>
+                {title} <span className="text-xs text-muted">· {TASK_STATE_NAMES[state]}</span>
               </li>
             ))}
           </ul>
@@ -474,12 +468,14 @@ function TaskItem({
           >
             {TASK_STATES.map((value) => (
               <option key={value} value={value}>
-                {STATES[value]}
+                {TASK_STATE_NAMES[value]}
               </option>
             ))}
           </select>
         ) : (
-          <span className="rounded-md bg-sunken px-2 py-0.5 text-xs">{STATES[state]}</span>
+          <span className="rounded-md bg-sunken px-2 py-0.5 text-xs">
+            {TASK_STATE_NAMES[state]}
+          </span>
         )}
       </div>
       {isOpenTask(task) && isGone(task, report) && (

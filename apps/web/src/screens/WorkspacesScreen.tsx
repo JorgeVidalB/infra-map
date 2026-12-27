@@ -20,7 +20,7 @@ function summaryText({ projectCount, urgentCount, openTasks }: WorkspaceSummary)
   if (projectCount === 0) return "Sin proyectos";
   return [
     count(projectCount, "proyecto", "proyectos"),
-    ...(urgentCount === 0 ? [] : [count(urgentCount, "urgente", "urgentes")]),
+    ...(urgentCount === 0 ? [] : [count(urgentCount, "proyecto urgente", "proyectos urgentes")]),
     ...(openTasks === 0 ? [] : [count(openTasks, "tarea sin cerrar", "tareas sin cerrar")]),
   ].join(" · ");
 }

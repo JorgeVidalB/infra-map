@@ -63,6 +63,17 @@ Diseño C1–C11 aprobado por Jorge el 2026-12-27.
 - **Marcar (13.3):** pendiente, hecho o no aplica, con una nota corta, quién lo cerró y cuándo. Solo un dueño. Una nota o
   un nombre que parezcan una clave se rechazan. La API no comprueba nada en GitHub ni en las cuentas.
 
+### Ajustes tras la prueba (2026-12-27)
+
+- **Nombre:** el del informe lo escribe la persona, porque el del proyecto suele ser el del repositorio.
+- **Lo técnico, aparte:** el informe dice para qué sirve cada parte, con la descripción del mapa si la hay. Tecnologías,
+  publicación, comprobaciones y commit van a un anexo. Si falla una comprobación, también se dice arriba.
+- **Bases de datos:** si el mapa no dibuja ninguna, salen las que usa el código, por una lista cerrada de nombres. También
+  están en las cuentas del traspaso, menos SQLite.
+- **Tareas:** una que no salió en la última entrega no vuelve marcada, y se dice al lado. Se reconoce por el título, que es lo
+  único que guarda una entrega.
+- **Papel:** la página se imprime sin margen y lo pone el informe, para que el navegador no escriba la fecha ni la dirección.
+
 ## Consecuencias
 
 - Una persona con muchos workspaces hace varias consultas por cada uno al abrir la pantalla de inicio. Con 50 basta.

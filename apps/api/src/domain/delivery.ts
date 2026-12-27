@@ -23,6 +23,8 @@ export interface DeliveryPart {
   readonly name: string;
   readonly kind: Node["kind"];
   readonly tech: string[];
+  /** Para qué sirve, si alguien lo escribió en el mapa. Las entregas antiguas no lo llevan. */
+  readonly description?: string;
 }
 
 export interface DeliveryFacts {
@@ -47,6 +49,7 @@ export interface DeliveryFacts {
   readonly partCount: number;
   /** Nubes y servicios de terceros: cuentas que hay que traspasar. */
   readonly services: DeliveryPart[];
+  /** Las del mapa o, si no dibuja ninguna, las que usa el código. */
   readonly databases: DeliveryPart[];
   readonly tableCount: number;
   /** Cómo se construye y se publica, según los archivos del repositorio. */
@@ -72,6 +75,7 @@ export interface DeliveryTexts {
 }
 
 export interface DeliveryContent {
+  /** El que escribe la persona: el del proyecto suele ser el del repositorio. */
   readonly projectName: string;
   readonly facts: DeliveryFacts;
   readonly texts: DeliveryTexts;
@@ -79,8 +83,53 @@ export interface DeliveryContent {
   readonly tasks: { readonly title: string; readonly state: TaskState }[];
 }
 
-function toPart({ id, name, kind, tech = [] }: Node): DeliveryPart {
-  return { id, name, kind, tech: tech.slice(0, MAX_TECH).map((item) => item.name) };
+/** Lo que pone el analizador en un servicio de docker-compose: no dice para qué sirve. */
+const isPorts = (description: string) => description.startsWith("Puertos: ");
+
+function toPart({ id, name, kind, tech = [], description }: Node): DeliveryPart {
+  return {
+    id,
+    name,
+    kind,
+    tech: tech.slice(0, MAX_TECH).map((item) => item.name),
+    ...(description === undefined || isPorts(description) ? {} : { description }),
+  };
+}
+
+/** Bases de datos del catálogo de tecnologías: el código las usa, pero el mapa no siempre las dibuja. */
+const DATABASE_TECH: ReadonlySet<string> = new Set([
+  "Apache Cassandra",
+  "Apache CouchDB",
+  "ClickHouse",
+  "CockroachDB",
+  "Couchbase",
+  "MariaDB",
+  "MongoDB",
+  "MS SQL",
+  "Mysql",
+  "Neo4j",
+  "NeonDB",
+  "Percona",
+  "PlanetScale",
+  "Postgres",
+  "Redis",
+  "SQLite",
+  "SurrealDB",
+  "TiDB",
+  "TimescaleDB",
+  "Turso",
+  "Valkey",
+]);
+
+/** Dónde se guardan los datos: las bases de datos del mapa o, si no hay, las que usa el código. */
+export function databasesOf(graph: Graph): DeliveryPart[] {
+  const drawn = graph.nodes.filter((node) => node.level <= 2 && node.kind === "database");
+  if (drawn.length > 0) return drawn.map(toPart);
+  const names = graph.nodes.flatMap(({ tech = [] }) => tech.map((item) => item.name));
+  return [...new Set(names)]
+    .filter((name) => DATABASE_TECH.has(name))
+    .toSorted()
+    .map((name) => ({ id: `tech:${name}`, name, kind: "database", tech: [] }));
 }
 
 function problemsOf(graph: Graph): DeliveryFacts["report"]["problems"] {
@@ -134,10 +183,7 @@ export function deliveryFacts(
     parts: parts.slice(0, MAX_PARTS).map(toPart),
     partCount: parts.length,
     services: servicesOf(graph).slice(0, MAX_PARTS).map(toPart),
-    databases: graph.nodes
-      .filter((node) => node.level <= 2 && node.kind === "database")
-      .slice(0, MAX_PARTS)
-      .map(toPart),
+    databases: databasesOf(graph).slice(0, MAX_PARTS),
     tableCount: graph.nodes.filter((node) => node.kind === "table").length,
     deployment: [...new Set(messages)].slice(0, MAX_DEPLOYMENT),
     coverage: coverageOf(graph),

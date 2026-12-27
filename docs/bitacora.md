@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-27 · Fase 13 · Ajustes tras probarla en el Mac
+
+- Jorge probó la fase y el PDF. El informe tiene nombre propio, frases para quien no programa y un anexo técnico; una tarea
+  quitada no vuelve sola; el PDF sale sin la fecha ni la dirección del navegador
+  ([ADR-065](decisiones/065-entregar-a-clientes.md)).
+- El aviso de una nota rechazada sale a su lado, las cuentas incluyen la base de datos y la lista de proyectos dice cuáles
+  son urgentes.
+- **Pendiente:** probar en el Mac una entrega con problemas urgentes. La 13.4 (que entre el cliente) espera a publicar.
+
 ## 2026-12-27 · Fase 13 · Tarea 13.3: traspaso guiado, la web
 
 - «Traspaso al cliente», debajo de las entregas: qué hacer en cada paso, con la guía de GitHub, y las cuentas que tienen que

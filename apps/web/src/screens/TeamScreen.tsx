@@ -89,10 +89,13 @@ export function TeamScreen({
 function Rename({ client, workspaceId, workspaceName }: TeamProps & { workspaceName: string }) {
   const { busy, error, run } = useAction();
   const [name, setName] = useState(workspaceName);
+  const [saved, setSaved] = useState<string | undefined>(undefined);
   const next = name.trim();
   const rename = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (await run(() => client.renameWorkspace(workspaceId, next))) setName(next);
+    if (!(await run(() => client.renameWorkspace(workspaceId, next)))) return;
+    setName(next);
+    setSaved(next);
   };
   return (
     <Panel title="Nombre del workspace">
@@ -115,6 +118,11 @@ function Rename({ client, workspaceId, workspaceName }: TeamProps & { workspaceN
           Cambiar el nombre
         </button>
       </form>
+      {saved === name && (
+        <p role="status" className="text-sm">
+          Nombre cambiado.
+        </p>
+      )}
       <ErrorText error={error} messages={{ bad_response: "revisa el nombre" }} />
     </Panel>
   );

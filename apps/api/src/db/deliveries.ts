@@ -35,6 +35,7 @@ export interface DeliveryView {
 export interface NewDelivery {
   /** El mapa que vio la persona al revisarla. */
   readonly analysisId: string;
+  readonly projectName: string;
   readonly texts: DeliveryTexts;
   readonly taskIds: readonly string[];
 }
@@ -168,7 +169,7 @@ export function createDelivery(
   db: Db,
   { workspaceId, userId }: Chooser,
   projectId: string,
-  { analysisId, texts, taskIds }: NewDelivery,
+  { analysisId, projectName, texts, taskIds }: NewDelivery,
 ): Promise<DeliveryView> {
   return withScope(db, { workspaceId }, async (tx) => {
     // Suma una y bloquea el proyecto: dos a la vez no comparten número ni pasan del máximo.
@@ -176,7 +177,7 @@ export function createDelivery(
       .update(project)
       .set({ lastDelivery: sql`${project.lastDelivery} + 1` })
       .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)))
-      .returning({ version: project.lastDelivery, name: project.name });
+      .returning({ version: project.lastDelivery });
     if (numbered === undefined) throw new DomainError("not_found");
     const [saved] = await tx
       .select({ value: count() })
@@ -191,7 +192,7 @@ export function createDelivery(
     const isUrgent = facts.report.urgentCount > 0;
     if (isUrgent && texts.urgentReason.trim() === "") throw new DomainError("reason_required");
     const content: DeliveryContent = {
-      projectName: numbered.name,
+      projectName,
       facts,
       texts: isUrgent ? texts : { ...texts, urgentReason: "" },
       tasks: await chosenTasks(tx, workspaceId, projectId, taskIds),
