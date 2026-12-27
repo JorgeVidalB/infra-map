@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-27 · Fase 12 · Ajustes tras probarla con GitHub real
+
+- Al quitar el cambio de una tarea, la tarea vuelve a pendiente; antes seguía «Por comprobar» sin nada que comprobar.
+- El encargo añade la prioridad, el repositorio, la carpeta de cada pieza y el cambio enlazado.
+- Los textos distinguen corregir el mapa de cambiar el producto, y dicen qué le pasa a la tarea al enlazar o quitar.
+- **Pendiente:** terminar la prueba: aceptar el cambio en GitHub, la lista de proyectos y crear desde un problema.
+
 ## 2026-12-26 · Fase 12 · Tarea 12.3: salud de los proyectos, la web
 
 - La lista de proyectos dice, con palabras, qué pasa con el informe de cada uno y cuántas tareas tiene sin cerrar, con
