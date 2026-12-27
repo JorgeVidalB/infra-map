@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-27 · Fase 13 · Tarea 13.3: traspaso guiado, la API
+
+- `GET …/handover` da los pasos y las cuentas que hay que pasar al cliente, sacadas de los servicios del mapa
+  ([ADR-065](decisiones/065-entregar-a-clientes.md)). Un dueño los marca y añade otras cuentas; nunca se guardan claves.
+- Migración 0018 (tabla `handover_step`). Ninguna dependencia nueva.
+- **Siguiente:** la web de la 13.3.
+
 ## 2026-12-27 · Fase 13 · Tarea 13.2: informe de entrega, la web
 
 - «Entregas» en cada proyecto: preparar el informe viendo cómo queda, guardarlo, leerlo e imprimirlo o guardarlo en PDF

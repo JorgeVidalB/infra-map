@@ -110,6 +110,12 @@ function coverageOf({ coverage }: Graph): DeliveryFacts["coverage"] {
   };
 }
 
+/** Nubes y servicios de terceros: tienen una cuenta a nombre de alguien. */
+export const servicesOf = (graph: Graph): Node[] =>
+  graph.nodes.filter(
+    (node) => node.level === 1 && (node.kind === "cloud" || node.kind === "external"),
+  );
+
 export function deliveryFacts(
   graph: Graph,
   known: Pick<DeliveryFacts, "repository" | "commitSha" | "checks">,
@@ -127,10 +133,7 @@ export function deliveryFacts(
     report: { light, problemCount, urgentCount, problems: problemsOf(graph) },
     parts: parts.slice(0, MAX_PARTS).map(toPart),
     partCount: parts.length,
-    services: graph.nodes
-      .filter((node) => node.level === 1 && (node.kind === "cloud" || node.kind === "external"))
-      .slice(0, MAX_PARTS)
-      .map(toPart),
+    services: servicesOf(graph).slice(0, MAX_PARTS).map(toPart),
     databases: graph.nodes
       .filter((node) => node.level <= 2 && node.kind === "database")
       .slice(0, MAX_PARTS)

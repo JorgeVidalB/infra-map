@@ -28,6 +28,10 @@ import {
   TASK_PULL_STATES,
   TASK_STATES,
   TASK_TITLE_MAX,
+  HANDOVER_ACCOUNT_MAX,
+  HANDOVER_NOTE_MAX,
+  HANDOVER_STATES,
+  HANDOVER_STEPS,
 } from "../db/schema.ts";
 
 // Esquemas de las rutas /v1 (ADR-033). Generan la validación de Fastify y el OpenAPI (B9).
@@ -751,4 +755,52 @@ export const DeliveryWithContent = Type.Object({
     texts: DeliveryTexts,
     tasks: Type.Array(Type.Object({ title: Type.String(), state: Type.Enum(TASK_STATES) })),
   }),
+});
+
+// Traspaso (ADR-065)
+
+export const HandoverAccountParams = Type.Object({
+  workspaceId: Uuid,
+  projectId: Uuid,
+  accountId: Uuid,
+});
+
+const HandoverMark = {
+  state: Type.Enum(HANDOVER_STATES),
+  note: Type.String({ maxLength: HANDOVER_NOTE_MAX, pattern: TEXT_PATTERN }),
+};
+
+export const HandoverStepParams = Type.Object({
+  workspaceId: Uuid,
+  projectId: Uuid,
+  step: Type.Enum(HANDOVER_STEPS),
+});
+
+export const HandoverStepBody = Type.Object(HandoverMark, { additionalProperties: false });
+
+export const HandoverAccountBody = Type.Object(
+  {
+    name: Type.String({ minLength: 1, maxLength: HANDOVER_ACCOUNT_MAX, pattern: LINE_PATTERN }),
+    ...HandoverMark,
+  },
+  { additionalProperties: false },
+);
+
+const HandoverItem = {
+  state: Type.Enum(HANDOVER_STATES),
+  note: Type.String(),
+  closedAt: Type.Union([Type.String({ format: "date-time" }), Type.Null()]),
+  closedBy: Type.Union([Type.String(), Type.Null()]),
+};
+
+export const Handover = Type.Object({
+  steps: Type.Array(Type.Object({ step: Type.Enum(HANDOVER_STEPS), ...HandoverItem })),
+  accounts: Type.Array(
+    Type.Object({
+      id: Type.Union([Type.String(), Type.Null()]),
+      name: Type.String(),
+      fromMap: Type.Boolean(),
+      ...HandoverItem,
+    }),
+  ),
 });

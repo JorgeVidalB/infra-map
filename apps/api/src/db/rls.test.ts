@@ -24,6 +24,7 @@ const TABLES = {
   alert_fix: schema.alertFix,
   project_task: schema.projectTask,
   delivery: schema.delivery,
+  handover_step: schema.handoverStep,
   github_offer: schema.githubOffer,
   analysis_run: schema.analysisRun,
   analysis_job: schema.analysisJob,
@@ -48,6 +49,7 @@ const WORKSPACE_TABLES = [
   "alert_fix",
   "project_task",
   "delivery",
+  "handover_step",
   "analysis_run",
   "analysis_job",
   "api_token",
@@ -160,6 +162,9 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     content: {} as (typeof schema.delivery.$inferInsert)["content"],
   });
   await owner
+    .insert(schema.handoverStep)
+    .values({ workspaceId, projectId: project!.id, step: "code" });
+  await owner
     .insert(schema.projectTask)
     .values({ workspaceId, projectId: project!.id, kind: "request", title: "Pedido" });
   await owner.insert(schema.analysisJob).values({
@@ -259,6 +264,7 @@ describe("lectura", () => {
       alert_fix: 1,
       project_task: 1,
       delivery: 1,
+      handover_step: 1,
       api_token: 1,
       app_user: 1,
     });

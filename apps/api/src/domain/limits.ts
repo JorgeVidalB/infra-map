@@ -84,3 +84,6 @@ export const MAX_TASKS_PER_PROJECT = 300;
 export const MAX_TASK_PIECES = 20;
 /** Cambios abiertos que se miran en GitHub de una vez; en la siguiente, primero los demás. */
 export const MAX_TASK_PULLS_CHECKED = 20;
+
+// Traspaso (ADR-065): cuentas de un proyecto que alguien ha marcado o añadido.
+export const MAX_HANDOVER_ACCOUNTS = 100;
