@@ -6250,7 +6250,11 @@
                           "schemaVersion",
                           "sizeBytes",
                           "sha256",
-                          "createdAt"
+                          "createdAt",
+                          "commitSha",
+                          "analyzerVersion",
+                          "report",
+                          "changes"
                         ],
                         "properties": {
                           "id": {
@@ -6271,6 +6275,99 @@
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "commitSha": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "analyzerVersion": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "report": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": ["light", "problemCount", "urgentCount"],
+                                "properties": {
+                                  "light": {
+                                    "enum": ["red", "amber", "green", "gray"]
+                                  },
+                                  "problemCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "urgentCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "changes": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "nodesAdded",
+                                  "nodesRemoved",
+                                  "nodesChanged",
+                                  "edgesAdded",
+                                  "edgesRemoved",
+                                  "problemsAdded",
+                                  "problemsRemoved"
+                                ],
+                                "properties": {
+                                  "nodesAdded": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "nodesRemoved": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "nodesChanged": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "edgesAdded": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "edgesRemoved": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "problemsAdded": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "problemsRemoved": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -6330,7 +6427,11 @@
                         "schemaVersion",
                         "sizeBytes",
                         "sha256",
-                        "createdAt"
+                        "createdAt",
+                        "commitSha",
+                        "analyzerVersion",
+                        "report",
+                        "changes"
                       ],
                       "properties": {
                         "id": {
@@ -6351,6 +6452,99 @@
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
+                        },
+                        "commitSha": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "analyzerVersion": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "report": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": ["light", "problemCount", "urgentCount"],
+                              "properties": {
+                                "light": {
+                                  "enum": ["red", "amber", "green", "gray"]
+                                },
+                                "problemCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "urgentCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "changes": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": [
+                                "nodesAdded",
+                                "nodesRemoved",
+                                "nodesChanged",
+                                "edgesAdded",
+                                "edgesRemoved",
+                                "problemsAdded",
+                                "problemsRemoved"
+                              ],
+                              "properties": {
+                                "nodesAdded": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "nodesRemoved": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "nodesChanged": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "edgesAdded": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "edgesRemoved": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "problemsAdded": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "problemsRemoved": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       }
                     },
@@ -6378,7 +6572,11 @@
                         "schemaVersion",
                         "sizeBytes",
                         "sha256",
-                        "createdAt"
+                        "createdAt",
+                        "commitSha",
+                        "analyzerVersion",
+                        "report",
+                        "changes"
                       ],
                       "properties": {
                         "id": {
@@ -6399,6 +6597,99 @@
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
+                        },
+                        "commitSha": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "analyzerVersion": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "report": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": ["light", "problemCount", "urgentCount"],
+                              "properties": {
+                                "light": {
+                                  "enum": ["red", "amber", "green", "gray"]
+                                },
+                                "problemCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "urgentCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "changes": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": [
+                                "nodesAdded",
+                                "nodesRemoved",
+                                "nodesChanged",
+                                "edgesAdded",
+                                "edgesRemoved",
+                                "problemsAdded",
+                                "problemsRemoved"
+                              ],
+                              "properties": {
+                                "nodesAdded": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "nodesRemoved": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "nodesChanged": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "edgesAdded": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "edgesRemoved": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "problemsAdded": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "problemsRemoved": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       }
                     },

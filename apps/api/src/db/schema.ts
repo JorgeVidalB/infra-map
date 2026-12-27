@@ -447,6 +447,16 @@ export const analysisRun = pgTable(
     urgentCount: integer("urgent_count"),
     // Commit analizado, si lo analizó el servidor (ADR-056); vacío en lo que sube la CLI.
     commitSha: text("commit_sha"),
+    // Con qué versión del analizador se hizo (ADR-066, H6). Vacía en los mapas de antes.
+    analyzerVersion: text("analyzer_version"),
+    // Qué cambió respecto al mapa anterior (ADR-066). Vacío en el primero y en los mapas de antes.
+    nodesAdded: integer("nodes_added"),
+    nodesRemoved: integer("nodes_removed"),
+    nodesChanged: integer("nodes_changed"),
+    edgesAdded: integer("edges_added"),
+    edgesRemoved: integer("edges_removed"),
+    problemsAdded: integer("problems_added"),
+    problemsRemoved: integer("problems_removed"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -478,6 +488,15 @@ export const analysisRun = pgTable(
       "analysis_run_problem_counts",
       sql`${t.urgentCount} >= 0 and ${t.problemCount} >= ${t.urgentCount}`,
     ),
+    check(
+      "analysis_run_changes_complete",
+      sql`num_nulls(${t.nodesAdded}, ${t.nodesRemoved}, ${t.nodesChanged}, ${t.edgesAdded}, ${t.edgesRemoved}, ${t.problemsAdded}, ${t.problemsRemoved}) in (0, 7)`,
+    ),
+    check(
+      "analysis_run_changes_positive",
+      sql`least(${t.nodesAdded}, ${t.nodesRemoved}, ${t.nodesChanged}, ${t.edgesAdded}, ${t.edgesRemoved}, ${t.problemsAdded}, ${t.problemsRemoved}) >= 0`,
+    ),
+    check("analysis_run_analyzer_version_size", sql`length(${t.analyzerVersion}) <= 200`),
     check("analysis_run_commit_sha_format", sql`${t.commitSha} ~ ${COMMIT_SHA}`),
     check("analysis_run_sha256_format", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
     inWorkspace("analysis_run_workspace", t.workspaceId),

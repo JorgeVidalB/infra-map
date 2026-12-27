@@ -1,3 +1,6 @@
+import type { Graph } from "@infra-map/graph-schema";
+import { type ChangeCounts, compareGraphs, countChanges } from "@infra-map/graph-schema/compare";
+import type { Light } from "@infra-map/graph-schema/problems";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 
 import type { IngestedGraph } from "../domain/ingest.ts";
@@ -16,6 +19,18 @@ export interface AnalysisView {
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly createdAt: string;
+  /** Vacío en lo que sube la CLI. */
+  readonly commitSha: string | null;
+  /** Con qué versión del analizador se hizo. Vacía en los mapas de antes. */
+  readonly analyzerVersion: string | null;
+  /** Su informe. Vacío en los mapas de antes de guardarlo. */
+  readonly report: {
+    readonly light: Light;
+    readonly problemCount: number;
+    readonly urgentCount: number;
+  } | null;
+  /** Qué cambió respecto al anterior (ADR-066). Vacío en el primero y en los mapas de antes. */
+  readonly changes: ChangeCounts | null;
 }
 
 export interface StoredGraph {
@@ -24,6 +39,16 @@ export interface StoredGraph {
   readonly text: string;
 }
 
+const changeColumns = {
+  nodesAdded: analysisRun.nodesAdded,
+  nodesRemoved: analysisRun.nodesRemoved,
+  nodesChanged: analysisRun.nodesChanged,
+  edgesAdded: analysisRun.edgesAdded,
+  edgesRemoved: analysisRun.edgesRemoved,
+  problemsAdded: analysisRun.problemsAdded,
+  problemsRemoved: analysisRun.problemsRemoved,
+};
+
 const columns = {
   id: analysisRun.id,
   projectId: analysisRun.projectId,
@@ -31,12 +56,52 @@ const columns = {
   sizeBytes: analysisRun.sizeBytes,
   sha256: analysisRun.sha256,
   createdAt: analysisRun.createdAt,
+  commitSha: analysisRun.commitSha,
+  analyzerVersion: analysisRun.analyzerVersion,
+  light: analysisRun.light,
+  problemCount: analysisRun.problemCount,
+  urgentCount: analysisRun.urgentCount,
+  ...changeColumns,
 };
 
-type Row = { [K in keyof typeof columns]: (typeof columns)[K]["_"]["data"] };
+type Row = Pick<typeof analysisRun.$inferSelect, keyof typeof columns>;
 
 function toView(row: Row): AnalysisView {
-  return { ...row, createdAt: row.createdAt.toISOString() };
+  const { id, projectId, schemaVersion, sizeBytes, sha256, commitSha, analyzerVersion } = row;
+  const { light, problemCount, urgentCount } = row;
+  return {
+    id,
+    projectId,
+    schemaVersion,
+    sizeBytes,
+    sha256,
+    createdAt: row.createdAt.toISOString(),
+    commitSha,
+    analyzerVersion,
+    report:
+      light === null || problemCount === null || urgentCount === null
+        ? null
+        : { light, problemCount, urgentCount },
+    changes: changesOf(row),
+  };
+}
+
+function changesOf(row: Row): ChangeCounts | null {
+  const { nodesAdded, nodesRemoved, nodesChanged, edgesAdded, edgesRemoved } = row;
+  const { problemsAdded, problemsRemoved } = row;
+  // Van todas o ninguna: lo exige la tabla.
+  if (nodesAdded === null || nodesRemoved === null || nodesChanged === null) return null;
+  if (edgesAdded === null || edgesRemoved === null) return null;
+  if (problemsAdded === null || problemsRemoved === null) return null;
+  return {
+    nodesAdded,
+    nodesRemoved,
+    nodesChanged,
+    edgesAdded,
+    edgesRemoved,
+    problemsAdded,
+    problemsRemoved,
+  };
 }
 
 function ofProject(workspaceId: string, projectId: string) {
@@ -45,7 +110,13 @@ function ofProject(workspaceId: string, projectId: string) {
 
 const newestFirst = [desc(analysisRun.createdAt), desc(analysisRun.id)];
 
-/** Borra los más antiguos hasta dejar sitio para uno más (ADR-057, K4). */
+/** Suma de las cuentas; nula si no se conocen. */
+const changeTotal = sql.join(Object.values(changeColumns), sql` + `);
+
+/**
+ * Borra hasta dejar sitio para uno más (ADR-057, K4): primero los más antiguos que no cambiaron nada, porque el mapa
+ * de antes dice lo mismo, y después los más antiguos (ADR-066, H8).
+ */
 async function makeRoom(tx: Db, workspaceId: string, projectId: string, total: number) {
   const extra = total - MAX_ANALYSES_PER_PROJECT + 1;
   if (extra <= 0) return;
@@ -53,11 +124,24 @@ async function makeRoom(tx: Db, workspaceId: string, projectId: string, total: n
     .select({ id: analysisRun.id })
     .from(analysisRun)
     .where(ofProject(workspaceId, projectId))
-    .orderBy(asc(analysisRun.createdAt), asc(analysisRun.id))
+    .orderBy(
+      sql`coalesce(${changeTotal} = 0, false) desc`,
+      asc(analysisRun.createdAt),
+      asc(analysisRun.id),
+    )
     .limit(extra);
   await tx
     .delete(analysisRun)
     .where(and(ofProject(workspaceId, projectId), inArray(analysisRun.id, oldest)));
+}
+
+/** Las cuentas de lo que cambió desde un mapa guardado, que pasó el mismo validador. */
+async function changesSince(tx: Db, workspaceId: string, analysisId: string, graph: Graph) {
+  const [previous] = await tx
+    .select({ graph: analysisRun.graph })
+    .from(analysisRun)
+    .where(and(eq(analysisRun.workspaceId, workspaceId), eq(analysisRun.id, analysisId)));
+  return previous && countChanges(compareGraphs(previous.graph as Graph, graph));
 }
 
 /**
@@ -100,8 +184,12 @@ export async function insertAnalysis(
     .from(analysisRun)
     .where(ofProject(workspaceId, projectId));
   const saved = total?.value ?? 0;
+  if (commitSha === undefined && saved >= MAX_ANALYSES_PER_PROJECT) {
+    throw new DomainError("quota_exceeded");
+  }
+  // Antes de hacer sitio: el anterior puede ser el que se borra.
+  const changes = last && (await changesSince(tx, workspaceId, last.id, graph.value));
   if (commitSha !== undefined) await makeRoom(tx, workspaceId, projectId, saved);
-  else if (saved >= MAX_ANALYSES_PER_PROJECT) throw new DomainError("quota_exceeded");
 
   const [row] = await tx
     .insert(analysisRun)
@@ -113,7 +201,9 @@ export async function insertAnalysis(
       sizeBytes: graph.sizeBytes,
       sha256: graph.sha256,
       commitSha,
+      analyzerVersion: graph.analyzerVersion,
       ...graph.health,
+      ...changes,
     })
     .returning(columns);
 

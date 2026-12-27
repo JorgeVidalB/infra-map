@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import type { Graph } from "@infra-map/graph-schema";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -347,9 +348,44 @@ describe("análisis", () => {
     });
     const items = (list.json() as { items: { id: string }[] }).items;
     expect(items.map((item) => item.id)).toStrictEqual([latest.analysis.id]);
-    expect(Object.keys(items[0]!).toSorted()).toStrictEqual(
-      ["createdAt", "id", "projectId", "schemaVersion", "sha256", "sizeBytes"].toSorted(),
-    );
+    expect(items[0]).not.toHaveProperty("graph");
+  });
+
+  it("guarda con cada mapa qué cambió respecto al anterior (ADR-066)", async () => {
+    const tenant = await newTenant();
+    const projectId = await newProject(tenant);
+    await upload(tenant, projectId, example);
+    const next = JSON.parse(example) as Graph;
+    next.analysis.generator.version = "1.0.0+abc";
+    const [node] = next.nodes;
+    const [edge] = next.edges;
+    next.nodes.push({ ...node!, id: "nueva", name: "Nueva" });
+    next.edges.push({ ...edge!, to: "nueva" });
+    next.nodes[1]!.name = "Otro nombre";
+    await upload(tenant, projectId, JSON.stringify(next));
+    const list = await app.inject({
+      method: "GET",
+      url: `${tenant.base}/projects/${projectId}/analyses`,
+      headers: auth(tenant),
+    });
+    const { items } = list.json() as { items: Record<string, unknown>[] };
+    expect(items.map(({ changes }) => changes)).toStrictEqual([
+      {
+        nodesAdded: 1,
+        nodesRemoved: 0,
+        nodesChanged: 1,
+        edgesAdded: 1,
+        edgesRemoved: 0,
+        problemsAdded: 0,
+        problemsRemoved: 0,
+      },
+      null,
+    ]);
+    expect(items[0]).toMatchObject({
+      analyzerVersion: "1.0.0+abc",
+      commitSha: null,
+      report: { urgentCount: expect.any(Number) as number },
+    });
   });
 
   it("un proyecto sin análisis no tiene grafo (404)", async () => {

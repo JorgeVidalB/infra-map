@@ -96,6 +96,24 @@ export const Analysis = Type.Object({
   sizeBytes: Type.Integer(),
   sha256: Type.String(),
   createdAt: Type.String({ format: "date-time" }),
+  commitSha: Type.Union([Type.String(), Type.Null()]),
+  analyzerVersion: Type.Union([Type.String(), Type.Null()]),
+  report: Type.Union([
+    Type.Object({ light: Type.Enum(LIGHTS), problemCount: Count, urgentCount: Count }),
+    Type.Null(),
+  ]),
+  changes: Type.Union([
+    Type.Object({
+      nodesAdded: Count,
+      nodesRemoved: Count,
+      nodesChanged: Count,
+      edgesAdded: Count,
+      edgesRemoved: Count,
+      problemsAdded: Count,
+      problemsRemoved: Count,
+    }),
+    Type.Null(),
+  ]),
 });
 
 export const AnalysisList = Type.Object({ items: Type.Array(Analysis) });
