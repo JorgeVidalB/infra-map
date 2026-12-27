@@ -378,15 +378,20 @@ const listTexts = () => screen.getAllByRole("listitem").map((item) => item.textC
 describe("las entregas (ADR-065)", () => {
   const PATH = `/w/${WS}/p/${PROJECT}/entregas`;
   const LIST = `GET /workspaces/${WS}/projects/${PROJECT}/deliveries`;
+  const HANDOVER = {
+    [`GET /workspaces/${WS}/projects/${PROJECT}/handover`]: { steps: [], accounts: [] },
+  };
 
   it("un dueño puede preparar una", async () => {
-    stubApi(signedIn({ [LIST]: { items: [] } }));
+    stubApi(signedIn({ [LIST]: { items: [] }, ...HANDOVER }));
     renderAt(PATH);
     expect(await screen.findByRole("button", { name: "Preparar entrega" })).toBeInTheDocument();
   });
 
   it("un editor solo las lee", async () => {
-    stubApi(signedIn({ "GET /auth/session": account("editor"), [LIST]: { items: [] } }));
+    stubApi(
+      signedIn({ "GET /auth/session": account("editor"), [LIST]: { items: [] }, ...HANDOVER }),
+    );
     renderAt(PATH);
     await screen.findByText("Todavía no hay ninguna.");
     expect(screen.queryByRole("button", { name: "Preparar entrega" })).toBeNull();

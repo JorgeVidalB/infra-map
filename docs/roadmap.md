@@ -341,7 +341,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] Web: escribir los textos, revisarlo e imprimirlo (2026-12-27).
   - Tarea 13.3: traspaso guiado.
     - [x] API: los pasos y las cuentas (2026-12-27).
-    - [ ] Web: la lista.
+    - [x] Web: la lista (2026-12-27).
   - Tarea 13.4: que el cliente entre y acepte. Después de publicar, con su propio diseño.
 - **Fase 10 · Crear desde cero (al final):** catálogo de blueprints (stacks aprobados con seguridad base, CI, tests, deploy y `graph.json` desde el día uno) y asistente gráfico que genera el repo.
   - Tarea 10.1 ([ADR-063](decisiones/063-crear-desde-cero.md)): un proyecto nuevo con una web, una API o las dos.

@@ -9,7 +9,7 @@
  * - `/w/$workspaceId/nuevo`: crear un proyecto desde cero (ADR-063); la vuelta de GitHub llega a
  *   `repositorios`, que la pasa aquí si hay uno a medias;
  * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=`;
- * - `/w/$workspaceId/p/$projectId/entregas`, y con `/$deliveryId`: los informes de entrega (ADR-065).
+ * - `/w/$workspaceId/p/$projectId/entregas`, y con `/$deliveryId`: los informes de entrega y el traspaso (ADR-065).
  *
  * Lo que exige sesión pide entrar en la misma dirección: no hay vueltas que validar.
  *
@@ -41,6 +41,7 @@ import { AnalysisStatus, NewMapNotice, useAnalyses, useConnections } from "./scr
 import { DeliveriesScreen, DeliveryScreen } from "./screens/DeliveriesScreen.tsx";
 import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
+import { HandoverPanel } from "./screens/HandoverPanel.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
 import { readNewProject } from "./screens/new-project.ts";
@@ -872,7 +873,9 @@ const deliveriesRoute = createRoute({
                     params: { ...project, deliveryId },
                   })
                 }
-              />
+              >
+                <HandoverPanel client={api} {...project} canMark={role === "owner"} />
+              </DeliveriesScreen>
             )}
           </DeliveriesShell>
         )}
