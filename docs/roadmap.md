@@ -332,7 +332,17 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
     - [x] API: luz del último mapa y tareas sin cerrar de cada proyecto (2026-12-26).
     - [x] Web: la lista, con lo urgente primero (2026-12-26).
   - Tarea 12.4: que el cliente escriba sus pedidos. Después de publicar, con su propio diseño.
-- **Fase 13 · Fábrica y entrega:** un workspace por cliente, plantillas reutilizables, informe de entrega (arquitectura, seguridad, despliegue), transferencia del repo y la infraestructura, límites de coste por proyecto.
+- **Fase 13 · Fábrica y entrega** ([ADR-065](decisiones/065-entregar-a-clientes.md)): un workspace por cliente, informe de entrega y traspaso del repo y las cuentas. Las plantillas ya están (11.3); los límites de coste, al publicar.
+  - Tarea 13.1: un workspace por cliente.
+    - [x] API: crear, cambiar el nombre y resumen de todos (2026-12-27).
+    - [ ] Web: crear, cambiar el nombre y ver a todos los clientes.
+  - Tarea 13.2: informe de entrega.
+    - [ ] API: prepararlo y guardar versiones.
+    - [ ] Web: escribir los textos, revisarlo e imprimirlo.
+  - Tarea 13.3: traspaso guiado.
+    - [ ] API: los pasos y las cuentas.
+    - [ ] Web: la lista.
+  - Tarea 13.4: que el cliente entre y acepte. Después de publicar, con su propio diseño.
 - **Fase 10 · Crear desde cero (al final):** catálogo de blueprints (stacks aprobados con seguridad base, CI, tests, deploy y `graph.json` desde el día uno) y asistente gráfico que genera el repo.
   - Tarea 10.1 ([ADR-063](decisiones/063-crear-desde-cero.md)): un proyecto nuevo con una web, una API o las dos.
     - [x] API: vista previa y llenar un repositorio vacío (2026-12-26).

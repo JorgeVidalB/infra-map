@@ -101,6 +101,7 @@ export const Account = Type.Object({
     id: Type.String(),
     email: Type.String(),
     name: Type.Union([Type.String(), Type.Null()]),
+    canCreateWorkspaces: Type.Boolean(),
   }),
   workspaces: Type.Array(
     Type.Object({
@@ -138,6 +139,23 @@ const NewCredential = credential({
 });
 
 const Name = Type.String({ minLength: 1, maxLength: 100, pattern: NAME_PATTERN });
+
+export const WorkspaceBody = Type.Object({ name: Name }, { additionalProperties: false });
+
+export const CreatedWorkspace = Type.Object({ id: Type.String(), name: Type.String() });
+
+export const WorkspaceSummaryList = Type.Object({
+  items: Type.Array(
+    Type.Object({
+      workspaceId: Type.String(),
+      projectCount: Count,
+      /** Proyectos con algo que atender ya. */
+      urgentCount: Count,
+      /** Tareas sin cerrar de todos sus proyectos. */
+      openTasks: Count,
+    }),
+  ),
+});
 
 /** Opciones de WebAuthn: las genera la librería y el navegador las entiende tal cual. */
 export const PasskeyOptions = Type.Object({}, { additionalProperties: true });

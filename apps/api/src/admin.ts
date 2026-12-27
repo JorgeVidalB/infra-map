@@ -8,6 +8,7 @@ import { createInvitation } from "./db/invitations.ts";
 import { issueCode, membersByEmail } from "./db/recovery.ts";
 import { type Role, ROLES } from "./db/schema.ts";
 import { revokeToken } from "./db/tokens.ts";
+import { allowWorkspaces } from "./db/users.ts";
 import { createWorkspace } from "./db/workspaces.ts";
 import { DomainError } from "./domain/errors.ts";
 import { invitationUrl } from "./domain/invitations.ts";
@@ -21,12 +22,14 @@ import { EMAIL_PATTERN } from "./routes/schemas.ts";
 //   admin bootstrap --workspace <nombre> [--days 90]
 //   admin invite --workspace-id <uuid> --email <correo> [--role owner]   (con `WEB_ORIGIN`)
 //   admin recover --workspace-id <uuid> --email <correo> | --user-id <uuid>   (con `WEB_ORIGIN`)
+//   admin allow-workspaces --workspace-id <uuid> --email <correo> | --user-id <uuid> [--off]
 //   admin token --workspace-id <uuid> --name <nombre> [--scopes read,write] [--days 90]
 //   admin revoke --workspace-id <uuid> --token-id <uuid>
 //
 // El token y el enlace se muestran una sola vez; en la base solo queda su hash. `invite` da el
 // primer dueño a un workspace: los demás los invita él desde la web (ADR-053, L6). `recover` deja
-// entrar a quien perdió sus llaves y sus códigos (ADR-054, P4).
+// entrar a quien perdió sus llaves y sus códigos (ADR-054, P4). `allow-workspaces` deja a una persona
+// crear workspaces desde la web, o con `--off` se lo quita (ADR-065, C2).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Como el nombre de un proyecto: sin caracteres de control ni espacios en los extremos.
@@ -66,6 +69,22 @@ function printToken(result: { tokenId: string; token: string; expiresAt: Date })
   console.log("Guárdalo ahora: no se vuelve a mostrar.");
 }
 
+interface PersonFlags {
+  readonly "user-id"?: string | undefined;
+  readonly "workspace-id"?: string | undefined;
+  readonly email?: string | undefined;
+}
+
+/** La persona de `--user-id`, o la única con ese correo en el workspace. */
+async function personOf(db: Db, values: PersonFlags): Promise<string> {
+  if (values["user-id"] !== undefined) return required(values["user-id"], "--user-id", UUID);
+  return onlyMember(
+    db,
+    required(values["workspace-id"], "--workspace-id", UUID),
+    required(values.email, "--email", EMAIL),
+  );
+}
+
 async function run(db: Db, command: string | undefined, args: string[]): Promise<void> {
   const { values } = parseArgs({
     args,
@@ -80,6 +99,7 @@ async function run(db: Db, command: string | undefined, args: string[]): Promise
       email: { type: "string" },
       role: { type: "string" },
       "user-id": { type: "string" },
+      off: { type: "boolean" },
     },
   });
   if (command === "bootstrap") {
@@ -106,18 +126,16 @@ async function run(db: Db, command: string | undefined, args: string[]): Promise
   }
   if (command === "recover") {
     const webOrigin = loadWebOrigin(process.env);
-    const userId =
-      values["user-id"] === undefined
-        ? await onlyMember(
-            db,
-            required(values["workspace-id"], "--workspace-id", UUID),
-            required(values.email, "--email", EMAIL),
-          )
-        : required(values["user-id"], "--user-id", UUID);
-    const code = await issueCode(db, userId);
+    const code = await issueCode(db, await personOf(db, values));
     console.log(`caduca en: ${ADMIN_RECOVERY_HOURS} horas`);
     console.log(`enlace:    ${recoveryUrl(webOrigin, code)}`);
     console.log("Da acceso a todos sus workspaces: comprueba quién es antes de enviarlo.");
+    return;
+  }
+  if (command === "allow-workspaces") {
+    const allowed = values.off !== true;
+    await allowWorkspaces(db, await personOf(db, values), allowed);
+    console.log(allowed ? "ya puede crear workspaces" : "ya no puede crear workspaces");
     return;
   }
   if (command === "token") {
@@ -140,7 +158,9 @@ async function run(db: Db, command: string | undefined, args: string[]): Promise
     console.log(revoked ? "token revocado" : "no hay un token activo con ese id en ese workspace");
     return;
   }
-  throw new UsageError("comando desconocido (bootstrap, invite, recover, token o revoke)");
+  throw new UsageError(
+    "comando desconocido (bootstrap, invite, recover, allow-workspaces, token o revoke)",
+  );
 }
 
 function failure(error: unknown): string {

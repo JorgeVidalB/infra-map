@@ -78,6 +78,8 @@ export const appUser = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     email: text("email").notNull(),
     name: text("name"),
+    // Quien recibe el workspace de un proyecto entregado no puede crear otros (ADR-065, C2).
+    canCreateWorkspaces: boolean("can_create_workspaces").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [

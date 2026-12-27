@@ -9,6 +9,8 @@ export const DOMAIN_ERRORS = {
   last_owner: 409,
   // La única llave de acceso no se puede borrar (ADR-054, P4).
   last_passkey: 409,
+  // La persona no puede crear workspaces (ADR-065, C2).
+  workspaces_not_allowed: 403,
   // Hay que volver a entrar antes de cambiar llaves o códigos.
   recent_login_required: 403,
   // Proponer cambios en el mapa (ADR-060). Falta el permiso de escritura en GitHub.

@@ -92,6 +92,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     importa `@simplewebauthn/server`; cookies `__Host-` en `src/auth/cookies.ts`; rutas en
     `src/routes/auth.ts` y `passkeys.ts`. Un cambio con cookie exige `requireSameOrigin`; cambiar
     llaves o códigos, además, una sesión de menos de 10 minutos.
+    Lo de una persona sin workspace, en `routes/workspaces.ts` (`/v1/me/workspaces`, ADR-065).
     Permisos por rol en `src/routes/identity.ts`; lo que solo hace un dueño, en `manage.ts`.
   - Cola de análisis (ADR-056): `src/db/jobs.ts` (tabla `analysis_job`), `src/jobs/dispatcher.ts` (reparto)
     y `src/jobs/launcher.ts` (un proceso por análisis, sin entorno ni acceso a claves).

@@ -34,6 +34,7 @@ import { githubReturnRoutes } from "./routes/github.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { workerRoutes } from "./routes/jobs.ts";
 import { v1Routes } from "./routes/v1.ts";
+import { workspacesRoutes } from "./routes/workspaces.ts";
 import { webhookRoutes } from "./routes/webhook.ts";
 
 // Límites de la API (ADR-032, A5). El de los grafos va en su ruta (ADR-033, B4).
@@ -324,6 +325,7 @@ export function buildApp(
   if (login !== undefined) {
     app.register(cookie);
     app.register(authRoutes, { prefix: "/v1/auth", db, ...login, rateLimit: rate });
+    app.register(workspacesRoutes, { prefix: "/v1/me/workspaces", db, ...login, rateLimit: rate });
     if (github !== undefined) {
       app.register(githubReturnRoutes, {
         prefix: GITHUB_PREFIX,

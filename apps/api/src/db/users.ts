@@ -9,14 +9,24 @@ import { withScope } from "./scope.ts";
 // Personas y su acceso (ADR-053). Una cuenta nace al aceptar una invitación (signup.ts).
 
 export interface Account {
-  readonly user: { readonly id: string; readonly email: string; readonly name: string | null };
+  readonly user: {
+    readonly id: string;
+    readonly email: string;
+    readonly name: string | null;
+    readonly canCreateWorkspaces: boolean;
+  };
   readonly workspaces: { readonly id: string; readonly name: string; readonly role: Role }[];
 }
 
 export async function readAccount(db: Db, userId: string): Promise<Account | undefined> {
   return withScope(db, { userId }, async (tx) => {
     const [user] = await tx
-      .select({ id: appUser.id, email: appUser.email, name: appUser.name })
+      .select({
+        id: appUser.id,
+        email: appUser.email,
+        name: appUser.name,
+        canCreateWorkspaces: appUser.canCreateWorkspaces,
+      })
       .from(appUser)
       .where(eq(appUser.id, userId));
     if (user === undefined) return undefined;
@@ -42,6 +52,18 @@ export async function findRole(
       .where(and(eq(membership.userId, userId), eq(membership.workspaceId, workspaceId))),
   );
   return row?.role;
+}
+
+/** Deja, o no, que una persona cree workspaces (ADR-065, C2). Solo desde el comando `admin`. */
+export async function allowWorkspaces(db: Db, userId: string, allowed: boolean): Promise<void> {
+  const changed = await withScope(db, { userId }, (tx) =>
+    tx
+      .update(appUser)
+      .set({ canCreateWorkspaces: allowed })
+      .where(eq(appUser.id, userId))
+      .returning({ id: appUser.id }),
+  );
+  if (changed.length === 0) throw new DomainError("not_found");
 }
 
 /**
