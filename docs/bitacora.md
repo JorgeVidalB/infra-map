@@ -10,7 +10,9 @@
 - Al quitar el cambio de una tarea, la tarea vuelve a pendiente; antes seguía «Por comprobar» sin nada que comprobar.
 - El encargo añade la prioridad, el repositorio, la carpeta de cada pieza y el cambio enlazado.
 - Los textos distinguen corregir el mapa de cambiar el producto, y dicen qué le pasa a la tarea al enlazar o quitar.
-- **Pendiente:** terminar la prueba: aceptar el cambio en GitHub, la lista de proyectos y crear desde un problema.
+- La lista de proyectos enseña el informe en cuanto termina el análisis, no confunde el recuento de tareas y pone arriba
+  los proyectos cuyo mapa no se puede actualizar, por falta de permiso o porque falló el análisis.
+- **Pendiente:** probar con GitHub real crear una tarea desde un problema y el orden de la lista.
 
 ## 2026-12-26 · Fase 12 · Tarea 12.3: salud de los proyectos, la web
 
