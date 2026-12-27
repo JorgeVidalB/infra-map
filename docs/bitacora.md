@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-27 · Fase 8 · Tarea 8.1: historial, la API
+
+- Cada mapa guarda qué cambió respecto al anterior y con qué versión del analizador se hizo
+  ([ADR-066](decisiones/066-historial.md)). La lista de mapas de un proyecto ya lo dice.
+- Con 200 mapas, antes de borrar el más antiguo se borran los que no cambiaron nada.
+- **Pendiente:** la pestaña «Cambios» (8.1) y comparar dos mapas (8.2).
+
 ## 2026-12-27 · Fase 13 · Ajustes tras probarla en el Mac
 
 - Jorge probó la fase y el PDF. El informe tiene nombre propio, frases para quien no programa y un anexo técnico; una tarea

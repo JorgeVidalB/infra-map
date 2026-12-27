@@ -134,6 +134,13 @@
       "when": 1798391494928,
       "tag": "0018_traspaso",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798404241022,
+      "tag": "0019_historial",
+      "breakpoints": true
     }
   ]
 }

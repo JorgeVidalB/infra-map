@@ -33,6 +33,16 @@ const VERSION = (JSON.parse(EXAMPLE) as { schemaVersion: string }).schemaVersion
 const COMMIT = "c".repeat(40);
 const OPENED = { ok: true, token: "permiso", fullName: "nova/web", commit: COMMIT } as const;
 
+const NO_CHANGES = {
+  nodesAdded: 0,
+  nodesRemoved: 0,
+  nodesChanged: 0,
+  edgesAdded: 0,
+  edgesRemoved: 0,
+  problemsAdded: 0,
+  problemsRemoved: 0,
+};
+
 /** El token de identidad que aquí se da por bueno; el de verdad se prueba en `google/`. */
 const IDENTITY = "identidad.de.google";
 
@@ -543,36 +553,43 @@ describe("código nuevo en GitHub (ADR-057)", () => {
     expect(await note(team, await connected(await newTeam()), COMMIT)).toBe(false);
   });
 
-  it(`con ${MAX_ANALYSES_PER_PROJECT} mapas, el nuevo sustituye al más antiguo`, async () => {
-    const { team, projectId, process } = await newRun();
-    const filler = Array.from({ length: MAX_ANALYSES_PER_PROJECT }, (_, i) => ({
-      workspaceId: team.workspaceId,
-      projectId,
-      schemaVersion: "0.4.0",
-      graph: {},
-      sizeBytes: 2,
-      sha256: hashOf(i),
-      createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
-    }));
-    const { projectId: untouched } = await analyzed();
-    await database.asOwner((owner) => owner.insert(analysisRun).values(filler));
-    await work(process, "claim");
-    expect((await work(process, "result", EXAMPLE)).statusCode).toBe(204);
-    const kept = await database.asOwner((owner) =>
-      owner
-        .select({ sha256: analysisRun.sha256 })
-        .from(analysisRun)
-        .where(eq(analysisRun.projectId, projectId)),
-    );
-    const hashes = new Set(kept.map((row) => row.sha256));
-    expect(hashes.size).toBe(MAX_ANALYSES_PER_PROJECT);
-    expect(hashes.has(hashOf(0))).toBe(false);
-    expect(hashes.has(hashOf(1))).toBe(true);
-    const others = await database.asOwner((owner) =>
-      owner.$count(analysisRun, eq(analysisRun.projectId, untouched)),
-    );
-    expect(others).toBe(1);
-  });
+  it.each([
+    ["el más antiguo", undefined, 0],
+    ["el más antiguo que no cambió nada, si lo hay (ADR-066)", 5, 5],
+  ])(
+    `con ${MAX_ANALYSES_PER_PROJECT} mapas, el nuevo sustituye a: %s`,
+    async (_name, still, gone) => {
+      const { team, projectId, process } = await newRun();
+      const filler = Array.from({ length: MAX_ANALYSES_PER_PROJECT }, (_, i) => ({
+        workspaceId: team.workspaceId,
+        projectId,
+        schemaVersion: "0.4.0",
+        graph: { nodes: [], edges: [], findings: [] },
+        sizeBytes: 2,
+        sha256: hashOf(i),
+        // Los primeros no lo saben: son de antes de guardarlo.
+        ...(i < 3 ? {} : { ...NO_CHANGES, nodesAdded: i === still ? 0 : 1 }),
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+      }));
+      const { projectId: untouched } = await analyzed();
+      await database.asOwner((owner) => owner.insert(analysisRun).values(filler));
+      await work(process, "claim");
+      expect((await work(process, "result", EXAMPLE)).statusCode).toBe(204);
+      const kept = await database.asOwner((owner) =>
+        owner
+          .select({ sha256: analysisRun.sha256 })
+          .from(analysisRun)
+          .where(eq(analysisRun.projectId, projectId)),
+      );
+      const hashes = new Set(kept.map((row) => row.sha256));
+      expect(hashes.size).toBe(MAX_ANALYSES_PER_PROJECT);
+      expect(filler.filter((row) => !hashes.has(row.sha256))).toEqual([filler[gone]]);
+      const others = await database.asOwner((owner) =>
+        owner.$count(analysisRun, eq(analysisRun.projectId, untouched)),
+      );
+      expect(others).toBe(1);
+    },
+  );
 });
 
 it("sin configurar, lo dice y no se puede pedir", async () => {

@@ -123,7 +123,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - Tests con PGlite; el job `api-postgres` los repite contra Postgres.
 - `packages/graph-schema`: contrato `graph.json` (TypeBox), validador y constantes
   (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado. `problems.ts` decide los problemas y la luz de un
-  grafo, para el informe de la web y la salud de la lista, que calcula la API (`src/db/health.ts`).
+  grafo, para el informe de la web y la salud de la lista, que calcula la API (`src/db/health.ts`). `compare.ts` compara
+  dos mapas (ADR-066); la API guarda las cuentas al insertar cada uno (`src/db/analyses.ts`).
 - `packages/override`: lee y cambia `.infra-map.yaml` (ADR-060), y guarda lo que comparten el analizador y
   la API: `secrets.ts`, `yaml.ts` (lectura con límites) y `version.ts`. `edit.ts` cambia el texto en su
   sitio y comprueba el resultado volviéndolo a leer.

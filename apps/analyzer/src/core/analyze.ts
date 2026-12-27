@@ -40,7 +40,13 @@ export interface AnalyzeResult {
   truncated: boolean;
 }
 
-export const GENERATOR = { name: "infra-map", version: pkg.version } as const;
+/** Huella del código, que pone el empaquetado. Sin empaquetar (tests y mapa de ejemplo) no existe. */
+declare const ANALYZER_FINGERPRINT: string | undefined;
+
+const build = typeof ANALYZER_FINGERPRINT === "string" ? `+${ANALYZER_FINGERPRINT}` : "";
+
+/** Firma de cada mapa: permite avisar si dos se hicieron con reglas distintas (ADR-066, H6). */
+export const GENERATOR = { name: "infra-map", version: `${pkg.version}${build}` } as const;
 
 /**
  * Analiza la carpeta `rootPath`. Lanza `RepoAccessError` si no se puede abrir y propaga la

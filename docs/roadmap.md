@@ -288,7 +288,11 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 
 ## Fase 8 — Historial y diffs
 
-- [ ] 8.1 Línea de tiempo de análisis por repo.
+Diseño en el [ADR-066](decisiones/066-historial.md).
+
+- Tarea 8.1: historial de un proyecto.
+  - [x] API: qué cambió en cada mapa y con qué versión del analizador se hizo (2026-12-27).
+  - [ ] Web: pestaña «Cambios» y abrir un mapa antiguo.
 - [ ] 8.2 Comparar dos análisis: nodos, aristas y hallazgos que aparecieron o desaparecieron.
 
 ## Fase 9 — Administración de proyectos

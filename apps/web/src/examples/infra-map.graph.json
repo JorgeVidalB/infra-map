@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-27T19:52:57.622Z",
+    "generatedAt": "2026-12-27T20:44:12.194Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -249,7 +249,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 737
+        "line": 756
       }
     },
     {
@@ -261,7 +261,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 511
+        "line": 530
       }
     },
     {
@@ -285,7 +285,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 963
+        "line": 982
       }
     },
     {
@@ -309,7 +309,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 887
+        "line": 906
       }
     },
     {
@@ -345,7 +345,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 923
+        "line": 942
       }
     },
     {
@@ -369,7 +369,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 621
+        "line": 640
       }
     },
     {
@@ -417,7 +417,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 667
+        "line": 686
       }
     },
     {
@@ -441,7 +441,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 820
+        "line": 839
       }
     },
     {
@@ -477,7 +477,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 590
+        "line": 609
       }
     },
     {
@@ -662,7 +662,7 @@
       "nodeId": "app:apps/api",
       "lens": "data",
       "severity": "ok",
-      "message": "Migraciones de Drizzle: 19",
+      "message": "Migraciones de Drizzle: 20",
       "ruleId": "data/migrations-drizzle"
     },
     {
@@ -818,7 +818,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 737
+        "line": 756
       }
     },
     {
@@ -830,7 +830,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 511
+        "line": 530
       }
     },
     {
@@ -854,7 +854,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 963
+        "line": 982
       }
     },
     {
@@ -878,7 +878,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 887
+        "line": 906
       }
     },
     {
@@ -914,7 +914,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 923
+        "line": 942
       }
     },
     {
@@ -938,7 +938,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 621
+        "line": 640
       }
     },
     {
@@ -986,7 +986,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 667
+        "line": 686
       }
     },
     {
@@ -1010,7 +1010,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 820
+        "line": 839
       }
     },
     {
@@ -1046,7 +1046,7 @@
       "location": {
         "repo": "infra-map",
         "path": "apps/api/src/db/schema.ts",
-        "line": 590
+        "line": 609
       }
     },
     {
@@ -1079,12 +1079,12 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 294,
+        "files": 296,
         "status": "analyzed"
       },
       {
         "name": "SQL (migraciones)",
-        "files": 19,
+        "files": 20,
         "status": "manifest-only"
       },
       {
