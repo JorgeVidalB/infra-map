@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-27 · Fase 13 · Tarea 13.2: informe de entrega, la API
+
+- `GET …/deliveries/preview` resume el último mapa y `POST …/deliveries` guarda una entrega, que ya no cambia
+  ([ADR-065](decisiones/065-entregar-a-clientes.md)). La prepara un dueño; la leen todos los miembros.
+- No se guarda si hay un mapa más nuevo que el revisado, ni con problemas urgentes sin decir el motivo.
+- Migración 0017 (tabla `delivery` y una columna en `project`). Ninguna dependencia nueva.
+- **Siguiente:** la web de la 13.2.
+
 ## 2026-12-27 · Fase 13 · Tarea 13.1: un workspace por cliente, la web
 
 - «Mis workspaces» dice cuántos proyectos, urgentes y tareas abiertas tiene cada cliente, con lo urgente primero

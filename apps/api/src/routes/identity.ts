@@ -35,3 +35,10 @@ export function identityOf(request: { identity: Identity | undefined }): Identit
   if (request.identity === undefined) throw new HttpError(401);
   return request.identity;
 }
+
+/** Solo personas: un token de la CLI no lee ni escribe lo que se habla con un cliente (ADR-064 y ADR-065). */
+export function personOf(request: { identity: Identity | undefined }) {
+  const { workspaceId, userId } = identityOf(request);
+  if (userId === undefined) throw new HttpError(403);
+  return { workspaceId, userId };
+}

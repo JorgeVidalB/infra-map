@@ -1,12 +1,19 @@
 import { FIXABLE_RULE_IDS } from "@infra-map/graph-schema/alert-rules";
-import { LIGHTS } from "@infra-map/graph-schema/problems";
-import { ID_MAX_LENGTH, ID_PATTERN } from "@infra-map/graph-schema/constants";
+import { LIGHTS, PROBLEM_LEVELS } from "@infra-map/graph-schema/problems";
+import { ID_MAX_LENGTH, ID_PATTERN, NODE_KINDS } from "@infra-map/graph-schema/constants";
 import { MAX_EDITS } from "@infra-map/override";
 import { MAX_PIECE_FOLDER, MAX_PIECE_NAME, TEMPLATE_IDS } from "@infra-map/templates";
 import { API_TEMPLATE_IDS } from "@infra-map/templates/project";
 import { type TProperties, Type } from "typebox";
 
-import { MAX_FIX_FILES, MAX_TASK_PIECES, TOKEN_MAX_DAYS } from "../domain/limits.ts";
+import {
+  DELIVERY_TEXT_MAX,
+  MAX_DELIVERY_SITES,
+  MAX_DELIVERY_TASKS,
+  MAX_FIX_FILES,
+  MAX_TASK_PIECES,
+  TOKEN_MAX_DAYS,
+} from "../domain/limits.ts";
 import {
   CHECK_STATES,
   FIX_ERRORS,
@@ -651,3 +658,97 @@ export const LinkPullBody = Type.Object(
 );
 
 export const TaskList = Type.Object({ items: Type.Array(Task) });
+
+// Entregas (ADR-065). Cada campo está escrito aquí: lo que no esté no sale de la API.
+export const DeliveryParams = Type.Object({ workspaceId: Uuid, projectId: Uuid, deliveryId: Uuid });
+
+const DeliveryText = Type.String({ maxLength: DELIVERY_TEXT_MAX, pattern: TEXT_PATTERN });
+
+const DeliveryTexts = Type.Object(
+  {
+    intro: DeliveryText,
+    sites: Type.Array(Type.String({ maxLength: 300, pattern: `^https?://[^\\s${UNSAFE}]+$` }), {
+      maxItems: MAX_DELIVERY_SITES,
+      uniqueItems: true,
+    }),
+    support: DeliveryText,
+    warranty: DeliveryText,
+    urgentReason: DeliveryText,
+  },
+  { additionalProperties: false },
+);
+
+export const CreateDeliveryBody = Type.Object(
+  {
+    analysisId: Uuid,
+    texts: DeliveryTexts,
+    taskIds: Type.Array(Uuid, { maxItems: MAX_DELIVERY_TASKS, uniqueItems: true }),
+  },
+  { additionalProperties: false },
+);
+
+const DeliveryFields = {
+  id: Type.String(),
+  version: Type.Integer({ minimum: 1 }),
+  createdAt: Type.String({ format: "date-time" }),
+  author: Type.Union([Type.String(), Type.Null()]),
+};
+
+export const Delivery = Type.Object(DeliveryFields);
+
+export const DeliveryList = Type.Object({ items: Type.Array(Delivery) });
+
+const DeliveryParts = Type.Array(
+  Type.Object({
+    id: Type.String(),
+    name: Type.String(),
+    kind: Type.Enum([...NODE_KINDS]),
+    tech: Type.Array(Type.String()),
+  }),
+);
+
+const DeliveryFacts = Type.Object({
+  repository: Type.Union([Type.String(), Type.Null()]),
+  commitSha: Type.Union([Type.String(), Type.Null()]),
+  analyzedAt: Type.String(),
+  report: Type.Object({
+    light: Type.Enum([...LIGHTS]),
+    problemCount: Count,
+    urgentCount: Count,
+    problems: Type.Array(
+      Type.Object({
+        ruleId: Type.Union([Type.String(), Type.Null()]),
+        level: Type.Enum([...PROBLEM_LEVELS]),
+        message: Type.String(),
+        placeCount: Count,
+      }),
+    ),
+  }),
+  parts: DeliveryParts,
+  partCount: Count,
+  services: DeliveryParts,
+  databases: DeliveryParts,
+  tableCount: Count,
+  deployment: Type.Array(Type.String()),
+  coverage: Type.Union([
+    Type.Object({
+      complete: Type.Boolean(),
+      languages: Type.Array(Type.String()),
+      fileCount: Count,
+    }),
+    Type.Null(),
+  ]),
+  checks: Type.Array(Type.Object({ name: Type.String(), state: Type.Enum(CHECK_STATES) })),
+});
+
+export const DeliveryPreview = Type.Object({ analysisId: Type.String(), facts: DeliveryFacts });
+
+export const DeliveryWithContent = Type.Object({
+  ...DeliveryFields,
+  content: Type.Object({
+    projectName: Type.String(),
+    facts: DeliveryFacts,
+    texts: DeliveryTexts,
+    tasks: Type.Array(Type.Object({ title: Type.String(), state: Type.Enum(TASK_STATES) })),
+  }),
+});

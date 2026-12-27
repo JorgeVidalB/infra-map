@@ -39,6 +39,8 @@ export const DOMAIN_ERRORS = {
   contains_secret: 422,
   // El responsable no es miembro del workspace.
   not_a_member: 422,
+  // Entregas (ADR-065). Con problemas urgentes hay que decir por qué se entrega.
+  reason_required: 422,
   // Ese cambio no existe en el repositorio.
   pull_not_found: 422,
 } as const;

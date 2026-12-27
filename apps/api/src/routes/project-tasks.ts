@@ -17,7 +17,7 @@ import { MAX_TASK_PULLS_CHECKED } from "../domain/limits.ts";
 import type { InstalledRepository } from "../github/installation.ts";
 import type { PullReader } from "../github/pulls.ts";
 import { HttpError } from "../http-error.ts";
-import { type Identity, identityOf } from "./identity.ts";
+import { personOf } from "./identity.ts";
 import { asUnavailable } from "./proposals.ts";
 import {
   CreateTaskBody,
@@ -43,13 +43,6 @@ export interface ProjectTaskRoutesOptions {
   /** Pregunta por los PR con la app de cambios. Sin él, no se puede enlazar ninguno. */
   readonly pulls: PullReader | undefined;
   readonly rateLimit: { readonly write: number; readonly read: number };
-}
-
-/** Solo personas (T8): un token de la CLI no lee ni escribe lo que pide un cliente. */
-function personOf(request: { identity: Identity | undefined }) {
-  const { workspaceId, userId } = identityOf(request);
-  if (userId === undefined) throw new HttpError(403);
-  return { workspaceId, userId };
 }
 
 /** Un mensaje pegado puede traer una clave: no se guarda. */

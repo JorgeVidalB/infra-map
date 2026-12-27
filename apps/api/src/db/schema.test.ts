@@ -84,6 +84,7 @@ describe("migraciones", () => {
       "analysis_run",
       "api_token",
       "app_user",
+      "delivery",
       "github_offer",
       "github_repository",
       "invitation",
