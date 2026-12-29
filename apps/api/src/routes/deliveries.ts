@@ -86,7 +86,8 @@ export const deliveryRoutes: FastifyPluginAsyncTypebox<DeliveryRoutesOptions> = 
     {
       config: MANAGE,
       schema: {
-        summary: "Lo que diría del proyecto una entrega hecha ahora; no guarda nada",
+        summary:
+          "Lo que diría del proyecto una entrega hecha ahora, y qué cambió desde las guardadas; no guarda nada",
         description: "404 si el proyecto todavía no tiene mapa.",
         security: SECURITY,
         params: ProjectParams,
@@ -120,6 +121,7 @@ export const deliveryRoutes: FastifyPluginAsyncTypebox<DeliveryRoutesOptions> = 
       schema: {
         summary: "Guarda una entrega nueva, que ya no cambia",
         description:
+          "Con `sinceId`, dice qué cambió desde esa entrega; 404 si ya no está. " +
           "409 `map_outdated` si hay un mapa más nuevo que el revisado y `quota_exceeded` si no caben más. " +
           "422 `reason_required` si hay problemas urgentes y no se dice por qué se entrega, y " +
           "`contains_secret` si el texto lleva una clave.",

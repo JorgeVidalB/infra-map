@@ -204,6 +204,36 @@ describe("guardar una entrega", () => {
     expect(read.body).not.toContain(owner.email);
   });
 
+  it("guarda qué cambió desde otra entrega, aunque esa se borre", async () => {
+    const { map, call, deliver } = await setup([alert("warn")]);
+    const { id: sinceId } = (await deliver()).json<{ id: string }>();
+    const analysisId = await map([]);
+    const changes = {
+      version: 1,
+      parts: { added: [], removed: [], renamed: [] },
+      problems: { added: [], gone: [{ ruleId: "security/env-file" }], moved: [] },
+      sameAnalyzer: null,
+    };
+    const preview = await call("GET", "/preview");
+    expect(preview.json()).toMatchObject({ comparisons: [{ id: sinceId, changes }] });
+    const created = await deliver({ analysisId, sinceId });
+    expect(created.statusCode).toBe(201);
+    expect((await call("DELETE", `/${sinceId}`)).statusCode).toBe(204);
+    const read = await call("GET", `/${created.json<{ id: string }>().id}`);
+    expect(read.json()).toMatchObject({ content: { changes } });
+    // La borrada ya no sirve para comparar, y sin elegir ninguna no se compara.
+    expect((await deliver({ analysisId, sinceId })).statusCode).toBe(404);
+    const alone = (await deliver({ analysisId })).json<{ id: string }>();
+    expect((await call("GET", `/${alone.id}`)).json()).not.toHaveProperty("content.changes");
+  });
+
+  it("no se compara con la entrega de otro proyecto", async () => {
+    const other = await setup();
+    const { id: sinceId } = (await other.deliver()).json<{ id: string }>();
+    const { deliver } = await setup();
+    expect((await deliver({ sinceId })).statusCode).toBe(404);
+  });
+
   it("si hay un mapa más nuevo que el revisado, no se guarda", async () => {
     const { map, deliver } = await setup();
     await map([alert("warn")]);

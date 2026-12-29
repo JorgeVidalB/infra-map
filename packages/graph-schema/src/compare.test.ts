@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareGraphs, countChanges } from "./compare.ts";
+import { compareGraphs, countChanges, sameAnalyzer } from "./compare.ts";
 import type { Edge, Finding, Node } from "./schema.ts";
 
 const node = (id: string, more: Partial<Node> = {}): Node => ({
@@ -100,5 +100,12 @@ describe("comparar dos mapas (ADR-066)", () => {
       { finding: other, count: 1 },
     ]);
     expect(problems.removed[0]?.level).toBe("important");
+  });
+
+  it("solo sabe si es el mismo analizador si los dos llevan su huella", () => {
+    expect(sameAnalyzer("0.0.0+a", "0.0.0+a")).toBe(true);
+    expect(sameAnalyzer("0.0.0+a", "0.0.0+b")).toBe(false);
+    expect(sameAnalyzer("0.0.0", "0.0.0")).toBeUndefined();
+    expect(sameAnalyzer(undefined, "0.0.0+b")).toBeUndefined();
   });
 });

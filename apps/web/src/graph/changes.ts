@@ -35,11 +35,3 @@ export function changesText(changes: ChangeCounts, renamed = 0): string {
   const some = parts.filter(([total]) => total > 0).map((part) => count(...part));
   return some.length === 0 ? "Sin cambios en el mapa" : some.join(", ");
 }
-
-/**
- * Si dos mapas se hicieron con las mismas reglas del analizador. Sin su huella (`+…`), un mapa de antes no lo dice.
- */
-export function sameAnalyzer(a: string | undefined, b: string | undefined): boolean | undefined {
-  if (!a?.includes("+") || !b?.includes("+")) return undefined;
-  return a === b;
-}

@@ -3447,7 +3447,7 @@
       },
       "post": {
         "summary": "Guarda una entrega nueva, que ya no cambia",
-        "description": "409 `map_outdated` si hay un mapa más nuevo que el revisado y `quota_exceeded` si no caben más. 422 `reason_required` si hay problemas urgentes y no se dice por qué se entrega, y `contains_secret` si el texto lleva una clave.",
+        "description": "Con `sinceId`, dice qué cambió desde esa entrega; 404 si ya no está. 409 `map_outdated` si hay un mapa más nuevo que el revisado y `quota_exceeded` si no caben más. 422 `reason_required` si hay problemas urgentes y no se dice por qué se entrega, y `contains_secret` si el texto lleva una clave.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3511,6 +3511,10 @@
                     },
                     "maxItems": 100,
                     "uniqueItems": true
+                  },
+                  "sinceId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
                   }
                 },
                 "additionalProperties": false
@@ -3583,7 +3587,7 @@
     },
     "/v1/workspaces/{workspaceId}/projects/{projectId}/deliveries/preview": {
       "get": {
-        "summary": "Lo que diría del proyecto una entrega hecha ahora; no guarda nada",
+        "summary": "Lo que diría del proyecto una entrega hecha ahora, y qué cambió desde las guardadas; no guarda nada",
         "description": "404 si el proyecto todavía no tiene mapa.",
         "parameters": [
           {
@@ -3617,7 +3621,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["analysisId", "facts"],
+                  "required": ["analysisId", "facts", "comparisons"],
                   "properties": {
                     "analysisId": {
                       "type": "string"
@@ -3876,6 +3880,249 @@
                               },
                               "state": {
                                 "enum": ["ok", "failed", "running", "stopped"]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "comparisons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "changes"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "changes": {
+                            "type": "object",
+                            "required": [
+                              "version",
+                              "createdAt",
+                              "parts",
+                              "services",
+                              "databases",
+                              "problems",
+                              "doneBefore",
+                              "sameAnalyzer",
+                              "complete"
+                            ],
+                            "properties": {
+                              "version": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "parts": {
+                                "type": "object",
+                                "required": ["added", "removed", "renamed"],
+                                "properties": {
+                                  "added": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "removed": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "renamed": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "required": ["from", "to"],
+                                      "properties": {
+                                        "from": {
+                                          "type": "string"
+                                        },
+                                        "to": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "services": {
+                                "type": "object",
+                                "required": ["added", "removed", "renamed"],
+                                "properties": {
+                                  "added": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "removed": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "renamed": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "required": ["from", "to"],
+                                      "properties": {
+                                        "from": {
+                                          "type": "string"
+                                        },
+                                        "to": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "databases": {
+                                "type": "object",
+                                "required": ["added", "removed", "renamed"],
+                                "properties": {
+                                  "added": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "removed": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "renamed": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "required": ["from", "to"],
+                                      "properties": {
+                                        "from": {
+                                          "type": "string"
+                                        },
+                                        "to": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "problems": {
+                                "type": "object",
+                                "required": ["added", "gone", "moved"],
+                                "properties": {
+                                  "added": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "required": ["ruleId", "level", "message"],
+                                      "properties": {
+                                        "ruleId": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "level": {
+                                          "enum": ["urgent", "important", "improvement"]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "gone": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "required": ["ruleId", "level", "message"],
+                                      "properties": {
+                                        "ruleId": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "level": {
+                                          "enum": ["urgent", "important", "improvement"]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "moved": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "required": ["ruleId", "level", "message", "from", "to"],
+                                      "properties": {
+                                        "ruleId": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "level": {
+                                          "enum": ["urgent", "important", "improvement"]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "from": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        },
+                                        "to": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "doneBefore": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "sameAnalyzer": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "complete": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -4273,6 +4520,237 @@
                               "state": {
                                 "enum": ["pending", "doing", "review", "done", "discarded"]
                               }
+                            }
+                          }
+                        },
+                        "changes": {
+                          "type": "object",
+                          "required": [
+                            "version",
+                            "createdAt",
+                            "parts",
+                            "services",
+                            "databases",
+                            "problems",
+                            "doneBefore",
+                            "sameAnalyzer",
+                            "complete"
+                          ],
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "parts": {
+                              "type": "object",
+                              "required": ["added", "removed", "renamed"],
+                              "properties": {
+                                "added": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "removed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "renamed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["from", "to"],
+                                    "properties": {
+                                      "from": {
+                                        "type": "string"
+                                      },
+                                      "to": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "services": {
+                              "type": "object",
+                              "required": ["added", "removed", "renamed"],
+                              "properties": {
+                                "added": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "removed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "renamed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["from", "to"],
+                                    "properties": {
+                                      "from": {
+                                        "type": "string"
+                                      },
+                                      "to": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "databases": {
+                              "type": "object",
+                              "required": ["added", "removed", "renamed"],
+                              "properties": {
+                                "added": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "removed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "renamed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["from", "to"],
+                                    "properties": {
+                                      "from": {
+                                        "type": "string"
+                                      },
+                                      "to": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "problems": {
+                              "type": "object",
+                              "required": ["added", "gone", "moved"],
+                              "properties": {
+                                "added": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["ruleId", "level", "message"],
+                                    "properties": {
+                                      "ruleId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "level": {
+                                        "enum": ["urgent", "important", "improvement"]
+                                      },
+                                      "message": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                },
+                                "gone": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["ruleId", "level", "message"],
+                                    "properties": {
+                                      "ruleId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "level": {
+                                        "enum": ["urgent", "important", "improvement"]
+                                      },
+                                      "message": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                },
+                                "moved": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["ruleId", "level", "message", "from", "to"],
+                                    "properties": {
+                                      "ruleId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "level": {
+                                        "enum": ["urgent", "important", "improvement"]
+                                      },
+                                      "message": {
+                                        "type": "string"
+                                      },
+                                      "from": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "to": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "doneBefore": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "sameAnalyzer": {
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "complete": {
+                              "type": "boolean"
                             }
                           }
                         }
