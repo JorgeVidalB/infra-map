@@ -74,6 +74,24 @@ Diseño C1–C11 aprobado por Jorge el 2026-12-27.
   único que guarda una entrega.
 - **Papel:** la página se imprime sin margen y lo pone el informe, para que el navegador no escriba la fecha ni la dirección.
 
+### Qué cambió desde otra entrega (2026-12-29)
+
+Diseño E1–E8 aprobado por Jorge el 2026-12-29.
+
+| Tema           | Opción                                      | A favor                                                  | En contra                                  |
+| -------------- | ------------------------------------------- | -------------------------------------------------------- | ------------------------------------------ |
+| Qué se compara | **Lo que dicen los informes** (elegida)     | Sirve con entregas ya guardadas, aunque se borre el mapa | No dice qué tablas o conexiones cambiaron  |
+| Qué se compara | Los dos mapas ([ADR-066](066-historial.md)) | Más detalle                                              | Técnico, y el mapa anterior puede no estar |
+| Contra cuál    | **La última, u otra, o ninguna** (elegida)  | Una versión de prueba no cuenta                          | Un campo más                               |
+| Contra cuál    | Siempre la última                           | Más simple                                               | El cliente puede no haberla visto          |
+
+- Dice las tareas terminadas; las partes, servicios y bases de datos que aparecen, se van o cambian de nombre; y los
+  problemas nuevos, los que ya no aparecen y los que siguen en más o menos lugares. Nunca dice «arreglado».
+- Lo calcula la API y se guarda con la entrega: no cambia aunque se borre la otra. No comparar no esconde los problemas,
+  que siguen en su apartado.
+- Una parte con el mismo nombre y tipo en otra carpeta no es nueva. Una lista recortada no se compara, y se avisa.
+- Cada entrega guarda la versión del analizador. Si no es la misma, o no se sabe, el informe avisa.
+
 ## Consecuencias
 
 - Una persona con muchos workspaces hace varias consultas por cada uno al abrir la pantalla de inicio. Con 50 basta.

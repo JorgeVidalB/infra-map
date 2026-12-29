@@ -344,6 +344,7 @@ En este orden; se concretan cuando lleguen ([ADR-037](decisiones/037-generacion-
   - Tarea 13.2: informe de entrega.
     - [x] API: prepararlo y guardar versiones (2026-12-27).
     - [x] Web: escribir los textos, revisarlo e imprimirlo (2026-12-27).
+    - [x] Qué cambió desde otra entrega (2026-12-29).
   - Tarea 13.3: traspaso guiado.
     - [x] API: los pasos y las cuentas (2026-12-27).
     - [x] Web: la lista (2026-12-27).
