@@ -94,11 +94,39 @@ export interface HealthSummary {
   readonly problemCount: number;
   readonly urgentCount: number;
   readonly improvementCount: number;
+  /** Qué falta por analizar. Solo `none` puede dar verde. */
+  readonly pending: Pending;
+  /** Scripts auxiliares sin analizar: no quitan el verde, pero se dicen. */
+  readonly scriptCount: number;
 }
 
 /**
- * Rojo con algo urgente; amarillo con algo importante; gris si no hay problemas pero el análisis quedó
- * incompleto o no trae cobertura; verde en otro caso, aunque haya mejoras.
+ * `code`: falta código de la aplicación; `unfinished`: el análisis se cortó; `unknown`: el mapa no dice qué se
+ * revisó.
+ */
+export type Pending = "none" | "code" | "unfinished" | "unknown";
+
+/** Los scripts de terminal, como los llama la cobertura del analizador. */
+export const SCRIPT_LANGUAGE = "Shell";
+
+const isScript = (name: string | undefined) => name === SCRIPT_LANGUAGE;
+
+function pendingOf(coverage: Graph["coverage"]): Pick<HealthSummary, "pending" | "scriptCount"> {
+  if (coverage === undefined) return { pending: "unknown", scriptCount: 0 };
+  const { complete, languages, gaps } = coverage;
+  const scriptCount = languages.find(({ name }) => isScript(name))?.files ?? 0;
+  if (!complete) return { pending: "unfinished", scriptCount };
+  const isMissing =
+    gaps.some(({ language }) => !isScript(language)) ||
+    languages.some(({ name, status }) => status === "unsupported" && !isScript(name)) ||
+    // Sin otro código, los scripts pueden ser la aplicación: ante la duda, no se da por revisada.
+    (scriptCount > 0 && !languages.some(({ status }) => status === "analyzed"));
+  return { pending: isMissing ? "code" : "none", scriptCount };
+}
+
+/**
+ * Rojo con algo urgente; amarillo con algo importante; gris si no hay problemas pero falta algo por analizar
+ * (ADR-067); verde en otro caso, aunque haya mejoras o scripts auxiliares sin analizar.
  */
 export function summarizeProblems(
   problems: readonly Pick<Problem, "level">[],
@@ -108,11 +136,14 @@ export function summarizeProblems(
   const urgentCount = count("urgent");
   const improvementCount = count("improvement");
   const problemCount = problems.length - improvementCount;
-  const calm = coverage?.complete === true ? "green" : "gray";
+  const { pending, scriptCount } = pendingOf(coverage);
+  const calm = pending === "none" ? "green" : "gray";
   return {
     light: urgentCount > 0 ? "red" : problemCount > 0 ? "amber" : calm,
     problemCount,
     urgentCount,
     improvementCount,
+    pending,
+    scriptCount,
   };
 }

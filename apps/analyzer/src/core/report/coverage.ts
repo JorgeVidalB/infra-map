@@ -95,8 +95,9 @@ export function computeCoverage(input: CoverageInput): Coverage {
     exactPath?: string,
   ) => {
     const group = groupOf(file.path, owners);
-    const gapPath = exactPath ?? group.path;
-    if (!isSafePath(gapPath)) return;
+    const found = exactPath ?? group.path;
+    // Una ruta con forma de secreto no sale, pero el hueco no se pierde: sin él, el informe daría verde.
+    const gapPath = isSafePath(found) ? found : "./";
     const key = `${gapPath}\0${reason}\0${language ?? ""}`;
     const gap = gaps.get(key);
     if (gap) {

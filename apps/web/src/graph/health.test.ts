@@ -18,8 +18,8 @@ describe("salud en la lista de proyectos (ADR-064, T9)", () => {
   it("dice qué pasa con el informe", () => {
     expect(reportText(report("red", 3, 1))).toBe("3 problemas, 1 urgente");
     expect(reportText(report("amber", 1))).toBe("1 problema, sin urgencia");
-    expect(reportText(report("green"))).toBe("Sin avisos en lo que revisamos");
-    expect(reportText(report("gray"))).toMatch(/incompleto/);
+    expect(reportText(report("green"))).toBe("Sin avisos con las reglas actuales");
+    expect(reportText(report("gray"))).toMatch(/falta código por analizar/);
   });
 
   it("cuenta las tareas, y calla si no hay", () => {

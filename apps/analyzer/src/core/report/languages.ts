@@ -15,6 +15,7 @@
  */
 import path from "node:path";
 import type { CoverageStatus } from "@infra-map/graph-schema";
+import { SCRIPT_LANGUAGE } from "@infra-map/graph-schema/problems";
 import { isSqlMigrationPath } from "../lens/data/sql.ts";
 
 export interface LanguageInfo {
@@ -32,7 +33,7 @@ const unsupported = (name: string): LanguageInfo => ({
   status: "unsupported",
 });
 const SHELL: LanguageInfo = {
-  name: "Shell",
+  name: SCRIPT_LANGUAGE,
   status: "unsupported",
   gaps: false,
 };

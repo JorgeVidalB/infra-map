@@ -19,7 +19,7 @@ export interface IngestedGraph {
   readonly sha256: string;
   readonly repositories: string[];
   /** La misma luz que da el informe de la web (ADR-064, T9). */
-  readonly health: Omit<HealthSummary, "improvementCount">;
+  readonly health: Pick<HealthSummary, "light" | "problemCount" | "urgentCount">;
 }
 
 export type IngestResult =

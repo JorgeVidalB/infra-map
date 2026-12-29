@@ -1111,7 +1111,7 @@ describe("análisis en segundo plano", () => {
       answers[JOBS] = jobs(job("done"));
       answers[HEALTH] = { items: [projectHealth(PROJECT, "green")] };
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(await screen.findByText("Sin avisos en lo que revisamos")).toBeInTheDocument();
+      expect(await screen.findByText("Sin avisos con las reglas actuales")).toBeInTheDocument();
     });
 
     it("si no se sabe, la lista sale igual, por nombre", async () => {

@@ -10,8 +10,7 @@
  *   nunca se oculta un aviso.
  * - **Nivel** (F4): un `error` es urgente; un `warn`, lo que diga su ficha (sin ficha, importante).
  * - **Semáforo** (F4, F5): rojo con algo urgente; amarillo con algo importante; gris si no hay
- *   problemas pero el análisis quedó incompleto o no trae cobertura; verde en otro caso, aunque
- *   haya mejoras.
+ *   problemas pero falta código por analizar (ADR-067); verde en otro caso, aunque haya mejoras.
  * - **Orden** (F6): nivel, seguridad primero, más lugares primero y, a igualdad, la clave. El mismo
  *   grafo da siempre el mismo orden.
  *
@@ -27,7 +26,12 @@ import {
   type Problem,
   type ProblemLevel,
 } from "@infra-map/graph-schema/problems";
-import { reportCard, reportFix, type ReportCard, type ReportFix } from "./report-cards.ts";
+import {
+  reportCard,
+  reportFix,
+  type ReportCard,
+  type ReportFix,
+} from "@infra-map/graph-schema/report-cards";
 import { ROOT_VIEW, type GraphIndex } from "./views.ts";
 
 /** Problemas que se envían al hilo principal. */

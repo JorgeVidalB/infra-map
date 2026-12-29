@@ -2,10 +2,13 @@ import type { Finding, Graph, Node } from "@infra-map/graph-schema";
 import {
   findProblems,
   type Light,
+  type Problem,
   PROBLEM_LEVELS,
   type ProblemLevel,
   summarizeProblems,
 } from "@infra-map/graph-schema/problems";
+import { reportCard } from "@infra-map/graph-schema/report-cards";
+import { type DeliveryReview, deliveryReview } from "@infra-map/graph-schema/review";
 
 import type { CheckState, TaskState } from "../db/schema.ts";
 import type { DeliveryChanges } from "./delivery-changes.ts";
@@ -45,6 +48,9 @@ export interface DeliveryFacts {
       readonly level: ProblemLevel;
       /** El mensaje del analizador, por si la regla no tiene ficha. */
       readonly message: string;
+      /** El texto de su ficha al guardarla, si tiene. Las entregas antiguas no lo llevan. */
+      readonly title?: string;
+      readonly why?: string;
       readonly placeCount: number;
     }[];
   };
@@ -64,6 +70,8 @@ export interface DeliveryFacts {
     /** Archivos que no se entendieron. */
     readonly fileCount: number;
   } | null;
+  /** Lo que dice de la revisión, con los textos de ese día. Las entregas antiguas no lo llevan. */
+  readonly review?: DeliveryReview;
   readonly checks: { readonly name: string; readonly state: CheckState }[];
 }
 
@@ -137,16 +145,25 @@ export function databasesOf(graph: Graph): DeliveryPart[] {
     .map((name) => ({ id: `tech:${name}`, name, kind: "database", tech: [] }));
 }
 
-function problemsOf(graph: Graph): DeliveryFacts["report"]["problems"] {
+type DeliveryProblem = DeliveryFacts["report"]["problems"][number];
+
+function toProblem({ level, findings }: Problem): DeliveryProblem {
+  const { ruleId, message } = findings[0];
+  const card = reportCard(ruleId);
+  return {
+    ruleId: ruleId ?? null,
+    level,
+    message,
+    ...(card && { title: card.title, why: card.why }),
+    placeCount: findings.length,
+  };
+}
+
+function problemsOf(graph: Graph): DeliveryProblem[] {
   return findProblems(graph.findings)
     .toSorted((a, b) => PROBLEM_LEVELS.indexOf(a.level) - PROBLEM_LEVELS.indexOf(b.level))
     .slice(0, MAX_PROBLEMS)
-    .map(({ level, findings }) => ({
-      ruleId: findings[0].ruleId ?? null,
-      level,
-      message: findings[0].message,
-      placeCount: findings.length,
-    }));
+    .map(toProblem);
 }
 
 /** Las huellas (`footprints/…`) dicen de dónde salió un servicio, y ya están en `services`. */
@@ -174,10 +191,11 @@ export function deliveryFacts(
   graph: Graph,
   known: Pick<DeliveryFacts, "repository" | "commitSha" | "checks">,
 ): DeliveryFacts {
-  const { light, problemCount, urgentCount } = summarizeProblems(
+  const { light, problemCount, urgentCount, improvementCount, scriptCount } = summarizeProblems(
     findProblems(graph.findings),
     graph.coverage,
   );
+  const coverage = coverageOf(graph);
   const parts = graph.nodes.filter((node) => node.level === 2 && node.kind !== "database");
   const messages = graph.findings.filter(isDeployment).map((finding) => finding.message);
   return {
@@ -192,7 +210,14 @@ export function deliveryFacts(
     databases: databasesOf(graph).slice(0, MAX_PARTS),
     tableCount: graph.nodes.filter((node) => node.kind === "table").length,
     deployment: [...new Set(messages)].slice(0, MAX_DEPLOYMENT),
-    coverage: coverageOf(graph),
+    coverage,
+    review: deliveryReview({
+      light,
+      problemCount,
+      urgentCount,
+      improvementCount,
+      coverage: coverage === null ? undefined : { ...coverage, scriptCount },
+    }),
     checks: known.checks,
   };
 }

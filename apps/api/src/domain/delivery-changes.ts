@@ -1,4 +1,5 @@
 import { sameAnalyzer } from "@infra-map/graph-schema/compare";
+import { reportCard } from "@infra-map/graph-schema/report-cards";
 
 import {
   type DeliveryContent,
@@ -12,6 +13,7 @@ import {
 // anterior puede haberse borrado. Se guarda con la entrega, así que tampoco depende de la otra.
 
 type Problem = DeliveryFacts["report"]["problems"][number];
+type ProblemName = Omit<Problem, "placeCount" | "why">;
 
 export interface PartChanges {
   readonly added: string[];
@@ -27,11 +29,11 @@ export interface DeliveryChanges {
   readonly services: PartChanges;
   readonly databases: PartChanges;
   readonly problems: {
-    readonly added: Omit<Problem, "placeCount">[];
+    readonly added: ProblemName[];
     /** Nunca «arreglados»: también dejan de salir si se borró el archivo o no se pudo leer (E4). */
-    readonly gone: Omit<Problem, "placeCount">[];
+    readonly gone: ProblemName[];
     /** Siguen, en más o en menos lugares. */
-    readonly moved: (Omit<Problem, "placeCount"> & {
+    readonly moved: (ProblemName & {
       readonly from: number;
       readonly to: number;
     })[];
@@ -82,7 +84,11 @@ const sameSource = (before: readonly DeliveryPart[], after: readonly DeliveryPar
 const problemKey = ({ ruleId, message }: Problem) =>
   JSON.stringify(ruleId === null ? [null, message] : [ruleId]);
 
-const describe = ({ ruleId, level, message }: Problem) => ({ ruleId, level, message });
+/** Con el título de ese día: una entrega guardada no cambia. */
+function describe({ ruleId, level, message, title }: Problem): ProblemName {
+  const name = title ?? reportCard(ruleId ?? undefined)?.title;
+  return { ruleId, level, message, ...(name !== undefined && { title: name }) };
+}
 
 function compareProblems(
   before: readonly Problem[],

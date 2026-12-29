@@ -6,9 +6,21 @@
  * El color nunca va solo: el titular y la etiqueta de cada problema dicen lo mismo en texto. Los
  * mensajes, nombres y rutas vienen de un archivo no confiable (ADR-009): se pintan como texto.
  */
+import { SCRIPT_LANGUAGE } from "@infra-map/graph-schema/problems";
+import {
+  LOOKS_FOR,
+  LOOKS_FOR_NOTE,
+  LOOKS_FOR_TITLE,
+  NOT_REVIEWED,
+  NOT_REVIEWED_NOTE,
+  NOT_REVIEWED_TITLE,
+  quietDetail,
+  quietTitle,
+  UNANALYZED_TITLE,
+} from "@infra-map/graph-schema/review";
 import type { ReactNode } from "react";
 import type { CoverageData } from "../graph/coverage.ts";
-import type { ReportWho } from "../graph/report-cards.ts";
+import type { ReportWho } from "@infra-map/graph-schema/report-cards";
 import { instructions, placeText } from "../graph/instructions.ts";
 import type { ReportData, ReportPlace, ReportProblem } from "../graph/report.ts";
 import { CoverageGaps } from "./CoverageGaps.tsx";
@@ -39,21 +51,18 @@ const WHO_LABELS: Readonly<Record<ReportWho, string>> = {
 const FIX_NOTE =
   " Desde aquí se puede proponer el arreglo sin saber programar; esa persona lo revisa y lo acepta en GitHub.";
 
-function headline({ light, problemCount }: ReportData): string {
-  if (light === "green") return "No encontramos problemas en lo que revisamos";
-  if (light === "gray") return "No podemos asegurar que todo esté bien";
+/** Ni urgentes ni importantes: puede haber mejoras. */
+const isQuiet = ({ light }: ReportData) => light === "green" || light === "gray";
+
+function headline(report: ReportData): string {
+  if (isQuiet(report)) return quietTitle(report);
+  const { problemCount } = report;
   return `Tienes ${plural(problemCount, "problema", "problemas")}`;
 }
 
-function summary({ light, problemCount, urgentCount }: ReportData, hasCoverage: boolean): string {
-  if (light === "green") {
-    return "No es una garantía de que sea seguro: solo revisamos lo que se puede leer en el código.";
-  }
-  if (light === "gray") {
-    return hasCoverage
-      ? "No encontramos problemas, pero el análisis quedó incompleto."
-      : "No encontramos problemas, pero el archivo no dice qué partes se revisaron.";
-  }
+function summary(report: ReportData): string {
+  if (isQuiet(report)) return quietDetail(report.pending);
+  const { light, problemCount, urgentCount } = report;
   if (light === "amber") {
     return problemCount === 1
       ? "No es urgente, pero conviene arreglarlo."
@@ -83,7 +92,7 @@ export function ReportView({
         <span aria-hidden="true" className={`mt-1 size-6 shrink-0 rounded-full ${style.dot}`} />
         <div className="flex flex-col gap-1">
           <h3 className="text-xl font-semibold">{headline(report)}</h3>
-          <p>{summary(report, coverage !== undefined)}</p>
+          <p>{summary(report)}</p>
           {report.improvementCount > 0 && (
             <p className="text-sm">
               Además,{" "}
@@ -93,6 +102,7 @@ export function ReportView({
         </div>
       </section>
 
+      {isQuiet(report) && <Scope />}
       {problems.length > 0 && (
         <ProblemList
           title="Qué arreglar"
@@ -114,7 +124,8 @@ export function ReportView({
         />
       )}
       {omitted > 0 && <p className="text-sm text-muted">Y {omitted} más, que se ven en el mapa.</p>}
-      <Unreviewed coverage={coverage} />
+      {!isQuiet(report) && <Scope />}
+      <Unanalyzed coverage={coverage} />
     </div>
   );
 }
@@ -258,12 +269,60 @@ function Places({
   );
 }
 
-/** Lo que el análisis no entendió (F5). Sin cobertura, el semáforo o esta nota lo dicen. */
-function Unreviewed({ coverage }: { coverage: CoverageData | undefined }) {
-  if (coverage !== undefined && coverage.complete && coverage.gapCount === 0) return undefined;
+/** Qué busca el informe y qué no: sale con cualquier luz, porque ninguna lo revisa todo (ADR-067). */
+function Scope() {
   return (
-    <section aria-label="Lo que no pudimos revisar" className="flex flex-col gap-2">
-      <h3 className="font-semibold">Lo que no pudimos revisar</h3>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <ScopeList title={LOOKS_FOR_TITLE} items={LOOKS_FOR} note={LOOKS_FOR_NOTE} />
+      <ScopeList title={NOT_REVIEWED_TITLE} items={NOT_REVIEWED} note={NOT_REVIEWED_NOTE} />
+    </div>
+  );
+}
+
+function ScopeList({
+  title,
+  items,
+  note,
+}: {
+  title: string;
+  items: readonly string[];
+  note: string;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="flex flex-col gap-2 rounded-xl border border-line bg-panel p-4 text-sm"
+    >
+      <h3 className="text-base font-semibold">{title}</h3>
+      <ul className="flex list-disc flex-col gap-1 pl-5">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+      <p className="text-muted">{note}</p>
+    </section>
+  );
+}
+
+/** Lenguajes sin analizar que no salen entre los huecos, como los scripts de terminal. */
+function otherLanguages({ languages, gaps }: CoverageData): string[] {
+  const listed = new Set(gaps.map((gap) => gap.language));
+  return languages
+    .filter(({ name, status }) => status === "unsupported" && !listed.has(name))
+    .map(({ name, files }) =>
+      name === SCRIPT_LANGUAGE
+        ? plural(files, "script auxiliar (.sh)", "scripts auxiliares (.sh)")
+        : `${name}: ${plural(files, "archivo", "archivos")}`,
+    );
+}
+
+/** Lo que el análisis no entendió (F5). */
+function Unanalyzed({ coverage }: { coverage: CoverageData | undefined }) {
+  const others = coverage === undefined ? [] : otherLanguages(coverage);
+  if (coverage?.complete && coverage.gapCount === 0 && others.length === 0) return undefined;
+  return (
+    <section aria-label={UNANALYZED_TITLE} className="flex flex-col gap-2">
+      <h3 className="font-semibold">{UNANALYZED_TITLE}</h3>
       {coverage === undefined && (
         <p className="text-sm text-muted">Este archivo no dice qué partes se revisaron.</p>
       )}
@@ -272,9 +331,11 @@ function Unreviewed({ coverage }: { coverage: CoverageData | undefined }) {
           El análisis se cortó antes de terminar: puede haber problemas que no aparecen aquí.
         </p>
       )}
+      {(others.length > 0 || (coverage?.gapCount ?? 0) > 0) && (
+        <p className="text-sm text-muted">En estas partes puede haber problemas sin detectar:</p>
+      )}
       {coverage !== undefined && coverage.gapCount > 0 && (
         <>
-          <p className="text-sm text-muted">En estas partes puede haber problemas sin detectar:</p>
           <CoverageGaps gaps={coverage.gaps} />
           {coverage.gapCount > coverage.gaps.length && (
             <p className="text-xs text-muted">
@@ -283,6 +344,11 @@ function Unreviewed({ coverage }: { coverage: CoverageData | undefined }) {
           )}
         </>
       )}
+      {others.map((text) => (
+        <p key={text} className="text-sm break-words">
+          {text}
+        </p>
+      ))}
     </section>
   );
 }

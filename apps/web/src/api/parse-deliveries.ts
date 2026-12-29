@@ -6,6 +6,7 @@ import {
   type Light,
   type ProblemLevel,
 } from "@infra-map/graph-schema/problems";
+import type { DeliveryReview } from "@infra-map/graph-schema/review";
 import { isUuid } from "./ids.ts";
 import {
   COMMIT,
@@ -43,6 +44,9 @@ export interface DeliveryProblem {
   ruleId: string | undefined;
   level: ProblemLevel;
   message: string;
+  /** Los de su ficha el día en que se guardó. Las entregas antiguas no los llevan. */
+  title: string | undefined;
+  why: string | undefined;
   placeCount: number;
 }
 
@@ -65,6 +69,8 @@ export interface DeliveryFacts {
   deployment: string[];
   /** Sin él, el mapa no dice qué partes se revisaron. */
   coverage: { complete: boolean; languages: string[]; fileCount: number } | undefined;
+  /** Los textos del día en que se guardó. Las entregas antiguas no los llevan. */
+  review: DeliveryReview | undefined;
   checks: Pick<Check, "name" | "state">[];
 }
 
@@ -92,7 +98,7 @@ export interface PartChanges {
   renamed: { from: string; to: string }[];
 }
 
-type ProblemName = Omit<DeliveryProblem, "placeCount">;
+type ProblemName = Omit<DeliveryProblem, "placeCount" | "why">;
 
 /** Qué cambió desde otra entrega. */
 export interface DeliveryChanges {
@@ -171,7 +177,9 @@ function parsePart(item: Record<string, unknown>): DeliveryPart | undefined {
 function parseProblem(item: Record<string, unknown>): ProblemName | undefined {
   const level = PROBLEM_LEVELS.find((value) => value === item.level);
   const message = line(item.message);
-  return level && message ? { ruleId: line(item.ruleId), level, message } : undefined;
+  return level && message
+    ? { ruleId: line(item.ruleId), level, message, title: line(item.title) }
+    : undefined;
 }
 
 function parsePartChanges(data: unknown): PartChanges | undefined {
@@ -225,11 +233,26 @@ function parseReport(data: unknown): DeliveryFacts["report"] | undefined {
   const problems = parseList(data.problems, (item): DeliveryProblem | undefined => {
     const problem = parseProblem(item);
     const { placeCount } = item;
-    return problem && isCount(placeCount) ? { ...problem, placeCount } : undefined;
+    return problem && isCount(placeCount)
+      ? { ...problem, why: line(item.why), placeCount }
+      : undefined;
   });
   return light && isCount(problemCount) && isCount(urgentCount) && problems
     ? { light, problemCount, urgentCount, problems }
     : undefined;
+}
+
+function parseReview(data: unknown): DeliveryReview | undefined {
+  if (!isRecord(data)) return undefined;
+  const summary = line(data.summary);
+  const looksFor = lines(data.looksFor);
+  const looksForNote = line(data.looksForNote);
+  const notReviewed = lines(data.notReviewed);
+  const notReviewedNote = line(data.notReviewedNote);
+  const unanalyzed = lines(data.unanalyzed);
+  if (!summary || !looksFor || !looksForNote) return undefined;
+  if (!notReviewed || !notReviewedNote || !unanalyzed) return undefined;
+  return { summary, looksFor, looksForNote, notReviewed, notReviewedNote, unanalyzed };
 }
 
 function parseFacts(data: unknown): DeliveryFacts | undefined {
@@ -248,6 +271,8 @@ function parseFacts(data: unknown): DeliveryFacts | undefined {
   });
   if (!analyzedAt || !report || !isCount(partCount) || !isCount(tableCount)) return undefined;
   if (!parts || !services || !databases || !deployment || !checks) return undefined;
+  const review = parseReview(data.review);
+  if (data.review !== undefined && !review) return undefined;
   const commit = text(data.commitSha);
   const facts = {
     repository: text(data.repository),
@@ -260,6 +285,7 @@ function parseFacts(data: unknown): DeliveryFacts | undefined {
     databases,
     tableCount,
     deployment,
+    review,
     checks,
   };
   if (data.coverage === null) return { ...facts, coverage: undefined };

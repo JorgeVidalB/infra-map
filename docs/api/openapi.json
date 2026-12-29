@@ -3703,6 +3703,12 @@
                                   "message": {
                                     "type": "string"
                                   },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "why": {
+                                    "type": "string"
+                                  },
                                   "placeCount": {
                                     "type": "integer",
                                     "minimum": 0
@@ -3868,6 +3874,46 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "review": {
+                          "type": "object",
+                          "required": [
+                            "summary",
+                            "looksFor",
+                            "looksForNote",
+                            "notReviewed",
+                            "notReviewedNote",
+                            "unanalyzed"
+                          ],
+                          "properties": {
+                            "summary": {
+                              "type": "string"
+                            },
+                            "looksFor": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "looksForNote": {
+                              "type": "string"
+                            },
+                            "notReviewed": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "notReviewedNote": {
+                              "type": "string"
+                            },
+                            "unanalyzed": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
                         },
                         "checks": {
                           "type": "array",
@@ -4041,6 +4087,9 @@
                                         },
                                         "message": {
                                           "type": "string"
+                                        },
+                                        "title": {
+                                          "type": "string"
                                         }
                                       }
                                     }
@@ -4066,6 +4115,9 @@
                                         },
                                         "message": {
                                           "type": "string"
+                                        },
+                                        "title": {
+                                          "type": "string"
                                         }
                                       }
                                     }
@@ -4090,6 +4142,9 @@
                                           "enum": ["urgent", "important", "improvement"]
                                         },
                                         "message": {
+                                          "type": "string"
+                                        },
+                                        "title": {
                                           "type": "string"
                                         },
                                         "from": {
@@ -4288,6 +4343,12 @@
                                       "message": {
                                         "type": "string"
                                       },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "why": {
+                                        "type": "string"
+                                      },
                                       "placeCount": {
                                         "type": "integer",
                                         "minimum": 0
@@ -4453,6 +4514,46 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "review": {
+                              "type": "object",
+                              "required": [
+                                "summary",
+                                "looksFor",
+                                "looksForNote",
+                                "notReviewed",
+                                "notReviewedNote",
+                                "unanalyzed"
+                              ],
+                              "properties": {
+                                "summary": {
+                                  "type": "string"
+                                },
+                                "looksFor": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "looksForNote": {
+                                  "type": "string"
+                                },
+                                "notReviewed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "notReviewedNote": {
+                                  "type": "string"
+                                },
+                                "unanalyzed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
                             },
                             "checks": {
                               "type": "array",
@@ -4669,6 +4770,9 @@
                                       },
                                       "message": {
                                         "type": "string"
+                                      },
+                                      "title": {
+                                        "type": "string"
                                       }
                                     }
                                   }
@@ -4694,6 +4798,9 @@
                                       },
                                       "message": {
                                         "type": "string"
+                                      },
+                                      "title": {
+                                        "type": "string"
                                       }
                                     }
                                   }
@@ -4718,6 +4825,9 @@
                                         "enum": ["urgent", "important", "improvement"]
                                       },
                                       "message": {
+                                        "type": "string"
+                                      },
+                                      "title": {
                                         "type": "string"
                                       },
                                       "from": {
