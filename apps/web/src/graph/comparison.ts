@@ -6,6 +6,7 @@ import type { Edge, Graph, Node } from "@infra-map/graph-schema";
 import {
   compareGraphs,
   countChanges,
+  sameAnalyzer,
   type ChangeCounts,
   type NodeChange,
   type ProblemChange,
@@ -19,7 +20,6 @@ import {
   type HealthSummary,
   type ProblemLevel,
 } from "@infra-map/graph-schema/problems";
-import { sameAnalyzer } from "./changes.ts";
 import { reportCard } from "./report-cards.ts";
 import { KIND_LABELS } from "./summary.ts";
 import { ROOT_VIEW } from "./views.ts";

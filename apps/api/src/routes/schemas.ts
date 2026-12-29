@@ -706,6 +706,7 @@ export const CreateDeliveryBody = Type.Object(
     projectName: Name,
     texts: DeliveryTexts,
     taskIds: Type.Array(Uuid, { maxItems: MAX_DELIVERY_TASKS, uniqueItems: true }),
+    sinceId: Type.Optional(Uuid),
   },
   { additionalProperties: false },
 );
@@ -731,6 +732,12 @@ const DeliveryParts = Type.Array(
   }),
 );
 
+const DeliveryProblem = {
+  ruleId: Type.Union([Type.String(), Type.Null()]),
+  level: Type.Enum([...PROBLEM_LEVELS]),
+  message: Type.String(),
+};
+
 const DeliveryFacts = Type.Object({
   repository: Type.Union([Type.String(), Type.Null()]),
   commitSha: Type.Union([Type.String(), Type.Null()]),
@@ -739,14 +746,7 @@ const DeliveryFacts = Type.Object({
     light: Type.Enum([...LIGHTS]),
     problemCount: Count,
     urgentCount: Count,
-    problems: Type.Array(
-      Type.Object({
-        ruleId: Type.Union([Type.String(), Type.Null()]),
-        level: Type.Enum([...PROBLEM_LEVELS]),
-        message: Type.String(),
-        placeCount: Count,
-      }),
-    ),
+    problems: Type.Array(Type.Object({ ...DeliveryProblem, placeCount: Count })),
   }),
   parts: DeliveryParts,
   partCount: Count,
@@ -765,7 +765,33 @@ const DeliveryFacts = Type.Object({
   checks: Type.Array(Type.Object({ name: Type.String(), state: Type.Enum(CHECK_STATES) })),
 });
 
-export const DeliveryPreview = Type.Object({ analysisId: Type.String(), facts: DeliveryFacts });
+const PartChanges = Type.Object({
+  added: Type.Array(Type.String()),
+  removed: Type.Array(Type.String()),
+  renamed: Type.Array(Type.Object({ from: Type.String(), to: Type.String() })),
+});
+
+const DeliveryChanges = Type.Object({
+  version: Type.Integer({ minimum: 1 }),
+  createdAt: Type.String({ format: "date-time" }),
+  parts: PartChanges,
+  services: PartChanges,
+  databases: PartChanges,
+  problems: Type.Object({
+    added: Type.Array(Type.Object(DeliveryProblem)),
+    gone: Type.Array(Type.Object(DeliveryProblem)),
+    moved: Type.Array(Type.Object({ ...DeliveryProblem, from: Count, to: Count })),
+  }),
+  doneBefore: Type.Array(Type.String()),
+  sameAnalyzer: Type.Union([Type.Boolean(), Type.Null()]),
+  complete: Type.Boolean(),
+});
+
+export const DeliveryPreview = Type.Object({
+  analysisId: Type.String(),
+  facts: DeliveryFacts,
+  comparisons: Type.Array(Type.Object({ id: Type.String(), changes: DeliveryChanges })),
+});
 
 export const DeliveryWithContent = Type.Object({
   ...DeliveryFields,
@@ -774,6 +800,7 @@ export const DeliveryWithContent = Type.Object({
     facts: DeliveryFacts,
     texts: DeliveryTexts,
     tasks: Type.Array(Type.Object({ title: Type.String(), state: Type.Enum(TASK_STATES) })),
+    changes: Type.Optional(DeliveryChanges),
   }),
 });
 

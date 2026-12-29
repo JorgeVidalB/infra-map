@@ -2,7 +2,8 @@
 import { useCallback, useState } from "react";
 import type { ApiClient } from "../api/client.ts";
 import { Loaded, Panel, SMALL, useResource } from "../components/ui.tsx";
-import { changesText, isUnchanged, sameAnalyzer, type SavedMap } from "../graph/changes.ts";
+import { sameAnalyzer } from "@infra-map/graph-schema/compare";
+import { changesText, isUnchanged, type SavedMap } from "../graph/changes.ts";
 import { readCompare, readViewParams, routeSearchFor, readVersion } from "../navigation/url.ts";
 import { TIME } from "./analysis.tsx";
 import { Comparison, type ComparisonProps, type MapPair } from "./comparison.tsx";

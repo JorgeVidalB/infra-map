@@ -86,6 +86,14 @@ export function countChanges({ nodes, edges, problems }: GraphComparison): Chang
   };
 }
 
+/**
+ * Si dos mapas se hicieron con las mismas reglas del analizador. Sin su huella (`+…`), un mapa de antes no lo dice.
+ */
+export function sameAnalyzer(a: string | undefined, b: string | undefined): boolean | undefined {
+  if (!a?.includes("+") || !b?.includes("+")) return undefined;
+  return a === b;
+}
+
 const total = (changes: readonly ProblemChange[]) =>
   changes.reduce((sum, { count }) => sum + count, 0);
 

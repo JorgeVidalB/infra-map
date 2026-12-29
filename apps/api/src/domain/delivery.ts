@@ -8,15 +8,16 @@ import {
 } from "@infra-map/graph-schema/problems";
 
 import type { CheckState, TaskState } from "../db/schema.ts";
+import type { DeliveryChanges } from "./delivery-changes.ts";
 
 // Informe de entrega (ADR-065, C5): lo que dice el mapa de un proyecto, en pequeño. Se congela con la
 // entrega, así que no depende de que el mapa siga guardado. No lleva rutas ni fragmentos de código.
 
 // Topes: un mapa enorme no puede hacer un informe enorme. Los totales no se recortan.
-const MAX_PARTS = 60;
+export const MAX_PARTS = 60;
 const MAX_TECH = 8;
 const MAX_DEPLOYMENT = 20;
-const MAX_PROBLEMS = 100;
+export const MAX_PROBLEMS = 100;
 
 export interface DeliveryPart {
   readonly id: string;
@@ -32,6 +33,8 @@ export interface DeliveryFacts {
   readonly repository: string | null;
   readonly commitSha: string | null;
   readonly analyzedAt: string;
+  /** Con qué versión del analizador se hizo el mapa. Las entregas antiguas no la llevan. */
+  readonly analyzerVersion?: string;
   readonly report: {
     readonly light: Light;
     readonly problemCount: number;
@@ -81,6 +84,8 @@ export interface DeliveryContent {
   readonly texts: DeliveryTexts;
   /** Las elegidas, solo con su título: el texto puede llevar notas del equipo. */
   readonly tasks: { readonly title: string; readonly state: TaskState }[];
+  /** Respecto a otra entrega, si se eligió una. */
+  readonly changes?: DeliveryChanges;
 }
 
 /** Lo que pone el analizador en un servicio de docker-compose: no dice para qué sirve. */
@@ -179,6 +184,7 @@ export function deliveryFacts(
     repository: known.repository,
     commitSha: known.commitSha ?? graph.analysis.sources[0]?.commit ?? null,
     analyzedAt: graph.analysis.generatedAt,
+    analyzerVersion: graph.analysis.generator.version,
     report: { light, problemCount, urgentCount, problems: problemsOf(graph) },
     parts: parts.slice(0, MAX_PARTS).map(toPart),
     partCount: parts.length,

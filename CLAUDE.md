@@ -115,7 +115,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - Tareas de un proyecto (ADR-064): `src/routes/project-tasks.ts` y `src/db/project-tasks.ts`, solo para personas;
     el PR que resuelve cada una, en `src/db/task-pulls.ts`; su texto nunca va a GitHub. `src/routes/tasks.ts` es otra cosa: lo que llama Cloud Tasks.
   - Entregas (ADR-065): `src/routes/deliveries.ts` y `src/db/deliveries.ts`, solo para personas; qué dice del mapa, en
-    `src/domain/delivery.ts`. Una entrega guardada no cambia nunca.
+    `src/domain/delivery.ts`; qué cambió desde otra, en `delivery-changes.ts`. Una entrega guardada no cambia nunca.
   - Traspaso (ADR-065): `src/routes/handover.ts` y `src/db/handover.ts` apuntan qué pasos y cuentas están pasados; no
     transfieren nada ni guardan claves.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
@@ -185,7 +185,7 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
 
 - El worker es el dueño del grafo; al hilo principal solo llegan `GraphInfo` y `LaidOutView` (más
   `NodeDetail` cuando se pide). Un grafo de la API lo descarga ese mismo worker (ADR-053, L8).
-- El hilo principal solo importa valores de `@infra-map/graph-schema/constants`, `/problems` y `/alert-rules`: ninguno trae el validador.
+- El hilo principal solo importa valores de `@infra-map/graph-schema/constants`, `/problems`, `/alert-rules` y `/compare`: ninguno trae el validador.
 - Aristas rectas y nodos de tamaño fijo.
 
 ## Deploy (ADR-020 y ADR-026)

@@ -82,6 +82,44 @@ export interface DeliveryContent {
   facts: DeliveryFacts;
   texts: DeliveryTexts;
   tasks: { title: string; state: TaskState }[];
+  /** Respecto a otra entrega, si se eligió una. */
+  changes?: DeliveryChanges | undefined;
+}
+
+export interface PartChanges {
+  added: string[];
+  removed: string[];
+  renamed: { from: string; to: string }[];
+}
+
+type ProblemName = Omit<DeliveryProblem, "placeCount">;
+
+/** Qué cambió desde otra entrega. */
+export interface DeliveryChanges {
+  version: number;
+  createdAt: Date;
+  parts: PartChanges;
+  services: PartChanges;
+  databases: PartChanges;
+  problems: {
+    added: ProblemName[];
+    gone: ProblemName[];
+    /** Siguen, en más o en menos lugares. */
+    moved: (ProblemName & { from: number; to: number })[];
+  };
+  /** Los títulos de las tareas que ya estaban hechas entonces. */
+  doneBefore: string[];
+  /** Sin valor si no se sabe. */
+  sameAnalyzer: boolean | undefined;
+  /** Se pudo comparar todo. */
+  complete: boolean;
+}
+
+export interface DeliveryPreview {
+  analysisId: string;
+  facts: DeliveryFacts;
+  /** Qué cambió desde cada entrega guardada, de la última a la primera. */
+  comparisons: { id: string; changes: DeliveryChanges }[];
 }
 
 export interface NewDelivery {
@@ -90,6 +128,8 @@ export interface NewDelivery {
   projectName: string;
   texts: DeliveryTexts;
   taskIds: string[];
+  /** La entrega con la que se compara. */
+  sinceId?: string | undefined;
 }
 
 export const DELIVERY_NAME_MAX = 100;
@@ -128,17 +168,64 @@ function parsePart(item: Record<string, unknown>): DeliveryPart | undefined {
     : undefined;
 }
 
+function parseProblem(item: Record<string, unknown>): ProblemName | undefined {
+  const level = PROBLEM_LEVELS.find((value) => value === item.level);
+  const message = line(item.message);
+  return level && message ? { ruleId: line(item.ruleId), level, message } : undefined;
+}
+
+function parsePartChanges(data: unknown): PartChanges | undefined {
+  if (!isRecord(data)) return undefined;
+  const added = lines(data.added);
+  const removed = lines(data.removed);
+  const renamed = parseList(data.renamed, (item) => {
+    const from = line(item.from);
+    const to = line(item.to);
+    return from && to ? { from, to } : undefined;
+  });
+  return added && removed && renamed ? { added, removed, renamed } : undefined;
+}
+
+function parseChanges(data: unknown): DeliveryChanges | undefined {
+  if (!isRecord(data) || !isRecord(data.problems)) return undefined;
+  const { version, sameAnalyzer, complete } = data;
+  const createdAt = date(data.createdAt);
+  const parts = parsePartChanges(data.parts);
+  const services = parsePartChanges(data.services);
+  const databases = parsePartChanges(data.databases);
+  const added = parseList(data.problems.added, parseProblem);
+  const gone = parseList(data.problems.gone, parseProblem);
+  const moved = parseList(data.problems.moved, (item) => {
+    const problem = parseProblem(item);
+    const { from, to } = item;
+    return problem && isCount(from) && isCount(to) ? { ...problem, from, to } : undefined;
+  });
+  const doneBefore = lines(data.doneBefore);
+  if (!isCount(version) || !createdAt || typeof complete !== "boolean") return undefined;
+  if (!parts || !services || !databases || !added || !gone || !moved || !doneBefore) {
+    return undefined;
+  }
+  return {
+    version,
+    createdAt,
+    parts,
+    services,
+    databases,
+    problems: { added, gone, moved },
+    doneBefore,
+    sameAnalyzer: typeof sameAnalyzer === "boolean" ? sameAnalyzer : undefined,
+    complete,
+  };
+}
+
 function parseReport(data: unknown): DeliveryFacts["report"] | undefined {
   if (!isRecord(data)) return undefined;
   const { problemCount, urgentCount } = data;
   const light = LIGHTS.find((value) => value === data.light);
   const problems = parseList(data.problems, (item): DeliveryProblem | undefined => {
-    const level = PROBLEM_LEVELS.find((value) => value === item.level);
-    const message = line(item.message);
+    const problem = parseProblem(item);
     const { placeCount } = item;
-    return level && message && isCount(placeCount)
-      ? { ruleId: line(item.ruleId), level, message, placeCount }
-      : undefined;
+    return problem && isCount(placeCount) ? { ...problem, placeCount } : undefined;
   });
   return light && isCount(problemCount) && isCount(urgentCount) && problems
     ? { light, problemCount, urgentCount, problems }
@@ -198,12 +285,14 @@ function parseTexts(data: unknown): DeliveryTexts | undefined {
     : { intro, sites, support, warranty, urgentReason };
 }
 
-export function parsePreview(
-  data: unknown,
-): { analysisId: string; facts: DeliveryFacts } | undefined {
+export function parsePreview(data: unknown): DeliveryPreview | undefined {
   if (!isRecord(data) || !isUuid(data.analysisId)) return undefined;
   const facts = parseFacts(data.facts);
-  return facts && { analysisId: data.analysisId, facts };
+  const comparisons = parseList(data.comparisons, (item) => {
+    const changes = parseChanges(item.changes);
+    return isUuid(item.id) && changes ? { id: item.id, changes } : undefined;
+  });
+  return facts && comparisons && { analysisId: data.analysisId, facts, comparisons };
 }
 
 export function parseFullDelivery(
@@ -219,7 +308,9 @@ export function parseFullDelivery(
     const state = TASK_STATES.find((value) => value === item.state);
     return title && state ? { title, state } : undefined;
   });
-  return projectName && facts && texts && tasks
-    ? { ...delivery, content: { projectName, facts, texts, tasks } }
-    : undefined;
+  if (!projectName || !facts || !texts || !tasks) return undefined;
+  const content = { projectName, facts, texts, tasks };
+  if (data.content.changes === undefined) return { ...delivery, content };
+  const changes = parseChanges(data.content.changes);
+  return changes && { ...delivery, content: { ...content, changes } };
 }

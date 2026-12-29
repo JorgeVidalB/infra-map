@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changesText, isUnchanged, sameAnalyzer } from "./changes.ts";
+import { changesText, isUnchanged } from "./changes.ts";
 
 const NONE = {
   nodesAdded: 0,
@@ -30,12 +30,5 @@ describe("historial de un proyecto (ADR-066)", () => {
   it("sin cuentas no dice que no cambió nada", () => {
     expect(isUnchanged({ changes: NONE })).toBe(true);
     expect(isUnchanged({ changes: undefined })).toBe(false);
-  });
-
-  it("solo sabe si es el mismo analizador si los dos llevan su huella", () => {
-    expect(sameAnalyzer("0.0.0+a", "0.0.0+a")).toBe(true);
-    expect(sameAnalyzer("0.0.0+a", "0.0.0+b")).toBe(false);
-    expect(sameAnalyzer("0.0.0", "0.0.0")).toBeUndefined();
-    expect(sameAnalyzer(undefined, "0.0.0+b")).toBeUndefined();
   });
 });

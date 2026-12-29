@@ -7,6 +7,7 @@ import {
   deliveryFacts,
   type DeliveryTexts,
 } from "../domain/delivery.ts";
+import { changesSince, type DeliveryChanges } from "../domain/delivery-changes.ts";
 import { DomainError } from "../domain/errors.ts";
 import { MAX_DELIVERIES_PER_PROJECT } from "../domain/limits.ts";
 import type { Db } from "./database.ts";
@@ -38,6 +39,8 @@ export interface NewDelivery {
   readonly projectName: string;
   readonly texts: DeliveryTexts;
   readonly taskIds: readonly string[];
+  /** La entrega con la que se compara, si se eligió una. */
+  readonly sinceId?: string | undefined;
 }
 
 const ofProject = (workspaceId: string, projectId: string) =>
@@ -101,9 +104,49 @@ async function currentFacts(
   };
 }
 
-/** Lo que llevaría una entrega hecha ahora. No guarda nada. */
+/** Lo que llevaría una entrega hecha ahora, y qué cambió desde cada una de las guardadas. No guarda nada. */
 export function previewDelivery(db: Db, workspaceId: string, projectId: string) {
-  return withScope(db, { workspaceId }, (tx) => currentFacts(tx, workspaceId, projectId));
+  return withScope(db, { workspaceId }, async (tx) => {
+    const current = await currentFacts(tx, workspaceId, projectId);
+    const rows = await tx
+      .select(earlier)
+      .from(delivery)
+      .where(ofProject(workspaceId, projectId))
+      .orderBy(desc(delivery.version));
+    const comparisons = rows.map((row) => ({
+      id: row.id,
+      changes: changesFrom(row, current.facts),
+    }));
+    return { ...current, comparisons };
+  });
+}
+
+const earlier = {
+  id: delivery.id,
+  version: delivery.version,
+  createdAt: delivery.createdAt,
+  content: delivery.content,
+};
+
+const changesFrom = (
+  row: { version: number; createdAt: Date; content: DeliveryContent },
+  facts: DeliveryFacts,
+): DeliveryChanges => changesSince({ ...row, createdAt: row.createdAt.toISOString() }, facts);
+
+/** Qué cambió desde una entrega del proyecto. `not_found` si no es suya o se borró. */
+async function changesSinceId(
+  tx: Db,
+  workspaceId: string,
+  projectId: string,
+  sinceId: string,
+  facts: DeliveryFacts,
+): Promise<DeliveryChanges> {
+  const [row] = await tx
+    .select(earlier)
+    .from(delivery)
+    .where(and(ofProject(workspaceId, projectId), eq(delivery.id, sinceId)));
+  if (row === undefined) throw new DomainError("not_found");
+  return changesFrom(row, facts);
 }
 
 export async function listDeliveries(
@@ -169,7 +212,7 @@ export function createDelivery(
   db: Db,
   { workspaceId, userId }: Chooser,
   projectId: string,
-  { analysisId, projectName, texts, taskIds }: NewDelivery,
+  { analysisId, projectName, texts, taskIds, sinceId }: NewDelivery,
 ): Promise<DeliveryView> {
   return withScope(db, { workspaceId }, async (tx) => {
     // Suma una y bloquea el proyecto: dos a la vez no comparten número ni pasan del máximo.
@@ -196,6 +239,9 @@ export function createDelivery(
       facts,
       texts: isUrgent ? texts : { ...texts, urgentReason: "" },
       tasks: await chosenTasks(tx, workspaceId, projectId, taskIds),
+      ...(sinceId === undefined
+        ? {}
+        : { changes: await changesSinceId(tx, workspaceId, projectId, sinceId, facts) }),
     };
     const [row] = await tx
       .insert(delivery)

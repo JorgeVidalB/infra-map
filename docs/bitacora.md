@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-29 · Fase 13 · Qué cambió en el informe de entrega
+
+- El informe dice qué cambió desde la entrega anterior, o desde otra que se elija: tareas terminadas, partes, servicios, bases
+  de datos y problemas ([ADR-065](decisiones/065-entregar-a-clientes.md)). Se guarda con la entrega.
+- **Pendiente:** probarlo en el Mac.
+
 ## 2026-12-29 · Fase 8 · Ajustes tras probarla en el Mac
 
 - Jorge probó la fase con GitHub real: los siete pasos salieron bien. Se cambian textos que confundían: qué piezas solo
@@ -12,7 +18,6 @@
 - El aviso de un mapa anterior dice su fecha, y una propuesta aceptada ya no promete un mapa que ya está.
 - La ficha de una pieza no enseña «Cambios recientes» si el mapa no trae esos datos.
 - La lista dice «1 pieza cambió»; que fue solo el nombre se ve al comparar, porque la API guarda cuentas sin ese detalle.
-- **Pendiente:** decidir si el informe de entrega dice qué cambió.
 
 ## 2026-12-27 · Fase 8 · Tarea 8.2: comparar dos mapas
 
