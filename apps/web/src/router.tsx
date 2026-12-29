@@ -694,6 +694,10 @@ function ProjectViewer({
   const reopen = useCallback(() => setOpened((count) => count + 1), []);
   // Un mapa anterior (ADR-066): la URL manda, y el visor se abre otra vez al cambiar.
   const [version, setVersion] = useState(() => readVersion(location.search));
+  // En qué visor se avisó de un mapa más nuevo: al abrir otro, deja de valer solo.
+  const viewer = `${opened}/${version ?? ""}`;
+  const [outdated, setOutdated] = useState<string | undefined>(undefined);
+  const markOutdated = useCallback(() => setOutdated(viewer), [viewer]);
   const canRequest = role !== undefined && role !== "viewer";
   const { result: github } = useConnections(api, workspaceId);
   const editing = useEditing(api, workspaceId);
@@ -721,7 +725,11 @@ function ProjectViewer({
       ) : undefined,
   };
   const tasks = useTasks(project);
-  const propose: ProposeOptions = { ...project, task: tasks.change };
+  const propose: ProposeOptions = {
+    ...project,
+    hasNewMap: outdated === viewer,
+    task: tasks.change,
+  };
   const editor = useMapEditor(propose);
   const renderFix = useFixes(propose);
   const renderPieces = usePieces(propose);
@@ -739,7 +747,7 @@ function ProjectViewer({
   const isOld = version !== undefined;
   return (
     <App
-      key={`${opened}/${version ?? ""}`}
+      key={viewer}
       {...(createService ? { createService } : {})}
       nav={
         <SessionNav api={api}>
@@ -773,7 +781,13 @@ function ProjectViewer({
           ),
         },
         notice: isOld ? (
-          <OldMapNotice onClose={() => openVersion(undefined, "changes")} />
+          <OldMapNotice
+            client={api}
+            workspaceId={workspaceId}
+            projectId={projectId}
+            version={version}
+            onClose={() => openVersion(undefined, "changes")}
+          />
         ) : (
           <>
             <ProjectChecksNotice
@@ -787,6 +801,7 @@ function ProjectViewer({
               client={api}
               workspaceId={workspaceId}
               projectId={projectId}
+              onFound={markOutdated}
               onOpen={openNew}
             />
           </>

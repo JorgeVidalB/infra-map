@@ -216,11 +216,14 @@ export function NewMapNotice({
   client,
   workspaceId,
   projectId,
+  onFound,
   onOpen,
 }: {
   client: ApiClient;
   workspaceId: string;
   projectId: string;
+  /** Al encontrarlo. */
+  onFound: () => void;
   onOpen: () => void;
 }) {
   // El primero que se ve es el que se está abriendo.
@@ -239,6 +242,9 @@ export function NewMapNotice({
     IDLE_POLL_MS,
   );
   const isNew = ids !== undefined && ids.first !== ids.last;
+  useEffect(() => {
+    if (isNew) onFound();
+  }, [isNew, onFound]);
   return (
     <div role="status">
       {isNew && (

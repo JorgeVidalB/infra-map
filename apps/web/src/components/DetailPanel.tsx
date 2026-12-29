@@ -159,13 +159,8 @@ function Findings({
 
 function Commits({ detail }: { detail: NodeDetail }) {
   const { activity } = detail;
-  if (!activity) {
-    return (
-      <Section title="Cambios recientes">
-        <p className="text-sm text-muted">Sin datos de actividad.</p>
-      </Section>
-    );
-  }
+  // El mapa no siempre trae la actividad: sin ella, no se dice nada.
+  if (!activity) return null;
   const commits = activity.commits ?? [];
   return (
     <Section title="Cambios recientes">

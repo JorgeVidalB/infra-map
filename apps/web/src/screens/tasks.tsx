@@ -77,7 +77,7 @@ export function useTasks({
   editing,
   connected,
   activateLink,
-}: Omit<ProposeOptions, "task">): RemoteTasks & { change: ProposeOptions["task"] } {
+}: Omit<ProposeOptions, "task" | "hasNewMap">): RemoteTasks & { change: ProposeOptions["task"] } {
   const [result, setResult] = useState<ApiResult<Task[]> | undefined>(undefined);
   const [members, setMembers] = useState<Member[]>([]);
   // Aquí y no en el formulario: se puede ir al mapa a buscar una pieza sin perder lo escrito.

@@ -20,12 +20,13 @@ export interface SavedMap {
 export const isUnchanged = ({ changes }: Pick<SavedMap, "changes">): boolean =>
   changes !== undefined && Object.values(changes).every((total) => total === 0);
 
-/** Lo que cambió, en una línea. */
-export function changesText(changes: ChangeCounts): string {
+/** Lo que cambió, en una línea. `renamed`: cuántas piezas solo cambiaron de nombre, si se sabe. */
+export function changesText(changes: ChangeCounts, renamed = 0): string {
   const parts: [number, string, string][] = [
     [changes.nodesAdded, "pieza nueva", "piezas nuevas"],
     [changes.nodesRemoved, "pieza menos", "piezas menos"],
-    [changes.nodesChanged, "pieza distinta", "piezas distintas"],
+    [renamed, "pieza cambió de nombre", "piezas cambiaron de nombre"],
+    [changes.nodesChanged - renamed, "pieza cambió", "piezas cambiaron"],
     [changes.edgesAdded, "conexión nueva", "conexiones nuevas"],
     [changes.edgesRemoved, "conexión menos", "conexiones menos"],
     [changes.problemsAdded, "aviso nuevo", "avisos nuevos"],

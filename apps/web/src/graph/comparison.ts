@@ -78,6 +78,8 @@ export interface ComparisonData {
   before: MapFacts;
   after: MapFacts;
   counts: ChangeCounts;
+  /** Cuántas de las que cambiaron solo cambiaron de nombre. */
+  renamed: number;
   /** Sin valor si alguno de los dos no dice con qué versión se hizo (H6). */
   sameAnalyzer: boolean | undefined;
   added: Compared<ComparedPiece>;
@@ -105,6 +107,7 @@ export function buildComparison(before: Graph, after: Graph): ComparisonData {
     before: factsOf(before),
     after: factsOf(after),
     counts: countChanges(comparison),
+    renamed: nodes.changed.filter(isOnlyRenamed).length,
     sameAnalyzer: sameAnalyzer(before.analysis.generator.version, after.analysis.generator.version),
     added: pieces(nodes.added, current, moved),
     removed: pieces(nodes.removed, old, moved),
@@ -115,6 +118,9 @@ export function buildComparison(before: Graph, after: Graph): ComparisonData {
     lostProblems: cut(byLevel(problems.removed), (change, i) => toProblem(change, i, old)),
   };
 }
+
+const isOnlyRenamed = ({ renamed, retyped, moved, tech }: NodeChange): boolean =>
+  renamed && !retyped && !moved && tech.length === 0;
 
 type Nodes = ReadonlyMap<string, Node>;
 

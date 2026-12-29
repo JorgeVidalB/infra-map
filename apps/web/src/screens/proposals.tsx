@@ -57,6 +57,8 @@ export interface ProposeOptions {
   /** Si el proyecto tiene un repositorio que podemos leer. */
   connected: boolean;
   /** La tarea para la que se prepara el cambio (ADR-064), y a quién avisar cuando ya está propuesto. */
+  /** Hay un mapa más nuevo que el abierto: ya se avisa, y no se dice que está por llegar. */
+  hasNewMap: boolean;
   task: { id: string | undefined; onProposed: () => Promise<void> };
 }
 
@@ -89,6 +91,7 @@ export function useMapEditor({
   canPropose,
   activateLink,
   connected,
+  hasNewMap,
   task,
 }: ProposeOptions) {
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
@@ -150,6 +153,7 @@ export function useMapEditor({
             workspaceId={workspaceId}
             proposal={proposal}
             canPropose={canPropose}
+            hasNewMap={hasNewMap}
             reload={reload}
           />
         )}
@@ -402,7 +406,7 @@ function Drafts({
 const STATES: Record<Proposal["state"], string> = {
   creating: "Creando la propuesta en GitHub…",
   open: "Propuesta pendiente de aceptar en GitHub",
-  merged: "La propuesta se aceptó. En unos minutos habrá un mapa nuevo y te avisaremos aquí.",
+  merged: "La propuesta se aceptó.",
   closed: "La propuesta se cerró sin aceptarla: el mapa sigue igual.",
 };
 
@@ -411,12 +415,14 @@ function ProposalStatus({
   workspaceId,
   proposal,
   canPropose,
+  hasNewMap,
   reload,
 }: {
   client: ApiClient;
   workspaceId: string;
   proposal: Proposal;
   canPropose: boolean;
+  hasNewMap: boolean;
   reload: () => Promise<void>;
 }) {
   const { busy, error, run } = useAction();
@@ -435,6 +441,9 @@ function ProposalStatus({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line px-3 py-2 text-sm">
       <span role="status" className="min-w-0 break-words">
         {STATES[proposal.state]}
+        {proposal.state === "merged" &&
+          !hasNewMap &&
+          " En unos minutos habrá un mapa nuevo y te avisaremos aquí."}
         {isOpen && (
           <>
             {`: ${plural(proposal.changes, "cambio", "cambios")}`}

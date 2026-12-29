@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-29 · Fase 8 · Ajustes tras probarla en el Mac
+
+- Jorge probó la fase con GitHub real: los siete pasos salieron bien. Se cambian textos que confundían: qué piezas solo
+  cambiaron de nombre, mapas sin resumen, versiones distintas del analizador y el enlace a GitHub.
+- El aviso de un mapa anterior dice su fecha, y una propuesta aceptada ya no promete un mapa que ya está.
+- La ficha de una pieza no enseña «Cambios recientes» si el mapa no trae esos datos.
+- La lista dice «1 pieza cambió»; que fue solo el nombre se ve al comparar, porque la API guarda cuentas sin ese detalle.
+- **Pendiente:** decidir si el informe de entrega dice qué cambió.
+
 ## 2026-12-27 · Fase 8 · Tarea 8.2: comparar dos mapas
 
 - «Ver qué cambió» compara un mapa con el anterior, o dos cualesquiera: piezas, conexiones y avisos, con la luz de antes y de

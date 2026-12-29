@@ -78,10 +78,14 @@ function History({
   const quiet = maps.filter(isQuiet).length;
   return (
     <>
-      <p className="text-sm text-muted">
-        Cada mapa dice qué cambió respecto al anterior. Mover código de sitio dentro de un archivo
-        no cuenta.
-      </p>
+      <p className="text-sm text-muted">Cada mapa dice qué cambió respecto al anterior.</p>
+      <details className="text-sm text-muted">
+        <summary className="cursor-pointer">Qué cuenta como cambio</summary>
+        <p className="mt-2">
+          Las piezas, sus tecnologías, las conexiones y los avisos. Mover código de sitio dentro de
+          un archivo no cuenta.
+        </p>
+      </details>
       <ol aria-label="Mapas guardados" className="flex flex-col divide-y divide-line">
         {maps.map((map, i) =>
           !showAll && isQuiet(map, i) ? null : (
@@ -136,7 +140,9 @@ function MapRow({
           <span className="font-medium">{when}</span>
           {isLast && <span className="text-muted">El último</span>}
           {map.commitSha !== undefined && (
-            <code className="text-xs text-muted">{map.commitSha.slice(0, 7)}</code>
+            <span className="text-xs text-muted">
+              Versión del código: <code>{map.commitSha.slice(0, 7)}</code>
+            </span>
           )}
         </p>
         <p>{summaryOf(map, previous)}</p>
@@ -165,7 +171,9 @@ function MapRow({
 
 function summaryOf({ changes }: SavedMap, previous: SavedMap | undefined): string {
   if (changes) return changesText(changes);
-  return previous ? "Sin resumen: es de antes de guardarlo" : "El primero que se guarda";
+  return previous
+    ? "Sin resumen: este mapa es anterior a esta función. Pulsa «Ver qué cambió» para compararlo."
+    : "El primero que se guarda";
 }
 
 /** Una regla nueva encuentra lo que ya estaba (ADR-066, H6). */
@@ -173,20 +181,36 @@ function AnalyzerNote({ from, to }: { from: SavedMap; to: SavedMap }) {
   if (sameAnalyzer(from.analyzerVersion, to.analyzerVersion) !== false) return null;
   return (
     <p className="text-xs text-muted">
-      Infra Map cambió su forma de analizar entre estos dos mapas: parte de los cambios puede venir
-      de ahí y no de tu código.
+      Infra Map mejoró su forma de analizar desde el mapa anterior. Algunas diferencias pueden
+      deberse a eso y no a cambios en tu proyecto.
     </p>
   );
 }
 
 /** Con un mapa que no es el último: se mira, pero no se cambia nada desde él (H9). */
-export function OldMapNotice({ onClose }: { onClose: () => void }) {
+export function OldMapNotice({
+  client,
+  workspaceId,
+  projectId,
+  version,
+  onClose,
+}: Pick<ChangesProps, "client" | "workspaceId" | "projectId"> & {
+  version: string;
+  onClose: () => void;
+}) {
+  const load = useCallback(
+    () => client.savedMaps(workspaceId, projectId),
+    [client, workspaceId, projectId],
+  );
+  const { result } = useResource(load);
+  // Mientras carga, o si falla, el aviso sale sin la fecha.
+  const map = result?.ok ? result.value.find(({ id }) => id === version) : undefined;
   return (
     <p
       role="status"
       className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn"
     >
-      Estás viendo un mapa anterior, solo para mirar.
+      Estás viendo un mapa anterior{map && `, del ${TIME.format(map.createdAt)}`}, solo para mirar.
       <button type="button" className={SMALL} onClick={onClose}>
         Volver al último mapa
       </button>
