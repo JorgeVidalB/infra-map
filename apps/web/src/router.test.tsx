@@ -831,7 +831,9 @@ describe("análisis en segundo plano", () => {
       expect(screen.getByText(/ya tiene una propuesta/)).toBeInTheDocument();
       answers[EDITING] = editing([proposal("merged")]);
       click("Actualizar la propuesta");
-      expect(await screen.findByText(/La propuesta se aceptó/)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/La propuesta se aceptó.*En unos minutos/),
+      ).toBeInTheDocument();
     });
 
     it("al abrir el mapa nuevo deja de decir que la propuesta se aceptó", async () => {
@@ -848,7 +850,10 @@ describe("análisis en segundo plano", () => {
       answers[LAST] = { items: [{ id: BEA }] };
       await vi.advanceTimersByTimeAsync(MINUTE_MS);
       expect(await screen.findByText(/La propuesta se aceptó/)).toBeInTheDocument();
-      fireEvent.click(await screen.findByRole("button", { name: "Ver el mapa nuevo" }));
+      const openNew = await screen.findByRole("button", { name: "Ver el mapa nuevo" });
+      // Ya está: no se dice que llegará en unos minutos.
+      await vi.waitFor(() => expect(screen.queryByText(/En unos minutos/)).toBeNull());
+      fireEvent.click(openNew);
       await vi.waitFor(() => expect(screen.queryByText(/La propuesta se aceptó/)).toBeNull());
     });
 
@@ -1567,7 +1572,7 @@ describe("análisis en segundo plano", () => {
       expect(rest).toEqual([]);
       expect(first).toHaveTextContent("1 pieza nueva");
       expect(first).toHaveTextContent("Abierto");
-      expect(first).toHaveTextContent("cambió su forma de analizar");
+      expect(first).toHaveTextContent("mejoró su forma de analizar");
       expect(last).toHaveTextContent("El primero que se guarda");
       click("Ver también los mapas sin cambios (1)");
       expect(rows()).toHaveLength(3);
@@ -1581,7 +1586,9 @@ describe("análisis en segundo plano", () => {
       renderAt(`${path}?pantalla=cambios`);
       await screen.findByRole("list", { name: "Mapas guardados" });
       fireEvent.click(within(rows()[1]!).getByRole("button"));
-      expect(await screen.findByText(/un mapa anterior, solo para mirar/)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/un mapa anterior, del .+, solo para mirar/),
+      ).toBeInTheDocument();
       await screen.findByRole("button", { name: "Informe" });
       expect(calls.map((call) => call.route)).toContain(OLD_GRAPH);
       expect(location.search).toBe(`?version=${BEA}`);
@@ -1626,15 +1633,18 @@ describe("análisis en segundo plano", () => {
         renderAt(`${path}?pantalla=cambios`);
         await screen.findByRole("list", { name: "Mapas guardados" });
         click(/^Ver qué cambió/);
-        const pieces = await screen.findByRole("region", { name: "Piezas distintas" });
+        const pieces = await screen.findByRole("region", { name: "Piezas que cambiaron" });
         expect(pieces).toHaveTextContent("Antes se llamaba Caché");
+        expect(screen.getByText(/1 pieza cambió de nombre/)).toBeInTheDocument();
         expect(screen.getByRole("region", { name: "Avisos que ya no aparecen" })).toHaveTextContent(
           "src/client.ts",
         );
         expect(screen.getByRole("list", { name: "Ten en cuenta" })).toHaveTextContent(
-          "no dice con qué versión",
+          "Alguno de estos mapas es antiguo",
         );
-        expect(await screen.findByRole("link", { name: /Ver en GitHub/ })).toHaveAttribute(
+        expect(
+          await screen.findByRole("link", { name: "Ver el cambio en GitHub" }),
+        ).toHaveAttribute(
           "href",
           `https://github.com/nova/store/compare/${"b".repeat(40)}...${"a".repeat(40)}`,
         );
@@ -1647,10 +1657,10 @@ describe("análisis en segundo plano", () => {
       it("se abre desde un enlace y se cierra", async () => {
         stubApi(routes());
         renderAt(`${path}?pantalla=cambios&desde=${BEA}&hasta=${ANALYSIS_ID}`);
-        await screen.findByRole("region", { name: "Piezas distintas" });
+        await screen.findByRole("region", { name: "Piezas que cambiaron" });
         expect(location.search).toContain(`desde=${BEA}`);
         click("Cerrar la comparación");
-        expect(screen.queryByRole("region", { name: "Piezas distintas" })).toBeNull();
+        expect(screen.queryByRole("region", { name: "Piezas que cambiaron" })).toBeNull();
         expect(location.search).toBe("?pantalla=cambios");
       });
 

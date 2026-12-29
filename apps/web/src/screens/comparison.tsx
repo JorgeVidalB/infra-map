@@ -109,7 +109,7 @@ export function Comparison(props: ComparisonProps) {
           rel="noreferrer noopener"
           className="self-start text-sm text-accent underline"
         >
-          Ver en GitHub el código que cambió
+          Ver el cambio en GitHub
         </a>
       )}
     </Panel>
@@ -168,11 +168,11 @@ function Differences({
   data: ComparisonData;
   onShowNode: ShowNode | undefined;
 }) {
-  const { before, after, counts } = data;
+  const { before, after, counts, renamed } = data;
   return (
     <div className="flex flex-col gap-5 text-sm">
       <div className="flex flex-col gap-2">
-        <p className="font-medium">{changesText(counts)}</p>
+        <p className="font-medium">{changesText(counts, renamed)}</p>
         <ul className="flex flex-col gap-1">
           <li className="flex flex-wrap gap-x-2">
             Antes: <ReportStatus report={before.report} />
@@ -188,7 +188,7 @@ function Differences({
       <Problems title="Avisos que ya no aparecen" list={data.lostProblems} />
       <Pieces title="Piezas nuevas" list={data.added} onShowNode={onShowNode} />
       <Pieces title="Piezas que ya no están" list={data.removed} />
-      <Section title="Piezas distintas" list={data.changed}>
+      <Section title="Piezas que cambiaron" list={data.changed}>
         {({ id, name, viewId, details }) => (
           <Row
             key={id}
@@ -220,12 +220,12 @@ function Cautions({ data }: { data: ComparisonData }) {
       : ["El primer mapa quedó incompleto: puede salir como nuevo algo que ya estaba."]),
     ...(data.sameAnalyzer === false
       ? [
-          "Infra Map cambió su forma de analizar entre los dos: parte de los cambios puede venir de ahí y no de tu código.",
+          "Infra Map mejoró su forma de analizar entre estos dos mapas. Algunas diferencias pueden deberse a eso y no a cambios en tu proyecto.",
         ]
       : []),
     ...(data.sameAnalyzer === undefined
       ? [
-          "Uno de los dos mapas no dice con qué versión de Infra Map se hizo: parte de los cambios puede venir de ahí y no de tu código.",
+          "Alguno de estos mapas es antiguo. Algunas diferencias pueden deberse a mejoras de Infra Map y no a cambios en tu proyecto.",
         ]
       : []),
   ];

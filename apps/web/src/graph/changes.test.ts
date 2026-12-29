@@ -17,6 +17,14 @@ describe("historial de un proyecto (ADR-066)", () => {
     expect(changesText({ ...NONE, nodesAdded: 1, edgesRemoved: 2, problemsRemoved: 1 })).toBe(
       "1 pieza nueva, 2 conexiones menos, 1 aviso menos",
     );
+    expect(changesText({ ...NONE, nodesChanged: 1 })).toBe("1 pieza cambió");
+  });
+
+  it("dice cuántas piezas solo cambiaron de nombre", () => {
+    expect(changesText({ ...NONE, nodesChanged: 1 }, 1)).toBe("1 pieza cambió de nombre");
+    expect(changesText({ ...NONE, nodesChanged: 3 }, 2)).toBe(
+      "2 piezas cambiaron de nombre, 1 pieza cambió",
+    );
   });
 
   it("sin cuentas no dice que no cambió nada", () => {

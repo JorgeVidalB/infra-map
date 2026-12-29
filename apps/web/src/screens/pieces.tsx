@@ -64,6 +64,7 @@ export function usePieces({
   canPropose,
   activateLink,
   connected,
+  hasNewMap,
   task,
 }: ProposeOptions) {
   const [data, setData] = useState<{ enabled: boolean; items: Piece[] }>({
@@ -115,6 +116,7 @@ export function usePieces({
         {isShown && (
           <PieceStatus
             piece={last}
+            hasNewMap={hasNewMap}
             onUpdate={
               canPropose
                 ? async () => {
@@ -343,15 +345,17 @@ function AddPiece({
 const STATES: Record<Piece["state"], string> = {
   creating: "Creando la propuesta en GitHub…",
   open: "Pieza pendiente de aceptar en GitHub",
-  merged: "La pieza se aceptó. Saldrá en el mapa en unos minutos, y te avisaremos aquí.",
+  merged: "La pieza se aceptó.",
   closed: "La propuesta de la pieza se cerró sin aceptarla: el código sigue igual.",
 };
 
 function PieceStatus({
   piece: { state, url: link, path, checks, author, checkedAt },
+  hasNewMap,
   onUpdate,
 }: {
   piece: Piece;
+  hasNewMap: boolean;
   onUpdate: (() => ReturnType<ApiClient["refreshPiece"]>) | undefined;
 }) {
   const { busy, error, run } = useAction();
@@ -364,6 +368,9 @@ function PieceStatus({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line px-3 py-2 text-sm">
       <span role="status" className="min-w-0 break-words">
         {STATES[state]}
+        {state === "merged" &&
+          !hasNewMap &&
+          " Saldrá en el mapa en unos minutos, y te avisaremos aquí."}
         {isOpen && (
           <>
             {`: ${path}`}
