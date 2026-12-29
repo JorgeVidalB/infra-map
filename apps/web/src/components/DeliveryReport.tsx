@@ -2,12 +2,13 @@
  * El informe de entrega que recibe un cliente (ADR-065, C5 y C6). Se lee en pantalla y se imprime: por eso
  * nada está plegado. Los nombres y mensajes vienen del mapa, y se pintan como texto (ADR-009).
  */
-import type { ReactNode } from "react";
 import type { Light } from "@infra-map/graph-schema/problems";
 import type { DeliveryContent, DeliveryFacts, DeliveryPart } from "../api/parse-deliveries.ts";
 import type { Check, TaskState } from "../api/parse.ts";
 import { reportCard } from "../graph/report-cards.ts";
 import { safeUrl } from "../graph/safe-url.ts";
+import { ChangesSection } from "./DeliveryChanges.tsx";
+import { Section } from "./delivery-section.tsx";
 import { plural } from "./plural.ts";
 import { LEVEL_LABELS, LEVEL_STYLES, LIGHT_STYLES } from "./report-styles.ts";
 import { formatDate } from "./ui.tsx";
@@ -34,15 +35,6 @@ function lightText(light: Light, problemCount: number, urgentCount: number): str
   return urgentCount === 0
     ? `Hay ${problems}, ninguno urgente.`
     : `Hay ${problems}, ${plural(urgentCount, "urgente", "urgentes")}.`;
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-3">
-      <h3 className="break-after-avoid border-b border-line pb-1 text-lg font-semibold">{title}</h3>
-      {children}
-    </section>
-  );
 }
 
 /** Un texto propio, con sus saltos de línea. */
@@ -235,7 +227,7 @@ const PENDING_NOTES: Partial<Record<TaskState, string>> = {
 const isDone = (state: TaskState) => state === "done";
 
 export function DeliveryReport({
-  content: { projectName, facts, texts, tasks },
+  content: { projectName, facts, texts, tasks, changes },
   version,
   createdAt,
   author,
@@ -279,6 +271,7 @@ export function DeliveryReport({
           <Written text={texts.intro} />
         </Section>
       )}
+      {changes && <ChangesSection changes={changes} done={done} />}
       {sites.length > 0 && (
         <Section title="Direcciones">
           <ul className="flex flex-col gap-1">

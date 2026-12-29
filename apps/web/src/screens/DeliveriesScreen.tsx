@@ -8,7 +8,7 @@ import {
   MAX_DELIVERY_TASKS,
   type Delivery,
   type DeliveryContent,
-  type DeliveryFacts,
+  type DeliveryPreview,
   type DeliveryTexts,
 } from "../api/parse-deliveries.ts";
 import type { Task } from "../api/parse.ts";
@@ -264,6 +264,7 @@ function DeliveryForm({
   projectId,
   analysisId,
   facts,
+  comparisons,
   tasks,
   initial,
   initialName,
@@ -271,23 +272,24 @@ function DeliveryForm({
   onReloadMap,
   onSaved,
   cancel,
-}: ProjectProps & {
-  analysisId: string;
-  facts: DeliveryFacts;
-  tasks: Task[];
-  initial: DeliveryTexts;
-  initialName: string;
-  /** Las que no salieron en la última entrega. */
-  skipped: ReadonlySet<string>;
-  onReloadMap: () => void;
-  onSaved: (deliveryId: string) => void;
-  cancel: ReactNode;
-}) {
+}: ProjectProps &
+  DeliveryPreview & {
+    tasks: Task[];
+    initial: DeliveryTexts;
+    initialName: string;
+    /** Las que no salieron en la última entrega. */
+    skipped: ReadonlySet<string>;
+    onReloadMap: () => void;
+    onSaved: (deliveryId: string) => void;
+    cancel: ReactNode;
+  }) {
   const { busy, error, run } = useAction();
   const [texts, setTexts] = useState(initial);
   /** El mapa con el que se intentó guardar: al cargar otro, su aviso ya no vale. */
   const [triedMap, setTriedMap] = useState<string | undefined>(undefined);
   const [name, setName] = useState(initialName);
+  // La última, de entrada; vacío, con ninguna.
+  const [sinceId, setSinceId] = useState(comparisons[0]?.id ?? "");
   const [siteText, setSiteText] = useState(initial.sites.join("\n"));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () =>
@@ -302,6 +304,7 @@ function DeliveryForm({
     setTexts((now) => ({ ...now, [key]: value }));
   const sites = splitSites(siteText);
   const wrongSite = sites.find((site) => safeUrl(site) === undefined);
+  const since = comparisons.find(({ id }) => id === sinceId);
   const isOutdated = error === "map_outdated" && triedMap === analysisId;
   const isUrgent = facts.report.urgentCount > 0;
   const chosenTasks = tasks.filter((task) => chosen.has(task.id));
@@ -330,6 +333,7 @@ function DeliveryForm({
         projectName,
         texts: complete,
         taskIds,
+        sinceId: since?.id,
       }),
     );
     if (saved) onSaved(saved.id);
@@ -372,6 +376,22 @@ function DeliveryForm({
             <p role="alert" className="text-sm text-err">
               Como mucho {MAX_DELIVERY_SITES} direcciones.
             </p>
+          )}
+          {comparisons.length > 0 && (
+            <Field label="Decir qué cambió desde">
+              <select
+                className={INPUT}
+                value={sinceId}
+                onChange={(event) => setSinceId(event.target.value)}
+              >
+                {comparisons.map(({ id, changes }) => (
+                  <option key={id} value={id}>
+                    La versión {changes.version} ({formatDate(changes.createdAt)})
+                  </option>
+                ))}
+                <option value="">Ninguna: no comparar</option>
+              </select>
+            </Field>
           )}
           <LongField
             label="Soporte"
@@ -447,7 +467,15 @@ function DeliveryForm({
           )}
         </form>
       </Panel>
-      <DeliveryReport content={{ projectName, facts, texts: complete, tasks: chosenTasks }} />
+      <DeliveryReport
+        content={{
+          projectName,
+          facts,
+          texts: complete,
+          tasks: chosenTasks,
+          changes: since?.changes,
+        }}
+      />
     </>
   );
 }

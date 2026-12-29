@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.6.0",
   "analysis": {
-    "generatedAt": "2026-12-27T20:44:12.194Z",
+    "generatedAt": "2026-12-29T20:34:16.520Z",
     "generator": {
       "name": "infra-map",
       "version": "0.0.0"
@@ -1079,7 +1079,7 @@
     "languages": [
       {
         "name": "TypeScript",
-        "files": 296,
+        "files": 303,
         "status": "analyzed"
       },
       {

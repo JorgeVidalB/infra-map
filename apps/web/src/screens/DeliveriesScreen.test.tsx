@@ -57,6 +57,22 @@ const full = {
     ],
   },
 };
+const same = { added: [], removed: [], renamed: [] };
+const changes = {
+  version: 1,
+  createdAt: DATE,
+  parts: { added: ["Avisos"], removed: [], renamed: [{ from: "api", to: "Pedidos" }] },
+  services: same,
+  databases: same,
+  problems: {
+    added: [],
+    gone: [{ ruleId: "security/env-file", level: "important", message: "Archivo .env" }],
+    moved: [{ ruleId: null, level: "improvement", message: "<b>Sin ficha</b>", from: 1, to: 3 }],
+  },
+  doneBefore: [],
+  sameAnalyzer: true,
+  complete: true,
+};
 const task = (id: string, title: string, state = "done") => ({
   id,
   kind: "request",
@@ -76,7 +92,7 @@ const task = (id: string, title: string, state = "done") => ({
 function routes(extra: Routes = {}): Routes {
   return {
     [`GET ${BASE}/deliveries`]: { items: [] },
-    [`GET ${BASE}/deliveries/preview`]: { analysisId: MAP, facts: facts() },
+    [`GET ${BASE}/deliveries/preview`]: { analysisId: MAP, facts: facts(), comparisons: [] },
     [`GET ${BASE}/tasks`]: {
       items: [
         task(TASK, "Carrito"),
@@ -155,7 +171,7 @@ describe("preparar una entrega", () => {
       routes({
         [`GET ${BASE}/deliveries`]: { items: [summary] },
         [`GET ${BASE}/deliveries/${DELIVERY}`]: last,
-        [`GET ${BASE}/deliveries/preview`]: { analysisId: MAP, facts: facts(1) },
+        [`GET ${BASE}/deliveries/preview`]: { analysisId: MAP, facts: facts(1), comparisons: [] },
       }),
     );
     renderList();
@@ -166,6 +182,38 @@ describe("preparar una entrega", () => {
     expect(screen.getByRole("button", { name: "Guardar entrega" })).toBeDisabled();
     type(/Por qué se entrega con problemas urgentes/, "Se arregla el lunes");
     expect(screen.getByRole("button", { name: "Guardar entrega" })).toBeEnabled();
+  });
+
+  it("dice qué cambió desde la última, y deja elegir no comparar", async () => {
+    const calls = stubApi(
+      routes({
+        [`GET ${BASE}/deliveries`]: { items: [summary] },
+        [`GET ${BASE}/deliveries/${DELIVERY}`]: full,
+        [`GET ${BASE}/deliveries/preview`]: {
+          analysisId: MAP,
+          facts: facts(),
+          comparisons: [{ id: DELIVERY, changes }],
+        },
+        [`POST ${BASE}/deliveries`]: summary,
+      }),
+    );
+    const onSaved = renderList();
+    await screen.findByText("Versión 1");
+    click("Preparar entrega");
+    const section = await screen.findByRole("region", { name: /^Qué cambió desde la versión 1/ });
+    expect(section).toHaveTextContent("Trabajo terminadoCarrito");
+    expect(section).toHaveTextContent("Partes nuevasAvisos");
+    expect(section).toHaveTextContent("Pedidos (antes, api)");
+    expect(section).toHaveTextContent(/ya no aparecenRevisa si un archivo de claves/);
+    expect(section).toHaveTextContent("<b>Sin ficha</b>: de 1 a 3 lugares");
+    expect(section).not.toHaveTextContent("mejoras de la herramienta");
+    type("Decir qué cambió desde", "");
+    expect(screen.queryByRole("region", { name: /^Qué cambió/ })).toBeNull();
+    type("Decir qué cambió desde", DELIVERY);
+    click("Guardar entrega");
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    const sent = calls.find((call) => call.route === `POST ${BASE}/deliveries`);
+    expect(sent?.body).toMatchObject({ sinceId: DELIVERY });
   });
 
   it("una tarea que no salió en la última no vuelve marcada, y lo dice", async () => {
@@ -205,7 +253,11 @@ describe("preparar una entrega", () => {
     type("Garantía", "Tres meses");
     click("Guardar entrega");
     await screen.findByText(/Hay un mapa más nuevo/);
-    api[`GET ${BASE}/deliveries/preview`] = { analysisId: NEW_MAP, facts: facts() };
+    api[`GET ${BASE}/deliveries/preview`] = {
+      analysisId: NEW_MAP,
+      facts: facts(),
+      comparisons: [],
+    };
     api[`POST ${BASE}/deliveries`] = summary;
     click("Cargar el mapa nuevo");
     await waitFor(() =>
@@ -258,6 +310,24 @@ describe("una entrega guardada", () => {
     expect(document.title).toBe("Entrega 1 - Tienda");
     click("Imprimir o guardar en PDF");
     expect(print).toHaveBeenCalledOnce();
+  });
+
+  it("sin cambios lo dice, y avisa de lo que no se pudo comparar", async () => {
+    const quiet = {
+      ...changes,
+      parts: same,
+      problems: { added: [], gone: [], moved: [] },
+      doneBefore: ["Carrito"],
+      sameAnalyzer: null,
+      complete: false,
+    };
+    const saved = { ...full, version: 2, content: { ...full.content, changes: quiet } };
+    stubApi(routes({ [`GET ${BASE}/deliveries/${DELIVERY}`]: saved }));
+    render(<DeliveryScreen client={createApiClient()} {...PROPS} deliveryId={DELIVERY} />);
+    const section = await screen.findByRole("region", { name: /^Qué cambió desde la versión 1/ });
+    expect(section).toHaveTextContent("No vemos cambios desde esa versión");
+    expect(section).toHaveTextContent("puede faltar algún cambio");
+    expect(section).not.toHaveTextContent("mejoras de la herramienta");
   });
 
   it("una respuesta con otra forma no se pinta", async () => {
