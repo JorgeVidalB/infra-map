@@ -76,3 +76,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [064](064-tareas.md)                     | Tareas: pedidos del cliente y problemas del informe, en nuestra base y ligadas al mapa; sin IA ni Issues de GitHub, y las cierra una persona      | Aceptada  |
 | [065](065-entregar-a-clientes.md)        | Entregar a clientes: un workspace por cliente, informe de entrega congelado que se imprime a PDF y traspaso guiado, sin permisos nuevos de GitHub | Aceptada  |
 | [066](066-historial.md)                  | Historial y comparación de mapas: pestaña «Cambios», cuentas guardadas con cada mapa y huella del analizador; compara el navegador                | Aceptada  |
+| [067](067-falso-verde.md)                | Un informe sin avisos no dice «sin problemas»: dice qué busca y qué no, y es gris si falta código por analizar; las entregas guardan sus textos   | Aceptada  |

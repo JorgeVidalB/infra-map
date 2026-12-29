@@ -60,7 +60,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/worker/`: el servicio del grafo (protocolo con ids de petición, `parseRequest`,
     `isTrustedOrigin`).
   - `src/graph/`: lógica pura que corre en el worker (vistas, layout, detalle, barra lateral,
-    resumen, informe). El informe (ADR-047) toma los textos de `report-cards.ts`; una regla nueva
+    resumen, informe). El informe (ADR-047) toma los textos de `graph-schema/src/report-cards.ts`, y lo que dice de la revisión, de `review.ts` (ADR-067); una regla nueva
     que avise va en `graph-schema/src/alert-rules.ts` y necesita su ficha y su nivel (`problems.ts`), o no compila.
   - `src/graph-view/`: el único sitio donde se usa React Flow.
   - `src/api/`: la API en el mismo origen, `/api` (ADR-053, L8): `http.ts` (peticiones con la
@@ -72,7 +72,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `DeliveriesScreen` prepara e imprime las entregas; el informe es `components/DeliveryReport.tsx`. `HandoverPanel` es la lista del traspaso.
   - `src/screens/proposals.tsx`: corregir el mapa (ADR-060); los cambios sin proponer viven solo en la
     pantalla. `App.tsx` recibe qué pintar en `remote.editor`. `fixes.tsx` (ADR-061) arregla los problemas del
-    informe; qué cambia y qué probar está en `report-cards.ts`. `pieces.tsx` (ADR-062) añade piezas nuevas.
+    informe; qué cambia y qué probar está en `graph-schema/src/report-cards.ts`. `pieces.tsx` (ADR-062) añade piezas nuevas.
     `NewProjectScreen.tsx` (ADR-063) crea un proyecto desde cero; lo elegido espera en `sessionStorage`.
     `tasks.tsx` (ADR-064) son las tareas de un proyecto: entran en `App.tsx` por `remote.tasks`. Las piezas que se pueden
     elegir las prepara el worker (`graph/map-nodes.ts`). El paso de tarea a cambio está en `task-change.tsx`, y la
@@ -115,7 +115,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - Tareas de un proyecto (ADR-064): `src/routes/project-tasks.ts` y `src/db/project-tasks.ts`, solo para personas;
     el PR que resuelve cada una, en `src/db/task-pulls.ts`; su texto nunca va a GitHub. `src/routes/tasks.ts` es otra cosa: lo que llama Cloud Tasks.
   - Entregas (ADR-065): `src/routes/deliveries.ts` y `src/db/deliveries.ts`, solo para personas; qué dice del mapa, en
-    `src/domain/delivery.ts`; qué cambió desde otra, en `delivery-changes.ts`. Una entrega guardada no cambia nunca.
+    `src/domain/delivery.ts`; qué cambió desde otra, en `delivery-changes.ts`. Una entrega guardada no cambia nunca, tampoco sus textos (ADR-067).
   - Traspaso (ADR-065): `src/routes/handover.ts` y `src/db/handover.ts` apuntan qué pasos y cuentas están pasados; no
     transfieren nada ni guardan claves.
   - Tokens `im_…` por workspace (solo su SHA-256 en la base), creados por un dueño o con `admin`; un recurso de
@@ -185,7 +185,7 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
 
 - El worker es el dueño del grafo; al hilo principal solo llegan `GraphInfo` y `LaidOutView` (más
   `NodeDetail` cuando se pide). Un grafo de la API lo descarga ese mismo worker (ADR-053, L8).
-- El hilo principal solo importa valores de `@infra-map/graph-schema/constants`, `/problems`, `/alert-rules` y `/compare`: ninguno trae el validador.
+- El hilo principal solo importa valores de `@infra-map/graph-schema/constants`, `/problems`, `/alert-rules`, `/report-cards`, `/review` y `/compare`: ninguno trae el validador.
 - Aristas rectas y nodos de tamaño fijo.
 
 ## Deploy (ADR-020 y ADR-026)
