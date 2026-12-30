@@ -16,6 +16,7 @@
     "./problems": "./src/problems.ts",
     "./report-cards": "./src/report-cards.ts",
     "./review": "./src/review.ts",
+    "./review-report": "./src/review-report.ts",
     "./compare": "./src/compare.ts",
     "./graph.schema.json": "./graph.schema.json",
     "./examples/*": "./examples/*"

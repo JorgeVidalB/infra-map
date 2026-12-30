@@ -170,7 +170,7 @@ function problemsOf(graph: Graph): DeliveryProblem[] {
 const isDeployment = ({ lens, severity, ruleId }: Finding) =>
   lens === "deployment" && severity === "ok" && ruleId?.startsWith("footprints/") !== true;
 
-function coverageOf({ coverage }: Graph): DeliveryFacts["coverage"] {
+export function coverageOf({ coverage }: Graph): DeliveryFacts["coverage"] {
   if (coverage === undefined) return null;
   return {
     complete: coverage.complete,

@@ -14,7 +14,7 @@ import {
 } from "@infra-map/graph-schema/review";
 import { safeUrl } from "../graph/safe-url.ts";
 import { ChangesSection } from "./DeliveryChanges.tsx";
-import { Section } from "./delivery-section.tsx";
+import { Names, Section, Written } from "./delivery-section.tsx";
 import { plural } from "./plural.ts";
 import { LEVEL_LABELS, LEVEL_STYLES, LIGHT_STYLES } from "./report-styles.ts";
 import { formatDate } from "./ui.tsx";
@@ -34,11 +34,6 @@ const CHECK_TEXTS: Record<Check["state"], string> = {
   stopped: "Detenida",
 };
 
-/** Un texto propio, con sus saltos de línea. */
-function Written({ text }: { text: string }) {
-  return <p className="break-words whitespace-pre-wrap">{text}</p>;
-}
-
 function Parts({ parts }: { parts: readonly DeliveryPart[] }) {
   return (
     <ul className="flex flex-col gap-2">
@@ -53,18 +48,6 @@ function Parts({ parts }: { parts: readonly DeliveryPart[] }) {
 }
 
 const LIST = new Intl.ListFormat("es", { type: "conjunction" });
-
-function Names({ names }: { names: readonly string[] }) {
-  return (
-    <ul className="flex list-disc flex-col gap-1 pl-5">
-      {names.map((name) => (
-        <li key={name} className="break-words">
-          {name}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function Security({
   report,
@@ -309,15 +292,15 @@ export function DeliveryReport({
           <Names names={pending} />
         </Section>
       )}
-      <Section title={LOOKS_FOR_TITLE}>
+      <Section title={LOOKS_FOR_TITLE} whole>
         <Names names={review.looksFor} />
         <p className="text-sm text-muted">{review.looksForNote}</p>
       </Section>
-      <Section title={NOT_REVIEWED_TITLE}>
+      <Section title={NOT_REVIEWED_TITLE} whole>
         <Names names={review.notReviewed} />
         <p className="text-sm text-muted">{review.notReviewedNote}</p>
       </Section>
-      <Section title={UNANALYZED_TITLE}>
+      <Section title={UNANALYZED_TITLE} whole>
         {review.unanalyzed.length === 0 ? (
           <p>El análisis leyó todo el código que encontró.</p>
         ) : (

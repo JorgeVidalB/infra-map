@@ -10,7 +10,8 @@
  *   `repositorios`, que la pasa aquí si hay uno a medias;
  * - `/w/$workspaceId/p/$projectId`: el último grafo del proyecto, con `?vista=&nodo=&lente=` y, si es uno anterior,
  *   `&version=` (ADR-066);
- * - `/w/$workspaceId/p/$projectId/entregas`, y con `/$deliveryId`: los informes de entrega y el traspaso (ADR-065).
+ * - `/w/$workspaceId/p/$projectId/entregas`, y con `/$deliveryId`: los informes de entrega y el traspaso (ADR-065);
+ * - `/w/$workspaceId/p/$projectId/revisiones`, y con `/$reviewId`: los informes de revisión (ADR-068).
  *
  * Lo que exige sesión pide entrar en la misma dirección: no hay vueltas que validar.
  *
@@ -58,6 +59,7 @@ import { usePieces } from "./screens/pieces.tsx";
 import { useTasks } from "./screens/tasks.tsx";
 import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
+import { ReviewScreen, ReviewsScreen } from "./screens/ReviewsScreen.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
 import { TeamScreen } from "./screens/TeamScreen.tsx";
 import { WorkspacesScreen } from "./screens/WorkspacesScreen.tsx";
@@ -758,6 +760,13 @@ function ProjectViewer({
           >
             Entregas
           </Link>
+          <Link
+            to="/w/$workspaceId/p/$projectId/revisiones"
+            params={{ workspaceId, projectId }}
+            className={NAV_LINK}
+          >
+            Revisiones
+          </Link>
         </SessionNav>
       }
       remote={{
@@ -854,8 +863,8 @@ const projectRoute = createRoute({
   },
 });
 
-/** Una pantalla de las entregas, con el nombre del proyecto y si se es dueño. */
-function DeliveriesShell({
+/** Una pantalla de las entregas o de las revisiones, con el nombre del proyecto y si se es dueño. */
+function ReportsShell({
   api,
   workspaceId,
   projectId,
@@ -905,7 +914,7 @@ const deliveriesRoute = createRoute({
     return (
       <RequireSession api={api}>
         {() => (
-          <DeliveriesShell
+          <ReportsShell
             key={projectId}
             api={api}
             {...project}
@@ -940,7 +949,7 @@ const deliveriesRoute = createRoute({
                 <HandoverPanel client={api} {...project} canMark={role === "owner"} />
               </DeliveriesScreen>
             )}
-          </DeliveriesShell>
+          </ReportsShell>
         )}
       </RequireSession>
     );
@@ -958,7 +967,7 @@ const deliveryRoute = createRoute({
     return (
       <RequireSession api={api}>
         {() => (
-          <DeliveriesShell
+          <ReportsShell
             key={deliveryId}
             api={api}
             {...project}
@@ -969,7 +978,88 @@ const deliveryRoute = createRoute({
             )}
           >
             {() => <DeliveryScreen client={api} {...project} deliveryId={deliveryId} />}
-          </DeliveriesShell>
+          </ReportsShell>
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+const reviewsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/p/$projectId/revisiones",
+  component: function ReviewsPage() {
+    const { api } = reviewsRoute.useRouteContext();
+    const { workspaceId, projectId } = reviewsRoute.useParams();
+    const navigate = useNavigate();
+    if (!isUuid(workspaceId) || !isUuid(projectId)) return <NotFound />;
+    const project = { workspaceId, projectId };
+    return (
+      <RequireSession api={api}>
+        {() => (
+          <ReportsShell
+            key={projectId}
+            api={api}
+            {...project}
+            renderBack={(name) => (
+              <Link to="/w/$workspaceId/p/$projectId" params={project} className={LINK}>
+                Volver a {name}
+              </Link>
+            )}
+          >
+            {(projectName, role) => (
+              <ReviewsScreen
+                client={api}
+                {...project}
+                projectName={projectName}
+                canReview={role === "owner"}
+                renderLink={({ id }, content) => (
+                  <Link
+                    to="/w/$workspaceId/p/$projectId/revisiones/$reviewId"
+                    params={{ ...project, reviewId: id }}
+                    className="font-medium text-accent underline"
+                  >
+                    {content}
+                  </Link>
+                )}
+                onClosed={(reviewId) =>
+                  void navigate({
+                    to: "/w/$workspaceId/p/$projectId/revisiones/$reviewId",
+                    params: { ...project, reviewId },
+                  })
+                }
+              />
+            )}
+          </ReportsShell>
+        )}
+      </RequireSession>
+    );
+  },
+});
+
+const reviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/p/$projectId/revisiones/$reviewId",
+  component: function ReviewPage() {
+    const { api } = reviewRoute.useRouteContext();
+    const { workspaceId, projectId, reviewId } = reviewRoute.useParams();
+    if (![workspaceId, projectId, reviewId].every(isUuid)) return <NotFound />;
+    const project = { workspaceId, projectId };
+    return (
+      <RequireSession api={api}>
+        {() => (
+          <ReportsShell
+            key={reviewId}
+            api={api}
+            {...project}
+            renderBack={() => (
+              <Link to="/w/$workspaceId/p/$projectId/revisiones" params={project} className={LINK}>
+                Volver a las revisiones
+              </Link>
+            )}
+          >
+            {() => <ReviewScreen client={api} {...project} reviewId={reviewId} />}
+          </ReportsShell>
         )}
       </RequireSession>
     );
@@ -989,6 +1079,8 @@ const routeTree = rootRoute.addChildren([
   projectRoute,
   deliveriesRoute,
   deliveryRoute,
+  reviewsRoute,
+  reviewRoute,
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {
