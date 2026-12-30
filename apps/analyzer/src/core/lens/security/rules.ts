@@ -72,6 +72,8 @@ const PY_HTTP_CALLS = [
 const PY_JWT_DECODE = ["jwt.decode", "jose.jwt.decode"];
 /** `Algorithm` de java-jwt (Auth0): sus HMAC reciben la clave. */
 const JAVA_JWT_ALGORITHM = "com.auth0.jwt.algorithms.Algorithm";
+/** jjwt con la forma antigua: la clave va como texto en `signWith` y `setSigningKey`. */
+export const JJWT_IMPORT = /^\s*import\s+(?:static\s+)?io\.jsonwebtoken\./m;
 /** `Keys` de jjwt. */
 const JJWT_KEYS = "io.jsonwebtoken.security.Keys";
 /** `JWT` y `Key` de firebase/php-jwt. */
@@ -291,15 +293,24 @@ export const FALLBACK_KEY_RULES = {
 
 export type KeyRuleId = keyof typeof FALLBACK_KEY_RULES;
 
+export const JWT_KEY_RULE = {
+  id: "security/jwt-hardcoded-secret",
+  severity: "error",
+  message: MESSAGES.jwtSecret,
+} as const;
+
+/** Una clave de desarrollo: solo un dato. */
+export const DEVELOPMENT_KEY = {
+  ruleId: "security/development-secret",
+  severity: "info",
+  message: "Clave escrita en una configuración de desarrollo",
+} as const;
+
 /** Capturas de `patterns` que son una clave: avisan si `keys.ts` la encuentra escrita. */
 export const KEY_CAPTURES: Readonly<
   Record<string, { id: KeyRuleId; severity: SecuritySeverity; message: string }>
 > = {
-  jwt_key: {
-    id: "security/jwt-hardcoded-secret",
-    severity: "error",
-    message: MESSAGES.jwtSecret,
-  },
+  jwt_key: JWT_KEY_RULE,
   session_key: {
     id: "security/session-hardcoded-secret",
     severity: "warn",
@@ -600,7 +611,16 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     assignments: "",
     "false-options": "",
     "true-fields": "",
-    patterns: "",
+    patterns: `
+      (method_invocation
+        name: (identifier) @_jjwt
+        arguments: (argument_list . (_) @_algorithm . (_) @jwt_key .)
+        (#eq? @_jjwt "signWith")
+        (#match? @_algorithm "(^|\\\\.)HS(256|384|512)$"))
+      (method_invocation
+        name: (identifier) @_jjwt
+        arguments: (argument_list . (_) @jwt_key .)
+        (#eq? @_jjwt "setSigningKey"))`,
     imports: "(import_declaration (scoped_identifier) @module)",
   },
   csharp: {

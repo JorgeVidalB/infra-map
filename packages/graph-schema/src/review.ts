@@ -11,7 +11,8 @@ export const LOOKS_FOR_NOTE = "Solo aplica a lo que use el proyecto.";
 export const LOOKS_FOR: readonly string[] = [
   "Claves y contraseñas con formatos conocidos",
   "Pases de acceso (JWT) y cookies de sesión",
-  "Claves de JWT escritas en el código, y claves de sesión de Django, Flask y Express",
+  "Claves de JWT escritas en el código o en la configuración de Spring",
+  "Claves de sesión de Django, Flask y Express escritas en el código",
   "Conexiones que no comprueban el certificado",
   "Docker, GitHub Actions y migraciones de Django",
 ];
@@ -22,8 +23,8 @@ export const NOT_REVIEWED: readonly string[] = [
   "Inyección SQL",
   "Permisos: qué puede ver o hacer cada usuario",
   "Lógica de negocio: si la aplicación hace lo que debe",
-  "Claves que se escriben en un archivo y se usan en otro",
-  "Otras claves escritas en el código sin un formato conocido",
+  "Claves escritas en otro archivo en PHP, Ruby, Rust, Java, Kotlin y C#",
+  "Otras claves y contraseñas escritas sin un formato conocido",
 ];
 export const NOT_REVIEWED_NOTE = "Esta lista no incluye todo.";
 

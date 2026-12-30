@@ -46,12 +46,15 @@ import {
 import type { Lens, LensResult, RuleVerdict } from "../types.ts";
 import { isConfigFile, isLocalEnvFile } from "./files.ts";
 import { ignoredFiles } from "./gitignore.ts";
+import { fileOf, ImportedKeys } from "./imported-keys.ts";
 import {
   isDevelopmentFile,
   isInlineTest,
   isSampleFile,
   KeyFinder,
-  type WrittenKey,
+  lineOf,
+  type ImportedKey,
+  type KeySource,
 } from "./keys.ts";
 import {
   credentialNoise,
@@ -60,6 +63,7 @@ import {
   noiseContext,
   type NoiseContext,
 } from "./noise.ts";
+import { isSpringConfig, springHits, springKeys, type SpringKey } from "./spring.ts";
 import {
   ASSIGNMENT_RULES,
   AUTH_LIBRARIES,
@@ -67,9 +71,11 @@ import {
   DJANGO_INSECURE_SETTINGS,
   DJANGO_RULE,
   DEVELOPMENT_CLASS,
+  DEVELOPMENT_KEY,
   FALLBACK_KEY_RULES,
   FALSE_OPTION_RULES,
   isSettingsPath,
+  JJWT_IMPORT,
   isTokenName,
   KEY_CAPTURES,
   KEY_MODULES,
@@ -103,7 +109,22 @@ type Hit = RuleVerdict & {
   line?: number | undefined;
   /** Solo lo usa `fixes.ts`: nunca llega al grafo. */
   patch?: Patch | undefined;
+  /** `SECRET_KEY` de unos ajustes: otro archivo de la carpeta puede reemplazarla. */
+  isSetting?: boolean | undefined;
 };
+
+type KeyRule = Pick<CallRule, "severity" | "message"> & { id: KeyRuleId };
+
+/** Una clave que viene de otro archivo: se sigue cuando termina el recorrido. */
+interface PendingKey {
+  file: CodeFile;
+  rule: KeyRule;
+  key: ImportedKey;
+  isDevelopment: boolean;
+}
+
+/** Claves de otro archivo que se siguen en un análisis. */
+const MAX_PENDING_KEYS = 500;
 
 export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
   const limits: CodeLimits = { ...DEFAULT_CODE_LIMITS, ...options.limits };
@@ -122,6 +143,8 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
       const owners = containers(ctx.nodes, ctx.source);
       hits.push(...ignoredEnvHits(files, ignored, owners, system?.id));
       let truncated = false;
+      const pending: PendingKey[] = [];
+      const spring: SpringKey[] = [];
       const stopped = await scanCode(
         {
           ...ctx,
@@ -131,6 +154,7 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
             include: (file) => isConfigFile(file) && !ignored.has(file.path),
             fallbackOwner: system?.id,
             visit(file) {
+              if (isSpringConfig(file.file)) spring.push(...springKeys(file));
               const found = textHits(file);
               if (found.length > MAX_SECRETS_PER_FILE) {
                 const message = `máximo ${MAX_SECRETS_PER_FILE} secretos por archivo`;
@@ -142,7 +166,7 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
           },
         },
         (file, root) => {
-          const found = codeHits(file, root, queries, ctx.code);
+          const found = codeHits(file, root, queries, ctx.code, pending);
           if (found.length > limits.maxMatchesPerFile) {
             const message = `máximo ${limits.maxMatchesPerFile} coincidencias por archivo`;
             ctx.diagnostics.warn("code-limit", message, file.file.path);
@@ -151,13 +175,71 @@ export function createSecurityLens(options: SecurityLensOptions = {}): Lens {
           hits.push(...found.slice(0, limits.maxMatchesPerFile));
         },
       );
-      const result = toResult(hits, ctx.source, limits, ctx.diagnostics);
+      if (pending.length > MAX_PENDING_KEYS) {
+        ctx.diagnostics.warn("code-limit", `máximo ${MAX_PENDING_KEYS} claves de otro archivo`);
+        truncated = true;
+      }
+      hits.push(...springHits(spring));
+      const keys = new ImportedKeys({ ...ctx, limits });
+      const checked = await withOtherFiles(hits, pending, keys, owners);
+      const result = toResult(checked, ctx.source, limits, ctx.diagnostics);
       return { ...result, truncated: stopped || truncated || result.truncated === true };
     },
   };
 }
 
 export const securityLens: Lens = createSecurityLens();
+
+/** Añade las claves que vienen de otro archivo y quita el aviso de las que otro archivo reemplaza. */
+async function withOtherFiles(
+  hits: readonly Hit[],
+  pending: readonly PendingKey[],
+  keys: ImportedKeys,
+  owners: readonly Container[],
+): Promise<Hit[]> {
+  const all: Hit[] = [];
+  for (const hit of hits) {
+    const isReplaced =
+      hit.isSetting === true &&
+      hit.path !== undefined &&
+      hit.severity !== "info" &&
+      // oxlint-disable-next-line no-await-in-loop -- en serie: un parser compartido
+      (await keys.isReplacedSetting(fileOf(hit.path)));
+    all.push(isReplaced ? { ...hit, ...REPLACED_KEY } : hit);
+  }
+  for (const { file, rule, key, isDevelopment } of pending.slice(0, MAX_PENDING_KEYS)) {
+    // oxlint-disable-next-line no-await-in-loop -- en serie: un parser compartido
+    const found = await keys.locate(file.file, key);
+    if (!found) continue;
+    const target = fileOf(found.path);
+    if (isSampleFile(target)) continue;
+    const verdict = found.isFallback ? FALLBACK_KEY_RULES[rule.id] : rule;
+    const { id: ruleId, severity, message } = verdict;
+    all.push({
+      owner: ownerOf(found.path, owners) ?? file.owner,
+      ...(isDevelopment || isDevelopmentFile(target)
+        ? DEVELOPMENT_KEY
+        : { ruleId, severity, message }),
+      path: found.path,
+      line: found.line,
+    });
+  }
+  return withoutRepeatedKeys(all);
+}
+
+const REPLACED_KEY = {
+  ...DEVELOPMENT_KEY,
+  message: "Clave que la configuración de producción reemplaza",
+} as const;
+
+/** Con la misma clave para los pases y las sesiones, basta el aviso más grave. */
+function withoutRepeatedKeys(hits: readonly Hit[]): Hit[] {
+  const place = (hit: Hit) => `${hit.path ?? ""}:${hit.line ?? 0}`;
+  const signing = new Set(hits.filter((h) => h.ruleId.startsWith("security/jwt-")).map(place));
+  return hits.filter(
+    (h) => h.ruleId !== "security/session-hardcoded-secret" || !signing.has(place(h)),
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Librerías de autenticación (S4)
@@ -331,6 +413,8 @@ export function codeHits(
   root: SyntaxNode,
   queries: Compiled,
   code: CodeParser,
+  /** Aquí van las claves que vienen de otro archivo. */
+  pending: PendingKey[] = [],
 ): Hit[] {
   const byName = queries.get(file.language);
   if (!byName) return [];
@@ -358,24 +442,31 @@ export function codeHits(
       patch: value && patchFor(value),
     });
 
-  const keys = new KeyFinder(root);
+  const keys = new KeyFinder(root, family(file.language));
   const isSample = isSampleFile(file.file);
   const keyHit = (
-    rule: Pick<CallRule, "severity" | "message"> & { id: KeyRuleId },
-    key: WrittenKey | undefined,
-    isDevelopment = isDevelopmentFile(file.file),
+    rule: KeyRule,
+    key: KeySource | undefined,
+    { isDevelopment = isDevelopmentFile(file.file), isSetting = false } = {},
   ) => {
-    if (key === undefined || isSample || isInlineTest(key.node)) return;
-    if (isDevelopment) {
-      hits.push({
-        owner: file.owner,
-        ruleId: "security/development-secret",
-        severity: "info",
-        message: "Clave escrita en una configuración de desarrollo",
-        path: file.file.path,
-        line: key.node.startPosition.row + 1,
-      });
-    } else hit(key.kind === "fixed" ? rule : FALLBACK_KEY_RULES[rule.id], key.node);
+    if (key === undefined || isSample) return;
+    if (key.kind === "imported") {
+      pending.push({ file, rule, key, isDevelopment });
+      return;
+    }
+    if (isInlineTest(key.node)) return;
+    const {
+      id: ruleId,
+      severity,
+      message,
+    } = key.kind === "fixed" ? rule : FALLBACK_KEY_RULES[rule.id];
+    hits.push({
+      owner: file.owner,
+      ...(isDevelopment ? DEVELOPMENT_KEY : { ruleId, severity, message }),
+      path: file.file.path,
+      line: lineOf(key.node),
+      isSetting,
+    });
   };
 
   const callRules = CALLS_BY_LANGUAGE.get(file.language);
@@ -431,7 +522,9 @@ export function codeHits(
     }
   }
 
+  const usesJjwt = file.language === "java" && JJWT_IMPORT.test(root.text);
   for (const match of run("patterns")) {
+    if (captureNode(match, "_jjwt") && !usesJjwt) continue;
     const imported = captureText(match, "_import");
     if (imported !== undefined && !KEY_MODULES.has(bindings.get(imported) ?? "")) continue;
     for (const { name, node } of match) {
@@ -441,7 +534,8 @@ export function codeHits(
         if (!isSessionKey(captureText(match, "_name"), file, root, bindings)) continue;
         if (TEST_CLASS.test(owner) || isInlineTest(node)) continue;
         const isDevelopment = DEVELOPMENT_CLASS.test(owner) || isDevelopmentFile(file.file);
-        keyHit(keyRule, keys.find(node), isDevelopment);
+        const isSetting = python && node.parent?.parent?.parent?.type === "module";
+        keyHit(keyRule, keys.find(node), { isDevelopment, isSetting });
         continue;
       }
       const rule = Object.hasOwn(PATTERN_RULES, name) ? PATTERN_RULES[name] : undefined;
@@ -449,13 +543,9 @@ export function codeHits(
     }
   }
 
-  // Con la misma clave para los pases y las sesiones, basta el aviso más grave.
-  const signing = new Set(
-    hits.filter((h) => h.ruleId.startsWith("security/jwt-")).map((h) => h.line),
+  return withoutRepeatedKeys(hits).toSorted(
+    (a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId),
   );
-  return hits
-    .filter((h) => h.ruleId !== "security/session-hardcoded-secret" || !signing.has(h.line))
-    .toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));
 }
 
 /** Un nombre tan común solo cuenta en su sitio: `SECRET_KEY` en unos ajustes, `secret_key` con Flask. */
@@ -476,7 +566,7 @@ type KeyCheck = Extract<CallCheck, { kind: "signing-key" | "session-option" }>;
 const isKeyRule = (rule: CallRule): rule is CallRule & { id: KeyRuleId; check: KeyCheck } =>
   rule.check.kind === "signing-key" || rule.check.kind === "session-option";
 
-function keyOf(check: KeyCheck, args: SyntaxNode, keys: KeyFinder): WrittenKey | undefined {
+function keyOf(check: KeyCheck, args: SyntaxNode, keys: KeyFinder): KeySource | undefined {
   const positional = positionalArgs(args);
   if (check.kind === "session-option") {
     return positional[0] && keys.option(positional[0], check.option);

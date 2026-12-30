@@ -1,17 +1,20 @@
 /**
  * De dónde sale una clave (ADR-067): sigue una expresión hasta el texto escrito en el código, por las
- * constantes y variables del mismo archivo, en los nueve lenguajes.
+ * constantes y variables del mismo archivo, en los nueve lenguajes. Si viene de otro archivo (JavaScript,
+ * TypeScript, Python y Go), dice de cuál: lo sigue `imported-keys.ts`.
  *
  * - `fixed`: la clave es siempre ese texto. `fallback`: solo si falta la variable de entorno.
  * - Un nombre cuenta si todos sus valores en el archivo están escritos en él. Con un parámetro que se llama
  *   igual, una suma o un valor que no se entiende, no se sabe: no se avisa.
  * - El texto de la clave nunca sale de aquí: solo se devuelve su nodo, para saber la línea.
  */
+import type { Family } from "../../code/languages.ts";
 import type { SyntaxNode } from "../../code/parser.ts";
 import type { RepoFile } from "../../repo/reader.ts";
 import { NON_APP_DIRS } from "../../workspace/workspace.ts";
 import { isPlainString, literalText, unquote } from "../syntax.ts";
 import { isTemplateFile } from "./files.ts";
+import { children, readModule, SAME_PACKAGE, type ModuleNames } from "./modules.ts";
 
 export interface WrittenKey {
   kind: "fixed" | "fallback";
@@ -19,8 +22,26 @@ export interface WrittenKey {
   node: SyntaxNode;
 }
 
-/** Pasos que se siguen como mucho desde el uso hasta el literal. */
-const MAX_STEPS = 8;
+/** Una clave que viene de otro archivo. No guarda nodos: su árbol ya no existe cuando se sigue. */
+export interface ImportedKey {
+  kind: "imported";
+  /** Módulos en los que puede estar, como los escribe el archivo. */
+  modules: readonly string[];
+  /** `["jwt", "secret"]`: qué se lee de lo que exporta. */
+  path: readonly string[];
+  isFallback: boolean;
+  /** Línea de este archivo con la clave de reserva: `config.secret || "x"`. */
+  fallbackLine?: number | undefined;
+}
+
+export type KeySource = WrittenKey | ImportedKey;
+
+/** `missing`: el nombre o la opción no está. `undefined`: está y no se entiende. */
+type Found = KeySource | "missing" | undefined;
+
+/** Pasos que se siguen como mucho desde el uso hasta el literal, y en total: un nombre puede tener varios valores. */
+const MAX_STEPS = 12;
+const MAX_VISITS = 2000;
 
 /** Texto de una llamada que se mira para saber qué hace. */
 const MAX_CALLEE = 200;
@@ -31,6 +52,7 @@ const WRAPPERS: ReadonlySet<string> = new Set([
   "as_expression",
   "block_body",
   "expression_list",
+  "literal_element",
   "non_null_expression",
   "parenthesized_expression",
   "reference_expression",
@@ -68,7 +90,25 @@ const MEMBERS: ReadonlySet<string> = new Set([
   "scope_resolution",
   "scoped_identifier",
   "scoped_property_access_expression",
+  "selector_expression",
 ]);
+
+/** `config["jwt"]`. */
+const SUBSCRIPTS: ReadonlySet<string> = new Set([
+  "index_expression",
+  "subscript",
+  "subscript_expression",
+]);
+
+/** Objetos escritos en el código. */
+const OBJECTS: ReadonlySet<string> = new Set(["dictionary", "literal_value", "object"]);
+const SPREADS: ReadonlySet<string> = new Set(["dictionary_splat", "spread_element"]);
+
+/** Devuelven el objeto que reciben. */
+const SAME_OBJECT: ReadonlySet<string> = new Set(["Object.freeze", "defineConfig"]);
+
+/** Una clase de pydantic toma cada campo del entorno si está: lo escrito es la reserva. */
+const SETTINGS_CLASS = /\bBaseSettings\b/;
 
 /** La propia clase u objeto. */
 const SELF: ReadonlySet<string> = new Set(["$this", "Self", "cls", "self", "static", "this"]);
@@ -166,11 +206,6 @@ const NAME_NODES = [
   "shorthand_property_identifier_pattern",
 ];
 
-const children = (node: SyntaxNode): SyntaxNode[] =>
-  node.namedChildren.filter(
-    (child) => child !== null && !child.type.includes("comment"),
-  ) as SyntaxNode[];
-
 /** `$x`, `@x` y `#x` son el campo `x`. */
 const plainName = (text: string) => text.replace(/^(?:\$|@@?|#)/, "");
 
@@ -178,59 +213,126 @@ const plainName = (text: string) => text.replace(/^(?:\$|@@?|#)/, "");
 const isPublic = (text: string) =>
   /^\s*-----BEGIN (?:[A-Z]+ )?(?:PUBLIC KEY|CERTIFICATE)-----/.test(text);
 
+/** Valor de un nombre: `path` dentro de `node` (`const { a } = b` da `a` con `["a"]` dentro de `b`). */
+interface Value {
+  node: SyntaxNode;
+  path: readonly string[];
+}
+
 /** Las claves escritas en un archivo. Lee sus declaraciones una vez, y solo si hacen falta. */
 export class KeyFinder {
   readonly #root: SyntaxNode;
-  /** Nombre → valores que toma. `undefined`: uno que no se entiende. */
-  #values: Map<string, (SyntaxNode | undefined)[]> | undefined;
-  #types: ReadonlySet<string> = new Set();
+  readonly #family: Family;
+  /** Nombre (`a`, `a.b`) → valores que toma. `undefined`: uno que no se entiende. */
+  #values: Map<string, (Value | undefined)[]> | undefined;
+  /** Clases y módulos declarados: nombre → si toma sus campos del entorno. */
+  #types: ReadonlyMap<string, boolean> = new Map();
+  #module: ModuleNames | undefined;
+  #visits = 0;
 
-  constructor(root: SyntaxNode) {
+  constructor(root: SyntaxNode, family: Family) {
     this.#root = root;
+    this.#family = family;
   }
 
-  /** La clave escrita que da `node`, si se sabe con seguridad. */
-  find(node: SyntaxNode, steps = MAX_STEPS): WrittenKey | undefined {
-    if (steps === 0) return undefined;
-    const next = (inner: SyntaxNode | null | undefined) =>
-      inner ? this.find(inner, steps - 1) : undefined;
+  /** La clave que da `node`, si se sabe con seguridad. */
+  find(node: SyntaxNode): KeySource | undefined {
+    this.#visits = 0;
+    return known(this.#at(node, [], MAX_STEPS));
+  }
+
+  /** La clave escrita en la opción `key` de un objeto, escrito ahí o en una constante. */
+  option(node: SyntaxNode, key: string): KeySource | undefined {
+    this.#visits = 0;
+    return known(this.#at(node, [key], MAX_STEPS));
+  }
+
+  /** La clave que otro archivo lee de este: `["jwt", "secret"]`. */
+  exported(path: readonly string[]): Found {
+    this.#visits = 0;
+    if (this.#family !== "js") return this.#has(path) ? this.#lookup(path, MAX_STEPS) : "missing";
+    const [name, ...rest] = path;
+    const inner = name === "default" ? rest : path;
+    // `module.exports = …`, `module.exports.a = …` y `exports.a = …`
+    for (const root of [["module", "exports"], ["exports"]]) {
+      const full = [...root, ...inner];
+      if (this.#isDefined(full, root.length)) return this.#lookup(full, MAX_STEPS);
+    }
+    if (name === undefined) return "missing";
+    const { exports, defaultExport, exportStars } = this.#names();
+    if (name === "default" && defaultExport) return this.#at(defaultExport, rest, MAX_STEPS);
+    const exported = exports.get(name);
+    if (exported?.module !== undefined) {
+      return importedKey([exported.module], [...exported.path, ...rest]);
+    }
+    const local = [...(exported?.path ?? [name]), ...rest];
+    if (this.#has(local)) return this.#lookup(local, MAX_STEPS);
+    return exportStars.length > 0 ? importedKey(exportStars, path) : "missing";
+  }
+
+  #at(node: SyntaxNode, path: readonly string[], steps: number): Found {
+    this.#visits++;
+    if (steps === 0 || this.#visits > MAX_VISITS) return undefined;
+    const into = (inner: SyntaxNode | null | undefined, more: readonly string[] = path) =>
+      inner ? this.#at(inner, more, steps - 1) : undefined;
+    if (WRAPPERS.has(node.type)) return into(children(node)[0]);
+    // `&Config{…}` de Go.
+    if (node.type === "unary_expression" && node.text.startsWith("&")) {
+      return into(node.childForFieldName("operand"));
+    }
+    if (node.type === "composite_literal") return into(node.childForFieldName("body"));
+    if (NAMES.has(node.type) || SELF.has(node.text)) {
+      if (!SELF.has(node.text) && isParameter(node)) return undefined;
+      return this.#lookup([node.text, ...path], steps);
+    }
+    if (MEMBERS.has(node.type)) {
+      const parts = children(node);
+      const [object] = parts;
+      const name = parts.at(-1);
+      return object && name && parts.length > 1 ? into(object, [name.text, ...path]) : undefined;
+    }
+    if (SUBSCRIPTS.has(node.type)) {
+      const [object, index] = children(node);
+      if (!object || !index || !isPlainString(index)) return undefined;
+      return into(object, [literalText(index) ?? "", ...path]);
+    }
+    if (CALLS.has(node.type)) return this.#call(node, path, steps, into);
+    if (node.type === "new_expression") {
+      return this.#member(node.childForFieldName("constructor")?.text ?? "", path, steps);
+    }
+    const [key, ...rest] = path;
+    if (key !== undefined) {
+      if (!OBJECTS.has(node.type)) return undefined;
+      const value = optionOf(node, key);
+      return value === "missing" ? "missing" : into(value, rest);
+    }
     if (isPlainString(node)) {
       const text = literalText(node) ?? "";
       return text === "" || isPublic(text) ? undefined : { kind: "fixed", node };
     }
-    if (WRAPPERS.has(node.type)) return next(children(node)[0]);
-    if (node.type === "type_conversion_expression") return next(node.childForFieldName("operand"));
+    if (node.type === "type_conversion_expression") return into(node.childForFieldName("operand"));
     // `secret: ["nueva", "vieja"]`: basta una.
     if (node.type === "array") {
       return children(node)
-        .map(next)
-        .find((key) => key !== undefined);
+        .map((item) => known(into(item)))
+        .find((item) => item !== undefined);
     }
-    if (OPERATIONS.has(node.type)) return this.#operation(node, next);
-    if (CALLS.has(node.type)) return this.#call(node, next);
-    if (NAMES.has(node.type)) {
-      return isParameter(node) ? undefined : this.#named(plainName(node.text), next);
-    }
-    if (MEMBERS.has(node.type)) return this.#member(node, next);
-    return undefined;
+    return OPERATIONS.has(node.type) ? this.#operation(node, into) : undefined;
   }
 
-  /** La clave escrita en la opción `key` de un objeto, escrito ahí o en una constante. */
-  option(node: SyntaxNode, key: string): WrittenKey | undefined {
-    const object = node.type === "object" ? node : this.#object(node.text);
-    const value = object && optionOf(object, key);
-    return value && this.find(value);
-  }
-
-  #operation(node: SyntaxNode, next: Next): WrittenKey | undefined {
+  #operation(node: SyntaxNode, into: Into): Found {
     const operators = node.children.filter((child) => child !== null && !child.isNamed);
     const text = operators.map((child) => child?.text).join("");
     if (!FALLBACK_OPERATORS.has(text)) return undefined;
-    const [left, right] = [children(node)[0], children(node).at(-1)];
-    return next(left) ?? asFallback(next(right));
+    const left = known(into(children(node)[0]));
+    if (left && left.kind !== "imported") return left;
+    const right = asFallback(known(into(children(node).at(-1))));
+    if (!left) return right;
+    const isWritten = right !== undefined && right.kind !== "imported";
+    return isWritten ? { ...left, fallbackLine: lineOf(right.node) } : left;
   }
 
-  #call(node: SyntaxNode, next: Next): WrittenKey | undefined {
+  #call(node: SyntaxNode, path: readonly string[], steps: number, into: Into): Found {
     const list = children(node).find((child) =>
       /^(?:value_)?arguments$|^argument_list$/.test(child.type),
     );
@@ -241,65 +343,105 @@ export class KeyFinder {
       .slice(-MAX_CALLEE)
       .trim();
     const name = /(\w+)$/.exec(callee)?.[1] ?? "";
+    if (callee === "require" && this.#family === "js") {
+      const module = args[0] && isPlainString(args[0]) ? literalText(args[0]) : undefined;
+      return module === undefined ? undefined : importedKey([module], path);
+    }
+    if (SAME_OBJECT.has(callee)) return into(args[0]);
+    // `Settings().secret`
+    if (path.length > 0) return this.#member(callee, path, steps);
     const object = objectOf(node);
-    if (FROM_ARGUMENT.test(callee)) return next(args[0]);
-    if (object && FROM_OBJECT.has(name)) return next(object);
+    if (FROM_ARGUMENT.test(callee)) return into(args[0]);
+    if (object && FROM_OBJECT.has(name)) return into(object);
     if (!READS_ENV.test(callee)) return undefined;
     // `env::var("K").unwrap_or("x")`, `.unwrap_or_else(|_| "x".into())`
     if (/^unwrap_or(?:_else)?$/.test(name)) {
       const [value] = args;
       const body = value?.type === "closure_expression" ? value.childForFieldName("body") : value;
-      return asFallback(next(body));
+      return asFallback(known(into(body)));
     }
     const block = node.childForFieldName("block")?.childForFieldName("body");
-    if (block) return asFallback(next(block));
+    if (block) return asFallback(known(into(block)));
     // `getenv("K", "x")`, `ENV.fetch("K", "x")`, `config("K", default="x")`
     const [variable, value] = args.map(argumentValue);
-    return variable && isPlainString(variable) ? asFallback(next(value)) : undefined;
+    return variable && isPlainString(variable) ? asFallback(known(into(value))) : undefined;
   }
 
-  #member(node: SyntaxNode, next: Next): WrittenKey | undefined {
-    const name = children(node).at(-1);
-    if (!name) return undefined;
-    const object = node.text
-      .slice(0, name.startIndex - node.startIndex)
-      .replace(/(?:\.|\?\.|->|::)$/, "");
-    if (SELF.has(object) || this.#isType(object)) return this.#named(plainName(name.text), next);
-    const path = `${object}.${name.text}`;
-    const literal = this.#object(object);
-    const value = literal && optionOf(literal, name.text);
-    const later = this.#definitions().get(path) ?? [];
-    return written([...(value ? [value] : []), ...later], next);
-  }
-
-  #named(name: string, next: Next): WrittenKey | undefined {
-    return written(this.#definitions().get(name) ?? [], next);
-  }
-
-  /** El objeto literal que es siempre el valor de un nombre. */
-  #object(name: string): SyntaxNode | undefined {
-    const values = this.#definitions().get(name) ?? [];
-    const [value] = values;
-    const inner = value?.type === "as_expression" ? children(value)[0] : value;
-    return values.length === 1 && inner?.type === "object" ? inner : undefined;
-  }
-
-  #isType(name: string): boolean {
+  /** Un campo de una clase declarada en el archivo. */
+  #member(type: string, path: readonly string[], steps: number): Found {
     this.#definitions();
-    return this.#types.has(name);
+    const isSettings = this.#types.get(type);
+    if (isSettings === undefined || path.length === 0) return undefined;
+    const found = this.#lookup(path, steps - 1, false);
+    return isSettings && found !== "missing" ? asFallback(found) : found;
   }
 
-  #definitions(): ReadonlyMap<string, readonly (SyntaxNode | undefined)[]> {
+  /** El valor de `a.b.c`: lo que se asigna a cada parte, o de dónde se importa la primera. */
+  #lookup(names: readonly string[], steps: number, canImport = true): Found {
+    const definitions = this.#definitions();
+    const [head = ""] = names;
+    if (SELF.has(head)) return this.#lookup(names.slice(1), steps, false);
+    if (this.#types.has(head)) return this.#member(head, names.slice(1), steps);
+    const path = names.map(plainName);
+    const found = path.flatMap((_name, i) =>
+      (definitions.get(path.slice(0, i + 1).join(".")) ?? []).map((value) =>
+        value ? this.#at(value.node, [...value.path, ...path.slice(i + 1)], steps - 1) : undefined,
+      ),
+    );
+    if (found.length > 0) return combined(found);
+    if (!canImport) return undefined;
+    return this.#imported(path);
+  }
+
+  #imported(path: readonly string[]): Found {
+    const { imports, stars } = this.#names();
+    for (let i = path.length; i > 0; i--) {
+      const from = imports.get(path.slice(0, i).join("."));
+      if (from) return importedKey([from.module], [...from.path, ...path.slice(i)]);
+    }
+    // Un archivo de Go ve lo que declaran los demás de su carpeta.
+    if (this.#family === "go") return importedKey([SAME_PACKAGE], path);
+    return stars.length > 0 ? importedKey(stars, path) : undefined;
+  }
+
+  /** Si el archivo declara o importa el nombre. */
+  #has(path: readonly string[]): boolean {
+    const [head = ""] = path;
+    if (this.#isDefined(path, 1) || this.#types.has(head)) return true;
+    const { imports, stars } = this.#names();
+    // En Go, lo importado no se vuelve a exportar.
+    return this.#family !== "go" && (imports.has(head) || stars.length > 0);
+  }
+
+  #isDefined(path: readonly string[], from: number): boolean {
+    const definitions = this.#definitions();
+    return path.some(
+      (_name, i) => i + 1 >= from && definitions.has(path.slice(0, i + 1).join(".")),
+    );
+  }
+
+  #names(): ModuleNames {
+    this.#module ??= readModule(this.#root, this.#family);
+    return this.#module;
+  }
+
+  #definitions(): ReadonlyMap<string, readonly (Value | undefined)[]> {
     if (this.#values) return this.#values;
-    const values = new Map<string, (SyntaxNode | undefined)[]>();
+    const values = new Map<string, (Value | undefined)[]>();
     this.#values = values;
-    this.#types = new Set(
+    this.#types = new Map(
       this.#root
         .descendantsOfType(DECLARED_TYPES)
-        .map((type) => type?.childForFieldName("name")?.text ?? ""),
+        .map((type) => [
+          type?.childForFieldName("name")?.text ?? "",
+          SETTINGS_CLASS.test(type?.childForFieldName("superclasses")?.text ?? ""),
+        ]),
     );
-    const add = (name: string, value: SyntaxNode | undefined) =>
-      values.set(name, [...(values.get(name) ?? []), value]);
+    const add: Add = (name, value, path = []) => {
+      const list = values.get(name) ?? [];
+      list.push(value && { node: value, path });
+      values.set(name, list);
+    };
     for (const node of this.#root.descendantsOfType(Object.keys(DEFINITIONS))) {
       if (node) this.#define(node, add);
     }
@@ -369,7 +511,22 @@ export class KeyFinder {
         .slice(0, name.startIndex - target.startIndex)
         .replace(/(?:\.|->|::)$/, "");
       const isOwn = SELF.has(object) || this.#types.has(object);
-      add(isOwn ? plainName(name.text) : `${object}.${name.text}`, value);
+      // `this.config.a` es `config.a`.
+      const owner = plainName(object.replace(/^(?:this|self|\$this)(?:\.|->)/, ""));
+      add(isOwn ? plainName(name.text) : `${owner}.${name.text}`, value);
+      return;
+    }
+    if (target.type === "object_pattern" && value) {
+      for (const part of children(target)) {
+        const local = part.type === "pair_pattern" ? part.childForFieldName("value") : part;
+        const key = part.type === "pair_pattern" ? part.childForFieldName("key") : part;
+        if (local && key && NAME_NODES.includes(local.type)) {
+          add(local.text, value, [unquote(key.text)]);
+        } else {
+          for (const name of part.descendantsOfType(NAME_NODES))
+            if (name) add(name.text, undefined);
+        }
+      }
       return;
     }
     // `const { a } = x`, `a, b = …`, `config["a"] = …`: no se sabe qué vale cada nombre.
@@ -379,17 +536,35 @@ export class KeyFinder {
   }
 }
 
-type Next = (node: SyntaxNode | null | undefined) => WrittenKey | undefined;
-type Add = (name: string, value: SyntaxNode | undefined) => void;
+type Into = (node: SyntaxNode | null | undefined, path?: readonly string[]) => Found;
+type Add = (name: string, value: SyntaxNode | undefined, path?: readonly string[]) => void;
 
-const asFallback = (key: WrittenKey | undefined): WrittenKey | undefined =>
-  key && { kind: "fallback", node: key.node };
+export const lineOf = (node: SyntaxNode): number => node.startPosition.row + 1;
+
+const known = (found: Found): KeySource | undefined => (found === "missing" ? undefined : found);
+
+const importedKey = (modules: readonly string[], path: readonly string[]): ImportedKey => ({
+  kind: "imported",
+  modules,
+  path,
+  isFallback: false,
+});
+
+function asFallback(key: KeySource | undefined): KeySource | undefined {
+  if (key === undefined) return undefined;
+  return key.kind === "imported"
+    ? { ...key, isFallback: true }
+    : { kind: "fallback", node: key.node };
+}
 
 /** La clave, si todos los valores están escritos. Con alguno de reserva, es de reserva. */
-function written(values: readonly (SyntaxNode | undefined)[], next: Next): WrittenKey | undefined {
-  const keys = values.map(next);
-  if (keys.includes(undefined)) return undefined;
-  return keys.find((key) => key?.kind === "fallback") ?? keys[0];
+function combined(found: readonly Found[]): Found {
+  if (found.includes(undefined)) return undefined;
+  const keys = found.map(known).filter((key) => key !== undefined);
+  if (keys.length === 0) return "missing";
+  // Con un valor de otro archivo y otro de este, no se sabe cuál es.
+  if (keys.length > 1 && keys.some((key) => key.kind === "imported")) return undefined;
+  return keys.find((key) => key.kind === "fallback") ?? keys[0];
 }
 
 /** El objeto de una llamada: `x` en `x.getBytes()`. */
@@ -409,14 +584,17 @@ function argumentValue(node: SyntaxNode): SyntaxNode | undefined {
   return WRAPPERS.has(node.type) ? children(node).at(-1) : node;
 }
 
-function optionOf(object: SyntaxNode, key: string): SyntaxNode | undefined {
+function optionOf(object: SyntaxNode, key: string): SyntaxNode | "missing" | undefined {
+  let found: SyntaxNode | "missing" | undefined = "missing";
   for (const child of children(object)) {
-    if (child.type === "shorthand_property_identifier" && child.text === key) return child;
-    if (child.type !== "pair") continue;
-    if (unquote(child.childForFieldName("key")?.text ?? "") !== key) continue;
-    return child.childForFieldName("value") ?? undefined;
+    // Lo que venga después puede cambiarla.
+    if (SPREADS.has(child.type)) found = undefined;
+    if (child.type === "shorthand_property_identifier" && child.text === key) found = child;
+    if (child.type !== "pair" && child.type !== "keyed_element") continue;
+    const [name, value] = children(child);
+    if (name && unquote(name.text) === key) found = value;
   }
-  return undefined;
+  return found;
 }
 
 /** `true` si alguna función que contiene el nombre lo recibe como parámetro. */
@@ -425,6 +603,7 @@ function isParameter(name: SyntaxNode): boolean {
     const lists = [
       node.childForFieldName("parameters"),
       node.childForFieldName("parameter"),
+      node.childForFieldName("receiver"),
       ...node.namedChildren.filter((child) => child && PARAMETER_LISTS.has(child.type)),
     ];
     for (const list of lists) {
