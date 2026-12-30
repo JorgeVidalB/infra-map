@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-30 · Informe de revisión con hallazgos manuales
+
+- Pantalla «Revisiones» en cada proyecto: junta los avisos del mapa con los hallazgos de la persona, cada uno con riesgo,
+  evidencia, esfuerzo y prioridad ([ADR-068](decisiones/068-informe-revision.md)). El borrador se guarda solo; cerrado, no cambia.
+- En el PDF, «Qué no se revisó» ya no se parte entre páginas, tampoco en el informe de entrega.
+- Migración `0020`: hay que aplicarla antes de arrancar la API.
+- **Pendiente:** probarlo en el Mac. **Siguiente:** pantalla Resumen, con su diseño.
+
 ## 2026-12-29 · Falso verde (a): qué significa un informe sin avisos
 
 - Jorge congela las funciones nuevas para empezar la consultoría. Orden: falso verde, plantilla de informe de revisión y

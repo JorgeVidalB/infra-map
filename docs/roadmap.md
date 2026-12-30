@@ -245,6 +245,9 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] (a) Sin avisos no dice «sin problemas»: qué busca, qué no, y gris si falta código por analizar. _(2026-12-29)_
   - [ ] (b) Claves en Go, en constantes del mismo archivo, de reserva y de sesión.
   - [ ] (c) Claves importadas de otro archivo en JavaScript, TypeScript, Python y Go.
+- [ ] 6B.4 Informe de revisión con hallazgos manuales ([ADR-068](decisiones/068-informe-revision.md)): riesgo, evidencia, esfuerzo y prioridad.
+  - [x] API, pantalla y PDF. _(2026-12-30)_
+  - [ ] Probarlo en el Mac.
 
 ---
 
