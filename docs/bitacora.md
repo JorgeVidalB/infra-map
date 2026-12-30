@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-30 · Falso verde (b): claves escritas en el código
+
+- El analizador sigue la clave de JWT hasta su constante en el mismo archivo, también en Go, y avisa de claves de reserva y de
+  sesión de Django, Flask y Express ([ADR-067](decisiones/067-falso-verde.md)). `golang-gin-realworld-example-app` sale en rojo.
+- Dos avisos nuevos en los seis repositorios de prueba: uno real (gin) y uno falso (bakerydemo).
+- El título dice «Encontramos N problemas», y las dos listas del informe están al día.
+- **Siguiente:** (c) claves importadas de otro archivo y ajustes de Django que otro archivo reemplaza.
+
 ## 2026-12-29 · Falso verde (a): qué significa un informe sin avisos
 
 - Jorge congela las funciones nuevas para empezar la consultoría. Orden: falso verde, plantilla de informe de revisión y
