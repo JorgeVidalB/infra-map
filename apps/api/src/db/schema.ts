@@ -1,5 +1,6 @@
 import { FIXABLE_RULE_IDS, type FixableRuleId } from "@infra-map/graph-schema/alert-rules";
 import { type Light, LIGHTS } from "@infra-map/graph-schema/problems";
+import type { ReviewDraft, ReviewReport } from "@infra-map/graph-schema/review-report";
 import type { MapEdit } from "@infra-map/override";
 import { TEMPLATE_IDS, type TemplateId } from "@infra-map/templates";
 import { sql } from "drizzle-orm";
@@ -309,6 +310,8 @@ export const project = pgTable(
     name: text("name").notNull(),
     // Número de la última entrega (ADR-065); no baja al borrarla.
     lastDelivery: integer("last_delivery").notNull().default(0),
+    // Lo mismo con el informe de revisión (ADR-068).
+    lastReview: integer("last_review").notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
@@ -928,6 +931,62 @@ export const delivery = pgTable(
       sql`jsonb_typeof(${t.content}) = 'object' and pg_column_size(${t.content}) <= 1048576`,
     ),
     inWorkspace("delivery_workspace", t.workspaceId),
+  ],
+);
+
+/** El borrador del informe de revisión de un proyecto (ADR-068): uno, y sirve de base para el siguiente. */
+export const reviewDraft = pgTable(
+  "review_draft",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    // Sube con cada cambio: dos ventanas abiertas no se pisan.
+    revision: integer("revision").notNull(),
+    content: jsonb("content").notNull().$type<ReviewDraft>(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "review_draft_pk", columns: [t.workspaceId, t.projectId] }),
+    foreignKey({
+      name: "review_draft_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    check("review_draft_revision_positive", sql`${t.revision} > 0`),
+    check(
+      "review_draft_content_size",
+      sql`jsonb_typeof(${t.content}) = 'object' and pg_column_size(${t.content}) <= 2097152`,
+    ),
+    inWorkspace("review_draft_workspace", t.workspaceId),
+  ],
+);
+
+/** Un informe de revisión cerrado (ADR-068). No cambia nunca. */
+export const reviewReport = pgTable(
+  "review_report",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    version: integer("version").notNull(),
+    content: jsonb("content").notNull().$type<ReviewReport>(),
+    createdBy: uuid("created_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "review_report_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    unique("review_report_project_version_key").on(t.workspaceId, t.projectId, t.version),
+    index("review_report_created_by_idx").on(t.createdBy),
+    check("review_report_version_positive", sql`${t.version} > 0`),
+    check(
+      "review_report_content_size",
+      sql`jsonb_typeof(${t.content}) = 'object' and pg_column_size(${t.content}) <= 4194304`,
+    ),
+    inWorkspace("review_report_workspace", t.workspaceId),
   ],
 );
 

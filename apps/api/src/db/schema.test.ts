@@ -99,6 +99,8 @@ describe("migraciones", () => {
       "recovery_code",
       "repository",
       "repository_checks",
+      "review_draft",
+      "review_report",
       "user_session",
       "workspace",
     ]);

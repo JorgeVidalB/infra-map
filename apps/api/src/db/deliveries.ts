@@ -60,12 +60,12 @@ const toView = (row: Omit<DeliveryView, "createdAt"> & { createdAt: Date }): Del
   author: row.author,
 });
 
-/** Lo que dice el último mapa. `not_found` si el proyecto no tiene ninguno. */
-async function currentFacts(
+/** El último mapa y lo que se sabe de su repositorio. `not_found` si el proyecto no tiene ninguno. */
+export async function currentMap(
   tx: Db,
   workspaceId: string,
   projectId: string,
-): Promise<{ analysisId: string; facts: DeliveryFacts }> {
+): Promise<{ analysisId: string; graph: Graph; known: Parameters<typeof deliveryFacts>[1] }> {
   const [run] = await tx
     .select({ id: analysisRun.id, graph: analysisRun.graph, commitSha: analysisRun.commitSha })
     .from(analysisRun)
@@ -92,16 +92,21 @@ async function currentFacts(
     );
   // Con el permiso retirado, las comprobaciones guardadas ya no valen.
   const checks = github?.access === "ok" ? (github.items ?? []) : [];
-  // Se validó al guardarlo.
-  const graph = run.graph as unknown as Graph;
   return {
     analysisId: run.id,
-    facts: deliveryFacts(graph, {
+    // Se validó al guardarlo.
+    graph: run.graph as unknown as Graph,
+    known: {
       repository: github?.fullName ?? null,
       commitSha: run.commitSha,
       checks: checks.map(({ name, state }) => ({ name, state })),
-    }),
+    },
   };
+}
+
+async function currentFacts(tx: Db, workspaceId: string, projectId: string) {
+  const { analysisId, graph, known } = await currentMap(tx, workspaceId, projectId);
+  return { analysisId, facts: deliveryFacts(graph, known) };
 }
 
 /** Lo que llevaría una entrega hecha ahora, y qué cambió desde cada una de las guardadas. No guarda nada. */
