@@ -33,6 +33,7 @@ Diseño F1–F8, aprobado por Jorge el 2026-12-24:
   `error` es siempre urgente; un `warn` toma el nivel de su ficha y, sin ficha, es importante.
 - **F5 · Honestidad:** el verde dice "no encontramos problemas en lo que revisamos". Sin problemas
   pero con el análisis incompleto o sin cobertura, gris. Lo que no se entendió siempre se lista.
+  > **Nota (2026-12-29):** el [ADR-067](067-falso-verde.md) cambia el texto del verde y cuándo sale gris.
 - **F6 · Orden:** nivel, seguridad primero, más lugares primero; el mismo grafo da el mismo orden.
 - **F7 · Pantalla:** pestañas "Informe" y "Mapa". Se abre el informe, salvo que el enlace lleve una
   vista, un nodo o una lente; `?pantalla=mapa` abre el mapa en la raíz. "Ver en el mapa" selecciona

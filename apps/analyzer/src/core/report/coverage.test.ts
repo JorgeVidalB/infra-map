@@ -179,9 +179,9 @@ describe("computeCoverage", () => {
     expect(coverage.gaps).toEqual([]);
   });
 
-  it("descarta rutas con forma de secreto", () => {
+  it("no enseña una ruta con forma de secreto, pero cuenta el hueco (ADR-067)", () => {
     const coverage = coverageOf(["a1b2c3d4e5f6a7b8c9d0e1f2a3b4/main.rs"]);
-    expect(coverage.gaps).toEqual([]);
+    expect(coverage.gaps).toMatchObject([{ path: "./", language: "Rust", files: 1 }]);
     expect(coverage.languages).toHaveLength(1);
   });
 

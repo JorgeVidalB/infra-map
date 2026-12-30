@@ -304,12 +304,48 @@ describe("una entrega guardada", () => {
     expect(has("Seguridad y problemas conocidos")).toContain("<b>Sin ficha</b>");
     expect(has("Trabajo hecho")).toContain("Carrito");
     expect(has("Trabajo pendiente")).toContain("Cupones");
-    expect(has("Qué no se pudo revisar")).toContain("1 lenguaje de programación");
+    expect(has("Código sin analizar")).toContain("1 lenguaje de programación");
     expect(has("Anexo técnico")).toContain("Elixir");
     expect(within(article).queryByRole("region", { name: "Garantía" })).toBeNull();
     expect(document.title).toBe("Entrega 1 - Tienda");
     click("Imprimir o guardar en PDF");
     expect(print).toHaveBeenCalledOnce();
+  });
+
+  it("enseña los textos con los que se guardó, no los de ahora (ADR-067)", async () => {
+    const review = {
+      summary: "Frase de entonces.",
+      looksFor: ["Buscaba esto"],
+      looksForNote: "Nota.",
+      notReviewed: ["No miraba esto"],
+      notReviewedNote: "Otra nota.",
+      unanalyzed: ["Faltaba esto"],
+    };
+    const [first] = report().problems;
+    const problems = [{ ...first, title: "Título de entonces", why: "Motivo de entonces" }];
+    const saved = { ...facts(), review, report: { ...report(), problems } };
+    const gone = [{ ...changes.problems.gone[0], title: "Se fue con este título" }];
+    const content = {
+      ...full.content,
+      facts: saved,
+      changes: { ...changes, problems: { ...changes.problems, gone } },
+    };
+    stubApi(routes({ [`GET ${BASE}/deliveries/${DELIVERY}`]: { ...full, content } }));
+    render(<DeliveryScreen client={createApiClient()} {...PROPS} deliveryId={DELIVERY} />);
+    const article = await screen.findByRole("article", { name: "Informe de entrega" });
+    for (const text of [
+      review.summary,
+      ...review.looksFor,
+      ...review.notReviewed,
+      ...review.unanalyzed,
+      "Título de entonces",
+      "Motivo de entonces",
+      "Se fue con este título",
+    ]) {
+      expect(article).toHaveTextContent(text);
+    }
+    expect(article).not.toHaveTextContent("Inyección SQL");
+    expect(article).not.toHaveTextContent("Revisa si un archivo de claves");
   });
 
   it("sin cambios lo dice, y avisa de lo que no se pudo comparar", async () => {

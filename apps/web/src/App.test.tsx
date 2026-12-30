@@ -721,9 +721,13 @@ describe("informe (tarea 6B.1)", () => {
     renderApp();
     chooseFile(withFinding({ severity: "ok", message: "Todo bien" }));
     expect(within(await reportStatus()).getByRole("heading")).toHaveTextContent(
-      "No podemos asegurar que todo esté bien",
+      "Sin avisos, pero no sabemos qué se revisó",
     );
-    expect(screen.getByRole("region", { name: "Lo que no pudimos revisar" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Código sin analizar" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Qué busca Infra Map" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Qué no se revisó" })).toHaveTextContent(
+      /Dependencias.*Inyección SQL.*Permisos.*Lógica de negocio.*no incluye todo/,
+    );
   });
 
   it("Esc no cambia la vista del mapa desde el informe", async () => {

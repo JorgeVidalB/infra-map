@@ -736,6 +736,7 @@ const DeliveryProblem = {
   ruleId: Type.Union([Type.String(), Type.Null()]),
   level: Type.Enum([...PROBLEM_LEVELS]),
   message: Type.String(),
+  title: Type.Optional(Type.String()),
 };
 
 const DeliveryFacts = Type.Object({
@@ -746,7 +747,9 @@ const DeliveryFacts = Type.Object({
     light: Type.Enum([...LIGHTS]),
     problemCount: Count,
     urgentCount: Count,
-    problems: Type.Array(Type.Object({ ...DeliveryProblem, placeCount: Count })),
+    problems: Type.Array(
+      Type.Object({ ...DeliveryProblem, why: Type.Optional(Type.String()), placeCount: Count }),
+    ),
   }),
   parts: DeliveryParts,
   partCount: Count,
@@ -762,6 +765,16 @@ const DeliveryFacts = Type.Object({
     }),
     Type.Null(),
   ]),
+  review: Type.Optional(
+    Type.Object({
+      summary: Type.String(),
+      looksFor: Type.Array(Type.String()),
+      looksForNote: Type.String(),
+      notReviewed: Type.Array(Type.String()),
+      notReviewedNote: Type.String(),
+      unanalyzed: Type.Array(Type.String()),
+    }),
+  ),
   checks: Type.Array(Type.Object({ name: Type.String(), state: Type.Enum(CHECK_STATES) })),
 });
 

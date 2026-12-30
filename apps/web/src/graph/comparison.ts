@@ -20,7 +20,7 @@ import {
   type HealthSummary,
   type ProblemLevel,
 } from "@infra-map/graph-schema/problems";
-import { reportCard } from "./report-cards.ts";
+import { reportCard } from "@infra-map/graph-schema/report-cards";
 import { KIND_LABELS } from "./summary.ts";
 import { ROOT_VIEW } from "./views.ts";
 

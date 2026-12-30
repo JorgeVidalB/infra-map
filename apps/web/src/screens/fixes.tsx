@@ -8,7 +8,7 @@ import type { ApiClient } from "../api/client.ts";
 import type { ApiErrorCode } from "../api/errors.ts";
 import type { Fix, FixError, FixPlace } from "../api/parse.ts";
 import { ErrorText, PRIMARY, SECONDARY, SMALL, useAction } from "../components/ui.tsx";
-import type { ReportFix } from "../graph/report-cards.ts";
+import type { ReportFix } from "@infra-map/graph-schema/report-cards";
 import type { ReportProblem } from "../graph/report.ts";
 import { safeUrl } from "../graph/safe-url.ts";
 import { IDLE_POLL_MS, POLL_MS, TIME, usePolling } from "./analysis.tsx";

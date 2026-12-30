@@ -132,7 +132,19 @@ describe("preparar una entrega", () => {
         repository: "sol/tienda",
         report: {
           light: "amber",
-          problems: [{ ruleId: "security/env-file", level: "important", placeCount: 1 }],
+          problems: [
+            {
+              ruleId: "security/env-file",
+              level: "important",
+              title: expect.stringContaining("Revisa si") as string,
+              why: expect.any(String) as string,
+              placeCount: 1,
+            },
+          ],
+        },
+        review: {
+          summary: "Hay 1 problema sin resolver, ninguno urgente.",
+          notReviewed: expect.arrayContaining(["Inyección SQL"]) as string[],
         },
         services: [{ name: "Stripe" }, { name: "AWS" }],
         databases: [{ name: "PostgreSQL" }, { name: "Redis" }],

@@ -3,7 +3,7 @@
  * pasa, por qué importa, cómo se arregla y quién lo hace. Texto propio y fijo, sin IA.
  *
  * El tipo `Record<AlertRuleId, …>` obliga a escribir la ficha de cada regla nueva del analizador.
- * El nivel de cada regla está en `graph-schema/src/problems.ts`: también lo usa la API.
+ * El nivel de cada regla está en `problems.ts`. Las usa también la API, que guarda sus textos con cada entrega.
  * Lo que es una sospecha y no una certeza (secretos por su forma, un `.env`) dice "revisa si…".
  */
 import {
@@ -11,7 +11,7 @@ import {
   type AlertRuleId,
   type FixableRuleId,
   type SecretShapeId,
-} from "@infra-map/graph-schema/alert-rules";
+} from "./alert-rules.ts";
 
 /** Quién puede arreglarlo: quien programa, o con ayuda de quien administra una cuenta. */
 export type ReportWho = "developer" | "account-owner";

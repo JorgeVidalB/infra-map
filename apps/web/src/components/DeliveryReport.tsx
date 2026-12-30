@@ -2,10 +2,16 @@
  * El informe de entrega que recibe un cliente (ADR-065, C5 y C6). Se lee en pantalla y se imprime: por eso
  * nada está plegado. Los nombres y mensajes vienen del mapa, y se pintan como texto (ADR-009).
  */
-import type { Light } from "@infra-map/graph-schema/problems";
 import type { DeliveryContent, DeliveryFacts, DeliveryPart } from "../api/parse-deliveries.ts";
 import type { Check, TaskState } from "../api/parse.ts";
-import { reportCard } from "../graph/report-cards.ts";
+import { reportCard } from "@infra-map/graph-schema/report-cards";
+import {
+  deliveryReview,
+  LOOKS_FOR_TITLE,
+  NOT_REVIEWED_TITLE,
+  UNANALYZED_TITLE,
+  type DeliveryReview,
+} from "@infra-map/graph-schema/review";
 import { safeUrl } from "../graph/safe-url.ts";
 import { ChangesSection } from "./DeliveryChanges.tsx";
 import { Section } from "./delivery-section.tsx";
@@ -27,15 +33,6 @@ const CHECK_TEXTS: Record<Check["state"], string> = {
   running: "En marcha",
   stopped: "Detenida",
 };
-
-function lightText(light: Light, problemCount: number, urgentCount: number): string {
-  if (light === "green") return "No encontramos problemas en lo que revisamos.";
-  if (light === "gray") return "No encontramos problemas, pero la revisión quedó incompleta.";
-  const problems = plural(problemCount, "problema sin resolver", "problemas sin resolver");
-  return urgentCount === 0
-    ? `Hay ${problems}, ninguno urgente.`
-    : `Hay ${problems}, ${plural(urgentCount, "urgente", "urgentes")}.`;
-}
 
 /** Un texto propio, con sus saltos de línea. */
 function Written({ text }: { text: string }) {
@@ -71,21 +68,24 @@ function Names({ names }: { names: readonly string[] }) {
 
 function Security({
   report,
+  summary,
   failedCount,
   urgentReason,
 }: {
   report: DeliveryFacts["report"];
+  /** La frase que va junto a la luz. */
+  summary: string;
   /** Comprobaciones de GitHub que fallan. */
   failedCount: number;
   urgentReason: string;
 }) {
-  const { light, problems, problemCount, urgentCount } = report;
+  const { light, problems } = report;
   const style = LIGHT_STYLES[light];
   return (
     <Section title="Seguridad y problemas conocidos">
       <p className={`flex items-center gap-3 rounded-lg border p-3 ${style.box}`}>
         <span aria-hidden="true" className={`size-4 shrink-0 rounded-full ${style.dot}`} />
-        {lightText(light, problemCount, urgentCount)}
+        {summary}
       </p>
       {failedCount > 0 && (
         <p>
@@ -103,8 +103,9 @@ function Security({
       )}
       {problems.length > 0 && (
         <ul className="flex flex-col gap-3">
-          {problems.map(({ ruleId, level, message, placeCount }) => {
+          {problems.map(({ ruleId, level, message, placeCount, ...saved }) => {
             const card = reportCard(ruleId);
+            const why = saved.why ?? card?.why;
             return (
               <li key={`${ruleId ?? ""}\0${message}`} className="break-inside-avoid">
                 <span
@@ -112,12 +113,14 @@ function Security({
                 >
                   {LEVEL_LABELS[level]}
                 </span>
-                <span className="font-medium break-words">{card?.title ?? message}</span>
+                <span className="font-medium break-words">
+                  {saved.title ?? card?.title ?? message}
+                </span>
                 <span className="text-sm text-muted">
                   {" "}
                   ({plural(placeCount, "lugar", "lugares")})
                 </span>
-                {card && <p className="text-sm">{card.why}</p>}
+                {why && <p className="text-sm">{why}</p>}
               </li>
             );
           })}
@@ -127,33 +130,10 @@ function Security({
   );
 }
 
-/** Así llama el analizador a los archivos que preparan la base de datos. */
-const MIGRATIONS = "SQL (migraciones)";
-
-function Unreviewed({ coverage }: { coverage: DeliveryFacts["coverage"] }) {
-  if (coverage === undefined) return <p>El análisis no dice qué partes se revisaron.</p>;
-  const { complete, languages, fileCount } = coverage;
-  if (complete && languages.length === 0 && fileCount === 0) {
-    return <p>El análisis leyó todo el código que encontró.</p>;
-  }
-  const otherCount = languages.filter((language) => language !== MIGRATIONS).length;
-  return (
-    <ul className="flex list-disc flex-col gap-1 pl-5">
-      {!complete && <li>El análisis se cortó antes de terminar.</li>}
-      {languages.includes(MIGRATIONS) && (
-        <li>No revisamos a fondo los archivos que preparan la base de datos.</li>
-      )}
-      {otherCount > 0 && (
-        <li>
-          No revisamos a fondo {plural(otherCount, "lenguaje", "lenguajes")} de programación. Está
-          en el anexo técnico.
-        </li>
-      )}
-      {fileCount > 0 && (
-        <li>{plural(fileCount, "archivo", "archivos")} que no pudimos entender.</li>
-      )}
-    </ul>
-  );
+/** Las entregas de antes de guardar sus textos llevan los de ahora. */
+function reviewOf({ review, report, coverage }: DeliveryFacts): DeliveryReview {
+  const improvementCount = report.problems.filter(({ level }) => level === "improvement").length;
+  return review ?? deliveryReview({ ...report, improvementCount, coverage });
 }
 
 /** Lo que solo le sirve a quien programe: al final y aparte. */
@@ -238,6 +218,7 @@ export function DeliveryReport({
   createdAt?: Date | undefined;
   author?: string | undefined;
 }) {
+  const review = reviewOf(facts);
   const done = tasks.filter((task) => isDone(task.state)).map((task) => task.title);
   const pending = tasks
     .filter((task) => !isDone(task.state))
@@ -314,6 +295,7 @@ export function DeliveryReport({
       )}
       <Security
         report={facts.report}
+        summary={review.summary}
         failedCount={facts.checks.filter((check) => check.state === "failed").length}
         urgentReason={texts.urgentReason}
       />
@@ -327,8 +309,20 @@ export function DeliveryReport({
           <Names names={pending} />
         </Section>
       )}
-      <Section title="Qué no se pudo revisar">
-        <Unreviewed coverage={facts.coverage} />
+      <Section title={LOOKS_FOR_TITLE}>
+        <Names names={review.looksFor} />
+        <p className="text-sm text-muted">{review.looksForNote}</p>
+      </Section>
+      <Section title={NOT_REVIEWED_TITLE}>
+        <Names names={review.notReviewed} />
+        <p className="text-sm text-muted">{review.notReviewedNote}</p>
+      </Section>
+      <Section title={UNANALYZED_TITLE}>
+        {review.unanalyzed.length === 0 ? (
+          <p>El análisis leyó todo el código que encontró.</p>
+        ) : (
+          <Names names={review.unanalyzed} />
+        )}
       </Section>
       {texts.support !== "" && (
         <Section title="Soporte">

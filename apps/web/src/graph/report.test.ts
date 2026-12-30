@@ -3,7 +3,7 @@ import type { Finding, Graph } from "@infra-map/graph-schema";
 import { parseGraphJson } from "@infra-map/graph-schema";
 import { describe, expect, it } from "vitest";
 import { buildReport, MAX_REPORT_PLACES, MAX_REPORT_PROBLEMS } from "./report.ts";
-import { reportCard } from "./report-cards.ts";
+import { reportCard } from "@infra-map/graph-schema/report-cards";
 import { indexGraph } from "./views.ts";
 
 const COMPLETE = { complete: true, languages: [], gaps: [] };

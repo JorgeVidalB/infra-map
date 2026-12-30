@@ -1,6 +1,6 @@
 /** Qué cambió desde otra entrega, para el cliente (ADR-065, E1–E8). Lo calcula la API. */
 import type { DeliveryChanges, PartChanges } from "../api/parse-deliveries.ts";
-import { reportCard } from "../graph/report-cards.ts";
+import { reportCard } from "@infra-map/graph-schema/report-cards";
 import { Section } from "./delivery-section.tsx";
 import { plural } from "./plural.ts";
 import { formatDate } from "./ui.tsx";
@@ -21,8 +21,10 @@ function partGroups(
   ];
 }
 
-const problemTitle = ({ ruleId, message }: { ruleId: string | undefined; message: string }) =>
-  reportCard(ruleId)?.title ?? message;
+type ProblemName = DeliveryChanges["problems"]["added"][number];
+
+const problemTitle = ({ ruleId, message, title }: ProblemName) =>
+  title ?? reportCard(ruleId)?.title ?? message;
 
 function mapGroups({ parts, services, databases, problems }: DeliveryChanges): Group[] {
   return [

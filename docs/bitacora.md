@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-29 · Falso verde (a): qué significa un informe sin avisos
+
+- Jorge congela las funciones nuevas para empezar la consultoría. Orden: falso verde, plantilla de informe de revisión y
+  pantalla Resumen. Las dependencias se revisan por ahora con OSV-Scanner.
+- Sin avisos, el informe dice «Sin avisos con las reglas actuales», qué busca y qué no. Es gris si falta código de la
+  aplicación por analizar ([ADR-067](decisiones/067-falso-verde.md)).
+- Una entrega nueva guarda sus textos y ya no cambian.
+- **Siguiente:** (b) claves en Go y en constantes, y (c) claves importadas de otro archivo.
+
 ## 2026-12-29 · Fase 13 · Qué cambió en el informe de entrega
 
 - El informe dice qué cambió desde la entrega anterior, o desde otra que se elija: tareas terminadas, partes, servicios, bases
