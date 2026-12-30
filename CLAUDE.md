@@ -45,7 +45,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     El XML se lee solo con `manifest/xml.ts` (sin DTD ni entidades).
   - Lentes (`src/core/lens/`, ADR-028): corren tras los detectores con los nodos ensamblados; una
     nueva va en `DEFAULT_LENSES`. La de huellas (ADR-040) crea los nodos de servicio del nivel 1;
-    de las variables de entorno solo lee el nombre y nunca abre un `.env` con valores. Código con tree-sitter en WASM: `src/core/code/parser.ts` es el
+    de las variables de entorno solo lee el nombre y nunca abre un `.env` con valores. La de seguridad
+    sigue una clave hasta su constante en el mismo archivo con `security/keys.ts` (ADR-067). Código con tree-sitter en WASM: `src/core/code/parser.ts` es el
     único sitio que importa `web-tree-sitter` (ADR-027); reglas como datos en `rules.ts`. Un
     lenguaje con gramática va en el registro `src/core/code/languages.ts` (ADR-046).
   - `src/worker/` (ADR-056): el proceso de un análisis en segundo plano: descarga con su propio lector de

@@ -27,6 +27,8 @@ export type SecretShapeId = (typeof SECRET_SHAPE_IDS)[number];
 
 const FIXED_RULE_IDS = [
   "security/jwt-hardcoded-secret",
+  "security/jwt-fallback-secret",
+  "security/session-hardcoded-secret",
   "security/jwt-verification-disabled",
   "security/jwt-none-algorithm",
   "security/tls-verification-disabled",

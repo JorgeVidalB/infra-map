@@ -14,7 +14,7 @@
  *    seguridad, ADR-029), solo las líneas de sus hallazgos. Los archivos de la lente de despliegue
  *    (ADR-031) se guardan siempre: enteros los que se leen y vacíos los que cuentan por su ruta.
  *    El Python que solo mira la lente de datos se guarda como esqueleto (`modelSkeleton`). Las líneas con un secreto de severidad
- *    `error` se vacían siempre, y esos hallazgos no cuentan en la comparación del paso 4. Añade `.keep` en las carpetas
+ *    `error` o con una clave escrita se vacían siempre, y esos hallazgos no cuentan en la comparación del paso 4. Añade `.keep` en las carpetas
  *    de hasta 2 niveles, para que existan los contextos de `build` de compose.
  * 4. Analiza el repo completo y el reducido y falla si los grafos no son idénticos.
  *
@@ -156,9 +156,20 @@ async function buildFixture(source: RealRepoSource): Promise<void> {
   );
 }
 
-/** Secreto con forma inequívoca: no se copia nunca a este repo (ADR-029, S2). */
+/** Avisos cuya línea es la clave misma (ADR-067). */
+const KEY_RULES: ReadonlySet<string | undefined> = new Set([
+  "security/jwt-hardcoded-secret",
+  "security/jwt-fallback-secret",
+  "security/session-hardcoded-secret",
+  "security/development-secret",
+]);
+
+/** Un secreto con forma inequívoca (ADR-029, S2) o una clave: no se copia nunca a este repo. */
 function isLeak(finding: Finding): boolean {
-  return finding.ruleId?.startsWith("security/secret-") === true && finding.severity === "error";
+  return (
+    KEY_RULES.has(finding.ruleId) ||
+    (finding.ruleId?.startsWith("security/secret-") === true && finding.severity === "error")
+  );
 }
 
 /** Rutas cuyos hallazgos son todos de la lente indicada. */

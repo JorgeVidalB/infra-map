@@ -243,7 +243,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [x] 6B.2 Menos falsos positivos de "posible secreto" antes de enseñar el informe a un cliente ([ADR-048](decisiones/048-falsos-positivos-secretos.md)). _(2026-12-24)_
 - [ ] 6B.3 Corregir el falso verde ([ADR-067](decisiones/067-falso-verde.md)).
   - [x] (a) Sin avisos no dice «sin problemas»: qué busca, qué no, y gris si falta código por analizar. _(2026-12-29)_
-  - [ ] (b) Claves en Go, en constantes del mismo archivo, de reserva y de sesión.
+  - [x] (b) Claves en Go, en constantes del mismo archivo, de reserva y de sesión. _(2026-12-30)_
   - [ ] (c) Claves importadas de otro archivo en JavaScript, TypeScript, Python y Go.
 
 ---
