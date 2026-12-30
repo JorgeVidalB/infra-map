@@ -104,7 +104,8 @@ export interface HealthSummary {
  * `code`: falta código de la aplicación; `unfinished`: el análisis se cortó; `unknown`: el mapa no dice qué se
  * revisó.
  */
-export type Pending = "none" | "code" | "unfinished" | "unknown";
+export const PENDING = ["none", "code", "unfinished", "unknown"] as const;
+export type Pending = (typeof PENDING)[number];
 
 /** Los scripts de terminal, como los llama la cobertura del analizador. */
 export const SCRIPT_LANGUAGE = "Shell";
