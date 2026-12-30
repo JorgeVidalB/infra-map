@@ -37,6 +37,8 @@ const DOMAIN_CODES = [
   "not_a_member",
   "pull_not_found",
   "repository_not_empty",
+  "draft_changed",
+  "review_incomplete",
 ] as const;
 
 export interface ApiRequest {
