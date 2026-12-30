@@ -403,6 +403,24 @@ describe("las entregas (ADR-065)", () => {
   });
 });
 
+describe("las revisiones (ADR-068)", () => {
+  const PATH = `/w/${WS}/p/${PROJECT}/revisiones`;
+  const LIST = `GET /workspaces/${WS}/projects/${PROJECT}/reviews`;
+
+  it("solo un dueño puede preparar una", async () => {
+    stubApi(signedIn({ [LIST]: { items: [] } }));
+    renderAt(PATH);
+    expect(await screen.findByRole("button", { name: "Preparar informe" })).toBeInTheDocument();
+  });
+
+  it("un editor solo las lee", async () => {
+    stubApi(signedIn({ "GET /auth/session": account("editor"), [LIST]: { items: [] } }));
+    renderAt(PATH);
+    await screen.findByText("Todavía no hay ninguna.");
+    expect(screen.queryByRole("button", { name: "Preparar informe" })).toBeNull();
+  });
+});
+
 describe("un workspace por cliente (ADR-065)", () => {
   const SOL = "22222222-2222-4333-8444-555555555555";
   const two = (canCreateWorkspaces: boolean) => ({

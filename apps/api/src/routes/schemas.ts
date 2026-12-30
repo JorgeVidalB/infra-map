@@ -1,6 +1,15 @@
 import { FIXABLE_RULE_IDS } from "@infra-map/graph-schema/alert-rules";
-import { LIGHTS, PROBLEM_LEVELS } from "@infra-map/graph-schema/problems";
+import { LIGHTS, PENDING, PROBLEM_LEVELS } from "@infra-map/graph-schema/problems";
 import { ID_MAX_LENGTH, ID_PATTERN, NODE_KINDS } from "@infra-map/graph-schema/constants";
+import {
+  EFFORTS,
+  MAX_REVIEW_CHECKS,
+  MAX_REVIEW_FINDINGS,
+  REVIEW_LINE_MAX,
+  REVIEW_PRIORITIES,
+  REVIEW_TEXT_MAX,
+  RISKS,
+} from "@infra-map/graph-schema/review-report";
 import { MAX_EDITS } from "@infra-map/override";
 import { MAX_PIECE_FOLDER, MAX_PIECE_NAME, TEMPLATE_IDS } from "@infra-map/templates";
 import { API_TEMPLATE_IDS } from "@infra-map/templates/project";
@@ -814,6 +823,149 @@ export const DeliveryWithContent = Type.Object({
     texts: DeliveryTexts,
     tasks: Type.Array(Type.Object({ title: Type.String(), state: Type.Enum(TASK_STATES) })),
     changes: Type.Optional(DeliveryChanges),
+  }),
+});
+
+// Informe de revisión (ADR-068). Cada campo está escrito aquí: lo que no esté no sale de la API.
+export const ReviewParams = Type.Object({ workspaceId: Uuid, projectId: Uuid, reviewId: Uuid });
+
+const ReviewLine = Type.String({ maxLength: REVIEW_LINE_MAX, pattern: TEXT_PATTERN });
+const ReviewText = Type.String({ maxLength: REVIEW_TEXT_MAX, pattern: TEXT_PATTERN });
+const Effort = Type.Union([Type.Enum([...EFFORTS]), Type.Null()]);
+
+const ReviewCheck = Type.Object(
+  { topic: ReviewLine, how: ReviewText },
+  { additionalProperties: false },
+);
+
+// Puede estar a medias: los textos vacíos valen hasta cerrarlo.
+const ReviewDraftContent = Type.Object(
+  {
+    projectName: ReviewLine,
+    conclusion: ReviewText,
+    findings: Type.Array(
+      Type.Object(
+        {
+          // El del aviso (SHA-256) o un UUID.
+          id: Type.String({
+            pattern: "^(?:[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$",
+          }),
+          manual: Type.Boolean(),
+          title: ReviewLine,
+          risk: Type.Enum([...RISKS]),
+          why: ReviewText,
+          evidence: ReviewText,
+          todo: ReviewText,
+          effort: Effort,
+          priority: Type.Enum([...REVIEW_PRIORITIES]),
+          discarded: Type.Boolean(),
+          discardReason: ReviewText,
+        },
+        { additionalProperties: false },
+      ),
+      { maxItems: MAX_REVIEW_FINDINGS },
+    ),
+    checked: Type.Array(ReviewCheck, { maxItems: MAX_REVIEW_CHECKS }),
+  },
+  { additionalProperties: false },
+);
+
+export const SaveReviewDraftBody = Type.Object(
+  { revision: Count, content: ReviewDraftContent },
+  { additionalProperties: false },
+);
+
+export const CloseReviewBody = Type.Object(
+  { analysisId: Uuid, revision: Type.Integer({ minimum: 1 }) },
+  { additionalProperties: false },
+);
+
+const ReviewDraftFields = {
+  revision: Type.Integer({ minimum: 1 }),
+  updatedAt: Type.String({ format: "date-time" }),
+};
+
+export const ReviewDraftSaved = Type.Object(ReviewDraftFields);
+
+const ReviewPlaces = {
+  places: Type.Array(
+    Type.Object({
+      repo: Type.Optional(Type.String()),
+      path: Type.String(),
+      line: Type.Optional(Count),
+    }),
+  ),
+  placeCount: Count,
+};
+
+/** Lo que el informe toma del mapa sin cambiarlo. */
+const ReviewMapFields = {
+  repository: Type.Union([Type.String(), Type.Null()]),
+  commitSha: Type.Union([Type.String(), Type.Null()]),
+  analyzedAt: Type.String(),
+  omittedCount: Count,
+  languages: Type.Array(Type.String()),
+  looksFor: Type.Array(Type.String()),
+  looksForNote: Type.String(),
+  notReviewed: Type.Array(Type.String()),
+  notReviewedNote: Type.String(),
+  unanalyzed: Type.Array(Type.String()),
+};
+
+export const ReviewDraftView = Type.Object({
+  analysisId: Type.String(),
+  map: Type.Object({
+    ...ReviewMapFields,
+    analyzerVersion: Type.String(),
+    alerts: Type.Array(
+      Type.Object({
+        id: Type.String(),
+        level: Type.Enum([...PROBLEM_LEVELS]),
+        title: Type.String(),
+        why: Type.String(),
+        todo: Type.String(),
+        ...ReviewPlaces,
+      }),
+    ),
+    pending: Type.Enum([...PENDING]),
+    scriptCount: Count,
+  }),
+  draft: Type.Union([
+    Type.Object({ ...ReviewDraftFields, content: ReviewDraftContent }),
+    Type.Null(),
+  ]),
+});
+
+const ReviewFields = DeliveryFields;
+
+export const Review = Type.Object(ReviewFields);
+
+export const ReviewList = Type.Object({ items: Type.Array(Review) });
+
+export const ReviewWithContent = Type.Object({
+  ...ReviewFields,
+  content: Type.Object({
+    ...ReviewMapFields,
+    projectName: Type.String(),
+    light: Type.Enum([...LIGHTS]),
+    summary: Type.String(),
+    conclusion: Type.String(),
+    findings: Type.Array(
+      Type.Object({
+        id: Type.String(),
+        manual: Type.Boolean(),
+        title: Type.String(),
+        risk: Type.Enum([...RISKS]),
+        why: Type.String(),
+        evidence: Type.String(),
+        ...ReviewPlaces,
+        todo: Type.String(),
+        effort: Effort,
+        priority: Type.Enum([...REVIEW_PRIORITIES]),
+      }),
+    ),
+    discarded: Type.Array(Type.Object({ title: Type.String(), reason: Type.String() })),
+    checked: Type.Array(ReviewCheck),
   }),
 });
 

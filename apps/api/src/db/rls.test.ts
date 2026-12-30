@@ -24,6 +24,8 @@ const TABLES = {
   alert_fix: schema.alertFix,
   project_task: schema.projectTask,
   delivery: schema.delivery,
+  review_draft: schema.reviewDraft,
+  review_report: schema.reviewReport,
   handover_step: schema.handoverStep,
   github_offer: schema.githubOffer,
   analysis_run: schema.analysisRun,
@@ -49,6 +51,8 @@ const WORKSPACE_TABLES = [
   "alert_fix",
   "project_task",
   "delivery",
+  "review_draft",
+  "review_report",
   "handover_step",
   "analysis_run",
   "analysis_job",
@@ -161,6 +165,18 @@ async function seed(owner: Db, email: string): Promise<Tenant> {
     // Aquí solo importa que haya una fila.
     content: {} as (typeof schema.delivery.$inferInsert)["content"],
   });
+  await owner.insert(schema.reviewDraft).values({
+    workspaceId,
+    projectId: project!.id,
+    revision: 1,
+    content: {} as (typeof schema.reviewDraft.$inferInsert)["content"],
+  });
+  await owner.insert(schema.reviewReport).values({
+    workspaceId,
+    projectId: project!.id,
+    version: 1,
+    content: {} as (typeof schema.reviewReport.$inferInsert)["content"],
+  });
   await owner
     .insert(schema.handoverStep)
     .values({ workspaceId, projectId: project!.id, step: "code" });
@@ -264,6 +280,8 @@ describe("lectura", () => {
       alert_fix: 1,
       project_task: 1,
       delivery: 1,
+      review_draft: 1,
+      review_report: 1,
       handover_step: 1,
       api_token: 1,
       app_user: 1,
@@ -354,7 +372,7 @@ describe("escritura", () => {
     const touched = await withScope(database.db, { workspaceId: a.workspaceId }, async (tx) => {
       const updated = await tx
         .update(table)
-        .set({ createdAt: new Date("2025-01-01T00:00:00Z") })
+        .set({ workspaceId: b.workspaceId })
         .where(eq(table.workspaceId, b.workspaceId))
         .returning({ id: table.workspaceId });
       const deleted = await tx

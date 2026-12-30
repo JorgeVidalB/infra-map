@@ -41,6 +41,10 @@ export const DOMAIN_ERRORS = {
   not_a_member: 422,
   // Entregas (ADR-065). Con problemas urgentes hay que decir por qué se entrega.
   reason_required: 422,
+  // Informe de revisión (ADR-068). El borrador cambió en otra ventana.
+  draft_changed: 409,
+  // Falta algo por rellenar.
+  review_incomplete: 422,
   // Ese cambio no existe en el repositorio.
   pull_not_found: 422,
 } as const;

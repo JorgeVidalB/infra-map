@@ -1,5 +1,5 @@
 /** Las entregas de un proyecto (ADR-065): prepararlas, verlas, imprimirlas y borrarlas. */
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import {
   DELIVERY_NAME_MAX,
@@ -13,6 +13,7 @@ import {
 } from "../api/parse-deliveries.ts";
 import type { Task } from "../api/parse.ts";
 import { DeliveryReport } from "../components/DeliveryReport.tsx";
+import { PrintBar } from "../components/PrintBar.tsx";
 import {
   ConfirmButton,
   ErrorText,
@@ -492,31 +493,11 @@ export function DeliveryScreen({
     [client, workspaceId, projectId, deliveryId],
   );
   const { result } = useResource(load);
-  const title = result?.ok
-    ? `Entrega ${result.value.version} - ${result.value.content.projectName}`
-    : undefined;
-  // El navegador propone el título de la página como nombre del PDF.
-  useEffect(() => {
-    if (title === undefined) return undefined;
-    const before = document.title;
-    document.title = title;
-    return () => {
-      document.title = before;
-    };
-  }, [title]);
   return (
     <Loaded result={result}>
       {(delivery) => (
         <>
-          <div className="flex w-full max-w-3xl flex-wrap items-center gap-3 print:hidden">
-            <button type="button" className={PRIMARY} onClick={() => window.print()}>
-              Imprimir o guardar en PDF
-            </button>
-            <p className="text-sm text-muted">
-              En la ventana de imprimir, elige «Guardar como PDF». Si salen la fecha o la dirección
-              de esta página, desmarca «Encabezados y pies de página».
-            </p>
-          </div>
+          <PrintBar fileName={`Entrega ${delivery.version} - ${delivery.content.projectName}`} />
           <DeliveryReport {...delivery} />
         </>
       )}

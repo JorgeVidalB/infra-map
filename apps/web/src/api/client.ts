@@ -4,11 +4,13 @@
  *
  * Si alguna petición responde que ya no hay sesión, lo recuerda y las pantallas piden entrar.
  */
+import type { ReviewDraft } from "@infra-map/graph-schema/review-report";
 import { useSyncExternalStore } from "react";
 import { type ApiErrorCode, type ApiResult } from "./errors.ts";
 import { apiDone, apiJson, type ApiRequest } from "./http.ts";
 import * as deliveries from "./parse-deliveries.ts";
 import { parseHandover, type HandoverMark, type HandoverStep } from "./parse-handover.ts";
+import * as reviews from "./parse-reviews.ts";
 import * as parse from "./parse.ts";
 import type { Role } from "./parse.ts";
 import { askPasskey, createPasskey } from "./passkeys.ts";
@@ -25,6 +27,8 @@ const OFFERS_MAX_BYTES = 512 * 1024;
 const EDITING_MAX_BYTES = 8 * 1024 * 1024;
 /** Las tareas llevan su texto y sus piezas. */
 const TASKS_MAX_BYTES = 16 * 1024 * 1024;
+/** Un informe de revisión puede llevar 150 hallazgos. */
+const REVIEW_MAX_BYTES = 5 * 1024 * 1024;
 /** Una entrega lleva el resumen del mapa. */
 const DELIVERY_MAX_BYTES = 2 * 1024 * 1024;
 /** La API habla varias veces con GitHub antes de contestar. */
@@ -293,6 +297,32 @@ export function createApiClient() {
       }),
     deleteDelivery: (ws: string, projectId: string, id: string) =>
       done(inWorkspace(ws, `/projects/${projectId}/deliveries/${id}`), { method: "DELETE" }),
+    /** Los informes de revisión de un proyecto (ADR-068), del último al primero. */
+    reviews: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/reviews`), reviews.parseReviews),
+    review: (ws: string, projectId: string, id: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/reviews/${id}`), reviews.parseFullReview, {
+        maxBytes: REVIEW_MAX_BYTES,
+      }),
+    /** El borrador, si hay, y lo que dice el último mapa. */
+    reviewDraft: (ws: string, projectId: string) =>
+      json(inWorkspace(ws, `/projects/${projectId}/reviews/draft`), reviews.parseReviewWork, {
+        maxBytes: REVIEW_MAX_BYTES,
+      }),
+    /** `revision`: la del borrador que se leyó, o 0 si no había. */
+    saveReviewDraft: (ws: string, projectId: string, revision: number, content: ReviewDraft) =>
+      json(inWorkspace(ws, `/projects/${projectId}/reviews/draft`), reviews.parseSavedDraft, {
+        method: "PUT",
+        body: { revision, content },
+      }),
+    /** Cierra el borrador guardado. */
+    closeReview: (ws: string, projectId: string, seen: { analysisId: string; revision: number }) =>
+      json(inWorkspace(ws, `/projects/${projectId}/reviews`), reviews.parseReview, {
+        method: "POST",
+        body: seen,
+      }),
+    deleteReview: (ws: string, projectId: string, id: string) =>
+      done(inWorkspace(ws, `/projects/${projectId}/reviews/${id}`), { method: "DELETE" }),
     /** Los pasos del traspaso y las cuentas que pasan al cliente (ADR-065). */
     handover: (ws: string, projectId: string) =>
       json(inWorkspace(ws, `/projects/${projectId}/handover`), parseHandover),

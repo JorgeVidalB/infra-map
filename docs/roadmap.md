@@ -247,6 +247,9 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] (c) Claves importadas de otro archivo en JavaScript, TypeScript, Python y Go, y claves de Java y Spring. _(2026-12-30)_
   - [ ] Más adelante, sin fecha: claves de otro archivo en PHP, Ruby, Rust, Java, Kotlin y C#; claves que devuelve una función o
         `node-config`; alias de `tsconfig.json`; `@Value("${clave:valor}")` y otras contraseñas de Spring.
+- [ ] 6B.4 Informe de revisión con hallazgos manuales ([ADR-068](decisiones/068-informe-revision.md)): riesgo, evidencia, esfuerzo y prioridad.
+  - [x] API, pantalla y PDF. _(2026-12-30)_
+  - [ ] Probarlo en el Mac.
 
 ---
 

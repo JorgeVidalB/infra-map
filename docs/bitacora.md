@@ -11,7 +11,15 @@
   jjwt antiguo y de `application.properties` y `application.yml` ([ADR-067](decisiones/067-falso-verde.md)).
 - Ya no sale el aviso falso de bakerydemo. En los seis repositorios de prueba no hay avisos nuevos.
 - Lo que no se sigue está en el roadmap (6B.3) y en «Qué no se revisó».
-- **Siguiente:** plantilla del informe de revisión, con hallazgos manuales.
+- **Siguiente:** pantalla Resumen, con su diseño.
+
+## 2026-12-30 · Informe de revisión con hallazgos manuales
+
+- Pantalla «Revisiones» en cada proyecto: junta los avisos del mapa con los hallazgos de la persona, cada uno con riesgo,
+  evidencia, esfuerzo y prioridad ([ADR-068](decisiones/068-informe-revision.md)). El borrador se guarda solo; cerrado, no cambia.
+- En el PDF, «Qué no se revisó» ya no se parte entre páginas, tampoco en el informe de entrega.
+- Migración `0020`: hay que aplicarla antes de arrancar la API.
+- **Pendiente:** probarlo en el Mac. **Siguiente:** pantalla Resumen, con su diseño.
 
 ## 2026-12-30 · Falso verde (b): claves escritas en el código
 

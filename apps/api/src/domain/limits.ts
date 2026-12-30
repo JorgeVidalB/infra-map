@@ -79,6 +79,9 @@ export const MAX_DELIVERY_SITES = 10;
 export const MAX_DELIVERY_TASKS = 100;
 export const DELIVERY_TEXT_MAX = 3000;
 
+// Informes de revisión cerrados que guarda un proyecto (ADR-068).
+export const MAX_REVIEWS_PER_PROJECT = 20;
+
 // Tareas (ADR-064): cuántas guarda un proyecto, cerradas incluidas, y cuántas piezas señala una.
 export const MAX_TASKS_PER_PROJECT = 300;
 export const MAX_TASK_PIECES = 20;
