@@ -10,7 +10,7 @@ sesión. Go no tenía regla para esa clave y, en los demás lenguajes, solo se v
 el título decía «No encontramos problemas» aunque quedaran partes sin analizar.
 
 Jorge aprobó el diseño el 2026-12-29, en tres PR: (a) el mensaje; (b) claves en Go, en constantes del mismo archivo, de
-reserva y de sesión; (c) claves importadas de otro archivo. Este ADR cubre el (a) y el (b); el (c) lo amplía.
+reserva y de sesión; (c) claves importadas de otro archivo. Este ADR cubre los tres.
 
 ## Opciones consideradas
 
@@ -54,7 +54,29 @@ reserva y de sesión; (c) claves importadas de otro archivo. Este ADR cubre el (
 | full-stack-fastapi-template      |           21 |    21 |                                                                            |
 | saleor                           |            3 |     3 |                                                                            |
 
-El aviso falso necesita leer dos archivos a la vez, así que se mira en el (c).
+El aviso falso necesita leer dos archivos a la vez: lo corrige el (c).
+
+## Claves de otro archivo y de Spring (c, 2026-12-30)
+
+- **Otro archivo:** en JavaScript, TypeScript, Python y Go, la clave se sigue por los `import` hasta donde está escrita, también
+  dentro de un objeto (`config.jwt.secret`), de un JSON o de otro archivo del mismo paquete de Go. Corre después del
+  recorrido y solo vuelve a abrir los archivos a los que apunta una clave (`imported-keys.ts` y `modules.ts`), con límites de
+  saltos y de lecturas. El aviso sale en el archivo donde está escrita.
+- **Rutas:** relativas, `@/…`, `~/…` y `src/…`; no se leen los alias propios de `tsconfig.json`. Lo que no está en el repo no se
+  sigue.
+- **pydantic:** un campo de `BaseSettings` con valor es una clave de reserva, porque el entorno manda.
+- **Django:** si toda configuración que carga el archivo con `import *` cambia siempre `SECRET_KEY`, la de la base pasa a ser un
+  dato y no un aviso. Si alguna no la cambia, o solo a veces, avisa.
+- **Java:** `signWith(SignatureAlgorithm.HS256, clave)` y `setSigningKey(clave)` de jjwt.
+- **Spring (`spring.ts`):** en `application.properties` y `application.yml` avisan los nombres que son la clave de un JWT.
+  `${VARIABLE}` no avisa y `${VARIABLE:valor}` es de reserva. Un perfil de desarrollo es un dato, y también la clave que el
+  perfil de producción toma de fuera.
+
+En los seis repositorios no hay avisos nuevos y desaparece el falso: bakerydemo vuelve a 6. Ninguno es de Java, así que esa parte
+solo está probada con casos escritos a mano.
+
+**Queda fuera** (en el roadmap y, lo principal, en «Qué no se revisó»): claves de otro archivo en los demás lenguajes, las que
+devuelve una función, las que lee `node-config`, los alias de `tsconfig.json`, `@Value("${clave:valor}")` y otras contraseñas de Spring.
 
 ## Consecuencias
 
