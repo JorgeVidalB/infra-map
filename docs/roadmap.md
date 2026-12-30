@@ -244,7 +244,9 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [ ] 6B.3 Corregir el falso verde ([ADR-067](decisiones/067-falso-verde.md)).
   - [x] (a) Sin avisos no dice «sin problemas»: qué busca, qué no, y gris si falta código por analizar. _(2026-12-29)_
   - [x] (b) Claves en Go, en constantes del mismo archivo, de reserva y de sesión. _(2026-12-30)_
-  - [ ] (c) Claves importadas de otro archivo en JavaScript, TypeScript, Python y Go.
+  - [x] (c) Claves importadas de otro archivo en JavaScript, TypeScript, Python y Go, y claves de Java y Spring. _(2026-12-30)_
+  - [ ] Más adelante, sin fecha: claves de otro archivo en PHP, Ruby, Rust, Java, Kotlin y C#; claves que devuelve una función o
+        `node-config`; alias de `tsconfig.json`; `@Value("${clave:valor}")` y otras contraseñas de Spring.
 
 ---
 
