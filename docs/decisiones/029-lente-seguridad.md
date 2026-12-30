@@ -103,3 +103,4 @@ Se eligen las opciones en negrita (aprobadas el 2026-12-15).
 - **Falsos positivos conocidos:** las URLs de ejemplo en comentarios (`postgres://usuario:clave@db`) salen como `warn`. El propio ejemplo de infra-map tiene tres, en la documentación de `secrets.ts` y `manifest/python.ts`. Filtrarlas necesitaría distinguir comentarios en la búsqueda por texto, o reconocer valores de ejemplo.
 - **Fuera por ahora:** dependencias vulnerables (S1), secretos sin forma reconocible (contraseñas cualquiera), cookies de otras librerías (`cookies.set`, `next/headers`) y opciones que llegan por variables.
 - La CLI no crece: sin dependencias nuevas.
+- **2026-12-30:** las claves de JWT y de sesión se siguen hasta su constante en el mismo archivo ([ADR-067](067-falso-verde.md)).

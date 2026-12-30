@@ -663,7 +663,7 @@ describe("informe (tarea 6B.1)", () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: /Nova Store/ }));
     expect(within(await reportStatus()).getByRole("heading")).toHaveTextContent(
-      /^Tienes \d+ problemas$/,
+      /^Encontramos \d+ problemas$/,
     );
     const list = within(screen.getByRole("region", { name: "Qué arreglar" }));
     const open = list.getAllByRole("group").map((item) => item.hasAttribute("open"));
@@ -678,7 +678,7 @@ describe("informe (tarea 6B.1)", () => {
       withFinding({ severity: "error", ruleId: "security/jwt-hardcoded-secret", message: "Clave" }),
     );
     expect(within(await reportStatus()).getByRole("heading")).toHaveTextContent(
-      "Tienes 1 problema",
+      "Encontramos 1 problema",
     );
     expect(screen.getByText("Cómo se arregla")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Ver en el mapa/ }));

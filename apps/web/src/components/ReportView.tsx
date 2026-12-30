@@ -57,7 +57,7 @@ const isQuiet = ({ light }: ReportData) => light === "green" || light === "gray"
 function headline(report: ReportData): string {
   if (isQuiet(report)) return quietTitle(report);
   const { problemCount } = report;
-  return `Tienes ${plural(problemCount, "problema", "problemas")}`;
+  return `Encontramos ${plural(problemCount, "problema", "problemas")}`;
 }
 
 function summary(report: ReportData): string {
