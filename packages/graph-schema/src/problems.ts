@@ -15,6 +15,8 @@ export type Light = (typeof LIGHTS)[number];
 /** Nivel de un aviso `warn` de cada regla. Un `error` es siempre urgente. */
 const RULE_LEVELS: Readonly<Record<AlertRuleId, Exclude<ProblemLevel, "urgent">>> = {
   "security/jwt-hardcoded-secret": "important",
+  "security/jwt-fallback-secret": "important",
+  "security/session-hardcoded-secret": "important",
   "security/jwt-verification-disabled": "important",
   "security/jwt-none-algorithm": "important",
   "security/tls-verification-disabled": "important",

@@ -117,6 +117,26 @@ const FIXED_CARDS: Readonly<Record<FixedRuleId, ReportCard>> = {
     ],
     who: "developer",
   },
+  "security/jwt-fallback-secret": {
+    title: "Si falta la clave de los inicios de sesión, se usa una escrita en el código",
+    why: "Si se publica sin configurar la clave, quien vea el código puede entrar como cualquier usuario.",
+    steps: [
+      "Quita la clave de reserva: si falta la de verdad, la aplicación no debe arrancar.",
+      "Comprueba que la aplicación publicada tiene su propia clave, larga y aleatoria.",
+      "Si no la tenía, ponla. Los usuarios tendrán que volver a iniciar sesión.",
+    ],
+    who: "developer",
+  },
+  "security/session-hardcoded-secret": {
+    title: "La clave que protege las sesiones está escrita en el código",
+    why: "Si es la que usa la aplicación publicada, quien vea el código puede falsificar sesiones u otros datos firmados.",
+    steps: [
+      "Comprueba si la aplicación publicada usa esta clave o tiene otra configurada.",
+      "Si la usa, crea una nueva, larga y aleatoria, y guárdala en una variable de entorno o un gestor de secretos.",
+      "Quita la del código, también si solo es de reserva: sin clave, la aplicación no debe arrancar.",
+    ],
+    who: "developer",
+  },
   "security/jwt-verification-disabled": {
     title: "La aplicación acepta pases de acceso sin comprobar que sean auténticos",
     why: "Alguien podría fabricar un pase falso y entrar como otra persona.",

@@ -47,6 +47,13 @@ import type { Lens, LensResult, RuleVerdict } from "../types.ts";
 import { isConfigFile, isLocalEnvFile } from "./files.ts";
 import { ignoredFiles } from "./gitignore.ts";
 import {
+  isDevelopmentFile,
+  isInlineTest,
+  isSampleFile,
+  KeyFinder,
+  type WrittenKey,
+} from "./keys.ts";
+import {
   credentialNoise,
   isFalseKey,
   isGenericShape,
@@ -59,14 +66,21 @@ import {
   CALL_RULES,
   DJANGO_INSECURE_SETTINGS,
   DJANGO_RULE,
+  DEVELOPMENT_CLASS,
+  FALLBACK_KEY_RULES,
   FALSE_OPTION_RULES,
+  isSettingsPath,
   isTokenName,
+  KEY_CAPTURES,
+  KEY_MODULES,
   PATTERN_RULES,
   QUERIES,
+  TEST_CLASS,
   TRACKED_MODULES,
   TRUE_FIELD_RULES,
   type CallCheck,
   type CallRule,
+  type KeyRuleId,
   type QueryName,
 } from "./rules.ts";
 
@@ -344,6 +358,26 @@ export function codeHits(
       patch: value && patchFor(value),
     });
 
+  const keys = new KeyFinder(root);
+  const isSample = isSampleFile(file.file);
+  const keyHit = (
+    rule: Pick<CallRule, "severity" | "message"> & { id: KeyRuleId },
+    key: WrittenKey | undefined,
+    isDevelopment = isDevelopmentFile(file.file),
+  ) => {
+    if (key === undefined || isSample || isInlineTest(key.node)) return;
+    if (isDevelopment) {
+      hits.push({
+        owner: file.owner,
+        ruleId: "security/development-secret",
+        severity: "info",
+        message: "Clave escrita en una configuración de desarrollo",
+        path: file.file.path,
+        line: key.node.startPosition.row + 1,
+      });
+    } else hit(key.kind === "fixed" ? rule : FALLBACK_KEY_RULES[rule.id], key.node);
+  };
+
   const callRules = CALLS_BY_LANGUAGE.get(file.language);
   for (const match of run("calls")) {
     const fn = captureNode(match, "function") ?? captureNode(match, "method");
@@ -352,7 +386,9 @@ export function codeHits(
     const callee = resolveName(calledName(match), bindings);
     if (callee === undefined) continue;
     for (const rule of callRules.get(callee) ?? []) {
-      if (checkCall(rule.check, args, python)) hit(rule, fn, flagValue(rule.check, args));
+      if (isKeyRule(rule)) {
+        if (!isInlineTest(fn)) keyHit(rule, keyOf(rule.check, args, keys));
+      } else if (checkCall(rule.check, args, python)) hit(rule, fn, flagValue(rule.check, args));
     }
   }
 
@@ -396,13 +432,59 @@ export function codeHits(
   }
 
   for (const match of run("patterns")) {
+    const imported = captureText(match, "_import");
+    if (imported !== undefined && !KEY_MODULES.has(bindings.get(imported) ?? "")) continue;
     for (const { name, node } of match) {
+      const keyRule = Object.hasOwn(KEY_CAPTURES, name) ? KEY_CAPTURES[name] : undefined;
+      if (keyRule) {
+        const owner = captureText(match, "_class") ?? "";
+        if (!isSessionKey(captureText(match, "_name"), file, root, bindings)) continue;
+        if (TEST_CLASS.test(owner) || isInlineTest(node)) continue;
+        const isDevelopment = DEVELOPMENT_CLASS.test(owner) || isDevelopmentFile(file.file);
+        keyHit(keyRule, keys.find(node), isDevelopment);
+        continue;
+      }
       const rule = Object.hasOwn(PATTERN_RULES, name) ? PATTERN_RULES[name] : undefined;
       if (rule) hit(rule, node);
     }
   }
 
-  return hits.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));
+  // Con la misma clave para los pases y las sesiones, basta el aviso más grave.
+  const signing = new Set(
+    hits.filter((h) => h.ruleId.startsWith("security/jwt-")).map((h) => h.line),
+  );
+  return hits
+    .filter((h) => h.ruleId !== "security/session-hardcoded-secret" || !signing.has(h.line))
+    .toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0) || compare(a.ruleId, b.ruleId));
+}
+
+/** Un nombre tan común solo cuenta en su sitio: `SECRET_KEY` en unos ajustes, `secret_key` con Flask. */
+function isSessionKey(
+  name: string | undefined,
+  { file }: CodeFile,
+  root: SyntaxNode,
+  bindings: ReadonlyMap<string, string>,
+): boolean {
+  if (name === "SECRET_KEY") {
+    return isSettingsPath(file.path) || /^(?:INSTALLED_APPS|ROOT_URLCONF)\b/m.test(root.text);
+  }
+  return name !== "secret_key" || [...bindings.values()].some((v) => v.split(".")[0] === "flask");
+}
+
+type KeyCheck = Extract<CallCheck, { kind: "signing-key" | "session-option" }>;
+
+const isKeyRule = (rule: CallRule): rule is CallRule & { id: KeyRuleId; check: KeyCheck } =>
+  rule.check.kind === "signing-key" || rule.check.kind === "session-option";
+
+function keyOf(check: KeyCheck, args: SyntaxNode, keys: KeyFinder): WrittenKey | undefined {
+  const positional = positionalArgs(args);
+  if (check.kind === "session-option") {
+    return positional[0] && keys.option(positional[0], check.option);
+  }
+  const node =
+    positional[check.arg] ??
+    (check.keyword === undefined ? undefined : keywordArg(args, check.keyword));
+  return node && keys.find(node);
 }
 
 /** Valor que da el aviso en una llamada, si está escrito. Si la opción falta, no hay qué cambiar. */
@@ -454,10 +536,10 @@ function checkCall(check: CallCheck, args: SyntaxNode, python: boolean): boolean
       const text = node ? literalText(node) : undefined;
       return text !== undefined && isTokenName(text);
     }
-    case "plain-string": {
-      const node = positional[check.arg];
-      return node !== undefined && isPlainString(node);
-    }
+    // Las lleva `keyOf`.
+    case "signing-key":
+    case "session-option":
+      return false;
     case "cookie-flag":
       return cookieFlagMissing(positional, check.flag, check.whenMissing);
     case "keyword-false":

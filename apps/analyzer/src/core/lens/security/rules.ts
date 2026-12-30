@@ -31,8 +31,10 @@ const RUBY: readonly CodeLanguage[] = ["ruby"];
 export type CallCheck =
   /** El argumento es una cadena con nombre de token (`setItem("token", …)`). */
   | { kind: "token-key"; arg: number }
-  /** El argumento es una cadena literal: una clave escrita en el código. */
-  | { kind: "plain-string"; arg: number }
+  /** El argumento (o, en Python, el que se llama `keyword`) es la clave de firma (`keys.ts`). */
+  | { kind: "signing-key"; arg: number; keyword?: string }
+  /** El primer argumento es un objeto con la clave de sesión en `option`. */
+  | { kind: "session-option"; option: string }
   /**
    * Cookie con nombre de token (argumento 0) cuyas opciones (argumento 2, un objeto literal)
    * ponen `flag: false`, o no lo ponen si `whenMissing`.
@@ -70,12 +72,20 @@ const PY_HTTP_CALLS = [
 const PY_JWT_DECODE = ["jwt.decode", "jose.jwt.decode"];
 /** `Algorithm` de java-jwt (Auth0): sus HMAC reciben la clave. */
 const JAVA_JWT_ALGORITHM = "com.auth0.jwt.algorithms.Algorithm";
-/** `JWT` de firebase/php-jwt. */
+/** `Keys` de jjwt. */
+const JJWT_KEYS = "io.jsonwebtoken.security.Keys";
+/** `JWT` y `Key` de firebase/php-jwt. */
 const PHP_JWT = "Firebase\\JWT\\JWT";
+const PHP_JWT_KEY = "Firebase\\JWT\\Key";
+/** golang-jwt y su nombre anterior, sin versión mayor. */
+const GO_JWT = ["github.com/golang-jwt/jwt", "github.com/dgrijalva/jwt-go"];
 
 const MESSAGES = {
   webStorage: "Token en localStorage o sessionStorage: lo puede leer cualquier script de la página",
   jwtSecret: "Clave de firma de JWT escrita en el código",
+  jwtFallback: "Clave de firma de JWT de reserva escrita en el código",
+  sessionSecret: "Clave de las sesiones escrita en el código",
+  sessionFallback: "Clave de reserva de las sesiones escrita en el código",
   jwtUnverified: "JWT decodificado sin verificar la firma",
   jwtNone: "JWT que acepta el algoritmo none (sin firma)",
   tls: "Verificación de certificados TLS desactivada",
@@ -89,8 +99,11 @@ export const CALL_RULES: readonly CallRule[] = [
     id: "security/jwt-hardcoded-secret",
     severity: "error",
     message: MESSAGES.jwtSecret,
-    callees: ["HMAC256", "HMAC384", "HMAC512"].map((m) => `${JAVA_JWT_ALGORITHM}.${m}`),
-    check: { kind: "plain-string", arg: 0 },
+    callees: [
+      ...["HMAC256", "HMAC384", "HMAC512"].map((m) => `${JAVA_JWT_ALGORITHM}.${m}`),
+      `${JJWT_KEYS}.hmacShaKeyFor`,
+    ],
+    check: { kind: "signing-key", arg: 0 },
     languages: JVM,
   },
   {
@@ -98,7 +111,7 @@ export const CALL_RULES: readonly CallRule[] = [
     severity: "error",
     message: MESSAGES.jwtSecret,
     callees: [`${PHP_JWT}.encode`],
-    check: { kind: "plain-string", arg: 1 },
+    check: { kind: "signing-key", arg: 1 },
     languages: PHP,
   },
   {
@@ -106,7 +119,7 @@ export const CALL_RULES: readonly CallRule[] = [
     severity: "error",
     message: MESSAGES.jwtSecret,
     callees: ["JWT.encode", "JWT.decode"],
-    check: { kind: "plain-string", arg: 1 },
+    check: { kind: "signing-key", arg: 1 },
     languages: RUBY,
   },
   {
@@ -121,8 +134,16 @@ export const CALL_RULES: readonly CallRule[] = [
     id: "security/jwt-hardcoded-secret",
     severity: "error",
     message: MESSAGES.jwtSecret,
-    callees: ["jsonwebtoken.sign", "jsonwebtoken.verify"],
-    check: { kind: "plain-string", arg: 1 },
+    callees: ["jsonwebtoken.sign", "jsonwebtoken.verify", "jose.jwtVerify"],
+    check: { kind: "signing-key", arg: 1 },
+    languages: JS,
+  },
+  {
+    id: "security/session-hardcoded-secret",
+    severity: "warn",
+    message: MESSAGES.sessionSecret,
+    callees: ["express-session", "cookie-session"],
+    check: { kind: "session-option", option: "secret" },
     languages: JS,
   },
   {
@@ -130,7 +151,7 @@ export const CALL_RULES: readonly CallRule[] = [
     severity: "error",
     message: MESSAGES.jwtSecret,
     callees: ["jwt.encode", "jose.jwt.encode", ...PY_JWT_DECODE],
-    check: { kind: "plain-string", arg: 1 },
+    check: { kind: "signing-key", arg: 1, keyword: "key" },
     languages: PY,
   },
   {
@@ -254,15 +275,53 @@ export const TRUE_FIELD_RULES: readonly FalseOptionRule[] = [
   },
 ];
 
-/** Reglas de la consulta `patterns`, por nombre de captura (las que empiezan por `_` no cuentan). */
-export const PATTERN_RULES: Readonly<
-  Record<string, { id: AlertRuleId; severity: SecuritySeverity; message: string }>
+/** Regla de una clave de firma o de sesión que solo se usa si falta la variable de entorno (ADR-067). */
+export const FALLBACK_KEY_RULES = {
+  "security/jwt-hardcoded-secret": {
+    id: "security/jwt-fallback-secret",
+    severity: "warn",
+    message: MESSAGES.jwtFallback,
+  },
+  "security/session-hardcoded-secret": {
+    id: "security/session-hardcoded-secret",
+    severity: "warn",
+    message: MESSAGES.sessionFallback,
+  },
+} as const satisfies Partial<Record<AlertRuleId, Pick<CallRule, "id" | "severity" | "message">>>;
+
+export type KeyRuleId = keyof typeof FALLBACK_KEY_RULES;
+
+/** Capturas de `patterns` que son una clave: avisan si `keys.ts` la encuentra escrita. */
+export const KEY_CAPTURES: Readonly<
+  Record<string, { id: KeyRuleId; severity: SecuritySeverity; message: string }>
 > = {
-  jwt_secret: {
+  jwt_key: {
     id: "security/jwt-hardcoded-secret",
     severity: "error",
     message: MESSAGES.jwtSecret,
   },
+  session_key: {
+    id: "security/session-hardcoded-secret",
+    severity: "warn",
+    message: MESSAGES.sessionSecret,
+  },
+};
+
+/** Una captura `@_import` tiene que ser un nombre importado de uno de estos módulos. */
+export const KEY_MODULES: ReadonlySet<string> = new Set([...GO_JWT, PHP_JWT_KEY]);
+
+/** Archivos en los que un `SECRET_KEY` suelto es el de Django o Flask. */
+export const isSettingsPath = (path: string): boolean =>
+  /(?:^|\/)(?:settings|config)(?:\/|[\w.-]*\.py$)/i.test(path);
+
+/** Clases de configuración que no son de verdad: `TestingConfig` y `DevelopmentConfig`. */
+export const TEST_CLASS = /^Test/i;
+export const DEVELOPMENT_CLASS = /^(?:Dev|Local)/i;
+
+/** Reglas de la consulta `patterns`, por nombre de captura (las que empiezan por `_` no cuentan). */
+export const PATTERN_RULES: Readonly<
+  Record<string, { id: AlertRuleId; severity: SecuritySeverity; message: string }>
+> = {
   tls: { id: "security/tls-verification-disabled", severity: "warn", message: MESSAGES.tls },
   jwt_unverified: {
     id: "security/jwt-verification-disabled",
@@ -322,8 +381,14 @@ export const TRACKED_MODULES: ReadonlySet<string> = new Set([
   "jsonwebtoken",
   "jwt",
   "requests",
+  "express-session",
+  "cookie-session",
+  "flask",
+  ...GO_JWT,
   JAVA_JWT_ALGORITHM,
+  JJWT_KEYS,
   PHP_JWT,
+  PHP_JWT_KEY,
   // Ruby: la constante de ruby-jwt.
   "JWT",
 ]);
@@ -467,7 +532,34 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     assignments: `(module (expression_statement (assignment left: (identifier) @left right: (false) @value)))`,
     "false-options": "",
     "true-fields": "",
-    patterns: "",
+    // `SECRET_KEY` de Django y Flask: suelta, en `app.secret_key`, en `app.config` o en una clase `Config`.
+    patterns: `
+      (module (expression_statement (assignment left: (identifier) @_name right: (_) @session_key))
+        (#eq? @_name "SECRET_KEY"))
+      (assignment
+        left: (attribute attribute: (identifier) @_name)
+        right: (_) @session_key
+        (#eq? @_name "secret_key"))
+      (assignment
+        left: (subscript
+          value: (attribute attribute: (identifier) @_config)
+          subscript: (string (string_content) @_key))
+        right: (_) @session_key
+        (#eq? @_config "config")
+        (#eq? @_key "SECRET_KEY"))
+      (call
+        function: (attribute
+          object: (attribute attribute: (identifier) @_config)
+          attribute: (identifier) @_method)
+        arguments: (argument_list (keyword_argument name: (identifier) @_key value: (_) @session_key))
+        (#eq? @_config "config")
+        (#match? @_method "^(update|from_mapping)$")
+        (#eq? @_key "SECRET_KEY"))
+      (class_definition
+        name: (identifier) @_class
+        body: (block (expression_statement (assignment left: (identifier) @_key right: (_) @session_key)))
+        (#match? @_class "Config$")
+        (#eq? @_key "SECRET_KEY"))`,
     imports: `
       (import_statement name: (dotted_name) @module)
       (import_statement name: (aliased_import name: (dotted_name) @module alias: (identifier) @local))
@@ -482,8 +574,23 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     "true-fields": `(keyed_element
       key: (literal_element (identifier) @key)
       value: (literal_element (true) @value))`,
-    patterns: "",
-    imports: "",
+    // La clave con la que se firma, y la que devuelve la función que la da al comprobar un pase.
+    patterns: `
+      (call_expression
+        function: (selector_expression field: (field_identifier) @_method)
+        arguments: (argument_list . (_) @jwt_key)
+        (#eq? @_method "SignedString"))
+      (_
+        parameters: (parameter_list (parameter_declaration type: (pointer_type (qualified_type
+          package: (package_identifier) @_import
+          name: (type_identifier) @_type))))
+        body: (block (statement_list (return_statement (expression_list . (_) @jwt_key))))
+        (#eq? @_type "Token"))`,
+    imports: `
+      (import_spec name: (package_identifier) @local
+                   path: (interpreted_string_literal (interpreted_string_literal_content) @module))
+      (import_spec !name
+                   path: (interpreted_string_literal (interpreted_string_literal_content) @module))`,
   },
   java: {
     calls: `(method_invocation
@@ -503,12 +610,9 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     "true-fields": "",
     patterns: `
       (object_creation_expression
-        type: (identifier) @_type
-        arguments: (argument_list . (argument (invocation_expression
-          function: (member_access_expression name: (identifier) @_method)
-          arguments: (argument_list . (argument [(string_literal) (verbatim_string_literal) (raw_string_literal)] @jwt_secret)))))
-        (#eq? @_type "SymmetricSecurityKey")
-        (#eq? @_method "GetBytes"))
+        type: (_) @_type
+        arguments: (argument_list . (argument (_) @jwt_key .))
+        (#match? @_type "(^|\\\\.)SymmetricSecurityKey$"))
       (assignment_expression
         left: [(identifier) @_left (member_access_expression name: (identifier) @_left)]
         right: [(lambda_expression body: (boolean_literal) @_value)
@@ -527,6 +631,9 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     "true-fields": "",
     // cURL sin verificar el certificado o el host, y la opción `verify => false` de Guzzle.
     patterns: `
+      (object_creation_expression
+        (name) @_import
+        (arguments . (argument (_) @jwt_key)))
       (function_call_expression
         function: (name) @_function
         arguments: (arguments . (argument) . (argument (name) @_option) . (argument [(boolean) (integer)] @_value))
@@ -570,17 +677,10 @@ export const QUERIES: Readonly<Record<Family, Readonly<Record<QueryName, string>
     // Clave de jsonwebtoken escrita en el código y reqwest sin verificar certificados o hosts.
     patterns: `
       (call_expression
-        function: (scoped_identifier path: (identifier) @_type name: (identifier) @_function)
-        arguments: (arguments . (string_literal) @jwt_secret)
-        (#match? @_type "^(Encoding|Decoding)Key$")
+        function: (scoped_identifier path: (_) @_type name: (identifier) @_function)
+        arguments: (arguments . (_) @jwt_key)
+        (#match? @_type "(^|::)(Encoding|Decoding)Key$")
         (#eq? @_function "from_secret"))
-      (call_expression
-        function: (scoped_identifier path: (identifier) @_type name: (identifier) @_function)
-        arguments: (arguments . (call_expression
-          function: (field_expression value: (string_literal) @jwt_secret field: (field_identifier) @_bytes)))
-        (#match? @_type "^(Encoding|Decoding)Key$")
-        (#eq? @_function "from_secret")
-        (#eq? @_bytes "as_bytes"))
       (call_expression
         function: (field_expression field: (field_identifier) @_method)
         arguments: (arguments . (boolean_literal) @_value)
