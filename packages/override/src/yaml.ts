@@ -11,7 +11,10 @@
  */
 import {
   type DocumentOptions,
+  isMap,
+  isScalar,
   Lexer,
+  parseAllDocuments,
   parseDocument,
   type ParseOptions,
   Parser,
@@ -63,5 +66,41 @@ export function parseYaml(text: string): unknown {
   } catch {
     // Bomba de alias u otro fallo: el archivo se ignora.
     return undefined;
+  }
+}
+
+/** Un valor suelto de un YAML: su ruta de claves, y dónde empieza en el texto. */
+export interface YamlEntry {
+  path: readonly string[];
+  value: string;
+  offset: number;
+  /** Número del documento, si el archivo tiene varios (`---`). */
+  document: number;
+}
+
+/** Los textos y números de un YAML con uno o varios documentos, con los mismos límites. Nunca sigue un alias. */
+export function yamlEntries(text: string): YamlEntry[] {
+  const entries: YamlEntry[] = [];
+  const collect = (node: unknown, path: readonly string[], document: number): void => {
+    if (isMap(node)) {
+      for (const { key, value } of node.items) {
+        const name: unknown = isScalar(key) ? key.value : key;
+        if (typeof name === "string") collect(value, [...path, name], document);
+      }
+    }
+    if (!isScalar(node) || !node.range) return;
+    if (typeof node.value !== "string" && typeof node.value !== "number") return;
+    entries.push({ path, value: String(node.value), offset: node.range[0], document });
+  };
+  try {
+    if (!withinLimits(text)) return [];
+    const documents = parseAllDocuments(text, YAML_PARSE_OPTIONS);
+    if (!Array.isArray(documents)) return [];
+    for (const [i, document] of documents.entries()) {
+      if (document.errors.length === 0) collect(document.contents, [], i);
+    }
+    return entries;
+  } catch {
+    return [];
   }
 }

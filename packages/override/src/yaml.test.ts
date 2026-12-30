@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_SECRET } from "./fake-secret.ts";
-import { parseYaml, YAML_MAX_DEPTH, YAML_MAX_KEYS } from "./yaml.ts";
+import { parseYaml, YAML_MAX_DEPTH, YAML_MAX_KEYS, yamlEntries } from "./yaml.ts";
 
 const keys = (count: number) => Array.from({ length: count }, (_, index) => `k${index}`);
 
@@ -65,5 +65,30 @@ describe("parseYaml (ADR-015, E1)", () => {
 
   it("no copia el contenido a ningún error (no lanza)", () => {
     expect(() => parseYaml(`clave: [${FAKE_SECRET}`)).not.toThrow();
+  });
+});
+
+describe("yamlEntries (ADR-067)", () => {
+  it("da cada texto y número con su ruta, su documento y dónde empieza", () => {
+    const text = "a:\n  b: x\n  c: [y]\n---\nd: 5\n";
+    expect(yamlEntries(text)).toEqual([
+      { path: ["a", "b"], value: "x", offset: text.indexOf("x"), document: 0 },
+      { path: ["d"], value: "5", offset: text.indexOf("5"), document: 1 },
+    ]);
+  });
+
+  it.each([
+    ["sintaxis rota", "a: [1, 2\n"],
+    ["vacío", ""],
+    ["un alias que se contiene a sí mismo", "a: &x\n  b: *x\n"],
+    ["anidamiento profundo", `x: ${"[".repeat(200_000)}${"]".repeat(200_000)}`],
+    [
+      "demasiadas claves",
+      keys(YAML_MAX_KEYS + 2)
+        .map((key) => `${key}: 1\n`)
+        .join(""),
+    ],
+  ])("nada con: %s", (_label, text) => {
+    expect(yamlEntries(text)).toEqual([]);
   });
 });
