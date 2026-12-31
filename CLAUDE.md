@@ -5,7 +5,8 @@ un visor web lo muestra por niveles (estilo C4). Objetivo (2026-12-17): la herra
 editar, mantener y entregar muchos productos SaaS de clientes, también para quien no programa. Más adelante, también apps
 mobile (objetivo futuro, 2026-12-18; no se aplica todavía).
 Estrategia: análisis confiable → reporte simple → editar por PR → crear desde cero; primero el
-servicio de consultora, sin gasto en nube hasta tener clientes. Repo público JorgeVidalB/infra-map, licencia
+servicio de consultora, sin gasto en nube hasta tener clientes. **Funciones congeladas desde el 2026-12-31:** solo se
+corrigen errores que salgan con proyectos reales, hasta que Jorge diga otra cosa. Repo público JorgeVidalB/infra-map, licencia
 FSL-1.1-MIT. Trabaja solo en este repo; no apliques convenciones de otros proyectos.
 
 ## Cómo responder
@@ -120,7 +121,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - Tareas de un proyecto (ADR-064): `src/routes/project-tasks.ts` y `src/db/project-tasks.ts`, solo para personas;
     el PR que resuelve cada una, en `src/db/task-pulls.ts`; su texto nunca va a GitHub. `src/routes/tasks.ts` es otra cosa: lo que llama Cloud Tasks.
   - Entregas (ADR-065): `src/routes/deliveries.ts` y `src/db/deliveries.ts`, solo para personas; qué dice del mapa, en
-    `src/domain/delivery.ts`; qué cambió desde otra, en `delivery-changes.ts`. Los hallazgos de la última revisión cerrada los suma `delivery-review.ts` (ADR-070). Una entrega guardada no cambia nunca, tampoco sus textos (ADR-067).
+    `src/domain/delivery.ts`; qué cambió desde otra, en `delivery-changes.ts`. Su lista única de problemas, con los hallazgos de la última revisión cerrada y sin los descartados, sale de `delivery-review.ts` (ADR-070). Una entrega guardada no cambia nunca, tampoco sus textos (ADR-067).
   - Informe de revisión (ADR-068): `src/routes/reviews.ts` y `src/db/reviews.ts`, solo para personas; qué toma del mapa, en
     `src/domain/review.ts`. Lo arma `graph-schema/src/review-report.ts`, igual para la API y la vista previa.
   - Traspaso (ADR-065): `src/routes/handover.ts` y `src/db/handover.ts` apuntan qué pasos y cuentas están pasados; no

@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-31 · Último ajuste antes de la demo y funciones congeladas
+
+- La entrega tiene una sola lista, con cada problema una vez y totales que coinciden, y no saca los avisos descartados en la última
+  revisión ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)).
+- La lista de proyectos avisa si hay reglas nuevas. La entrega dice «Postgres», no «db». Riesgo alto empieza en «Ahora».
+- **Funciones congeladas (Jorge):** desde aquí solo se corrigen errores que salgan con proyectos reales.
+- **Pendiente:** repetir la prueba en el Mac. Sin migraciones nuevas.
+
 ## 2026-12-31 · Fallos corregidos antes de la demo
 
 - «Analizar de nuevo» repite el análisis si cambió el analizador, y el mapa guarda qué reglas se aplicaron

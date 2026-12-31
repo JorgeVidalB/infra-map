@@ -255,7 +255,10 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [ ] Probarla en el Mac.
 - [ ] 6B.6 Fallos vistos en la prueba antes de la demo ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)).
   - [x] Reglas en el mapa, revisión en la entrega y textos. _(2026-12-31)_
+  - [x] Una sola lista en la entrega, sin avisos descartados, y aviso de reglas nuevas. _(2026-12-31)_
   - [ ] Repetir la prueba en el Mac.
+
+> **Funciones congeladas desde el 2026-12-31 (Jorge):** solo se corrigen errores que salgan con proyectos reales.
 
 ---
 

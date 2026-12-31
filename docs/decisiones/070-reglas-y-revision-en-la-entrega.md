@@ -41,5 +41,18 @@ hallazgo manual de riesgo alto sin resolver. Jorge pidió corregirlos el 2026-12
 - Cambia lo aprobado en el [ADR-068](068-informe-revision.md): un hallazgo manual ya cuenta fuera del informe de revisión. La luz del
   Resumen y la de la lista siguen saliendo solo del mapa.
 - Un hallazgo resuelto sigue contando hasta que se cierre otra revisión sin él. La pantalla de entregas lo avisa.
-- Un aviso descartado como falso en la revisión sigue contando en la luz, porque el mapa lo sigue dando.
+- Un aviso descartado como falso sigue saliendo en el Informe, el Resumen y la lista, que solo miran el mapa.
 - Las entregas guardadas no cambian.
+
+## Ajustes del 2026-12-31, antes de la demo
+
+- **Aviso descartado:** no sale en la entrega ni cuenta en su luz; el informe dice cuántos se descartaron. Si después aparece en más
+  lugares, vuelve a salir: alguno no lo ha visto nadie. En las revisiones anteriores a este cambio se reconoce por el título.
+- **Una sola lista:** la entrega junta los problemas del mapa y los hallazgos manuales, cada uno una vez, y los totales salen de esa
+  lista. Un hallazgo manual con el título de otro es el mismo. Las mejoras van en su grupo, con su cuenta. Si la persona dio menos
+  riesgo que el mapa a un aviso, manda el mapa.
+- **Lista de proyectos:** dice «Hay reglas nuevas: analízalo de nuevo» si al último mapa le falta alguna regla de ahora. También sale
+  si una lente falló en ese análisis, porque sus reglas no constan.
+- **Bases de datos:** la entrega nombra el motor («Postgres»), no la pieza («db»).
+- **Prioridad:** al elegir riesgo alto, un hallazgo pasa a «Ahora», salvo que la persona ya hubiera elegido otra.
+- Las entregas ya guardadas se siguen viendo como se guardaron.
