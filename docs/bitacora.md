@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-31 · Prueba superada antes de la demo
+
+- Jorge repitió la prueba en el Mac con todo lo de `develop` hasta el PR #150: superada, sin fallos nuevos.
+- **Sin comprobar en pantalla:** el texto de una revisión sin hallazgos y los saltos de página del PDF.
+- **Funciones congeladas:** solo se corrigen errores que salgan con proyectos reales.
+- **Siguiente:** revisar la plataforma fiscal de Jorge.
+
 ## 2026-12-31 · Último ajuste antes de la demo y funciones congeladas
 
 - La entrega tiene una sola lista, con cada problema una vez y totales que coinciden, y no saca los avisos descartados en la última

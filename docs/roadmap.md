@@ -247,18 +247,20 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] (c) Claves importadas de otro archivo en JavaScript, TypeScript, Python y Go, y claves de Java y Spring. _(2026-12-30)_
   - [ ] Más adelante, sin fecha: claves de otro archivo en PHP, Ruby, Rust, Java, Kotlin y C#; claves que devuelve una función o
         `node-config`; alias de `tsconfig.json`; `@Value("${clave:valor}")` y otras contraseñas de Spring.
-- [ ] 6B.4 Informe de revisión con hallazgos manuales ([ADR-068](decisiones/068-informe-revision.md)): riesgo, evidencia, esfuerzo y prioridad.
+- [x] 6B.4 Informe de revisión con hallazgos manuales ([ADR-068](decisiones/068-informe-revision.md)): riesgo, evidencia, esfuerzo y prioridad.
   - [x] API, pantalla y PDF. _(2026-12-30)_
-  - [ ] Probarlo en el Mac.
-- [ ] 6B.5 Pantalla Resumen, la primera de cada proyecto ([ADR-069](decisiones/069-pantalla-resumen.md)).
+  - [x] Probarlo en el Mac. _(2026-12-31)_
+  - [ ] Sin comprobar en pantalla: el texto de una revisión sin hallazgos y los saltos de página del PDF.
+- [x] 6B.5 Pantalla Resumen, la primera de cada proyecto ([ADR-069](decisiones/069-pantalla-resumen.md)).
   - [x] Web. _(2026-12-31)_
-  - [ ] Probarla en el Mac.
-- [ ] 6B.6 Fallos vistos en la prueba antes de la demo ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)).
+  - [x] Probarla en el Mac. _(2026-12-31)_
+- [x] 6B.6 Fallos vistos en la prueba antes de la demo ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)).
   - [x] Reglas en el mapa, revisión en la entrega y textos. _(2026-12-31)_
   - [x] Una sola lista en la entrega, sin avisos descartados, y aviso de reglas nuevas. _(2026-12-31)_
-  - [ ] Repetir la prueba en el Mac.
+  - [x] Repetir la prueba en el Mac, sin fallos nuevos. _(2026-12-31)_
 
 > **Funciones congeladas desde el 2026-12-31 (Jorge):** solo se corrigen errores que salgan con proyectos reales.
+> Siguiente paso: revisar la plataforma fiscal de Jorge.
 
 ---
 
