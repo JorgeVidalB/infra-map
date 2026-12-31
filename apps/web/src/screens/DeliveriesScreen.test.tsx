@@ -405,7 +405,14 @@ describe("una entrega guardada", () => {
     const content = {
       ...full.content,
       facts: saved,
-      changes: { ...changes, problems: { ...changes.problems, gone } },
+      changes: {
+        ...changes,
+        problems: {
+          ...changes.problems,
+          gone,
+          discarded: [{ ruleId: null, level: "important", message: "x", title: "Era falso" }],
+        },
+      },
     };
     stubApi(routes({ [`GET ${BASE}/deliveries/${DELIVERY}`]: { ...full, content } }));
     render(<DeliveryScreen client={createApiClient()} {...PROPS} deliveryId={DELIVERY} />);
@@ -418,6 +425,7 @@ describe("una entrega guardada", () => {
       "Título de entonces",
       "Motivo de entonces",
       "Se fue con este título",
+      "Avisos descartados al revisarEra falso",
     ]) {
       expect(article).toHaveTextContent(text);
     }

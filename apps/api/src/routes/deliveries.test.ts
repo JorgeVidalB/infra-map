@@ -458,6 +458,23 @@ describe("los hallazgos de la última revisión (ADR-070)", () => {
     });
   });
 
+  it("en «qué cambió», un aviso descartado va aparte de los que el mapa ya no da", async () => {
+    const root = { ...alert("warn"), ruleId: "deployment/docker-root", lens: "deployment" };
+    const sun = await setup([alert("warn"), root]);
+    expect((await sun.deliver()).statusCode).toBe(201);
+    await sun.map([alert("warn")]);
+    await review(sun, [], { discard: true });
+    const { comparisons } = (await sun.call("GET", "/preview")).json<{
+      comparisons: { changes: { problems: object } }[];
+    }>();
+    expect(comparisons[0]!.changes.problems).toMatchObject({
+      added: [],
+      gone: [{ ruleId: "deployment/docker-root" }],
+      discarded: [{ ruleId: "security/env-file" }],
+      moved: [],
+    });
+  });
+
   it("la lista lleva cada problema una vez, y los totales salen de ella", async () => {
     const sun = await setup([
       alert("warn"),

@@ -4187,6 +4187,34 @@
                                       }
                                     }
                                   },
+                                  "discarded": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "required": ["ruleId", "level", "message"],
+                                      "properties": {
+                                        "ruleId": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "level": {
+                                          "enum": ["urgent", "important", "improvement"]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  },
                                   "moved": {
                                     "type": "array",
                                     "items": {
@@ -4908,6 +4936,34 @@
                                   }
                                 },
                                 "gone": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["ruleId", "level", "message"],
+                                    "properties": {
+                                      "ruleId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "level": {
+                                        "enum": ["urgent", "important", "improvement"]
+                                      },
+                                      "message": {
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                },
+                                "discarded": {
                                   "type": "array",
                                   "items": {
                                     "type": "object",

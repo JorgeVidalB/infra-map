@@ -823,6 +823,7 @@ const DeliveryChanges = Type.Object({
   problems: Type.Object({
     added: Type.Array(Type.Object(DeliveryProblem)),
     gone: Type.Array(Type.Object(DeliveryProblem)),
+    discarded: Type.Optional(Type.Array(Type.Object(DeliveryProblem))),
     moved: Type.Array(Type.Object({ ...DeliveryProblem, from: Count, to: Count })),
   }),
   doneBefore: Type.Array(Type.String()),

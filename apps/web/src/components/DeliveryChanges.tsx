@@ -45,6 +45,7 @@ function mapGroups({ parts, services, databases, problems }: DeliveryChanges): G
     }),
     { title: "Problemas nuevos", items: problems.added.map(problemTitle) },
     { title: "Problemas que ya no aparecen", items: problems.gone.map(problemTitle) },
+    { title: "Avisos descartados al revisar", items: problems.discarded.map(problemTitle) },
     {
       title: "Problemas que siguen, en más o menos lugares",
       items: problems.moved.map(
