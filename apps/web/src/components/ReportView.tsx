@@ -8,11 +8,7 @@
  */
 import { SCRIPT_LANGUAGE } from "@infra-map/graph-schema/problems";
 import {
-  LOOKS_FOR,
-  LOOKS_FOR_NOTE,
   LOOKS_FOR_TITLE,
-  NOT_REVIEWED,
-  NOT_REVIEWED_NOTE,
   NOT_REVIEWED_TITLE,
   quietDetail,
   quietTitle,
@@ -100,9 +96,12 @@ export function ReportView({
             </p>
           )}
         </div>
+        {report.outdatedNote !== undefined && (
+          <p className="mt-3 text-sm text-muted">{report.outdatedNote}</p>
+        )}
       </section>
 
-      {isQuiet(report) && <Scope />}
+      {isQuiet(report) && <Scope scope={report.scope} />}
       {problems.length > 0 && (
         <ProblemList
           title="Qué arreglar"
@@ -124,7 +123,7 @@ export function ReportView({
         />
       )}
       {omitted > 0 && <p className="text-sm text-muted">Y {omitted} más, que se ven en el mapa.</p>}
-      {!isQuiet(report) && <Scope />}
+      {!isQuiet(report) && <Scope scope={report.scope} />}
       <Unanalyzed coverage={coverage} />
     </div>
   );
@@ -270,11 +269,15 @@ function Places({
 }
 
 /** Qué busca el informe y qué no: sale con cualquier luz, porque ninguna lo revisa todo (ADR-067). */
-function Scope() {
+function Scope({ scope }: { scope: ReportData["scope"] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <ScopeList title={LOOKS_FOR_TITLE} items={LOOKS_FOR} note={LOOKS_FOR_NOTE} />
-      <ScopeList title={NOT_REVIEWED_TITLE} items={NOT_REVIEWED} note={NOT_REVIEWED_NOTE} />
+      <ScopeList title={LOOKS_FOR_TITLE} items={scope.looksFor} note={scope.looksForNote} />
+      <ScopeList
+        title={NOT_REVIEWED_TITLE}
+        items={scope.notReviewed}
+        note={scope.notReviewedNote}
+      />
     </div>
   );
 }

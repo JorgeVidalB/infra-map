@@ -17,7 +17,7 @@ export const count = (total: number, one: string, many: string) =>
 
 export function reportText({ light, problemCount, urgentCount }: NonNullable<Health["report"]>) {
   if (light === "green") return "Sin avisos con las reglas actuales";
-  if (light === "gray") return "Sin avisos, pero falta código por analizar";
+  if (light === "gray") return "Sin avisos, pero falta algo por revisar";
   const problems = count(problemCount, "problema", "problemas");
   return urgentCount === 0
     ? `${problems}, sin urgencia`

@@ -7,6 +7,7 @@ import {
   type ProblemLevel,
 } from "@infra-map/graph-schema/problems";
 import type { DeliveryReview } from "@infra-map/graph-schema/review";
+import { RISKS, type ReviewCheck, type Risk } from "@infra-map/graph-schema/review-report";
 import { isUuid } from "./ids.ts";
 import {
   COMMIT,
@@ -71,7 +72,19 @@ export interface DeliveryFacts {
   coverage: { complete: boolean; languages: string[]; fileCount: number } | undefined;
   /** Los textos del día en que se guardó. Las entregas antiguas no los llevan. */
   review: DeliveryReview | undefined;
+  /** La última revisión cerrada ese día. */
+  lastReview: DeliveryLastReview | undefined;
   checks: Pick<Check, "name" | "state">[];
+}
+
+export interface DeliveryLastReview {
+  version: number;
+  createdAt: Date;
+  /** Los que siguen sin resolver, también los que ya salen entre los problemas del mapa. */
+  openCount: number;
+  /** Los que no salen entre los problemas del mapa, o son más graves de lo que él dice. */
+  findings: { title: string; risk: Risk; why: string }[];
+  checked: ReviewCheck[];
 }
 
 /** Lo que escribe la persona. */
@@ -255,6 +268,25 @@ function parseReview(data: unknown): DeliveryReview | undefined {
   return { summary, looksFor, looksForNote, notReviewed, notReviewedNote, unanalyzed };
 }
 
+function parseLastReview(data: unknown): DeliveryLastReview | undefined {
+  if (!isRecord(data)) return undefined;
+  const { version, openCount } = data;
+  const createdAt = date(data.createdAt);
+  const findings = parseList(data.findings, (item) => {
+    const title = line(item.title);
+    const why = line(item.why);
+    const risk = RISKS.find((value) => value === item.risk);
+    return title && why && risk ? { title, risk, why } : undefined;
+  });
+  const checked = parseList(data.checked, (item) => {
+    const topic = line(item.topic);
+    const how = line(item.how);
+    return topic && how ? { topic, how } : undefined;
+  });
+  if (!isCount(version) || !createdAt || !isCount(openCount)) return undefined;
+  return findings && checked && { version, createdAt, openCount, findings, checked };
+}
+
 function parseFacts(data: unknown): DeliveryFacts | undefined {
   if (!isRecord(data)) return undefined;
   const { partCount, tableCount } = data;
@@ -273,6 +305,8 @@ function parseFacts(data: unknown): DeliveryFacts | undefined {
   if (!parts || !services || !databases || !deployment || !checks) return undefined;
   const review = parseReview(data.review);
   if (data.review !== undefined && !review) return undefined;
+  const lastReview = parseLastReview(data.lastReview);
+  if (data.lastReview !== undefined && !lastReview) return undefined;
   const commit = text(data.commitSha);
   const facts = {
     repository: text(data.repository),
@@ -286,6 +320,7 @@ function parseFacts(data: unknown): DeliveryFacts | undefined {
     tableCount,
     deployment,
     review,
+    lastReview,
     checks,
   };
   if (data.coverage === null) return { ...facts, coverage: undefined };

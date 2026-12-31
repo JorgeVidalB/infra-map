@@ -129,7 +129,9 @@ describe("preparar un informe de revisión", () => {
     stubApi(routes({ [`GET ${DRAFT}`]: { analysisId: MAP, map: map([]), draft: null } }));
     renderList();
     await prepare();
-    expect(sheet()).toHaveTextContent("No encontramos problemas en lo que se revisó.");
+    expect(sheet()).toHaveTextContent(
+      "Sin hallazgos en lo que se revisó. Con Infra Map se buscó: Claves.",
+    );
     click("Añadir un hallazgo");
     type("Hallazgo", "Un cliente ve los pedidos de otro");
     type("Riesgo", "high");
@@ -143,7 +145,7 @@ describe("preparar un informe de revisión", () => {
     expect(sheet()).toHaveTextContent("Revisión manual");
     click("Quitar Un cliente ve los pedidos de otro");
     click("Sí, quitar Un cliente ve los pedidos de otro");
-    expect(sheet()).toHaveTextContent("No encontramos problemas");
+    expect(sheet()).toHaveTextContent("Sin hallazgos en lo que se revisó.");
   });
 
   it("un aviso falso se descarta con su motivo", async () => {
@@ -260,7 +262,7 @@ describe("el borrador", () => {
     click("Cargar el mapa nuevo");
     expect(await screen.findByText(/ya no da estos avisos/)).toBeInTheDocument();
     expect(screen.getByLabelText("Conclusión (opcional)")).toHaveValue("Va bien");
-    expect(sheet()).toHaveTextContent("No encontramos problemas");
+    expect(sheet()).toHaveTextContent("Sin hallazgos en lo que se revisó.");
   });
 });
 

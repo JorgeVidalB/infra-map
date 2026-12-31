@@ -39,7 +39,7 @@ function mapGroups({ parts, services, databases, problems }: DeliveryChanges): G
       renamed: "Servicios que cambiaron de nombre",
     }),
     ...partGroups(databases, {
-      added: "Bases de datos nuevas",
+      added: "Bases de datos que no salían en esa versión",
       removed: "Bases de datos que ya no usa",
       renamed: "Bases de datos que cambiaron de nombre",
     }),

@@ -415,6 +415,12 @@ function DeliveryForm({
               onChange={set("urgentReason")}
             />
           )}
+          {facts.lastReview !== undefined && facts.lastReview.findings.length > 0 && (
+            <p className="text-sm text-muted">
+              Los hallazgos de la última revisión cerrada cuentan en este informe. Si alguno ya está
+              resuelto, quítalo en «Revisiones» y cierra otra versión.
+            </p>
+          )}
           {tasks.length > 0 && (
             <fieldset className="flex flex-col gap-2 text-sm">
               <legend className="mb-1 font-medium">

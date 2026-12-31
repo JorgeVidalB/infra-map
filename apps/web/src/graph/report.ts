@@ -32,6 +32,8 @@ import {
   type ReportCard,
   type ReportFix,
 } from "@infra-map/graph-schema/report-cards";
+import { hasCurrentRules } from "@infra-map/graph-schema/scope";
+import { OUTDATED_NOTE, reviewScope, type ReviewScope } from "@infra-map/graph-schema/review";
 import { ROOT_VIEW, type GraphIndex } from "./views.ts";
 
 /** Problemas que se envían al hilo principal. */
@@ -71,6 +73,10 @@ export interface ReportProblem {
 }
 
 export interface ReportData extends HealthSummary {
+  /** Qué se buscó y qué no al hacer el mapa (ADR-070). */
+  scope: ReviewScope;
+  /** Aviso para mapas a los que les faltan reglas de ahora, si el título no lo dice ya. */
+  outdatedNote?: string;
   /** Ordenados, con las mejoras al final; como mucho `MAX_REPORT_PROBLEMS`. */
   problems: ReportProblem[];
 }
@@ -117,10 +123,16 @@ function toProblem(index: GraphIndex, { key, level, findings }: Problem): Report
 }
 
 export function buildReport(index: GraphIndex): ReportData {
-  const { findings, coverage } = index.graph;
+  const { findings, coverage, analysis } = index.graph;
   const problems = findProblems(findings);
+  const health = summarizeProblems(problems, coverage, analysis.rules);
+  const isQuiet = health.light === "gray" || health.light === "green";
+  // Sin cobertura es un mapa hecho a mano: no se puede analizar de nuevo.
+  const isOutdated = coverage !== undefined && !hasCurrentRules(analysis.rules);
   return {
-    ...summarizeProblems(problems, coverage),
+    ...health,
+    ...(isOutdated && !(isQuiet && health.pending === "rules") && { outdatedNote: OUTDATED_NOTE }),
+    scope: reviewScope(analysis.rules),
     problems: problems
       .map((problem) => toProblem(index, problem))
       .toSorted(compareProblems)

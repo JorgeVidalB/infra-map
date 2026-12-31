@@ -1,5 +1,6 @@
 import novaStore from "@infra-map/graph-schema/examples/nova-store.graph.json?raw";
 import type { Finding, Graph } from "@infra-map/graph-schema";
+import { ALERT_RULE_IDS, ruleMark } from "@infra-map/graph-schema/alert-rules";
 import { parseGraphJson } from "@infra-map/graph-schema";
 import { describe, expect, it } from "vitest";
 import { buildReport, MAX_REPORT_PLACES, MAX_REPORT_PROBLEMS } from "./report.ts";
@@ -10,13 +11,16 @@ const COMPLETE = { complete: true, languages: [], gaps: [] };
 
 type Draft = Partial<Finding> & Pick<Finding, "severity">;
 
-function reportOf(drafts: readonly Draft[], coverage?: Graph["coverage"]) {
+const RULES = ALERT_RULE_IDS.map(ruleMark);
+
+function reportOf(drafts: readonly Draft[], coverage?: Graph["coverage"], rules: string[] = RULES) {
   const result = parseGraphJson(novaStore);
   if (!result.ok) throw new Error("el ejemplo no es válido");
   const findings = drafts.map((draft) =>
     Object.assign({ nodeId: "redis", lens: "security", message: "aviso" }, draft),
   ) as Finding[];
-  const { coverage: _, ...graph } = result.graph;
+  const { coverage: _, ...old } = result.graph;
+  const graph = { ...old, analysis: { ...old.analysis, rules } };
   return buildReport(
     indexGraph({ ...graph, findings, ...(coverage === undefined ? {} : { coverage }) }),
   );
@@ -47,6 +51,16 @@ describe("buildReport (tarea 6B.1, ADR-047)", () => {
     expect(reportOf([]).light).toBe("gray");
     // Un problema conocido manda aunque el análisis esté incompleto.
     expect(reportOf([TLS], { ...COMPLETE, complete: false }).light).toBe("amber");
+  });
+
+  it("si al mapa le faltan reglas de ahora, lo dice una vez y no dice que las buscó (ADR-070)", () => {
+    const some = RULES.filter((rule) => !rule.startsWith("security/secret-"));
+    const old = reportOf([TLS], COMPLETE, some);
+    expect(old).toMatchObject({ light: "amber", outdatedNote: expect.any(String) as string });
+    expect(old.scope.looksFor).toHaveLength(5);
+    expect(reportOf([], COMPLETE, some)).toMatchObject({ light: "gray", pending: "rules" });
+    expect(reportOf([], COMPLETE, some).outdatedNote).toBeUndefined();
+    expect(reportOf([TLS], COMPLETE).outdatedNote).toBeUndefined();
   });
 
   it("agrupa por regla y cuenta los lugares (F2)", () => {

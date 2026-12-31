@@ -128,9 +128,9 @@ function cut<T, U>(list: readonly T[], convert: (item: T, i: number) => U): Comp
   return { items: list.slice(0, MAX_COMPARED).map(convert), total: list.length };
 }
 
-function factsOf({ findings, coverage }: Graph): MapFacts {
+function factsOf({ findings, coverage, analysis }: Graph): MapFacts {
   return {
-    report: summarizeProblems(findProblems(findings), coverage),
+    report: summarizeProblems(findProblems(findings), coverage, analysis.rules),
     complete: coverage?.complete === true,
   };
 }

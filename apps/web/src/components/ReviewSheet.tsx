@@ -14,7 +14,7 @@ import {
   type ReviewReport,
 } from "@infra-map/graph-schema/review-report";
 import type { ReactNode } from "react";
-import { Names, Section, Written } from "./delivery-section.tsx";
+import { Names, Pairs, Section, Written } from "./delivery-section.tsx";
 import {
   EFFORT_LABELS,
   EFFORT_NOTES,
@@ -144,19 +144,6 @@ function Detail({ finding, number }: { finding: ReportedFinding; number: number 
 }
 
 /** Pares de un nombre y su explicación. */
-function Pairs({ items }: { items: readonly { name: string; text: string }[] }) {
-  return (
-    <ul className="flex list-disc flex-col gap-1 pl-5">
-      {items.map(({ name, text }) => (
-        <li key={JSON.stringify([name, text])} className="break-inside-avoid wrap-anywhere">
-          <span className="font-medium">{name}:</span>{" "}
-          <span className="whitespace-pre-wrap">{text}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Technical({ report: { repository, commitSha, languages } }: { report: ReviewReport }) {
   const items = [
     ...(repository === null ? [] : [{ name: "Repositorio", text: `github.com/${repository}` }]),

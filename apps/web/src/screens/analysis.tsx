@@ -124,7 +124,7 @@ function describe(job: Job): string {
       return PROBLEMS[job.error];
     case "done":
       return job.unchanged
-        ? `Mapa al día: el código no ha cambiado (${TIME.format(job.finishedAt)})`
+        ? `Mapa al día: ni el código ni las reglas han cambiado (${TIME.format(job.finishedAt)})`
         : `Mapa actualizado: ${TIME.format(job.finishedAt)}`;
   }
 }
