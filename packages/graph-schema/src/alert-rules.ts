@@ -51,6 +51,24 @@ const FIXED_RULE_IDS = [
 
 export type AlertRuleId = (typeof FIXED_RULE_IDS)[number] | `security/secret-${SecretShapeId}`;
 
+/** Todas, en un orden fijo. */
+export const ALERT_RULE_IDS: readonly AlertRuleId[] = [
+  ...FIXED_RULE_IDS,
+  ...SECRET_SHAPE_IDS.map((id) => `security/secret-${id}` as const),
+];
+
+/**
+ * Cuántas veces se amplió lo que busca una regla. Súbela al hacer que encuentre más casos: así un mapa de antes no
+ * dice que los buscó (ADR-070).
+ */
+const RULE_REVISIONS: Partial<Record<AlertRuleId, number>> = {};
+
+/** Cómo apunta un mapa que se le aplicó una regla (`analysis.rules`). */
+export function ruleMark(rule: AlertRuleId): string {
+  const revision = RULE_REVISIONS[rule];
+  return revision === undefined ? rule : `${rule}@${revision}`;
+}
+
 /**
  * Reglas que se pueden arreglar con un PR cambiando un valor ya escrito (ADR-061, A1). No todos sus
  * lugares se pueden: si la opción falta, o el lenguaje es otro, quedan las instrucciones de la ficha.

@@ -211,11 +211,25 @@ const LIST = new Intl.ListFormat("es", { type: "conjunction" });
 const PENDING_TEXTS: Readonly<Record<Exclude<Pending, "none">, string>> = {
   code: "Queda código sin analizar, así que no podemos decir que esté bien.",
   unfinished: "El análisis no terminó, así que no podemos decir que esté bien.",
+  rules:
+    "Al mapa no se le aplicaron todas las reglas de ahora, así que no podemos decir que esté bien.",
   unknown: "El mapa no dice qué partes se revisaron, así que no podemos decir que esté bien.",
 };
 
-function foundText(risks: readonly Risk[]): string {
-  if (risks.length === 0) return "No encontramos problemas en lo que se revisó.";
+/** Sin hallazgos no se dice que no haya problemas: se dice qué se revisó (ADR-070). */
+function reviewedText(looksFor: readonly string[], checked: readonly ReviewCheck[]): string {
+  const parts = [
+    ...(looksFor.length > 0 ? [`Con Infra Map se buscó: ${looksFor.join("; ")}.`] : []),
+    ...(checked.length > 0
+      ? [`A mano se revisó: ${checked.map(({ topic }) => topic).join("; ")}.`]
+      : []),
+  ];
+  if (parts.length === 0) return "Sin hallazgos, pero no consta qué se revisó.";
+  return `Sin hallazgos en lo que se revisó. ${parts.join(" ")}`;
+}
+
+function foundText(risks: readonly Risk[], reviewed: string): string {
+  if (risks.length === 0) return reviewed;
   if (risks.length === 1) return `Encontramos 1 hallazgo, de riesgo ${RISK_TEXTS[risks[0]!]}.`;
   const counts = RISKS.map((risk) => ({
     count: risks.filter((item) => item === risk).length,
@@ -229,9 +243,10 @@ function foundText(risks: readonly Risk[]): string {
 /** La luz la pone el riesgo más alto, también de los manuales. Sin alto ni medio, manda lo que falte por analizar. */
 function resultOf(
   risks: readonly Risk[],
-  { pending, scriptCount, omittedCount }: ReviewMap,
+  { pending, scriptCount, omittedCount, looksFor }: ReviewMap,
+  checked: readonly ReviewCheck[],
 ): { light: Light; summary: string } {
-  const found = foundText(risks);
+  const found = foundText(risks, reviewedText(looksFor, checked));
   if (risks.includes("high")) return { light: "red", summary: found };
   if (risks.includes("medium")) return { light: "amber", summary: found };
   if (omittedCount > 0) {
@@ -279,6 +294,7 @@ export function buildReviewReport(draft: ReviewDraft, map: ReviewMap): ReviewRep
     ...resultOf(
       findings.map(({ risk }) => risk),
       map,
+      checked,
     ),
     conclusion: draft.conclusion.trim(),
     findings,

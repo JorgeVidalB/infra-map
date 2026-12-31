@@ -3,6 +3,7 @@
  * la lista de proyectos, que calcula la API (ADR-064, T9): las mismas reglas dan siempre la misma luz.
  */
 import type { AlertRuleId } from "./alert-rules.ts";
+import { hasCurrentRules } from "./scope.ts";
 import type { Finding, Graph } from "./schema.ts";
 
 /** Nivel de un problema, del más al menos grave. */
@@ -103,10 +104,10 @@ export interface HealthSummary {
 }
 
 /**
- * `code`: falta código de la aplicación; `unfinished`: el análisis se cortó; `unknown`: el mapa no dice qué se
- * revisó.
+ * `code`: falta código de la aplicación; `unfinished`: el análisis se cortó; `rules`: no se le aplicaron todas las
+ * reglas de ahora (ADR-070); `unknown`: el mapa no dice qué se revisó.
  */
-export const PENDING = ["none", "code", "unfinished", "unknown"] as const;
+export const PENDING = ["none", "code", "unfinished", "rules", "unknown"] as const;
 export type Pending = (typeof PENDING)[number];
 
 /** Los scripts de terminal, como los llama la cobertura del analizador. */
@@ -114,11 +115,15 @@ export const SCRIPT_LANGUAGE = "Shell";
 
 const isScript = (name: string | undefined) => name === SCRIPT_LANGUAGE;
 
-function pendingOf(coverage: Graph["coverage"]): Pick<HealthSummary, "pending" | "scriptCount"> {
+function pendingOf(
+  coverage: Graph["coverage"],
+  rules: Graph["analysis"]["rules"],
+): Pick<HealthSummary, "pending" | "scriptCount"> {
   if (coverage === undefined) return { pending: "unknown", scriptCount: 0 };
   const { complete, languages, gaps } = coverage;
   const scriptCount = languages.find(({ name }) => isScript(name))?.files ?? 0;
   if (!complete) return { pending: "unfinished", scriptCount };
+  if (!hasCurrentRules(rules)) return { pending: "rules", scriptCount };
   const isMissing =
     gaps.some(({ language }) => !isScript(language)) ||
     languages.some(({ name, status }) => status === "unsupported" && !isScript(name)) ||
@@ -129,17 +134,19 @@ function pendingOf(coverage: Graph["coverage"]): Pick<HealthSummary, "pending" |
 
 /**
  * Rojo con algo urgente; amarillo con algo importante; gris si no hay problemas pero falta algo por analizar
- * (ADR-067); verde en otro caso, aunque haya mejoras o scripts auxiliares sin analizar.
+ * (ADR-067) o por buscar (ADR-070); verde en otro caso, aunque haya mejoras o scripts auxiliares sin analizar.
  */
 export function summarizeProblems(
   problems: readonly Pick<Problem, "level">[],
   coverage: Graph["coverage"],
+  /** Las que se aplicaron al hacer el mapa (`analysis.rules`). */
+  rules: Graph["analysis"]["rules"],
 ): HealthSummary {
   const count = (level: ProblemLevel) => problems.filter((item) => item.level === level).length;
   const urgentCount = count("urgent");
   const improvementCount = count("improvement");
   const problemCount = problems.length - improvementCount;
-  const { pending, scriptCount } = pendingOf(coverage);
+  const { pending, scriptCount } = pendingOf(coverage, rules);
   const calm = pending === "none" ? "green" : "gray";
   return {
     light: urgentCount > 0 ? "red" : problemCount > 0 ? "amber" : calm,
