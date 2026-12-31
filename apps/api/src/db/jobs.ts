@@ -1,3 +1,4 @@
+import { sameAnalyzer } from "@infra-map/graph-schema/compare";
 import {
   and,
   asc,
@@ -530,25 +531,40 @@ export async function claimJob(db: Db, key: JobKey): Promise<JobTarget | undefin
   });
 }
 
+/** Con qué va a analizar el proceso. */
+export interface AnalyzerVersions {
+  readonly schemaVersion: string;
+  /** No la dice un proceso de antes de la ADR-070. */
+  readonly analyzerVersion?: string | undefined;
+}
+
 /**
- * Apunta el commit que se va a analizar. Si el último mapa ya es de ese commit y de esta versión del
- * contrato, termina el trabajo y devuelve `false`: no hay nada que analizar.
+ * Apunta el commit que se va a analizar. Si el último mapa ya es de ese commit, de esta versión del contrato y de
+ * este mismo analizador, termina el trabajo y devuelve `false`: saldría lo mismo. Si no se sabe con qué analizador se
+ * hizo, se repite (ADR-070).
  */
 export async function startCommit(
   db: Db,
   target: JobTarget,
   commitSha: string,
-  schemaVersion: string,
+  { schemaVersion, analyzerVersion }: AnalyzerVersions,
 ): Promise<boolean> {
   const { workspaceId, projectId } = target;
   return withScope(db, { workspaceId }, async (tx) => {
     const [last] = await tx
-      .select({ commitSha: analysisRun.commitSha, schemaVersion: analysisRun.schemaVersion })
+      .select({
+        commitSha: analysisRun.commitSha,
+        schemaVersion: analysisRun.schemaVersion,
+        analyzerVersion: analysisRun.analyzerVersion,
+      })
       .from(analysisRun)
       .where(and(eq(analysisRun.workspaceId, workspaceId), eq(analysisRun.projectId, projectId)))
       .orderBy(desc(analysisRun.createdAt), desc(analysisRun.id))
       .limit(1);
-    const same = last?.commitSha === commitSha && last.schemaVersion === schemaVersion;
+    const same =
+      last?.commitSha === commitSha &&
+      last.schemaVersion === schemaVersion &&
+      sameAnalyzer(last.analyzerVersion ?? undefined, analyzerVersion) === true;
     // Antes que el trabajo: desconectar bloquea en ese orden.
     await setSeen(tx, target, target, commitSha);
     if (same) {

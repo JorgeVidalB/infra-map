@@ -3447,7 +3447,7 @@
       },
       "post": {
         "summary": "Guarda una entrega nueva, que ya no cambia",
-        "description": "Con `sinceId`, dice qué cambió desde esa entrega; 404 si ya no está. 409 `map_outdated` si hay un mapa más nuevo que el revisado y `quota_exceeded` si no caben más. 422 `reason_required` si hay problemas urgentes y no se dice por qué se entrega, y `contains_secret` si el texto lleva una clave.",
+        "description": "Con `sinceId`, dice qué cambió desde esa entrega; 404 si ya no está. 409 `map_outdated` si hay un mapa más nuevo que el revisado y `quota_exceeded` si no caben más. 422 `reason_required` si hay problemas urgentes, del mapa o de la última revisión cerrada, y no se dice por qué se entrega, y `contains_secret` si el texto lleva una clave.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3911,6 +3911,57 @@
                               "type": "array",
                               "items": {
                                 "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "lastReview": {
+                          "type": "object",
+                          "required": ["version", "createdAt", "openCount", "findings", "checked"],
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "openCount": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "findings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["title", "risk", "why"],
+                                "properties": {
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "risk": {
+                                    "enum": ["high", "medium", "low"]
+                                  },
+                                  "why": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "checked": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["topic", "how"],
+                                "properties": {
+                                  "topic": {
+                                    "type": "string"
+                                  },
+                                  "how": {
+                                    "type": "string"
+                                  }
+                                }
                               }
                             }
                           }
@@ -4551,6 +4602,63 @@
                                   "type": "array",
                                   "items": {
                                     "type": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "lastReview": {
+                              "type": "object",
+                              "required": [
+                                "version",
+                                "createdAt",
+                                "openCount",
+                                "findings",
+                                "checked"
+                              ],
+                              "properties": {
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "openCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "findings": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["title", "risk", "why"],
+                                    "properties": {
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "risk": {
+                                        "enum": ["high", "medium", "low"]
+                                      },
+                                      "why": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                },
+                                "checked": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": ["topic", "how"],
+                                    "properties": {
+                                      "topic": {
+                                        "type": "string"
+                                      },
+                                      "how": {
+                                        "type": "string"
+                                      }
+                                    }
                                   }
                                 }
                               }
@@ -5254,7 +5362,7 @@
                           }
                         },
                         "pending": {
-                          "enum": ["none", "code", "unfinished", "unknown"]
+                          "enum": ["none", "code", "unfinished", "rules", "unknown"]
                         },
                         "scriptCount": {
                           "type": "integer",

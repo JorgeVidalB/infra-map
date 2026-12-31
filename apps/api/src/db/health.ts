@@ -2,6 +2,7 @@ import type { Light } from "@infra-map/graph-schema/problems";
 import { and, asc, desc, eq, notInArray, sql } from "drizzle-orm";
 
 import { MAX_PROJECTS_PER_WORKSPACE } from "../domain/limits.ts";
+import { currentLight } from "./analyses.ts";
 import type { Db } from "./database.ts";
 import { analysisRun, CLOSED_TASK_STATES, project, projectTask } from "./schema.ts";
 import { withScope } from "./scope.ts";
@@ -35,6 +36,7 @@ export async function healthIn(tx: Db, workspaceId: string): Promise<HealthView[
   const latest = tx
     .select({
       light: analysisRun.light,
+      rules: analysisRun.rules,
       problemCount: analysisRun.problemCount,
       urgentCount: analysisRun.urgentCount,
     })
@@ -49,6 +51,7 @@ export async function healthIn(tx: Db, workspaceId: string): Promise<HealthView[
     .select({
       projectId: project.id,
       light: latest.light,
+      rules: latest.rules,
       problemCount: latest.problemCount,
       urgentCount: latest.urgentCount,
     })
@@ -73,12 +76,12 @@ export async function healthIn(tx: Db, workspaceId: string): Promise<HealthView[
     )
     .groupBy(projectTask.projectId);
   const byProject = new Map(tasks.map(({ projectId, ...counts }) => [projectId, counts]));
-  return maps.map(({ projectId, light, problemCount, urgentCount }) => ({
+  return maps.map(({ projectId, light, rules, problemCount, urgentCount }) => ({
     projectId,
     report:
       light === null || problemCount === null || urgentCount === null
         ? null
-        : { light, problemCount, urgentCount },
+        : { light: currentLight(light, rules), problemCount, urgentCount },
     tasks: byProject.get(projectId) ?? { open: 0, high: 0, review: 0 },
   }));
 }

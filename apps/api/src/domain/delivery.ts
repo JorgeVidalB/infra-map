@@ -1,4 +1,5 @@
 import type { Finding, Graph, Node } from "@infra-map/graph-schema";
+import { findDatabases } from "@infra-map/graph-schema/databases";
 import {
   findProblems,
   type Light,
@@ -12,6 +13,7 @@ import { type DeliveryReview, deliveryReview } from "@infra-map/graph-schema/rev
 
 import type { CheckState, TaskState } from "../db/schema.ts";
 import type { DeliveryChanges } from "./delivery-changes.ts";
+import type { DeliveryLastReview } from "./delivery-review.ts";
 
 // Informe de entrega (ADR-065, C5): lo que dice el mapa de un proyecto, en pequeño. Se congela con la
 // entrega, así que no depende de que el mapa siga guardado. No lleva rutas ni fragmentos de código.
@@ -58,7 +60,7 @@ export interface DeliveryFacts {
   readonly partCount: number;
   /** Nubes y servicios de terceros: cuentas que hay que traspasar. */
   readonly services: DeliveryPart[];
-  /** Las del mapa o, si no dibuja ninguna, las que usa el código. */
+  /** Las del mapa y las que usa el código sin que el mapa las dibuje. */
   readonly databases: DeliveryPart[];
   readonly tableCount: number;
   /** Cómo se construye y se publica, según los archivos del repositorio. */
@@ -72,6 +74,8 @@ export interface DeliveryFacts {
   } | null;
   /** Lo que dice de la revisión, con los textos de ese día. Las entregas antiguas no lo llevan. */
   readonly review?: DeliveryReview;
+  /** La última revisión cerrada (ADR-070), si hay. Sus hallazgos cuentan en `report`. */
+  readonly lastReview?: DeliveryLastReview;
   readonly checks: { readonly name: string; readonly state: CheckState }[];
 }
 
@@ -109,40 +113,13 @@ function toPart({ id, name, kind, tech = [], description }: Node): DeliveryPart 
   };
 }
 
-/** Bases de datos del catálogo de tecnologías: el código las usa, pero el mapa no siempre las dibuja. */
-const DATABASE_TECH: ReadonlySet<string> = new Set([
-  "Apache Cassandra",
-  "Apache CouchDB",
-  "ClickHouse",
-  "CockroachDB",
-  "Couchbase",
-  "MariaDB",
-  "MongoDB",
-  "MS SQL",
-  "Mysql",
-  "Neo4j",
-  "NeonDB",
-  "Percona",
-  "PlanetScale",
-  "Postgres",
-  "Redis",
-  "SQLite",
-  "SurrealDB",
-  "TiDB",
-  "TimescaleDB",
-  "Turso",
-  "Valkey",
-]);
-
-/** Dónde se guardan los datos: las bases de datos del mapa o, si no hay, las que usa el código. */
+/** Dónde se guardan los datos: las bases de datos del mapa y las que usa el código sin estar dibujadas. */
 export function databasesOf(graph: Graph): DeliveryPart[] {
-  const drawn = graph.nodes.filter((node) => node.level <= 2 && node.kind === "database");
-  if (drawn.length > 0) return drawn.map(toPart);
-  const names = graph.nodes.flatMap(({ tech = [] }) => tech.map((item) => item.name));
-  return [...new Set(names)]
-    .filter((name) => DATABASE_TECH.has(name))
-    .toSorted()
-    .map((name) => ({ id: `tech:${name}`, name, kind: "database", tech: [] }));
+  const { drawn, guessed } = findDatabases(graph);
+  return [
+    ...drawn.map(toPart),
+    ...guessed.map((name) => ({ id: `tech:${name}`, name, kind: "database" as const, tech: [] })),
+  ];
 }
 
 type DeliveryProblem = DeliveryFacts["report"]["problems"][number];
@@ -191,10 +168,9 @@ export function deliveryFacts(
   graph: Graph,
   known: Pick<DeliveryFacts, "repository" | "commitSha" | "checks">,
 ): DeliveryFacts {
-  const { light, problemCount, urgentCount, improvementCount, scriptCount } = summarizeProblems(
-    findProblems(graph.findings),
-    graph.coverage,
-  );
+  const { rules } = graph.analysis;
+  const { light, problemCount, urgentCount, improvementCount, scriptCount, pending } =
+    summarizeProblems(findProblems(graph.findings), graph.coverage, rules);
   const coverage = coverageOf(graph);
   const parts = graph.nodes.filter((node) => node.level === 2 && node.kind !== "database");
   const messages = graph.findings.filter(isDeployment).map((finding) => finding.message);
@@ -216,6 +192,8 @@ export function deliveryFacts(
       problemCount,
       urgentCount,
       improvementCount,
+      rules,
+      pending,
       coverage: coverage === null ? undefined : { ...coverage, scriptCount },
     }),
     checks: known.checks,

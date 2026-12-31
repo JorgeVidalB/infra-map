@@ -45,13 +45,15 @@ function placesOf(findings: readonly Finding[], hasManyRepos: boolean): ReviewPl
   return [...places.values()];
 }
 
+/** El id de un aviso en una revisión. La clave de un problema puede llevar un mensaje entero. */
+export const alertId = (key: string): string => createHash("sha256").update(key).digest("hex");
+
 function toAlert({ key, level, findings }: Problem, hasManyRepos: boolean): ReviewAlert {
   const { ruleId, message } = findings[0];
   const card = reportCard(ruleId);
   const places = placesOf(findings, hasManyRepos);
   return {
-    // La clave puede llevar un mensaje entero.
-    id: createHash("sha256").update(key).digest("hex"),
+    id: alertId(key),
     level,
     title: oneLine(card?.title ?? message),
     why: card?.why ?? "",
@@ -68,10 +70,15 @@ export function reviewMap(
   const problems = findProblems(graph.findings).toSorted(
     (a, b) => PROBLEM_LEVELS.indexOf(a.level) - PROBLEM_LEVELS.indexOf(b.level),
   );
-  const { pending, scriptCount, ...counts } = summarizeProblems(problems, graph.coverage);
+  const { pending, scriptCount, ...counts } = summarizeProblems(
+    problems,
+    graph.coverage,
+    graph.analysis.rules,
+  );
   const coverage = coverageOf(graph);
   const { looksFor, looksForNote, notReviewed, notReviewedNote, unanalyzed } = deliveryReview({
     ...counts,
+    rules: graph.analysis.rules,
     coverage: coverage === null ? undefined : { ...coverage, scriptCount },
   });
   const { sources, generatedAt, generator } = graph.analysis;

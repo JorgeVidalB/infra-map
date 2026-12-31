@@ -210,18 +210,21 @@ describe("pedir un análisis", () => {
     expect(processes).toHaveLength(1);
   });
 
-  it("si el código no ha cambiado, no lo analiza otra vez y anula el permiso", async () => {
+  it("si no han cambiado ni el código ni las reglas, no lo analiza otra vez y anula el permiso", async () => {
     const team = await newTeam();
     const projectId = await connected(team);
+    const versions = { schemaVersion: VERSION, analyzerVersion: "1.0.0+aaa" };
+    const map = JSON.parse(EXAMPLE) as { analysis: { generator: { version: string } } };
+    map.analysis.generator.version = versions.analyzerVersion;
     await request(team, projectId);
     const first = await launched();
-    await work(first, "claim");
-    await work(first, "result", EXAMPLE);
+    await work(first, "claim", versions);
+    await work(first, "result", map);
     first.end();
 
     await request(team, projectId);
     const second = await launched(2);
-    expect((await work(second, "claim")).statusCode).toBe(204);
+    expect((await work(second, "claim", versions)).statusCode).toBe(204);
     expect(discarded).toStrictEqual(["permiso"]);
     expect(await jobsOf(team)).toMatchObject([{ state: "done", unchanged: true }]);
     second.end();
@@ -229,8 +232,34 @@ describe("pedir un análisis", () => {
     // Con otra versión del contrato, sí: el mapa puede salir distinto.
     await request(team, projectId);
     const third = await launched(3);
-    expect((await work(third, "claim", { schemaVersion: "99.0.0" })).statusCode).toBe(200);
+    const newer = { ...versions, schemaVersion: "99.0.0" };
+    expect((await work(third, "claim", newer)).statusCode).toBe(200);
   });
+
+  it.each([
+    ["con otro analizador", "1.0.0+aaa", "1.0.0+bbb"],
+    ["si no se sabe con cuál se hizo", "1.0.0", "1.0.0"],
+    ["si el proceso no dice el suyo", "1.0.0+aaa", undefined],
+  ])(
+    "%s lo repite aunque el código sea igual (ADR-070)",
+    async (_name, before, analyzerVersion) => {
+      const team = await newTeam();
+      const projectId = await connected(team);
+      const map = JSON.parse(EXAMPLE) as { analysis: { generator: { version: string } } };
+      map.analysis.generator.version = before;
+      await request(team, projectId);
+      const first = await launched();
+      await work(first, "claim");
+      await work(first, "result", map);
+      first.end();
+      await request(team, projectId);
+      const again = await work(await launched(2), "claim", {
+        schemaVersion: VERSION,
+        ...(analyzerVersion !== undefined && { analyzerVersion }),
+      });
+      expect(again.statusCode).toBe(200);
+    },
+  );
 
   it("pueden dueños y editores; un lector solo lo ve", async () => {
     const team = await newTeam();

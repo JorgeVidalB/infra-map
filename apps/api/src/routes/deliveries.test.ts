@@ -314,6 +314,124 @@ describe("guardar una entrega", () => {
   });
 });
 
+const manual = (risk: "high" | "medium" | "low", title = "Pedidos a la vista") => ({
+  id: randomUUID(),
+  manual: true,
+  title,
+  risk,
+  why: "Se ven datos de otros.",
+  evidence: "secreto/ruta.ts",
+  todo: "Comprobar el dueño.",
+  effort: "small",
+  priority: "now",
+  discarded: false,
+  discardReason: "",
+});
+
+/** Cierra una revisión con los avisos del mapa y los hallazgos dados. */
+async function review(
+  { workspaceId, projectId, owner }: Awaited<ReturnType<typeof setup>>,
+  findings: object[],
+  more: { alertRisk?: string; checked?: object[] } = {},
+) {
+  const send = (method: "GET" | "PUT" | "POST", path: string, payload?: object) =>
+    app.inject({
+      method,
+      url: `/v1/workspaces/${workspaceId}/projects/${projectId}/reviews${path}`,
+      headers: { origin: WEB },
+      cookies: { "__Host-im_session": owner.secret },
+      ...(payload === undefined ? {} : { payload }),
+    });
+  const { analysisId, map, draft } = (await send("GET", "/draft")).json<{
+    analysisId: string;
+    map: { alerts: { id: string; title: string }[] };
+    draft: { revision: number } | null;
+  }>();
+  const alerts = map.alerts.map(({ id, title }) =>
+    Object.assign(manual("medium", title), {
+      id,
+      manual: false,
+      risk: more.alertRisk ?? "medium",
+    }),
+  );
+  const content = {
+    projectName: "Sol",
+    conclusion: "",
+    findings: [...alerts, ...findings],
+    checked: more.checked ?? [],
+  };
+  const revision = draft?.revision ?? 0;
+  expect((await send("PUT", "/draft", { revision, content })).statusCode).toBe(200);
+  const closed = await send("POST", "", { analysisId, revision: revision + 1 });
+  expect(closed.statusCode).toBe(201);
+}
+
+describe("los hallazgos de la última revisión (ADR-070)", () => {
+  type Preview = { facts: ReturnType<typeof deliveryFacts> };
+  const previewOf = async ({ call }: Awaited<ReturnType<typeof setup>>) => {
+    const response = await call("GET", "/preview");
+    expect(response.statusCode).toBe(200);
+    expect(response.body).not.toContain("secreto/ruta.ts");
+    return response.json<Preview>().facts;
+  };
+
+  it("un riesgo alto sin resolver la pone en rojo y pide el motivo, hasta cerrar otra sin él", async () => {
+    const sun = await setup();
+    await review(sun, [manual("low", "Textos"), manual("high")], {
+      checked: [{ topic: "Inyección SQL", how: "A mano." }],
+    });
+    const facts = await previewOf(sun);
+    expect(facts).toMatchObject({
+      report: { light: "red", problemCount: 1, urgentCount: 1 },
+      review: { summary: "Hay 1 problema sin resolver, 1 urgente." },
+      lastReview: {
+        version: 1,
+        openCount: 2,
+        findings: [{ title: "Pedidos a la vista", risk: "high" }, { title: "Textos" }],
+        checked: [{ topic: "Inyección SQL" }],
+      },
+    });
+    expect(facts.review?.notReviewed).not.toContain("Inyección SQL");
+    expect((await sun.deliver()).json()).toMatchObject({ error: "reason_required" });
+
+    await review(sun, []);
+    const later = await previewOf(sun);
+    expect(later.report.light).toBe("gray");
+    expect(later.lastReview).toMatchObject({ version: 2, openCount: 0, findings: [] });
+    expect((await sun.deliver()).statusCode).toBe(201);
+  });
+
+  it("uno medio la pone en amarillo y uno bajo se dice sin cambiar la luz", async () => {
+    const sun = await setup();
+    await review(sun, [manual("medium")]);
+    expect((await previewOf(sun)).report.light).toBe("amber");
+    await review(sun, [manual("low")]);
+    const { report, review: text } = await previewOf(sun);
+    expect(report).toMatchObject({ light: "gray", problemCount: 0 });
+    expect(text?.summary).toMatch(/La última revisión dejó 1 hallazgo de riesgo bajo\.$/);
+  });
+
+  it("un aviso del mapa no se cuenta dos veces, y deja de contar si el mapa ya no lo da", async () => {
+    const sun = await setup([alert("warn")]);
+    await review(sun, []);
+    expect(await previewOf(sun)).toMatchObject({
+      report: { light: "amber", problemCount: 1 },
+      lastReview: { openCount: 1, findings: [] },
+    });
+    // La persona lo vio más grave que el mapa.
+    await review(sun, [], { alertRisk: "high" });
+    expect(await previewOf(sun)).toMatchObject({
+      report: { light: "red", problemCount: 1, urgentCount: 1 },
+      lastReview: { findings: [{ risk: "high" }] },
+    });
+    await sun.map([]);
+    expect(await previewOf(sun)).toMatchObject({
+      report: { light: "gray", problemCount: 0 },
+      lastReview: { openCount: 0 },
+    });
+  });
+});
+
 describe("quién puede", () => {
   it("los demás miembros solo leen", async () => {
     const { workspaceId, call, deliver, analysisId } = await setup();

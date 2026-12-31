@@ -214,7 +214,7 @@ const processRoutes: FastifyPluginAsyncTypebox<{
         return reply.status(204).send(null);
       }
       const { token, fullName, commit } = opened;
-      if (!(await startCommit(db, target, commit, request.body.schemaVersion))) {
+      if (!(await startCommit(db, target, commit, request.body))) {
         await opener.discard(token);
         await dispatcher.wake();
         return reply.status(204).send(null);

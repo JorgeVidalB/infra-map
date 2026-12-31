@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import type { Graph } from "@infra-map/graph-schema";
+import { ALERT_RULE_IDS, ruleMark } from "@infra-map/graph-schema/alert-rules";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -90,6 +92,28 @@ describe("salud de los proyectos (ADR-064, T9)", () => {
     expect(await list()).toMatchObject([
       { report: { light: "amber", problemCount: 1, urgentCount: 0 } },
     ]);
+  });
+
+  it("un verde solo vale con las reglas de ahora (ADR-070)", async () => {
+    const { workspaceId, projectId, list } = await setup();
+    const { analysis, ...rest } = EXAMPLE as unknown as Graph;
+    const map = async (rules: string[] | undefined) => {
+      const coverage = { complete: true, languages: [], gaps: [] };
+      const graph = { ...rest, analysis: { ...analysis, rules }, findings: [], coverage };
+      const result = ingestGraph(JSON.stringify(graph), 1024 * 1024);
+      if (!result.ok) throw new Error("el ejemplo no es válido");
+      await addAnalysis(database.db, workspaceId, projectId, result.graph);
+    };
+    await map(ALERT_RULE_IDS.map(ruleMark));
+    expect(await list()).toMatchObject([{ report: { light: "green" } }]);
+    // Se guardó en verde, y después llegó una regla nueva.
+    await database.asOwner((db) =>
+      db
+        .update(analysisRun)
+        .set({ rules: ["security/env-file"] })
+        .where(eq(analysisRun.projectId, projectId)),
+    );
+    expect(await list()).toMatchObject([{ report: { light: "gray" } }]);
   });
 
   it("un mapa de antes no tiene luz hasta que se sube otra vez, aunque sea el mismo", async () => {

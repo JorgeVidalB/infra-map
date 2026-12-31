@@ -1,4 +1,5 @@
 import { sameAnalyzer } from "@infra-map/graph-schema/compare";
+import { enginesIn } from "@infra-map/graph-schema/databases";
 import { reportCard } from "@infra-map/graph-schema/report-cards";
 
 import {
@@ -57,17 +58,17 @@ const NO_CHANGES: PartChanges = { added: [], removed: [], renamed: [] };
 const twinKey = ({ kind, name }: DeliveryPart) => JSON.stringify([kind, name]);
 
 /** Las de `list` que no están en `other`. Una con el mismo nombre y tipo solo cambió de carpeta. */
-function missing(list: readonly DeliveryPart[], other: readonly DeliveryPart[]): string[] {
+function missing(list: readonly DeliveryPart[], other: readonly DeliveryPart[]): DeliveryPart[] {
   const ids = new Set(other.map(({ id }) => id));
   const twins = new Set(other.map(twinKey));
-  return list.filter((part) => !ids.has(part.id) && !twins.has(twinKey(part))).map((p) => p.name);
+  return list.filter((part) => !ids.has(part.id) && !twins.has(twinKey(part)));
 }
 
 function compareParts(before: readonly DeliveryPart[], after: readonly DeliveryPart[]) {
   const names = new Map(before.map(({ id, name }) => [id, name]));
   return {
-    added: missing(after, before),
-    removed: missing(before, after),
+    added: missing(after, before).map(({ name }) => name),
+    removed: missing(before, after).map(({ name }) => name),
     renamed: after.flatMap(({ id, name }) => {
       const from = names.get(id);
       return from === undefined || from === name ? [] : [{ from, to: name }];
@@ -75,11 +76,37 @@ function compareParts(before: readonly DeliveryPart[], after: readonly DeliveryP
   };
 }
 
-const isGuessed = ({ id }: DeliveryPart) => id.startsWith("tech:");
+const enginesOf = ({ name, tech }: DeliveryPart) => enginesIn([name, ...tech]);
 
-/** Dibujadas en un mapa y deducidas del código en el otro, pueden ser las mismas con otro nombre. */
-const sameSource = (before: readonly DeliveryPart[], after: readonly DeliveryPart[]) =>
-  before.length === 0 || after.length === 0 || before.some(isGuessed) === after.some(isGuessed);
+/**
+ * Las bases de datos de `list` que seguro que no estaban en `other` (ADR-070). La misma puede salir con otro nombre: dibujada en un
+ * mapa y deducida del código en el otro. Ante la duda, no es nueva: se compara qué base de datos es.
+ */
+function newDatabases(list: DeliveryFacts, other: DeliveryFacts): string[] {
+  const missingHere = missing(list.databases, other.databases);
+  // Había tablas sin saber de qué base de datos eran.
+  if (other.databases.length === 0 && other.tableCount > 0) return [];
+  // Una sin nombre conocido que ya no sale puede ser cualquiera de estas.
+  const unknown = missing(other.databases, list.databases).some(
+    (part) => enginesOf(part).length === 0,
+  );
+  if (unknown) return [];
+  const known = new Set(other.databases.flatMap(enginesOf));
+  return missingHere
+    .filter((part) => {
+      const engines = enginesOf(part);
+      return engines.length === 0
+        ? other.databases.length === 0
+        : !engines.some((engine) => known.has(engine));
+    })
+    .map(({ name }) => name);
+}
+
+const compareDatabases = (before: DeliveryFacts, after: DeliveryFacts): PartChanges => ({
+  ...compareParts(before.databases, after.databases),
+  added: newDatabases(after, before),
+  removed: newDatabases(before, after),
+});
 
 const problemKey = ({ ruleId, message }: Problem) =>
   JSON.stringify(ruleId === null ? [null, message] : [ruleId]);
@@ -116,7 +143,7 @@ export function changesSince(
   after: DeliveryFacts,
 ): DeliveryChanges {
   const before = content.facts;
-  const compare = (key: "parts" | "services" | "databases") =>
+  const compare = (key: "parts" | "services") =>
     fits(MAX_PARTS, before[key], after[key]) ? compareParts(before[key], after[key]) : NO_CHANGES;
   const problemsFit = fits(MAX_PROBLEMS, before.report.problems, after.report.problems);
   return {
@@ -124,7 +151,9 @@ export function changesSince(
     createdAt,
     parts: compare("parts"),
     services: compare("services"),
-    databases: sameSource(before.databases, after.databases) ? compare("databases") : NO_CHANGES,
+    databases: fits(MAX_PARTS, before.databases, after.databases)
+      ? compareDatabases(before, after)
+      : NO_CHANGES,
     problems: problemsFit
       ? compareProblems(before.report.problems, after.report.problems)
       : { added: [], gone: [], moved: [] },
