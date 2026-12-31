@@ -1,6 +1,6 @@
 /**
- * Huella del código que decide qué sale en un mapa (ADR-066, H6): el analizador, lo que comparte con la API y sus
- * dependencias, que van con versión exacta. Cambia sola con cualquier cambio, así que dos mapas con la misma huella
+ * Huella del código que decide qué sale en un mapa (ADR-066, H6): el analizador, lo que comparte con la API, las
+ * reglas del contrato (ADR-070) y sus dependencias, que van con versión exacta. Cambia sola con cualquier cambio, así que dos mapas con la misma huella
  * se hicieron con las mismas reglas.
  */
 import { createHash } from "node:crypto";
@@ -13,6 +13,8 @@ const SOURCES = [
   "apps/analyzer/src/**/*.ts",
   "packages/override/package.json",
   "packages/override/src/**/*.ts",
+  // Qué avisa, con qué gravedad y qué forma tiene un mapa. Los textos no cuentan: no cambian lo que se encuentra.
+  "packages/graph-schema/src/{alert-rules,constants,problems,schema,scope}.ts",
 ];
 
 export function sourceFingerprint(): string {

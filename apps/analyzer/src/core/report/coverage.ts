@@ -192,7 +192,13 @@ const SUMMARY_GAPS = 20;
  */
 export function coverageSummary(coverage: Coverage): string[] {
   if (coverage.gaps.length === 0) {
-    return [`cobertura: todo entendido${coverage.complete ? "" : " (análisis parcial)"}`];
+    // Un lenguaje que no se lee a fondo no deja hueco, pero tampoco se entendió (ADR-070).
+    const shallow = coverage.languages.filter(({ status }) => status !== "analyzed");
+    const text =
+      shallow.length === 0
+        ? "todo entendido"
+        : `no se analiza a fondo ${shallow.map(({ name }) => name).join(", ")}`;
+    return [`cobertura: ${text}${coverage.complete ? "" : " (análisis parcial)"}`];
   }
   const gaps = coverage.gaps.toSorted(
     (a, b) => b.files - a.files || compare(a.path, b.path) || compare(a.reason, b.reason),

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.6.0",
+  "schemaVersion": "0.7.0",
   "analysis": {
     "generatedAt": "2026-12-10T12:00:00.000Z",
     "generator": {
@@ -10,6 +10,41 @@
       {
         "name": "saleor"
       }
+    ],
+    "rules": [
+      "security/jwt-hardcoded-secret",
+      "security/jwt-fallback-secret",
+      "security/session-hardcoded-secret",
+      "security/jwt-verification-disabled",
+      "security/jwt-none-algorithm",
+      "security/tls-verification-disabled",
+      "security/token-in-web-storage",
+      "security/token-cookie-from-js",
+      "security/cookie-without-httponly",
+      "security/cookie-without-secure",
+      "security/django-insecure-cookie",
+      "security/env-file",
+      "data/django-runsql",
+      "data/django-no-migrations",
+      "deployment/pull-request-target",
+      "deployment/workflow-permissions",
+      "deployment/unpinned-action",
+      "deployment/docker-unpinned",
+      "deployment/docker-root",
+      "deployment/docker-add-url",
+      "deployment/docker-pipe-shell",
+      "security/secret-github-token",
+      "security/secret-gitlab-token",
+      "security/secret-aws-access-key",
+      "security/secret-google-api-key",
+      "security/secret-stripe-key",
+      "security/secret-stripe-test-key",
+      "security/secret-slack-token",
+      "security/secret-npm-token",
+      "security/secret-sk-api-key",
+      "security/secret-jwt",
+      "security/secret-private-key",
+      "security/secret-url-credentials"
     ]
   },
   "project": {

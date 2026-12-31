@@ -5,6 +5,8 @@ import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { tar } from "../test/tar.ts";
 import { downloadRepository } from "./download.ts";
+import { SCHEMA_VERSION } from "@infra-map/graph-schema";
+import { GENERATOR } from "../core/analyze.ts";
 import { runJob } from "./run.ts";
 
 // El proceso de análisis contra una API y un GitHub simulados (ADR-056).
@@ -90,6 +92,11 @@ describe("runJob", () => {
       REVOKE,
       `${API}/v1/jobs/trabajo/result`,
     ]);
+    // Dice con qué analizador va: si es otro, la API repite el análisis (ADR-070).
+    expect(net.bodyOf("claim")).toStrictEqual({
+      schemaVersion: SCHEMA_VERSION,
+      analyzerVersion: GENERATOR.version,
+    });
     expect(net.bodyOf("result")).toMatchObject({ analysis: { sources: [{ name: "web" }] } });
   });
 
