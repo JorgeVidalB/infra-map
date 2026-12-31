@@ -33,6 +33,6 @@ entregas. Es el tercer punto antes de empezar la consultoría. Jorge aprobó el 
 
 - Un enlace guardado a un proyecto, sin `pantalla`, abría el informe y ahora abre el resumen.
 - Los hallazgos manuales no cambian la luz: siguen solo en el informe de revisión ([ADR-068](068-informe-revision.md)).
-- Solo cuenta las bases de datos dibujadas en el mapa. El informe de entrega busca también las que usa el código, así que puede
-  nombrar alguna más.
+- **Nota (2026-12-31):** la entrega sí los cuenta, y el Resumen separa frontend, backend, base de datos y nube
+  ([ADR-070](070-reglas-y-revision-en-la-entrega.md)).
 - Si Infra Map empieza a revisar dependencias o permisos, hay que cambiar `NOT_REVIEWED_SHORT`.

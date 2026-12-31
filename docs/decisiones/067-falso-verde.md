@@ -85,3 +85,4 @@ devuelve una función, las que lee `node-config`, los alias de `tsconfig.json`, 
 - El informe seguirá en verde si un problema no tiene regla. Las listas lo dicen, y hay que ajustarlas al añadir reglas.
 - Los títulos de los apartados de una entrega son de la página, no se guardan.
 - No cambia el contrato del grafo ni la base de datos: los textos van en el contenido de la entrega.
+- **Nota (2026-12-31):** qué se buscó sale ahora de las reglas guardadas en el mapa ([ADR-070](070-reglas-y-revision-en-la-entrega.md)).

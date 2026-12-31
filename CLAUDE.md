@@ -120,7 +120,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - Tareas de un proyecto (ADR-064): `src/routes/project-tasks.ts` y `src/db/project-tasks.ts`, solo para personas;
     el PR que resuelve cada una, en `src/db/task-pulls.ts`; su texto nunca va a GitHub. `src/routes/tasks.ts` es otra cosa: lo que llama Cloud Tasks.
   - Entregas (ADR-065): `src/routes/deliveries.ts` y `src/db/deliveries.ts`, solo para personas; qué dice del mapa, en
-    `src/domain/delivery.ts`; qué cambió desde otra, en `delivery-changes.ts`. Una entrega guardada no cambia nunca, tampoco sus textos (ADR-067).
+    `src/domain/delivery.ts`; qué cambió desde otra, en `delivery-changes.ts`. Los hallazgos de la última revisión cerrada los suma `delivery-review.ts` (ADR-070). Una entrega guardada no cambia nunca, tampoco sus textos (ADR-067).
   - Informe de revisión (ADR-068): `src/routes/reviews.ts` y `src/db/reviews.ts`, solo para personas; qué toma del mapa, en
     `src/domain/review.ts`. Lo arma `graph-schema/src/review-report.ts`, igual para la API y la vista previa.
   - Traspaso (ADR-065): `src/routes/handover.ts` y `src/db/handover.ts` apuntan qué pasos y cuentas están pasados; no
@@ -134,6 +134,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   (`ROOT_VIEW_ID`, `ID_PATTERN`). El id `root` está reservado. `problems.ts` decide los problemas y la luz de un
   grafo, para el informe de la web y la salud de la lista, que calcula la API (`src/db/health.ts`). `compare.ts` compara
   dos mapas (ADR-066); la API guarda las cuentas al insertar cada uno (`src/db/analyses.ts`).
+  `scope.ts` dice qué se buscó según las reglas guardadas en el mapa (ADR-070): si una regla existente encuentra más casos, sube
+  su número en `RULE_REVISIONS` (`alert-rules.ts`). `databases.ts` decide qué bases de datos hay, para el Resumen y la entrega.
 - `packages/override`: lee y cambia `.infra-map.yaml` (ADR-060), y guarda lo que comparten el analizador y
   la API: `secrets.ts`, `yaml.ts` (lectura con límites) y `version.ts`. `edit.ts` cambia el texto en su
   sitio y comprueba el resultado volviéndolo a leer.
@@ -192,7 +194,7 @@ clientes al repo público (ni en fixtures, ejemplos ni issues): usa fixtures sin
 
 - El worker es el dueño del grafo; al hilo principal solo llegan `GraphInfo` y `LaidOutView` (más
   `NodeDetail` cuando se pide). Un grafo de la API lo descarga ese mismo worker (ADR-053, L8).
-- El hilo principal solo importa valores de `@infra-map/graph-schema/constants`, `/problems`, `/alert-rules`, `/report-cards`, `/review`, `/review-report` y `/compare`: ninguno trae el validador.
+- El hilo principal solo importa valores de `@infra-map/graph-schema/constants`, `/problems`, `/alert-rules`, `/report-cards`, `/review`, `/review-report`, `/scope` y `/compare`: ninguno trae el validador.
 - Aristas rectas y nodos de tamaño fijo.
 
 ## Deploy (ADR-020 y ADR-026)

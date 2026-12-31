@@ -1,6 +1,6 @@
 # Contrato `graph.json`
 
-Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.6.0**.
+Formato único que produce el analizador y consumen la web y la API. Versión actual: **0.7.0**.
 
 - Fuente de verdad: [`packages/graph-schema/src/schema.ts`](../packages/graph-schema/src/schema.ts) (TypeBox, [ADR-007](decisiones/007-contrato-graph-json.md)).
 - JSON Schema generado: [`packages/graph-schema/graph.schema.json`](../packages/graph-schema/graph.schema.json).
@@ -11,7 +11,7 @@ Formato único que produce el analizador y consumen la web y la API. Versión ac
 
 ```json
 {
-  "schemaVersion": "0.6.0",
+  "schemaVersion": "0.7.0",
   "analysis": {
     "generatedAt": "2026-12-04T12:00:00Z",
     "generator": { "name": "infra-map", "version": "0.1.0" },
@@ -60,6 +60,7 @@ No se aceptan campos desconocidos en ningún objeto (`additionalProperties: fals
 | `generatedAt` | Fecha ISO 8601 (`date-time`).                                                                                              |
 | `generator`   | `{ name, version }` de la herramienta que lo generó.                                                                       |
 | `sources`     | Repos analizados (1–100): `name` (clave única que usan las ubicaciones), `url?` (http/https), `ref?`, `commit?` (SHA hex). |
+| `rules`       | Opcional: reglas de aviso que se aplicaron (máx. 500). Sin él, no consta qué se buscó (desde 0.7.0).                       |
 
 ## Nodo
 
@@ -166,6 +167,7 @@ Historial:
 | 0.4.0   | 2026-12-15 | Tipo de arista `http` para HTTP sin TLS ([ADR-028](decisiones/028-lente-comunicacion.md)).                                                            |
 | 0.5.0   | 2026-12-17 | Campo opcional `coverage`: lenguajes y huecos de lo que no se entendió ([ADR-038](decisiones/038-cobertura-honesta.md)).                              |
 | 0.6.0   | 2026-12-18 | Severidad `info` para hallazgos sin riesgo (ruido) ([ADR-041](decisiones/041-menos-ruido.md)).                                                        |
+| 0.7.0   | 2026-12-31 | Campo opcional `analysis.rules`: las reglas de aviso que se aplicaron ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)).                 |
 
 ## Herramientas
 
