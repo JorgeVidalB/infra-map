@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-31 · Pantalla Resumen
+
+- Cada proyecto se abre en «Resumen»: estado, tres primeros problemas, qué es, tareas, cambios, revisión y entregas, con un
+  enlace a cada pantalla ([ADR-069](decisiones/069-pantalla-resumen.md)). Solo web: sin migración ni cambios en la API.
+- La dirección del informe de un proyecto es ahora `?pantalla=informe`.
+- Con esto están programados los tres puntos previos a la consultoría.
+- **Pendiente:** probar en el Mac el resumen y el informe de revisión.
+
 ## 2026-12-30 · Falso verde (c): claves de otro archivo y de Spring
 
 - La clave se sigue por los `import` en JavaScript, TypeScript, Python y Go, también dentro de un objeto; y se buscan claves de

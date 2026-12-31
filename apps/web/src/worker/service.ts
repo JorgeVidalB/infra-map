@@ -20,6 +20,7 @@ import { readGraphFile } from "../graph/read-graph-file.ts";
 import { isNodeId, isViewId } from "../graph/view-id.ts";
 import { buildCoverage } from "../graph/coverage.ts";
 import { buildMapNodes } from "../graph/map-nodes.ts";
+import { buildOverview } from "../graph/overview.ts";
 import { buildPieceHints } from "../graph/new-piece.ts";
 import { buildReport } from "../graph/report.ts";
 import { buildSidebar } from "../graph/sidebar.ts";
@@ -155,6 +156,7 @@ function infoOf(index: GraphIndex): GraphInfo {
     coverage: buildCoverage(graph),
     report: buildReport(index),
     pieces: buildPieceHints(graph),
+    overview: buildOverview(graph),
     mapNodes: buildMapNodes(index, index.graph.analysis.sources),
   };
 }

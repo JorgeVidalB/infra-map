@@ -250,6 +250,9 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [ ] 6B.4 Informe de revisión con hallazgos manuales ([ADR-068](decisiones/068-informe-revision.md)): riesgo, evidencia, esfuerzo y prioridad.
   - [x] API, pantalla y PDF. _(2026-12-30)_
   - [ ] Probarlo en el Mac.
+- [ ] 6B.5 Pantalla Resumen, la primera de cada proyecto ([ADR-069](decisiones/069-pantalla-resumen.md)).
+  - [x] Web. _(2026-12-31)_
+  - [ ] Probarla en el Mac.
 
 ---
 

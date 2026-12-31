@@ -82,6 +82,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     salud de la lista de proyectos, en `health.tsx` y `graph/health.ts`. `changes.tsx` es el historial (ADR-066): entra
     por `remote.history`; con un mapa anterior abierto no se pasa nada que edite. `comparison.tsx` compara dos, con un
     worker propio y los textos de `graph/comparison.ts`.
+  - `src/screens/summary.tsx`: el resumen, lo primero que se ve de un proyecto (ADR-069): entra por `remote.renderSummary`,
+    solo lectura; qué es el proyecto lo prepara el worker (`graph/overview.ts`).
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
   - `src/navigation/url.ts`: `?ejemplo=&vista=&nodo=&lente=&pantalla=&version=&desde=&hasta=` con la History API, todo validado.
   - Estado en `useState` dentro de `App.tsx`.

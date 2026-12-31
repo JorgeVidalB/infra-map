@@ -78,3 +78,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [066](066-historial.md)                  | Historial y comparación de mapas: pestaña «Cambios», cuentas guardadas con cada mapa y huella del analizador; compara el navegador                        | Aceptada  |
 | [067](067-falso-verde.md)                | Un informe sin avisos no dice «sin problemas»: dice qué busca y qué no, y es gris si falta código por analizar; las entregas guardan sus textos           | Aceptada  |
 | [068](068-informe-revision.md)           | Informe de revisión: avisos del mapa y hallazgos manuales, con riesgo, evidencia, esfuerzo y prioridad; borrador que se guarda y versiones que no cambian | Aceptada  |
+| [069](069-pantalla-resumen.md)           | Pantalla Resumen: primera pestaña de cada proyecto, solo lectura, con los datos que ya da la API; cada bloque carga aparte                                | Aceptada  |

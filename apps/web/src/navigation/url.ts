@@ -19,6 +19,7 @@
  *   con el informe abierto, la URL no lleva la vista, el nodo ni la lente.
  *   `tareas` (ADR-064) solo vale en un proyecto de la API.
  *   `cambios` (ADR-066), lo mismo.
+ *   Un proyecto de la API abre el resumen en vez del informe (ADR-069): ahí el que se escribe es `informe`.
  * - `version` (ADR-066): el id de un mapa anterior de un proyecto de la API, un UUID.
  * - `desde` y `hasta` (ADR-066): los dos mapas que se comparan en `cambios`, dos UUID distintos.
  * - Cualquier otro parámetro se descarta: la URL se reescribe en su forma canónica.
@@ -39,8 +40,11 @@ export const VERSION_PARAM = "version";
 export const FROM_PARAM = "desde";
 export const TO_PARAM = "hasta";
 
-/** Pestaña del visor: el informe en lenguaje simple, el mapa o, en un proyecto de la API, las tareas y los cambios. */
-export type Screen = "report" | "map" | "tasks" | "changes";
+/**
+ * Pestaña del visor: el informe en lenguaje simple, el mapa o, en un proyecto de la API, el resumen, las tareas y los
+ * cambios.
+ */
+export type Screen = "summary" | "report" | "map" | "tasks" | "changes";
 
 export interface UrlTarget {
   /** Id de un ejemplo de la lista, o `undefined` si la URL no abre ninguno. */
@@ -64,9 +68,8 @@ export function readUrl(search: string): UrlTarget {
     return { example, view: ROOT_VIEW, node: undefined, lens: undefined, screen: "report" };
   }
   const target = readViewParams(search);
-  // Un ejemplo no tiene tareas ni historial.
-  const isApiOnly = target.screen === "tasks" || target.screen === "changes";
-  return { example, ...target, screen: isApiOnly ? "report" : target.screen };
+  // Un ejemplo no tiene resumen, tareas ni historial.
+  return { example, ...target, screen: target.screen === "map" ? "map" : "report" };
 }
 
 /**
@@ -89,7 +92,7 @@ function readScreen(value: string | null, onMap: boolean): Screen {
   if (value === "informe") return "report";
   if (value === "tareas") return "tasks";
   if (value === "cambios") return "changes";
-  return onMap ? "map" : "report";
+  return onMap ? "map" : "summary";
 }
 
 /** Los dos mapas que se comparan. */
@@ -128,6 +131,7 @@ export function searchFor(example: string | undefined, target: ViewTarget): stri
  */
 export function routeSearchFor(target: ViewTarget, version?: string): string {
   const params = new URLSearchParams(version === undefined ? {} : { [VERSION_PARAM]: version });
+  if (target.screen === "report") params.set(SCREEN_PARAM, "informe");
   return paramsFor(params, target);
 }
 
@@ -171,6 +175,7 @@ export interface HistoryEntry {
   screen: Screen;
 }
 
+const SCREENS: readonly Screen[] = ["summary", "report", "map", "tasks", "changes"];
 const STATE_KEY = "infraMap";
 
 export function historyState(entry: HistoryEntry): Record<string, HistoryEntry> {
@@ -185,6 +190,6 @@ export function readHistoryState(state: unknown): HistoryEntry | undefined {
   if (typeof entry !== "object" || entry === null) return undefined;
   const { graph, view, node, screen: tab } = entry as Record<string, unknown>;
   if (typeof graph !== "string" || !isViewId(view)) return undefined;
-  const screen: Screen = tab === "report" || tab === "tasks" || tab === "changes" ? tab : "map";
+  const screen = SCREENS.find((id) => id === tab) ?? "map";
   return isNodeId(node) ? { graph, view, node, screen } : { graph, view, screen };
 }
