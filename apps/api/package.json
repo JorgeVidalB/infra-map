@@ -26,7 +26,7 @@
     "fastify": "5.12.10",
     "jose": "6.3.1",
     "pg": "8.23.1",
-    "typebox": "^1.4.9",
+    "typebox": "^1.4.13",
     "yaml": "2.9.1"
   },
   "devDependencies": {
