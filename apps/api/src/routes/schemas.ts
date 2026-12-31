@@ -92,6 +92,8 @@ export const HealthList = Type.Object({
         Type.Object({ light: Type.Enum([...LIGHTS]), problemCount: Count, urgentCount: Count }),
         Type.Null(),
       ]),
+      /** Hay reglas que su último mapa no tuvo: conviene analizarlo otra vez. */
+      newRules: Type.Boolean(),
       /** Tareas sin cerrar. */
       tasks: Type.Object({ open: Count, high: Count, review: Count }),
     }),
@@ -759,6 +761,7 @@ const DeliveryFacts = Type.Object({
     light: Type.Enum([...LIGHTS]),
     problemCount: Count,
     urgentCount: Count,
+    improvementCount: Type.Optional(Count),
     problems: Type.Array(
       Type.Object({ ...DeliveryProblem, why: Type.Optional(Type.String()), placeCount: Count }),
     ),
@@ -767,6 +770,7 @@ const DeliveryFacts = Type.Object({
   partCount: Count,
   services: DeliveryParts,
   databases: DeliveryParts,
+  storedIn: Type.Optional(Type.Array(Type.String())),
   tableCount: Count,
   deployment: Type.Array(Type.String()),
   coverage: Type.Union([
@@ -791,9 +795,12 @@ const DeliveryFacts = Type.Object({
     Type.Object({
       version: Type.Integer({ minimum: 1 }),
       createdAt: Type.String({ format: "date-time" }),
-      openCount: Count,
-      findings: Type.Array(
-        Type.Object({ title: Type.String(), risk: Type.Enum([...RISKS]), why: Type.String() }),
+      discardedCount: Type.Optional(Count),
+      openCount: Type.Optional(Count),
+      findings: Type.Optional(
+        Type.Array(
+          Type.Object({ title: Type.String(), risk: Type.Enum([...RISKS]), why: Type.String() }),
+        ),
       ),
       checked: Type.Array(Type.Object({ topic: Type.String(), how: Type.String() })),
     }),

@@ -60,12 +60,16 @@ export interface DeliveryFacts {
     light: Light;
     problemCount: number;
     urgentCount: number;
+    /** Las entregas antiguas no lo llevan. */
+    improvementCount: number | undefined;
     problems: DeliveryProblem[];
   };
   parts: DeliveryPart[];
   partCount: number;
   services: DeliveryPart[];
   databases: DeliveryPart[];
+  /** Cuáles son, sin repetir. Las entregas antiguas no lo llevan. */
+  storedIn: string[] | undefined;
   tableCount: number;
   deployment: string[];
   /** Sin él, el mapa no dice qué partes se revisaron. */
@@ -80,9 +84,10 @@ export interface DeliveryFacts {
 export interface DeliveryLastReview {
   version: number;
   createdAt: Date;
-  /** Los que siguen sin resolver, también los que ya salen entre los problemas del mapa. */
+  /** Avisos del mapa que no salen porque la revisión los descartó. */
+  discardedCount: number;
+  /** Solo en entregas de antes de juntarlo todo en una lista: los hallazgos iban aparte. */
   openCount: number;
-  /** Los que no salen entre los problemas del mapa, o son más graves de lo que él dice. */
   findings: { title: string; risk: Risk; why: string }[];
   checked: ReviewCheck[];
 }
@@ -241,7 +246,7 @@ function parseChanges(data: unknown): DeliveryChanges | undefined {
 
 function parseReport(data: unknown): DeliveryFacts["report"] | undefined {
   if (!isRecord(data)) return undefined;
-  const { problemCount, urgentCount } = data;
+  const { problemCount, urgentCount, improvementCount } = data;
   const light = LIGHTS.find((value) => value === data.light);
   const problems = parseList(data.problems, (item): DeliveryProblem | undefined => {
     const problem = parseProblem(item);
@@ -251,7 +256,13 @@ function parseReport(data: unknown): DeliveryFacts["report"] | undefined {
       : undefined;
   });
   return light && isCount(problemCount) && isCount(urgentCount) && problems
-    ? { light, problemCount, urgentCount, problems }
+    ? {
+        light,
+        problemCount,
+        urgentCount,
+        improvementCount: isCount(improvementCount) ? improvementCount : undefined,
+        problems,
+      }
     : undefined;
 }
 
@@ -270,9 +281,9 @@ function parseReview(data: unknown): DeliveryReview | undefined {
 
 function parseLastReview(data: unknown): DeliveryLastReview | undefined {
   if (!isRecord(data)) return undefined;
-  const { version, openCount } = data;
+  const { version, openCount = 0, discardedCount = 0 } = data;
   const createdAt = date(data.createdAt);
-  const findings = parseList(data.findings, (item) => {
+  const findings = parseList(data.findings ?? [], (item) => {
     const title = line(item.title);
     const why = line(item.why);
     const risk = RISKS.find((value) => value === item.risk);
@@ -283,8 +294,11 @@ function parseLastReview(data: unknown): DeliveryLastReview | undefined {
     const how = line(item.how);
     return topic && how ? { topic, how } : undefined;
   });
-  if (!isCount(version) || !createdAt || !isCount(openCount)) return undefined;
-  return findings && checked && { version, createdAt, openCount, findings, checked };
+  if (!isCount(version) || !createdAt || !isCount(openCount) || !isCount(discardedCount))
+    return undefined;
+  return (
+    findings && checked && { version, createdAt, discardedCount, openCount, findings, checked }
+  );
 }
 
 function parseFacts(data: unknown): DeliveryFacts | undefined {
@@ -317,6 +331,7 @@ function parseFacts(data: unknown): DeliveryFacts | undefined {
     partCount,
     services,
     databases,
+    storedIn: lines(data.storedIn),
     tableCount,
     deployment,
     review,

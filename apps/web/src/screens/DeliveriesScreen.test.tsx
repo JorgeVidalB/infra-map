@@ -129,6 +129,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const problem = (title: string, level: string, placeCount = 0) => ({
+  ruleId: null,
+  level,
+  message: title,
+  title,
+  why: "Por algo.",
+  placeCount,
+});
+
 describe("los hallazgos de la última revisión (ADR-070)", () => {
   const lastReview = {
     version: 2,
@@ -139,7 +148,45 @@ describe("los hallazgos de la última revisión (ADR-070)", () => {
   };
   const withReview = { ...facts(1), lastReview };
 
-  it("salen en el informe, con lo que se revisó a mano, y piden el motivo", async () => {
+  it("salen en una sola lista, con las mejoras aparte y totales que coinciden", async () => {
+    const listed = {
+      light: "red",
+      problemCount: 2,
+      urgentCount: 1,
+      improvementCount: 1,
+      problems: [
+        problem("Pedidos a la vista", "urgent"),
+        problem("Cookie sin cifrar", "important", 2),
+        problem("Versión sin fijar", "improvement", 1),
+      ],
+    };
+    const review = { version: 2, createdAt: DATE, discardedCount: 1, checked: [] };
+    const preview = {
+      analysisId: MAP,
+      facts: {
+        ...facts(1),
+        report: listed,
+        databases: [{ id: "db", name: "db", kind: "database", tech: [] }],
+        storedIn: ["Postgres"],
+        lastReview: review,
+      },
+      comparisons: [],
+    };
+    stubApi(routes({ [`GET ${BASE}/deliveries/preview`]: preview }));
+    renderList();
+    await screen.findByText("Todavía no hay ninguna.");
+    click("Preparar entrega");
+    const section = await screen.findByRole("region", { name: "Seguridad y problemas conocidos" });
+    expect(within(section).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(section).getByText("Problemas (2)")).toBeInTheDocument();
+    expect(within(section).getByText("Mejoras recomendadas (1)")).toBeInTheDocument();
+    expect(section).toHaveTextContent("1 aviso se descartó en ella como falso.");
+    expect(section).not.toHaveTextContent("0 lugares");
+    expect(screen.queryByRole("region", { name: /^Última revisión/ })).toBeNull();
+    expect(screen.getByText("Los datos se guardan en Postgres.")).toBeInTheDocument();
+  });
+
+  it("en una entrega de antes, salen aparte, con lo que se revisó a mano, y piden el motivo", async () => {
     const preview = { analysisId: MAP, facts: withReview, comparisons: [] };
     stubApi(routes({ [`GET ${BASE}/deliveries/preview`]: preview }));
     renderList();

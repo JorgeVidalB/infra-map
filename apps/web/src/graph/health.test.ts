@@ -10,6 +10,7 @@ const report = (light: "red" | "amber" | "green" | "gray", problemCount = 0, urg
 const health = (more: Partial<Health>): Health => ({
   projectId: "p",
   report: undefined,
+  newRules: false,
   tasks: NONE,
   ...more,
 });

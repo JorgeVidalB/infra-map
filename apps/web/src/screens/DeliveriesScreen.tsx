@@ -415,9 +415,9 @@ function DeliveryForm({
               onChange={set("urgentReason")}
             />
           )}
-          {facts.lastReview !== undefined && facts.lastReview.findings.length > 0 && (
+          {facts.lastReview !== undefined && (
             <p className="text-sm text-muted">
-              Los hallazgos de la última revisión cerrada cuentan en este informe. Si alguno ya está
+              Los hallazgos de la última revisión cerrada salen en este informe. Si alguno ya está
               resuelto, quítalo en «Revisiones» y cierra otra versión.
             </p>
           )}

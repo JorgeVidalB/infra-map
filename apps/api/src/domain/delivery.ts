@@ -1,19 +1,17 @@
 import type { Finding, Graph, Node } from "@infra-map/graph-schema";
-import { findDatabases } from "@infra-map/graph-schema/databases";
-import {
-  findProblems,
-  type Light,
-  type Problem,
-  PROBLEM_LEVELS,
-  type ProblemLevel,
-  summarizeProblems,
-} from "@infra-map/graph-schema/problems";
-import { reportCard } from "@infra-map/graph-schema/report-cards";
+import { databaseEngines, findDatabases } from "@infra-map/graph-schema/databases";
+import { type Light, summarizeProblems } from "@infra-map/graph-schema/problems";
 import { type DeliveryReview, deliveryReview } from "@infra-map/graph-schema/review";
 
 import type { CheckState, TaskState } from "../db/schema.ts";
 import type { DeliveryChanges } from "./delivery-changes.ts";
-import type { DeliveryLastReview } from "./delivery-review.ts";
+import {
+  type ClosedReview,
+  type DeliveryLastReview,
+  type DeliveryProblem,
+  deliveryProblems,
+  toLastReview,
+} from "./delivery-review.ts";
 
 // Informe de entrega (ADR-065, C5): lo que dice el mapa de un proyecto, en pequeño. Se congela con la
 // entrega, así que no depende de que el mapa siga guardado. No lleva rutas ni fragmentos de código.
@@ -44,17 +42,10 @@ export interface DeliveryFacts {
     readonly light: Light;
     readonly problemCount: number;
     readonly urgentCount: number;
-    /** Del más al menos grave. */
-    readonly problems: {
-      readonly ruleId: string | null;
-      readonly level: ProblemLevel;
-      /** El mensaje del analizador, por si la regla no tiene ficha. */
-      readonly message: string;
-      /** El texto de su ficha al guardarla, si tiene. Las entregas antiguas no lo llevan. */
-      readonly title?: string;
-      readonly why?: string;
-      readonly placeCount: number;
-    }[];
+    /** Las mejoras no cuentan como problemas. Las entregas antiguas no lo llevan. */
+    readonly improvementCount?: number;
+    /** Del más al menos grave, con los hallazgos de la última revisión. */
+    readonly problems: DeliveryProblem[];
   };
   readonly parts: DeliveryPart[];
   readonly partCount: number;
@@ -62,6 +53,8 @@ export interface DeliveryFacts {
   readonly services: DeliveryPart[];
   /** Las del mapa y las que usa el código sin que el mapa las dibuje. */
   readonly databases: DeliveryPart[];
+  /** Cuáles son, sin repetir: «Postgres», no «db». Las entregas antiguas no lo llevan. */
+  readonly storedIn?: string[];
   readonly tableCount: number;
   /** Cómo se construye y se publica, según los archivos del repositorio. */
   readonly deployment: string[];
@@ -74,7 +67,7 @@ export interface DeliveryFacts {
   } | null;
   /** Lo que dice de la revisión, con los textos de ese día. Las entregas antiguas no lo llevan. */
   readonly review?: DeliveryReview;
-  /** La última revisión cerrada (ADR-070), si hay. Sus hallazgos cuentan en `report`. */
+  /** La última revisión cerrada (ADR-070), si hay. Sus hallazgos están en `report`. */
   readonly lastReview?: DeliveryLastReview;
   readonly checks: { readonly name: string; readonly state: CheckState }[];
 }
@@ -122,27 +115,6 @@ export function databasesOf(graph: Graph): DeliveryPart[] {
   ];
 }
 
-type DeliveryProblem = DeliveryFacts["report"]["problems"][number];
-
-function toProblem({ level, findings }: Problem): DeliveryProblem {
-  const { ruleId, message } = findings[0];
-  const card = reportCard(ruleId);
-  return {
-    ruleId: ruleId ?? null,
-    level,
-    message,
-    ...(card && { title: card.title, why: card.why }),
-    placeCount: findings.length,
-  };
-}
-
-function problemsOf(graph: Graph): DeliveryProblem[] {
-  return findProblems(graph.findings)
-    .toSorted((a, b) => PROBLEM_LEVELS.indexOf(a.level) - PROBLEM_LEVELS.indexOf(b.level))
-    .slice(0, MAX_PROBLEMS)
-    .map(toProblem);
-}
-
 /** Las huellas (`footprints/…`) dicen de dónde salió un servicio, y ya están en `services`. */
 const isDeployment = ({ lens, severity, ruleId }: Finding) =>
   lens === "deployment" && severity === "ok" && ruleId?.startsWith("footprints/") !== true;
@@ -167,11 +139,25 @@ export const servicesOf = (graph: Graph): Node[] =>
 export function deliveryFacts(
   graph: Graph,
   known: Pick<DeliveryFacts, "repository" | "commitSha" | "checks">,
+  lastReview?: ClosedReview,
 ): DeliveryFacts {
+  const { problems, discardedCount } = deliveryProblems(graph, lastReview);
   const { rules } = graph.analysis;
   const { light, problemCount, urgentCount, improvementCount, scriptCount, pending } =
-    summarizeProblems(findProblems(graph.findings), graph.coverage, rules);
+    summarizeProblems(problems, graph.coverage, rules);
   const coverage = coverageOf(graph);
+  const databases = databasesOf(graph);
+  const review = deliveryReview({
+    light,
+    problemCount,
+    urgentCount,
+    improvementCount,
+    rules,
+    pending,
+    coverage: coverage === null ? undefined : { ...coverage, scriptCount },
+  });
+  // Lo que alguien revisó a mano deja de estar sin revisar.
+  const topics = new Set(lastReview?.content.checked.map(({ topic }) => topic));
   const parts = graph.nodes.filter((node) => node.level === 2 && node.kind !== "database");
   const messages = graph.findings.filter(isDeployment).map((finding) => finding.message);
   return {
@@ -179,23 +165,26 @@ export function deliveryFacts(
     commitSha: known.commitSha ?? graph.analysis.sources[0]?.commit ?? null,
     analyzedAt: graph.analysis.generatedAt,
     analyzerVersion: graph.analysis.generator.version,
-    report: { light, problemCount, urgentCount, problems: problemsOf(graph) },
-    parts: parts.slice(0, MAX_PARTS).map(toPart),
-    partCount: parts.length,
-    services: servicesOf(graph).slice(0, MAX_PARTS).map(toPart),
-    databases: databasesOf(graph).slice(0, MAX_PARTS),
-    tableCount: graph.nodes.filter((node) => node.kind === "table").length,
-    deployment: [...new Set(messages)].slice(0, MAX_DEPLOYMENT),
-    coverage,
-    review: deliveryReview({
+    report: {
       light,
       problemCount,
       urgentCount,
       improvementCount,
-      rules,
-      pending,
-      coverage: coverage === null ? undefined : { ...coverage, scriptCount },
-    }),
+      problems: problems.slice(0, MAX_PROBLEMS),
+    },
+    parts: parts.slice(0, MAX_PARTS).map(toPart),
+    partCount: parts.length,
+    services: servicesOf(graph).slice(0, MAX_PARTS).map(toPart),
+    databases: databases.slice(0, MAX_PARTS),
+    storedIn: [...new Set(databases.flatMap(databaseEngines))].slice(0, MAX_PARTS),
+    tableCount: graph.nodes.filter((node) => node.kind === "table").length,
+    deployment: [...new Set(messages)].slice(0, MAX_DEPLOYMENT),
+    coverage,
+    review: {
+      ...review,
+      notReviewed: review.notReviewed.filter((topic) => !topics.has(topic)),
+    },
+    ...(lastReview && { lastReview: toLastReview(lastReview, discardedCount) }),
     checks: known.checks,
   };
 }

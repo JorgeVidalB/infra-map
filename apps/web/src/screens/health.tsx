@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Light } from "@infra-map/graph-schema/problems";
 import type { ApiClient } from "../api/client.ts";
-import { reportText, type Health } from "../graph/health.ts";
+import { NEW_RULES_TEXT, reportText, type Health } from "../graph/health.ts";
 import { IDLE_POLL_MS, usePolling } from "./analysis.tsx";
 
 /**
@@ -50,11 +50,12 @@ export function ReportStatus({ report }: { report: NonNullable<Health["report"]>
 
 /** El color solo acompaña: lo que pasa se dice siempre con palabras. */
 export function HealthStatus({ health, tasks }: { health: Health; tasks: ReactNode }) {
-  const { report } = health;
-  if (report === undefined && !tasks) return null;
+  const { report, newRules } = health;
+  if (report === undefined && !newRules && !tasks) return null;
   return (
     <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       {report && <ReportStatus report={report} />}
+      {newRules && <span>{NEW_RULES_TEXT}</span>}
       {tasks}
     </div>
   );

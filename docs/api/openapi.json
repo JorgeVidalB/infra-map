@@ -3681,6 +3681,10 @@
                               "type": "integer",
                               "minimum": 0
                             },
+                            "improvementCount": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
                             "problems": {
                               "type": "array",
                               "items": {
@@ -3839,6 +3843,12 @@
                             }
                           }
                         },
+                        "storedIn": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "tableCount": {
                           "type": "integer",
                           "minimum": 0
@@ -3917,7 +3927,7 @@
                         },
                         "lastReview": {
                           "type": "object",
-                          "required": ["version", "createdAt", "openCount", "findings", "checked"],
+                          "required": ["version", "createdAt", "checked"],
                           "properties": {
                             "version": {
                               "type": "integer",
@@ -3926,6 +3936,10 @@
                             "createdAt": {
                               "type": "string",
                               "format": "date-time"
+                            },
+                            "discardedCount": {
+                              "type": "integer",
+                              "minimum": 0
                             },
                             "openCount": {
                               "type": "integer",
@@ -4372,6 +4386,10 @@
                                   "type": "integer",
                                   "minimum": 0
                                 },
+                                "improvementCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
                                 "problems": {
                                   "type": "array",
                                   "items": {
@@ -4530,6 +4548,12 @@
                                 }
                               }
                             },
+                            "storedIn": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
                             "tableCount": {
                               "type": "integer",
                               "minimum": 0
@@ -4608,13 +4632,7 @@
                             },
                             "lastReview": {
                               "type": "object",
-                              "required": [
-                                "version",
-                                "createdAt",
-                                "openCount",
-                                "findings",
-                                "checked"
-                              ],
+                              "required": ["version", "createdAt", "checked"],
                               "properties": {
                                 "version": {
                                   "type": "integer",
@@ -4623,6 +4641,10 @@
                                 "createdAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "discardedCount": {
+                                  "type": "integer",
+                                  "minimum": 0
                                 },
                                 "openCount": {
                                   "type": "integer",
@@ -6585,7 +6607,7 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["projectId", "report", "tasks"],
+                        "required": ["projectId", "report", "newRules", "tasks"],
                         "properties": {
                           "projectId": {
                             "type": "string"
@@ -6613,6 +6635,9 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "newRules": {
+                            "type": "boolean"
                           },
                           "tasks": {
                             "type": "object",

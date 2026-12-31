@@ -100,8 +100,9 @@ const taskPull = (state = "open") => ({
   checkedAt: DATE,
 });
 
-const projectHealth = (projectId: string, light: string | null, tasks = {}) => ({
+const projectHealth = (projectId: string, light: string | null, tasks = {}, newRules = false) => ({
   projectId,
+  newRules,
   report: light === null ? null : { light, problemCount: 2, urgentCount: 1 },
   tasks: { open: 0, high: 0, review: 0, ...tasks },
 });
@@ -1231,7 +1232,7 @@ describe("análisis en segundo plano", () => {
             items: [
               projectHealth(PROJECT, "green"),
               projectHealth(ANA, "red"),
-              projectHealth(BEA, null, { open: 2, review: 1 }),
+              projectHealth(BEA, null, { open: 2, review: 1 }, true),
             ],
           },
         }),
@@ -1242,6 +1243,7 @@ describe("análisis en segundo plano", () => {
         .getAllByRole("link", { name: /^(Alfa|Beta|Gamma)$/ })
         .map((link) => link.textContent);
       expect(names).toEqual(["Beta", "Gamma", "Alfa"]);
+      expect(screen.getAllByText("Hay reglas nuevas: analízalo de nuevo")).toHaveLength(1);
       expect(
         screen.getByRole("link", { name: "2 tareas sin cerrar (1 por comprobar)" }),
       ).toHaveAttribute("href", `/w/${WS}/p/${BEA}?pantalla=tareas`);

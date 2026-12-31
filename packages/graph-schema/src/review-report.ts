@@ -122,7 +122,13 @@ export interface ReviewReport extends Omit<
   readonly conclusion: string;
   /** Por prioridad y, dentro de cada una, por riesgo. */
   readonly findings: ReportedFinding[];
-  readonly discarded: { readonly title: string; readonly reason: string }[];
+  readonly discarded: {
+    readonly title: string;
+    readonly reason: string;
+    /** Qué aviso es y en cuántos lugares estaba, para la entrega. Los informes antiguos no lo llevan. */
+    readonly id?: string;
+    readonly placeCount?: number;
+  }[];
   readonly checked: ReviewCheck[];
 }
 
@@ -131,11 +137,18 @@ const RISK_OF: Readonly<Record<ProblemLevel, Risk>> = {
   important: "medium",
   improvement: "low",
 };
-const PRIORITY_OF: Readonly<Record<ProblemLevel, ReviewPriority>> = {
-  urgent: "now",
-  important: "soon",
-  improvement: "later",
+
+const PRIORITY_FOR: Readonly<Record<Risk, ReviewPriority>> = {
+  high: "now",
+  medium: "soon",
+  low: "later",
 };
+
+/** Cambia el riesgo, y con él la prioridad si sigue siendo la que toca: la que eligió la persona no se toca. */
+export function withRisk(finding: ReviewFinding, risk: Risk): ReviewFinding {
+  const isDefault = finding.priority === PRIORITY_FOR[finding.risk];
+  return { ...finding, risk, ...(isDefault && { priority: PRIORITY_FOR[risk] }) };
+}
 
 const fromAlert = ({ id, level, title, why, todo }: ReviewAlert): ReviewFinding => ({
   id,
@@ -146,7 +159,7 @@ const fromAlert = ({ id, level, title, why, todo }: ReviewAlert): ReviewFinding 
   evidence: "",
   todo,
   effort: null,
-  priority: PRIORITY_OF[level],
+  priority: PRIORITY_FOR[RISK_OF[level]],
   discarded: false,
   discardReason: "",
 });
@@ -300,7 +313,12 @@ export function buildReviewReport(draft: ReviewDraft, map: ReviewMap): ReviewRep
     findings,
     discarded: draft.findings
       .filter(({ discarded }) => discarded)
-      .map(({ title, discardReason }) => ({ title: title.trim(), reason: discardReason.trim() })),
+      .map(({ id, title, discardReason }) => ({
+        title: title.trim(),
+        reason: discardReason.trim(),
+        id,
+        placeCount: byId.get(id)?.placeCount ?? 0,
+      })),
     omittedCount: map.omittedCount,
     repository: map.repository,
     commitSha: map.commitSha,

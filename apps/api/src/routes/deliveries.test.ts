@@ -332,7 +332,7 @@ const manual = (risk: "high" | "medium" | "low", title = "Pedidos a la vista") =
 async function review(
   { workspaceId, projectId, owner }: Awaited<ReturnType<typeof setup>>,
   findings: object[],
-  more: { alertRisk?: string; checked?: object[] } = {},
+  more: { alertRisk?: string; checked?: object[]; discard?: boolean } = {},
 ) {
   const send = (method: "GET" | "PUT" | "POST", path: string, payload?: object) =>
     app.inject({
@@ -352,6 +352,8 @@ async function review(
       id,
       manual: false,
       risk: more.alertRisk ?? "medium",
+      discarded: more.discard ?? false,
+      discardReason: more.discard ? "Es un ejemplo." : "",
     }),
   );
   const content = {
@@ -382,12 +384,19 @@ describe("los hallazgos de la última revisión (ADR-070)", () => {
     });
     const facts = await previewOf(sun);
     expect(facts).toMatchObject({
-      report: { light: "red", problemCount: 1, urgentCount: 1 },
+      report: {
+        light: "red",
+        problemCount: 1,
+        urgentCount: 1,
+        improvementCount: 1,
+        problems: [
+          { ruleId: null, level: "urgent", title: "Pedidos a la vista", placeCount: 0 },
+          { level: "improvement", title: "Textos" },
+        ],
+      },
       review: { summary: "Hay 1 problema sin resolver, 1 urgente." },
       lastReview: {
         version: 1,
-        openCount: 2,
-        findings: [{ title: "Pedidos a la vista", risk: "high" }, { title: "Textos" }],
         checked: [{ topic: "Inyección SQL" }],
       },
     });
@@ -397,7 +406,8 @@ describe("los hallazgos de la última revisión (ADR-070)", () => {
     await review(sun, []);
     const later = await previewOf(sun);
     expect(later.report.light).toBe("gray");
-    expect(later.lastReview).toMatchObject({ version: 2, openCount: 0, findings: [] });
+    expect(later.report.problems).toEqual([]);
+    expect(later.lastReview).toMatchObject({ version: 2 });
     expect((await sun.deliver()).statusCode).toBe(201);
   });
 
@@ -407,28 +417,65 @@ describe("los hallazgos de la última revisión (ADR-070)", () => {
     expect((await previewOf(sun)).report.light).toBe("amber");
     await review(sun, [manual("low")]);
     const { report, review: text } = await previewOf(sun);
-    expect(report).toMatchObject({ light: "gray", problemCount: 0 });
-    expect(text?.summary).toMatch(/La última revisión dejó 1 hallazgo de riesgo bajo\.$/);
+    expect(report).toMatchObject({ light: "gray", problemCount: 0, improvementCount: 1 });
+    expect(text?.summary).toMatch(/^Sin avisos importantes/);
   });
 
   it("un aviso del mapa no se cuenta dos veces, y deja de contar si el mapa ya no lo da", async () => {
     const sun = await setup([alert("warn")]);
     await review(sun, []);
     expect(await previewOf(sun)).toMatchObject({
-      report: { light: "amber", problemCount: 1 },
-      lastReview: { openCount: 1, findings: [] },
+      report: { light: "amber", problemCount: 1, problems: [{ level: "important" }] },
     });
     // La persona lo vio más grave que el mapa.
     await review(sun, [], { alertRisk: "high" });
     expect(await previewOf(sun)).toMatchObject({
-      report: { light: "red", problemCount: 1, urgentCount: 1 },
-      lastReview: { findings: [{ risk: "high" }] },
+      report: { light: "red", problemCount: 1, urgentCount: 1, problems: [{ level: "urgent" }] },
     });
     await sun.map([]);
     expect(await previewOf(sun)).toMatchObject({
-      report: { light: "gray", problemCount: 0 },
-      lastReview: { openCount: 0 },
+      report: { light: "gray", problemCount: 0, problems: [] },
     });
+  });
+
+  it("un aviso descartado no sale como problema ni como mejora, salvo que aparezca en más lugares", async () => {
+    const sun = await setup([alert("error")]);
+    await review(sun, [manual("low", "Textos")], { discard: true });
+    const facts = await previewOf(sun);
+    expect(facts).toMatchObject({
+      report: { light: "gray", problemCount: 0, urgentCount: 0, improvementCount: 1 },
+      lastReview: { discardedCount: 1 },
+    });
+    expect(facts.report.problems.map(({ title }) => title)).toEqual(["Textos"]);
+    // No pide el motivo de entregar con algo urgente.
+    expect((await sun.deliver()).statusCode).toBe(201);
+
+    const at = (path: string) => ({ ...alert("error"), location: { repo: "nova-web", path } });
+    await sun.map([at("a/.env"), at("b/.env")]);
+    expect(await previewOf(sun)).toMatchObject({
+      report: { light: "red", problemCount: 1 },
+      lastReview: { discardedCount: 0 },
+    });
+  });
+
+  it("la lista lleva cada problema una vez, y los totales salen de ella", async () => {
+    const sun = await setup([
+      alert("warn"),
+      { ...alert("warn"), ruleId: "deployment/docker-root", lens: "deployment" },
+    ]);
+    const { report: before } = await previewOf(sun);
+    const [known] = before.problems;
+    // Uno repite a mano un aviso del mapa, con otro riesgo; otro está escrito dos veces.
+    await review(sun, [
+      manual("high", ` ${known!.title!.toUpperCase()} `),
+      manual("medium"),
+      manual("low"),
+    ]);
+    const { report } = await previewOf(sun);
+    const titles = report.problems.map(({ title }) => title!.trim().toLowerCase());
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(report.problems.map(({ level }) => level)).toEqual(["urgent", "important", "important"]);
+    expect(report).toMatchObject({ problemCount: 3, urgentCount: 1, improvementCount: 0 });
   });
 });
 
