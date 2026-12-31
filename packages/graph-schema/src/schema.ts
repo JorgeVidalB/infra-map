@@ -11,6 +11,7 @@ import {
   ID_MAX_LENGTH,
   ID_PATTERN,
   LENSES,
+  MAX_ANALYSIS_RULES,
   MAX_COVERAGE_GAPS,
   MAX_COVERAGE_LANGUAGES,
   MAX_LEVEL,
@@ -58,6 +59,8 @@ export const Analysis = Type.Object(
       { additionalProperties: false },
     ),
     sources: Type.Array(Source, { minItems: 1, maxItems: 100 }),
+    /** Reglas de aviso que se aplicaron (0.7.0, ADR-070). Ausente en grafos anteriores o hechos a mano. */
+    rules: Type.Optional(Type.Array(ShortText, { maxItems: MAX_ANALYSIS_RULES })),
   },
   { additionalProperties: false },
 );

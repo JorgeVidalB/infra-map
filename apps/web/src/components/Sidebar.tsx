@@ -12,7 +12,7 @@
  * Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React.
  */
 import { useId, useState, type ReactNode } from "react";
-import type { CoverageData } from "../graph/coverage.ts";
+import { shallowLanguages, type CoverageData } from "../graph/coverage.ts";
 import type { SidebarRepo, StackEntry } from "../graph/sidebar.ts";
 import { safeUrl } from "../graph/safe-url.ts";
 import { KIND_LABELS } from "../graph/summary.ts";
@@ -122,6 +122,7 @@ function Coverage({ coverage }: { coverage: CoverageData }) {
   const shown = expanded ? coverage.gaps : coverage.gaps.slice(0, GAPS_PREVIEW);
   const rest = coverage.gaps.length - shown.length;
   const omitted = coverage.gapCount - coverage.gaps.length;
+  const shallow = shallowLanguages(coverage);
   return (
     <Section
       title={`Cobertura · ${plural(coverage.gapCount, "parte sin analizar", "partes sin analizar")}`}
@@ -130,7 +131,13 @@ function Coverage({ coverage }: { coverage: CoverageData }) {
         <p className="text-sm text-warn">El análisis se cortó por un límite: puede faltar algo.</p>
       )}
       {coverage.gapCount === 0 ? (
-        <p className="text-sm text-muted">Se entendió todo el código encontrado.</p>
+        coverage.complete && (
+          <p className="text-sm break-words text-muted">
+            {shallow.length === 0
+              ? "Se entendió todo el código encontrado."
+              : `No se analiza a fondo: ${shallow.join(", ")}. El resto del código se entendió.`}
+          </p>
+        )
       ) : (
         <div id={listId} className="flex flex-col gap-2">
           <CoverageGaps gaps={shown} />

@@ -558,7 +558,10 @@ export const RefreshBody = Type.Object(
 );
 
 export const ClaimJobBody = Type.Object(
-  { schemaVersion: Type.String({ pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$" }) },
+  {
+    schemaVersion: Type.String({ pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$" }),
+    analyzerVersion: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+  },
   { additionalProperties: false },
 );
 
@@ -782,6 +785,17 @@ const DeliveryFacts = Type.Object({
       notReviewed: Type.Array(Type.String()),
       notReviewedNote: Type.String(),
       unanalyzed: Type.Array(Type.String()),
+    }),
+  ),
+  lastReview: Type.Optional(
+    Type.Object({
+      version: Type.Integer({ minimum: 1 }),
+      createdAt: Type.String({ format: "date-time" }),
+      openCount: Count,
+      findings: Type.Array(
+        Type.Object({ title: Type.String(), risk: Type.Enum([...RISKS]), why: Type.String() }),
+      ),
+      checked: Type.Array(Type.Object({ topic: Type.String(), how: Type.String() })),
     }),
   ),
   checks: Type.Array(Type.Object({ name: Type.String(), state: Type.Enum(CHECK_STATES) })),

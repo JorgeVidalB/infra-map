@@ -13,9 +13,9 @@ import { plural } from "../components/plural.ts";
 import { LEVEL_LABELS, LEVEL_STYLES, LIGHT_STYLES } from "../components/report-styles.ts";
 import { formatDate, Loaded, SMALL, useResource } from "../components/ui.tsx";
 import { changesText, type SavedMap } from "../graph/changes.ts";
-import type { CoverageData } from "../graph/coverage.ts";
+import { shallowLanguages, type CoverageData } from "../graph/coverage.ts";
 import { reportText, tasksText } from "../graph/health.ts";
-import type { NameList } from "../graph/overview.ts";
+import type { NameList, OverviewData } from "../graph/overview.ts";
 import type { ReportData } from "../graph/report.ts";
 import type { Screen } from "../navigation/url.ts";
 import type { GraphInfo } from "../worker/protocol.ts";
@@ -133,6 +133,7 @@ function Status({ report, coverage }: { report: ReportData; coverage: CoverageDa
           {isQuiet ? quietTitle(report) : `Encontramos ${reportText(report)}`}
         </h3>
         <p>{unanalyzedText(coverage)}</p>
+        {report.outdatedNote !== undefined && <p>{report.outdatedNote}</p>}
         <p>{NOT_REVIEWED_SHORT}</p>
       </div>
     </section>
@@ -142,7 +143,11 @@ function Status({ report, coverage }: { report: ReportData; coverage: CoverageDa
 function unanalyzedText(coverage: CoverageData | undefined): string | undefined {
   if (coverage === undefined) return "El mapa no dice qué partes se revisaron.";
   const { complete, gapCount } = coverage;
-  const gaps = gapCount === 0 ? "" : `Sin analizar: ${plural(gapCount, "parte", "partes")}.`;
+  const shallow = shallowLanguages(coverage);
+  const gaps = [
+    ...(gapCount === 0 ? [] : [`Sin analizar: ${plural(gapCount, "parte", "partes")}.`]),
+    ...(shallow.length === 0 ? [] : [`No se analiza a fondo: ${shallow.join(", ")}.`]),
+  ].join(" ");
   return complete ? gaps || undefined : `El análisis se cortó antes de terminar. ${gaps}`.trim();
 }
 
@@ -184,11 +189,13 @@ function Overview({ info }: { info: GraphInfo }) {
     names: sidebar.stack.slice(0, TOP_TECH).map(({ name }) => name),
     total: sidebar.stack.length + sidebar.stackOmitted,
   };
-  const rows: [string, NameList][] = [
-    ["Aplicaciones", overview.apps],
-    ["Bases de datos", overview.databases],
-    ["Servicios", overview.services],
-    ["Tecnologías", tech],
+  const rows: [string, string][] = [
+    ["Frontend", listText(overview.frontend)],
+    ["Backend", listText(overview.backend)],
+    ["Base de datos", databaseText(overview)],
+    ["Nube", listText(overview.cloud)],
+    ["Otros servicios", listText(overview.services)],
+    ["Tecnologías", listText(tech)],
   ];
   return (
     <>
@@ -196,10 +203,10 @@ function Overview({ info }: { info: GraphInfo }) {
         <p className="max-w-full break-words">{project.description}</p>
       )}
       <dl className="flex w-full flex-col gap-2">
-        {rows.map(([label, list]) => (
+        {rows.map(([label, text]) => (
           <div key={label} className="flex flex-col sm:flex-row sm:gap-4">
             <dt className="shrink-0 text-muted sm:w-36">{label}</dt>
-            <dd className="min-w-0 break-words">{listText(list)}</dd>
+            <dd className="min-w-0 break-words">{text}</dd>
           </div>
         ))}
       </dl>
@@ -208,9 +215,15 @@ function Overview({ info }: { info: GraphInfo }) {
 }
 
 function listText({ names, total }: NameList): string {
-  if (total === 0) return "Ninguna pieza en el mapa";
+  if (total === 0) return "No detectado";
   const rest = total - names.length;
   return `${names.join(", ")}${rest > 0 ? ` y ${rest} más` : ""}`;
+}
+
+function databaseText({ databases, tableCount }: OverviewData): string {
+  const tables = plural(tableCount, "tabla", "tablas");
+  if (databases.total === 0 && tableCount > 0) return `Detectada, sin saber cuál (${tables})`;
+  return `${listText(databases)}${tableCount > 0 ? `, con ${tables}` : ""}`;
 }
 
 function openTasksText(items: readonly Task[]): string {

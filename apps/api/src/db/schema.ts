@@ -452,6 +452,8 @@ export const analysisRun = pgTable(
     commitSha: text("commit_sha"),
     // Con qué versión del analizador se hizo (ADR-066, H6). Vacía en los mapas de antes.
     analyzerVersion: text("analyzer_version"),
+    // Las reglas que se le aplicaron (ADR-070): si faltan las de ahora, su verde ya no vale. Vacías en los mapas de antes.
+    rules: text("rules").array(),
     // Qué cambió respecto al mapa anterior (ADR-066). Vacío en el primero y en los mapas de antes.
     nodesAdded: integer("nodes_added"),
     nodesRemoved: integer("nodes_removed"),

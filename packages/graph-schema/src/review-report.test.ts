@@ -151,9 +151,20 @@ describe("buildReviewReport", () => {
     expect(buildReviewReport(draft(), map({ pending: "code" }))).toMatchObject({
       light: "gray",
       summary:
-        "No encontramos problemas en lo que se revisó. Queda código sin analizar, así que no podemos decir que esté bien.",
+        "Sin hallazgos en lo que se revisó. Con Infra Map se buscó: Claves. Queda código sin analizar, así que no podemos decir que esté bien.",
     });
     expect(buildReviewReport(draft(), map({ omittedCount: 1 })).light).toBe("gray");
+  });
+
+  it("sin hallazgos dice qué se revisó, no que no haya problemas (ADR-070)", () => {
+    const checked = [{ topic: "Permisos", how: "Con dos cuentas." }];
+    expect(buildReviewReport(draft({ checked }), map()).summary).toBe(
+      "Sin hallazgos en lo que se revisó. Con Infra Map se buscó: Claves. A mano se revisó: Permisos. No es una garantía de seguridad.",
+    );
+    expect(buildReviewReport(draft(), map({ looksFor: [], pending: "rules" }))).toMatchObject({
+      light: "gray",
+      summary: expect.stringMatching(/^Sin hallazgos, pero no consta qué se revisó\./) as string,
+    });
   });
 
   it("un aviso descartado no cuenta para la luz, pero sale con su motivo", () => {

@@ -1,6 +1,7 @@
 import type { Graph } from "@infra-map/graph-schema";
 import { type ChangeCounts, compareGraphs, countChanges } from "@infra-map/graph-schema/compare";
 import type { Light } from "@infra-map/graph-schema/problems";
+import { hasCurrentRules } from "@infra-map/graph-schema/scope";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 
 import type { IngestedGraph } from "../domain/ingest.ts";
@@ -33,6 +34,10 @@ export interface AnalysisView {
   readonly changes: ChangeCounts | null;
 }
 
+/** El verde de un mapa solo vale con las reglas de ahora: si faltan, es gris, como en su informe (ADR-070). */
+export const currentLight = (light: Light, rules: readonly string[] | null): Light =>
+  light === "green" && !hasCurrentRules(rules ?? undefined) ? "gray" : light;
+
 export interface StoredGraph {
   readonly analysisId: string;
   // El JSONB como texto, tal cual sale de Postgres: no se vuelve a parsear.
@@ -58,6 +63,7 @@ const columns = {
   createdAt: analysisRun.createdAt,
   commitSha: analysisRun.commitSha,
   analyzerVersion: analysisRun.analyzerVersion,
+  rules: analysisRun.rules,
   light: analysisRun.light,
   problemCount: analysisRun.problemCount,
   urgentCount: analysisRun.urgentCount,
@@ -81,7 +87,7 @@ function toView(row: Row): AnalysisView {
     report:
       light === null || problemCount === null || urgentCount === null
         ? null
-        : { light, problemCount, urgentCount },
+        : { light: currentLight(light, row.rules), problemCount, urgentCount },
     changes: changesOf(row),
   };
 }
@@ -202,6 +208,7 @@ export async function insertAnalysis(
       sha256: graph.sha256,
       commitSha,
       analyzerVersion: graph.analyzerVersion,
+      rules: graph.rules,
       ...graph.health,
       ...changes,
     })

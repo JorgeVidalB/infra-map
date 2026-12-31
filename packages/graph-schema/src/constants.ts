@@ -5,7 +5,7 @@
  */
 
 /** Versión semver del esquema. Cambios incompatibles suben la versión mayor. */
-export const SCHEMA_VERSION = "0.6.0";
+export const SCHEMA_VERSION = "0.7.0";
 
 /**
  * Caracteres válidos de un id (lo usan también los productores para validar antes de emitir, y la
@@ -93,6 +93,9 @@ export const COVERAGE_REASONS = [
 /** Máximos de `coverage.languages` y `coverage.gaps`. */
 export const MAX_COVERAGE_LANGUAGES = 100;
 export const MAX_COVERAGE_GAPS = 500;
+
+/** Máximo de `analysis.rules`. */
+export const MAX_ANALYSIS_RULES = 500;
 
 /** Niveles del modelo C4: 1 sistema, 2 contenedores, 3 componentes, 4 detalle. */
 export const MIN_LEVEL = 1;

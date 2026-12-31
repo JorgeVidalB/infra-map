@@ -123,7 +123,7 @@ export const deliveryRoutes: FastifyPluginAsyncTypebox<DeliveryRoutesOptions> = 
         description:
           "Con `sinceId`, dice qué cambió desde esa entrega; 404 si ya no está. " +
           "409 `map_outdated` si hay un mapa más nuevo que el revisado y `quota_exceeded` si no caben más. " +
-          "422 `reason_required` si hay problemas urgentes y no se dice por qué se entrega, y " +
+          "422 `reason_required` si hay problemas urgentes, del mapa o de la última revisión cerrada, y no se dice por qué se entrega, y " +
           "`contains_secret` si el texto lleva una clave.",
         security: SECURITY,
         params: ProjectParams,

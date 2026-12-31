@@ -1,0 +1,45 @@
+# ADR-070: El mapa guarda qué se buscó, y la entrega cuenta la última revisión
+
+- **Estado:** Aceptada
+- **Fecha:** 2026-12-31
+
+## Contexto
+
+La prueba en el Mac antes de la demo encontró seis fallos. Los más graves: «Analizar de nuevo» no hacía nada con el mismo código
+aunque hubiera reglas nuevas; un mapa viejo decía que había buscado cosas que no buscó; y una entrega salía en verde con un
+hallazgo manual de riesgo alto sin resolver. Jorge pidió corregirlos el 2026-12-31.
+
+## Opciones consideradas
+
+| Tema         | Opción                                           | A favor                              | En contra                                       |
+| ------------ | ------------------------------------------------ | ------------------------------------ | ----------------------------------------------- |
+| Qué se buscó | **Lista de reglas en el mapa** (elegida)         | Dice lo que de verdad se aplicó      | Cambia el contrato, a 0.7.0                     |
+| Qué se buscó | Deducirlo de la versión del analizador           | Sin campo nuevo                      | Una huella no dice qué reglas había             |
+| Repetir o no | **Comparar la versión del analizador** (elegida) | Cualquier cambio de reglas repite    | También repite con cambios que no son de reglas |
+| Hallazgos    | **Los de la última revisión cerrada** (elegida)  | Son fijos y la persona ya los revisó | Para quitar uno hay que cerrar otra revisión    |
+| Hallazgos    | Los del borrador                                 | Siempre al día                       | Un texto a medias llegaría al cliente           |
+
+## Decisión
+
+1. **Analizar de nuevo.** Con el mismo código solo se salta el análisis si la versión del analizador es la misma. Esa versión lleva
+   una huella que ahora cubre también las reglas de `packages/graph-schema`. Ante la duda, se repite.
+2. **Reglas en el mapa.** `analysis.rules` guarda cada regla aplicada; si una lente falla, las suyas no salen. De esa lista sale «Qué
+   busca Infra Map». Un mapa sin ella dice que no consta qué se buscó. Sin avisos y con reglas que faltan, la luz es gris, también
+   en la lista de proyectos. Si una regla existente aprende a encontrar más casos, se sube su número en `RULE_REVISIONS`.
+3. **Entrega.** Cuenta los hallazgos abiertos de la última revisión cerrada: uno de riesgo alto la pone en rojo y uno medio, en
+   amarillo. Los que ya da el mapa no se repiten. Lo revisado a mano sale de «Qué no se revisó». Nunca lleva rutas de archivos.
+4. **Bases de datos.** Se comparan por motor, no por el nombre de la pieza: Postgres deja de salir como nueva si ya estaba.
+5. **Resumen.** Filas de frontend, backend, base de datos, nube y otros servicios, con «No detectado». Si solo hay tablas, dice
+   «Detectada, sin saber cuál».
+6. **Revisión sin hallazgos.** Dice qué buscó Infra Map y qué se revisó a mano.
+7. **Lenguajes.** El mapa no dice «Se entendió todo» si hay uno, como SQL, que no se analiza a fondo.
+
+## Consecuencias
+
+- Migración `0021`: columna `rules` en los mapas guardados. Hay que aplicarla antes de arrancar la API.
+- Los proyectos ya guardados sin avisos salen en gris hasta que se analicen otra vez.
+- Cambia lo aprobado en el [ADR-068](068-informe-revision.md): un hallazgo manual ya cuenta fuera del informe de revisión. La luz del
+  Resumen y la de la lista siguen saliendo solo del mapa.
+- Un hallazgo resuelto sigue contando hasta que se cierre otra revisión sin él. La pantalla de entregas lo avisa.
+- Un aviso descartado como falso en la revisión sigue contando en la luz, porque el mapa lo sigue dando.
+- Las entregas guardadas no cambian.

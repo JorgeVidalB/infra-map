@@ -129,6 +129,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("los hallazgos de la última revisión (ADR-070)", () => {
+  const lastReview = {
+    version: 2,
+    createdAt: DATE,
+    openCount: 2,
+    findings: [{ title: "Pedidos <b>a la vista</b>", risk: "high", why: "Se ven datos de otros." }],
+    checked: [{ topic: "Permisos", how: "Con dos cuentas." }],
+  };
+  const withReview = { ...facts(1), lastReview };
+
+  it("salen en el informe, con lo que se revisó a mano, y piden el motivo", async () => {
+    const preview = { analysisId: MAP, facts: withReview, comparisons: [] };
+    stubApi(routes({ [`GET ${BASE}/deliveries/preview`]: preview }));
+    renderList();
+    await screen.findByText("Todavía no hay ninguna.");
+    click("Preparar entrega");
+    const section = within(
+      await screen.findByRole("region", { name: /^Última revisión: versión 2/ }),
+    );
+    expect(section.getByText("Pedidos <b>a la vista</b>")).toBeInTheDocument();
+    expect(section.getByText(/^Quedan 2 hallazgos sin resolver/)).toHaveTextContent(
+      "1 ya está en la lista anterior.",
+    );
+    const manual = screen.getByRole("region", { name: "Qué se revisó a mano" });
+    expect(manual).toHaveTextContent("Permisos: Con dos cuentas.");
+    expect(screen.getByText(/quítalo en «Revisiones»/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar entrega" })).toBeDisabled();
+  });
+});
+
 describe("preparar una entrega", () => {
   it("enseña cómo queda mientras se escribe, y guarda lo revisado", async () => {
     const calls = stubApi(routes({ [`POST ${BASE}/deliveries`]: summary }));

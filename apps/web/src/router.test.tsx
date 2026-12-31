@@ -1,3 +1,4 @@
+import { ALERT_RULE_IDS, ruleMark } from "@infra-map/graph-schema/alert-rules";
 import example from "@infra-map/graph-schema/examples/nova-store.graph.json?raw";
 import type { Finding, Graph } from "@infra-map/graph-schema";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -404,9 +405,8 @@ describe("el resumen de un proyecto (ADR-069)", () => {
     stubApi(signedIn(EMPTY));
     renderAt(PATH);
     const project = await block("Qué es este proyecto");
-    expect(
-      project.getByText("Tienda web, Panel admin, API principal, Worker de pedidos"),
-    ).toBeInTheDocument();
+    expect(project.getByText("Tienda web, Panel admin")).toBeInTheDocument();
+    expect(project.getByText("API principal, Worker de pedidos")).toBeInTheDocument();
     expect(location.search).toBe("");
     for (const [name, tab] of [
       ["Ver el informe", "Informe"],
@@ -438,12 +438,44 @@ describe("el resumen de un proyecto (ADR-069)", () => {
     ["gris", [], undefined, /^Sin avisos, pero no sabemos qué se revisó$/],
   ])("en %s, dice el estado y lo que no se revisa", async (_, findings, coverage, title) => {
     const { coverage: _old, ...graph } = base;
-    const map = JSON.stringify({ ...graph, findings, ...(coverage && { coverage }) });
+    const analysis = { ...graph.analysis, rules: ALERT_RULE_IDS.map(ruleMark) };
+    const map = JSON.stringify({ ...graph, analysis, findings, ...(coverage && { coverage }) });
     stubApi(signedIn({ ...EMPTY, [`${IN_PROJECT}/graph`]: map }));
     renderAt(PATH);
     const status = await block("Estado del proyecto");
     expect(status.getByRole("heading")).toHaveTextContent(title);
     expect(status.getByText(/^Infra Map no revisa las dependencias/)).toBeInTheDocument();
+  });
+
+  it("dice lo que no se detectó, y que hay base de datos si solo se ven tablas (ADR-070)", async () => {
+    const main = { id: "app", name: "Tienda", kind: "system", level: 1 } as const;
+    const api = { id: "api", parentId: "app", name: "API", kind: "backend", level: 2 } as const;
+    const table = { id: "t", parentId: "api", name: "pedidos", kind: "table", level: 3 } as const;
+    const map = graphWith({ nodes: [main, api, table], edges: [], findings: [], layout: {} });
+    stubApi(signedIn({ ...EMPTY, ...map }));
+    renderAt(PATH);
+    const project = await block("Qué es este proyecto");
+    expect(project.getByText("Detectada, sin saber cuál (1 tabla)")).toBeInTheDocument();
+    // Frontend, nube, otros servicios y tecnologías.
+    expect(project.getAllByText("No detectado")).toHaveLength(4);
+  });
+
+  it("un mapa de antes de las reglas de ahora pide analizarlo de nuevo (ADR-070)", async () => {
+    const languages = [{ name: "SQL (migraciones)", files: 2, status: "manifest-only" as const }];
+    const coverage = { ...complete, languages };
+    stubApi(signedIn({ ...EMPTY, ...graphWith({ findings: [], coverage }) }));
+    renderAt(PATH);
+    const status = await block("Estado del proyecto");
+    expect(status.getByRole("heading")).toHaveTextContent(
+      "Sin avisos, pero falta buscar con las reglas actuales",
+    );
+    expect(status.getByText("No se analiza a fondo: SQL (migraciones).")).toBeInTheDocument();
+    click("Ver el informe");
+    expect(await screen.findByText(/^No consta qué se buscó/)).toBeInTheDocument();
+    expect(screen.queryByText("Conexiones que no comprueban el certificado")).toBeNull();
+    click("Mapa");
+    expect(await screen.findByText(/^No se analiza a fondo: SQL/)).toBeInTheDocument();
+    expect(screen.queryByText("Se entendió todo el código encontrado.")).toBeNull();
   });
 
   it("enseña solo los tres primeros problemas y dice cuántos quedan", async () => {
@@ -796,7 +828,7 @@ describe("análisis en segundo plano", () => {
     const session = { "GET /auth/session": account("viewer") };
     stubApi(signedIn({ ...GITHUB, ...session, [JOBS]: jobs(job("done", { unchanged: true })) }));
     renderAt(`/w/${WS}`);
-    expect(await screen.findByText(/el código no ha cambiado/)).toBeInTheDocument();
+    expect(await screen.findByText(/ni el código ni las reglas han cambiado/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
   });
 

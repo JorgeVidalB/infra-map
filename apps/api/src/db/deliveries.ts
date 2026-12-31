@@ -8,6 +8,7 @@ import {
   type DeliveryTexts,
 } from "../domain/delivery.ts";
 import { changesSince, type DeliveryChanges } from "../domain/delivery-changes.ts";
+import { withLastReview } from "../domain/delivery-review.ts";
 import { DomainError } from "../domain/errors.ts";
 import { MAX_DELIVERIES_PER_PROJECT } from "../domain/limits.ts";
 import type { Db } from "./database.ts";
@@ -20,6 +21,7 @@ import {
   project,
   projectTask,
   repositoryChecks,
+  reviewReport,
 } from "./schema.ts";
 import { withScope } from "./scope.ts";
 
@@ -106,7 +108,20 @@ export async function currentMap(
 
 async function currentFacts(tx: Db, workspaceId: string, projectId: string) {
   const { analysisId, graph, known } = await currentMap(tx, workspaceId, projectId);
-  return { analysisId, facts: deliveryFacts(graph, known) };
+  const facts = deliveryFacts(graph, known);
+  const [review] = await tx
+    .select({
+      version: reviewReport.version,
+      createdAt: reviewReport.createdAt,
+      content: reviewReport.content,
+    })
+    .from(reviewReport)
+    .where(and(eq(reviewReport.workspaceId, workspaceId), eq(reviewReport.projectId, projectId)))
+    .orderBy(desc(reviewReport.version))
+    .limit(1);
+  if (review === undefined) return { analysisId, facts };
+  const closed = { ...review, createdAt: review.createdAt.toISOString() };
+  return { analysisId, facts: withLastReview(facts, graph, closed) };
 }
 
 /** Lo que llevaría una entrega hecha ahora, y qué cambió desde cada una de las guardadas. No guarda nada. */

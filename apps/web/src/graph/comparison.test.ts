@@ -1,3 +1,4 @@
+import { ALERT_RULE_IDS, ruleMark } from "@infra-map/graph-schema/alert-rules";
 import type { Graph, Node } from "@infra-map/graph-schema";
 import { describe, expect, it } from "vitest";
 import { buildComparison, MAX_COMPARED } from "./comparison.ts";
@@ -83,6 +84,7 @@ describe("comparación lista para pintar (ADR-066)", () => {
   it("da la luz de cada mapa, si está entero y si se hicieron con las mismas reglas", () => {
     const after = graph([], { coverage: { complete: true, languages: [], gaps: [] } });
     after.analysis.generator.version = "0.0.0+b";
+    after.analysis.rules = ALERT_RULE_IDS.map(ruleMark);
     const data = buildComparison(graph([]), after);
     expect(data).toMatchObject({
       before: { complete: false, report: { light: "gray" } },

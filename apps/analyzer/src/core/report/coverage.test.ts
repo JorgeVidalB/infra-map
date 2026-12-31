@@ -247,6 +247,13 @@ describe("coverageSummary", () => {
     ]);
   });
 
+  it("no dice que todo se entendió si hay SQL (ADR-070)", () => {
+    const sql = { name: "SQL (migraciones)", files: 1, status: "manifest-only" } as const;
+    expect(coverageSummary({ complete: true, languages: [sql], gaps: [] })).toEqual([
+      "cobertura: no se analiza a fondo SQL (migraciones)",
+    ]);
+  });
+
   it("lista los huecos de más a menos archivos", () => {
     const coverage = coverageOf(["api/A.swift", "api/B.swift", "svc/app.fsproj"]);
     expect(coverageSummary(coverage)).toEqual([

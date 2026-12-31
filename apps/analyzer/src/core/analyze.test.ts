@@ -1,3 +1,5 @@
+import { ALERT_RULE_IDS, ruleMark } from "@infra-map/graph-schema/alert-rules";
+import { DEFAULT_LENSES } from "./lens/index.ts";
 import { symlink } from "node:fs/promises";
 import path from "node:path";
 import { validateGraph } from "@infra-map/graph-schema";
@@ -72,6 +74,22 @@ describe("analyze", () => {
       ["app:apps/api", "apps/api", 2],
       ["app:apps/web", "@demo/web", 2],
     ]);
+  });
+
+  it("apunta las reglas que se aplicaron, sin las de una lente que falla (ADR-070)", async () => {
+    repo = await makeRepo({ "package.json": "{}" });
+    const all = await analyze(repo.root, { now });
+    expect(all.graph.analysis.rules).toEqual(ALERT_RULE_IDS.map(ruleMark));
+    const lenses = DEFAULT_LENSES.map((lens) =>
+      lens.id === "security"
+        ? Object.assign(Object.create(lens) as typeof lens, {
+            analyze: () => Promise.reject(new Error("x")),
+          })
+        : lens,
+    );
+    const { graph } = await analyze(repo.root, { now, lenses });
+    expect(graph.analysis.rules).toContain("deployment/docker-root");
+    expect(graph.analysis.rules?.some((rule) => rule.startsWith("security/"))).toBe(false);
   });
 
   it("es determinista: dos análisis del mismo repo dan el mismo JSON", async () => {

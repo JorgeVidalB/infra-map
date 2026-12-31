@@ -47,3 +47,4 @@ Jorge aprobó el diseño R1–R8 el 2026-12-30, en un solo PR.
 - Si un aviso cambia de nivel en un mapa nuevo, se conserva el riesgo que puso la persona, y al lado sale el del mapa.
 - Entran los 100 avisos más graves. Si hay más, el informe dice cuántos quedan y no puede ser verde.
 - Un hallazgo que no quepa en una página se parte: el navegador no puede evitarlo.
+- **Nota (2026-12-31):** la entrega cuenta los hallazgos de la última revisión cerrada ([ADR-070](070-reglas-y-revision-en-la-entrega.md)).

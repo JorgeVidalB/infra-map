@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-31 · Fallos corregidos antes de la demo
+
+- «Analizar de nuevo» repite el análisis si cambió el analizador, y el mapa guarda qué reglas se aplicaron
+  ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)). Contrato 0.7.0 y migración `0021`.
+- La entrega cuenta los hallazgos de la última revisión cerrada, y Postgres ya no sale como base nueva si ya estaba.
+- El Resumen separa frontend, backend, base de datos y nube. Una revisión sin hallazgos dice qué se revisó, y el mapa no dice
+  «Se entendió todo» si hay SQL.
+- Los proyectos guardados sin avisos salen en gris hasta que se analicen otra vez.
+- **Pendiente:** aplicar la `0021` antes de arrancar la API y repetir la prueba en el Mac con el proyecto «Tienda de prueba».
+
 ## 2026-12-31 · Pantalla Resumen
 
 - Cada proyecto se abre en «Resumen»: estado, tres primeros problemas, qué es, tareas, cambios, revisión y entregas, con un

@@ -2,7 +2,12 @@
  * El informe de entrega que recibe un cliente (ADR-065, C5 y C6). Se lee en pantalla y se imprime: por eso
  * nada está plegado. Los nombres y mensajes vienen del mapa, y se pintan como texto (ADR-009).
  */
-import type { DeliveryContent, DeliveryFacts, DeliveryPart } from "../api/parse-deliveries.ts";
+import type {
+  DeliveryContent,
+  DeliveryFacts,
+  DeliveryLastReview,
+  DeliveryPart,
+} from "../api/parse-deliveries.ts";
 import type { Check, TaskState } from "../api/parse.ts";
 import { reportCard } from "@infra-map/graph-schema/report-cards";
 import {
@@ -14,9 +19,15 @@ import {
 } from "@infra-map/graph-schema/review";
 import { safeUrl } from "../graph/safe-url.ts";
 import { ChangesSection } from "./DeliveryChanges.tsx";
-import { Names, Section, Written } from "./delivery-section.tsx";
+import { Names, Pairs, Section, Written } from "./delivery-section.tsx";
 import { plural } from "./plural.ts";
-import { LEVEL_LABELS, LEVEL_STYLES, LIGHT_STYLES } from "./report-styles.ts";
+import {
+  LEVEL_LABELS,
+  LEVEL_STYLES,
+  LIGHT_STYLES,
+  RISK_LABELS,
+  RISK_STYLES,
+} from "./report-styles.ts";
 import { formatDate } from "./ui.tsx";
 
 /** Para qué sirve una parte, si nadie lo escribió en el mapa. */
@@ -113,6 +124,43 @@ function Security({
   );
 }
 
+/** Los hallazgos de la última revisión cerrada (ADR-070). Los que también da el mapa ya están arriba. */
+function LastReview({
+  review: { version, createdAt, openCount, findings },
+}: {
+  review: DeliveryLastReview;
+}) {
+  const inMap = openCount - findings.length;
+  return (
+    <Section title={`Última revisión: versión ${version} (${formatDate(createdAt)})`}>
+      <p>
+        {openCount === 0
+          ? "No quedan hallazgos sin resolver de esa revisión."
+          : `Quedan ${plural(openCount, "hallazgo", "hallazgos")} sin resolver de esa revisión.`}
+        {inMap > 0 &&
+          findings.length > 0 &&
+          ` ${inMap} ya ${inMap === 1 ? "está" : "están"} en la lista anterior.`}
+        {inMap > 0 && findings.length === 0 && " Están en la lista anterior."}
+      </p>
+      {findings.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {findings.map(({ title, risk, why }) => (
+            <li key={JSON.stringify([title, risk, why])} className="break-inside-avoid">
+              <span
+                className={`mr-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium ${RISK_STYLES[risk]}`}
+              >
+                {RISK_LABELS[risk]}
+              </span>
+              <span className="font-medium break-words">{title}</span>
+              <p className="text-sm break-words whitespace-pre-wrap">{why}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 /** Las entregas de antes de guardar sus textos llevan los de ahora. */
 function reviewOf({ review, report, coverage }: DeliveryFacts): DeliveryReview {
   const improvementCount = report.problems.filter(({ level }) => level === "improvement").length;
@@ -202,6 +250,7 @@ export function DeliveryReport({
   author?: string | undefined;
 }) {
   const review = reviewOf(facts);
+  const checked = facts.lastReview?.checked ?? [];
   const done = tasks.filter((task) => isDone(task.state)).map((task) => task.title);
   const pending = tasks
     .filter((task) => !isDone(task.state))
@@ -282,6 +331,7 @@ export function DeliveryReport({
         failedCount={facts.checks.filter((check) => check.state === "failed").length}
         urgentReason={texts.urgentReason}
       />
+      {facts.lastReview && <LastReview review={facts.lastReview} />}
       {done.length > 0 && (
         <Section title="Trabajo hecho">
           <Names names={done} />
@@ -296,6 +346,11 @@ export function DeliveryReport({
         <Names names={review.looksFor} />
         <p className="text-sm text-muted">{review.looksForNote}</p>
       </Section>
+      {checked.length > 0 && (
+        <Section title="Qué se revisó a mano">
+          <Pairs items={checked.map(({ topic, how }) => ({ name: topic, text: how }))} />
+        </Section>
+      )}
       <Section title={NOT_REVIEWED_TITLE} whole>
         <Names names={review.notReviewed} />
         <p className="text-sm text-muted">{review.notReviewedNote}</p>

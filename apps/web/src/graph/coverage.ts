@@ -66,6 +66,10 @@ export function buildCoverage(graph: Graph): CoverageData | undefined {
   };
 }
 
+/** Lenguajes del repo que no se leen, o solo en parte: con alguno no se puede decir que se entendió todo (ADR-070). */
+export const shallowLanguages = ({ languages }: CoverageData): string[] =>
+  languages.filter(({ status }) => status !== "analyzed").map(({ name }) => name);
+
 /** Huecos de un nodo para su ficha, de más a menos archivos. */
 export function gapsOf(graph: Graph, nodeId: string): ViewGap[] {
   return (graph.coverage?.gaps ?? [])

@@ -5,6 +5,7 @@
  */
 import path from "node:path";
 import type { Coverage, Graph } from "@infra-map/graph-schema";
+import { ALERT_RULE_IDS, ruleMark } from "@infra-map/graph-schema/alert-rules";
 import pkg from "../../package.json" with { type: "json" };
 import { assemble, clamp, type DetectorOutput } from "./assemble/assemble.ts";
 import { CodeParser } from "./code/parser.ts";
@@ -92,6 +93,7 @@ export async function analyze(
   };
   const lenses = (options.lenses ?? DEFAULT_LENSES).toSorted((a, b) => compare(a.id, b.id));
   let lensTruncated = false;
+  const doneLenses = new Set<string>();
   if (lenses.length > 0 && !signal.aborted) {
     // Ensamblado previo: las lentes ven los nodos finales de los detectores. Sus avisos se
     // descartan aquí; el ensamblado final los vuelve a dar.
@@ -125,6 +127,7 @@ export async function analyze(
           // oxlint-disable-next-line no-await-in-loop -- en serie a propósito (determinismo)
           const result = await lens.analyze(context);
           lensTruncated ||= result.truncated === true;
+          doneLenses.add(lens.id);
           outputs.push({ detector: `lens:${lens.id}`, priority: lens.priority, result });
         } catch (error) {
           if (signal.aborted) break;
@@ -150,7 +153,10 @@ export async function analyze(
     skipped: diagnostics.skipped(),
     complete: !truncated,
   });
-  return { graph: { ...assembled, coverage }, warnings: diagnostics.list(), truncated };
+  // Solo las de las lentes que terminaron: el prefijo de una regla es su lente (ADR-070).
+  const rules = ALERT_RULE_IDS.filter((rule) => doneLenses.has(rule.split("/")[0]!)).map(ruleMark);
+  const analysis = { ...assembled.analysis, rules };
+  return { graph: { ...assembled, analysis, coverage }, warnings: diagnostics.list(), truncated };
 }
 
 /** Espera la promesa, pero deja de esperar si se aborta (un detector colgado no bloquea). */

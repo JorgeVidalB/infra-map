@@ -38,3 +38,17 @@ export function Names({ names }: { names: readonly string[] }) {
     </ul>
   );
 }
+
+/** Un nombre y lo que se dice de él. */
+export function Pairs({ items }: { items: readonly { name: string; text: string }[] }) {
+  return (
+    <ul className="flex list-disc flex-col gap-1 pl-5">
+      {items.map(({ name, text }) => (
+        <li key={JSON.stringify([name, text])} className="break-inside-avoid wrap-anywhere">
+          <span className="font-medium">{name}:</span>{" "}
+          <span className="whitespace-pre-wrap">{text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

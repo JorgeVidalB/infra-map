@@ -57,6 +57,10 @@ const since = (before: DeliveryFacts, after: DeliveryFacts) =>
 
 const NONE = { added: [], removed: [], renamed: [] };
 
+const db = (name: string, id = name) => part(id, name, "database");
+const databasesOf = (before: Partial<DeliveryFacts>, after: Partial<DeliveryFacts>) =>
+  since(facts(before), facts(after)).databases;
+
 describe("qué cambió desde otra entrega (ADR-065)", () => {
   it("dice las partes nuevas, las que ya no están y las que cambian de nombre", () => {
     const { parts } = since(
@@ -85,6 +89,25 @@ describe("qué cambió desde otra entrega (ADR-065)", () => {
       NONE,
     );
     expect(since(facts(), facts({ databases: drawn })).databases.added).toEqual(["PostgreSQL"]);
+  });
+
+  it("una base de datos que ya se nombraba no es nueva, aunque cambie de sitio o de nombre (ADR-070)", () => {
+    // La anterior solo sabía que había tablas.
+    expect(databasesOf({ tableCount: 3 }, { databases: [db("Postgres")] })).toEqual(NONE);
+    expect(
+      databasesOf({ databases: [db("db")] }, { databases: [db("Postgres", "tech:Postgres")] }),
+    ).toEqual(NONE);
+    expect(
+      databasesOf({ databases: [db("Postgres")] }, { databases: [db("principal", "x")] }),
+    ).toEqual(NONE);
+    // Otra distinta sí lo es.
+    expect(
+      databasesOf(
+        { databases: [db("Postgres")] },
+        { databases: [db("PostgreSQL 16"), db("Redis")] },
+      ).added,
+    ).toEqual(["Redis"]);
+    expect(databasesOf({ databases: [db("Redis")] }, {}).removed).toEqual(["Redis"]);
   });
 
   it("compara los problemas por su regla o, si no tienen, por su mensaje", () => {

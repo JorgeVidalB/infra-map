@@ -1,8 +1,9 @@
 /**
- * Qué es un proyecto, para su pantalla Resumen (ADR-069): sus aplicaciones, bases de datos y servicios. Se calcula en
- * el worker al cargar el grafo; solo viajan unos pocos nombres y el total.
+ * Qué es un proyecto, para su pantalla Resumen (ADR-069): sus partes, separadas como las cuenta quien programa. Se
+ * calcula en el worker al cargar el grafo; solo viajan unos pocos nombres y el total.
  */
 import type { Graph, Node } from "@infra-map/graph-schema";
+import { databaseName, findDatabases } from "@infra-map/graph-schema/databases";
 
 /** Nombres de cada grupo que llegan al hilo principal. */
 export const OVERVIEW_MAX = 8;
@@ -14,23 +15,34 @@ export interface NameList {
 }
 
 export interface OverviewData {
-  apps: NameList;
+  frontend: NameList;
+  backend: NameList;
+  /** Las del mapa y las que usa el código, como en el informe de entrega (ADR-070). */
   databases: NameList;
-  /** Nubes y servicios de terceros. */
+  /** Tablas del mapa: sin ninguna base de datos con nombre, dicen que hay una. */
+  tableCount: number;
+  cloud: NameList;
+  /** Servicios de terceros. */
   services: NameList;
 }
 
-function namesOf(nodes: readonly Node[], kinds: readonly Node["kind"][]): NameList {
-  const names = nodes.filter(({ kind }) => kinds.includes(kind)).map(({ name }) => name);
-  return { names: names.slice(0, OVERVIEW_MAX), total: names.length };
-}
+const listOf = (names: readonly string[]): NameList => ({
+  names: names.slice(0, OVERVIEW_MAX),
+  total: names.length,
+});
 
-export function buildOverview({ nodes }: Pick<Graph, "nodes">): OverviewData {
+export function buildOverview(graph: Pick<Graph, "nodes">): OverviewData {
   // Más abajo están los módulos y las tablas: detalle que no cabe en un resumen.
-  const main = nodes.filter(({ level }) => level <= 2);
+  const main = graph.nodes.filter(({ level }) => level <= 2);
+  const namesOf = (kind: Node["kind"]) =>
+    listOf(main.filter((node) => node.kind === kind).map(({ name }) => name));
+  const { drawn, guessed } = findDatabases(graph);
   return {
-    apps: namesOf(main, ["frontend", "backend"]),
-    databases: namesOf(main, ["database"]),
-    services: namesOf(main, ["cloud", "external"]),
+    frontend: namesOf("frontend"),
+    backend: namesOf("backend"),
+    databases: listOf([...drawn.map(databaseName), ...guessed]),
+    tableCount: graph.nodes.filter(({ kind }) => kind === "table").length,
+    cloud: namesOf("cloud"),
+    services: namesOf("external"),
   };
 }

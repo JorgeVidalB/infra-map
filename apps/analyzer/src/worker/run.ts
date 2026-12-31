@@ -5,7 +5,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { SCHEMA_VERSION } from "@infra-map/graph-schema";
-import { analyze } from "../core/analyze.ts";
+import { analyze, GENERATOR } from "../core/analyze.ts";
 import { downloadRepository, revokeToken, type Archive } from "./download.ts";
 import { fixFiles, readFixWork } from "./fix.ts";
 import { WorkerError, type WorkerFailure } from "./errors.ts";
@@ -56,8 +56,11 @@ export async function runJob(
       signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
 
-  const claimed = await post("claim", JSON.stringify({ schemaVersion: SCHEMA_VERSION }));
-  // La API ya ha decidido no seguir: el código no ha cambiado, o GitHub no deja leerlo.
+  const claimed = await post(
+    "claim",
+    JSON.stringify({ schemaVersion: SCHEMA_VERSION, analyzerVersion: GENERATOR.version }),
+  );
+  // La API ya ha decidido no seguir: ni el código ni las reglas han cambiado, o GitHub no deja leerlo.
   if (claimed.status === 204) return false;
   if (claimed.status !== 200) return false;
 

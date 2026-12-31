@@ -18,6 +18,8 @@
     "./review": "./src/review.ts",
     "./review-report": "./src/review-report.ts",
     "./compare": "./src/compare.ts",
+    "./scope": "./src/scope.ts",
+    "./databases": "./src/databases.ts",
     "./graph.schema.json": "./graph.schema.json",
     "./examples/*": "./examples/*"
   },

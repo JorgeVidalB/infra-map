@@ -14,6 +14,7 @@ export interface IngestedGraph {
   readonly value: Graph;
   readonly schemaVersion: string;
   readonly analyzerVersion: string;
+  readonly rules: string[] | undefined;
   readonly sizeBytes: number;
   // SHA-256 de los bytes recibidos: detecta una subida repetida.
   readonly sha256: string;
@@ -33,6 +34,7 @@ export function ingestGraph(text: string, maxBytes: number): IngestResult {
   const { light, problemCount, urgentCount } = summarizeProblems(
     findProblems(graph.findings),
     graph.coverage,
+    graph.analysis.rules,
   );
   return {
     ok: true,
@@ -40,6 +42,7 @@ export function ingestGraph(text: string, maxBytes: number): IngestResult {
       value: graph,
       schemaVersion: graph.schemaVersion,
       analyzerVersion: graph.analysis.generator.version,
+      rules: graph.analysis.rules,
       sizeBytes: Buffer.byteLength(text, "utf8"),
       sha256: createHash("sha256").update(text, "utf8").digest("hex"),
       repositories: [...new Set(graph.analysis.sources.map((source) => source.name))],
