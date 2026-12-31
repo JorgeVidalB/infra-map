@@ -609,11 +609,11 @@ export const parseCreatedId = (data: unknown): string | undefined =>
   isRecord(data) && isUuid(data.id) ? data.id : undefined;
 
 export const parseHealth = parseItems((item): Health | undefined => {
-  const { projectId, report, tasks } = item;
-  if (!isUuid(projectId) || !isRecord(tasks)) return undefined;
+  const { projectId, report, newRules, tasks } = item;
+  if (!isUuid(projectId) || typeof newRules !== "boolean" || !isRecord(tasks)) return undefined;
   const { open, high, review } = tasks;
   if (!isCount(open) || !isCount(high) || !isCount(review)) return undefined;
-  const health = { projectId, report: undefined, tasks: { open, high, review } };
+  const health = { projectId, report: undefined, newRules, tasks: { open, high, review } };
   if (!isRecord(report)) return health;
   const parsed = parseReport(report);
   return parsed && { ...health, report: parsed };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { databaseName, enginesIn, findDatabases } from "./databases.ts";
+import { databaseEngines, databaseName, enginesIn, findDatabases } from "./databases.ts";
 import type { Node } from "./schema.ts";
 
 const node = (kind: Node["kind"], name: string, ...tech: string[]): Node => ({
@@ -34,6 +34,8 @@ describe("bases de datos de un proyecto (ADR-070)", () => {
     expect(databaseName(node("database", "db", "Postgres"))).toBe("Postgres (db)");
     expect(databaseName(node("database", "PostgreSQL", "Postgres"))).toBe("PostgreSQL");
     expect(databaseName(node("database", "Datos"))).toBe("Datos");
+    expect(databaseEngines({ name: "db", tech: ["Postgres"] })).toEqual(["Postgres"]);
+    expect(databaseEngines({ name: "Datos", tech: [] })).toEqual(["Datos"]);
   });
 
   it("reconoce la misma con otro nombre", () => {

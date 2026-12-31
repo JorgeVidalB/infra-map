@@ -42,6 +42,18 @@ export function enginesIn(texts: readonly string[]): string[] {
 
 const enginesOf = ({ name, tech = [] }: Node) => enginesIn([name, ...tech.map((t) => t.name)]);
 
+/** Qué bases de datos son, sin el nombre que tengan en el proyecto: «Postgres», no «db». Si no se sabe, su nombre. */
+export function databaseEngines({
+  name,
+  tech,
+}: {
+  name: string;
+  tech: readonly string[];
+}): string[] {
+  const engines = enginesIn([name, ...tech]);
+  return engines.length > 0 ? engines : [name];
+}
+
 /** Su nombre y, si no lo dice, cuál es: «Postgres (db)». */
 export function databaseName(node: Node): string {
   const engine = enginesIn([node.name]).length > 0 ? undefined : enginesOf(node)[0];

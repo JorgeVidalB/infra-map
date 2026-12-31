@@ -7,6 +7,7 @@ import type {
   DeliveryFacts,
   DeliveryLastReview,
   DeliveryPart,
+  DeliveryProblem,
 } from "../api/parse-deliveries.ts";
 import type { Check, TaskState } from "../api/parse.ts";
 import { reportCard } from "@infra-map/graph-schema/report-cards";
@@ -60,11 +61,79 @@ function Parts({ parts }: { parts: readonly DeliveryPart[] }) {
 
 const LIST = new Intl.ListFormat("es", { type: "conjunction" });
 
+function Problems({ problems }: { problems: readonly DeliveryProblem[] }) {
+  if (problems.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-3">
+      {problems.map(({ ruleId, level, message, placeCount, ...saved }) => {
+        const card = reportCard(ruleId);
+        const why = saved.why ?? card?.why;
+        return (
+          <li key={`${ruleId ?? ""}\0${message}`} className="break-inside-avoid">
+            <span
+              className={`mr-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium ${LEVEL_STYLES[level]}`}
+            >
+              {LEVEL_LABELS[level]}
+            </span>
+            <span className="font-medium break-words">{saved.title ?? card?.title ?? message}</span>
+            {placeCount > 0 && (
+              <span className="text-sm text-muted">
+                {" "}
+                ({plural(placeCount, "lugar", "lugares")})
+              </span>
+            )}
+            {why && <p className="text-sm break-words whitespace-pre-wrap">{why}</p>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** El total sale siempre: una lista muy larga se recorta. */
+function ProblemGroup({
+  title,
+  total,
+  problems,
+}: {
+  title: string;
+  total: number;
+  problems: readonly DeliveryProblem[];
+}) {
+  if (total === 0) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <h4 className="break-after-avoid font-semibold">
+        {title} ({total})
+      </h4>
+      <Problems problems={problems} />
+      {total > problems.length && (
+        <p className="text-sm text-muted">Y {total - problems.length} más.</p>
+      )}
+    </div>
+  );
+}
+
+function ReviewNote({
+  review: { version, createdAt, discardedCount },
+}: {
+  review: DeliveryLastReview;
+}) {
+  return (
+    <p className="text-sm text-muted">
+      Incluye lo que encontró la última revisión: versión {version} ({formatDate(createdAt)}).
+      {discardedCount > 0 &&
+        ` ${plural(discardedCount, "aviso se descartó", "avisos se descartaron")} en ella como ${discardedCount === 1 ? "falso" : "falsos"}.`}
+    </p>
+  );
+}
+
 function Security({
   report,
   summary,
   failedCount,
   urgentReason,
+  lastReview,
 }: {
   report: DeliveryFacts["report"];
   /** La frase que va junto a la luz. */
@@ -72,8 +141,10 @@ function Security({
   /** Comprobaciones de GitHub que fallan. */
   failedCount: number;
   urgentReason: string;
+  /** Solo si sus hallazgos están en la lista. */
+  lastReview: DeliveryLastReview | undefined;
 }) {
-  const { light, problems } = report;
+  const { light, problems, problemCount, improvementCount } = report;
   const style = LIGHT_STYLES[light];
   return (
     <Section title="Seguridad y problemas conocidos">
@@ -95,36 +166,28 @@ function Security({
           <Written text={urgentReason} />
         </div>
       )}
-      {problems.length > 0 && (
-        <ul className="flex flex-col gap-3">
-          {problems.map(({ ruleId, level, message, placeCount, ...saved }) => {
-            const card = reportCard(ruleId);
-            const why = saved.why ?? card?.why;
-            return (
-              <li key={`${ruleId ?? ""}\0${message}`} className="break-inside-avoid">
-                <span
-                  className={`mr-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium ${LEVEL_STYLES[level]}`}
-                >
-                  {LEVEL_LABELS[level]}
-                </span>
-                <span className="font-medium break-words">
-                  {saved.title ?? card?.title ?? message}
-                </span>
-                <span className="text-sm text-muted">
-                  {" "}
-                  ({plural(placeCount, "lugar", "lugares")})
-                </span>
-                {why && <p className="text-sm">{why}</p>}
-              </li>
-            );
-          })}
-        </ul>
+      {improvementCount === undefined ? (
+        <Problems problems={problems} />
+      ) : (
+        <>
+          <ProblemGroup
+            title="Problemas"
+            total={problemCount}
+            problems={problems.filter(({ level }) => level !== "improvement")}
+          />
+          <ProblemGroup
+            title="Mejoras recomendadas"
+            total={improvementCount}
+            problems={problems.filter(({ level }) => level === "improvement")}
+          />
+        </>
       )}
+      {lastReview && <ReviewNote review={lastReview} />}
     </Section>
   );
 }
 
-/** Los hallazgos de la última revisión cerrada (ADR-070). Los que también da el mapa ya están arriba. */
+/** Las entregas de antes de tener una sola lista: los hallazgos de la revisión iban aparte. */
 function LastReview({
   review: { version, createdAt, openCount, findings },
 }: {
@@ -250,6 +313,7 @@ export function DeliveryReport({
   author?: string | undefined;
 }) {
   const review = reviewOf(facts);
+  const hasOneList = facts.report.improvementCount !== undefined;
   const checked = facts.lastReview?.checked ?? [];
   const done = tasks.filter((task) => isDone(task.state)).map((task) => task.title);
   const pending = tasks
@@ -320,7 +384,7 @@ export function DeliveryReport({
         <Section title="Dónde guarda los datos">
           <p>
             {facts.databases.length > 0
-              ? `Los datos se guardan en ${LIST.format(facts.databases.map(({ name }) => name))}.`
+              ? `Los datos se guardan en ${LIST.format(facts.storedIn ?? facts.databases.map(({ name }) => name))}.`
               : "Los datos se guardan en una base de datos."}
           </p>
         </Section>
@@ -330,8 +394,9 @@ export function DeliveryReport({
         summary={review.summary}
         failedCount={facts.checks.filter((check) => check.state === "failed").length}
         urgentReason={texts.urgentReason}
+        lastReview={hasOneList ? facts.lastReview : undefined}
       />
-      {facts.lastReview && <LastReview review={facts.lastReview} />}
+      {facts.lastReview && !hasOneList && <LastReview review={facts.lastReview} />}
       {done.length > 0 && (
         <Section title="Trabajo hecho">
           <Names names={done} />

@@ -8,12 +8,16 @@ export interface Health {
   projectId: string;
   /** El informe de su último mapa, si se conoce. */
   report: { light: Light; problemCount: number; urgentCount: number } | undefined;
+  /** Hay reglas que su último mapa no tuvo (ADR-070). */
+  newRules: boolean;
   /** Sin cerrar; las de prioridad alta y las que esperan a que alguien las compruebe. */
   tasks: { open: number; high: number; review: number };
 }
 
 export const count = (total: number, one: string, many: string) =>
   `${total} ${total === 1 ? one : many}`;
+
+export const NEW_RULES_TEXT = "Hay reglas nuevas: analízalo de nuevo";
 
 export function reportText({ light, problemCount, urgentCount }: NonNullable<Health["report"]>) {
   if (light === "green") return "Sin avisos con las reglas actuales";

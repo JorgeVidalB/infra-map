@@ -1,4 +1,5 @@
 import type { Light } from "@infra-map/graph-schema/problems";
+import { hasCurrentRules } from "@infra-map/graph-schema/scope";
 import { and, asc, desc, eq, notInArray, sql } from "drizzle-orm";
 
 import { MAX_PROJECTS_PER_WORKSPACE } from "../domain/limits.ts";
@@ -18,6 +19,8 @@ export interface HealthView {
     readonly problemCount: number;
     readonly urgentCount: number;
   } | null;
+  /** Al último mapa le faltan reglas de ahora: hay que analizarlo otra vez (ADR-070). */
+  readonly newRules: boolean;
   /** Sus tareas sin cerrar. */
   readonly tasks: {
     readonly open: number;
@@ -35,6 +38,7 @@ export function listHealth(db: Db, workspaceId: string): Promise<HealthView[]> {
 export async function healthIn(tx: Db, workspaceId: string): Promise<HealthView[]> {
   const latest = tx
     .select({
+      id: analysisRun.id,
       light: analysisRun.light,
       rules: analysisRun.rules,
       problemCount: analysisRun.problemCount,
@@ -50,6 +54,7 @@ export async function healthIn(tx: Db, workspaceId: string): Promise<HealthView[
   const maps = await tx
     .select({
       projectId: project.id,
+      analysisId: latest.id,
       light: latest.light,
       rules: latest.rules,
       problemCount: latest.problemCount,
@@ -76,12 +81,13 @@ export async function healthIn(tx: Db, workspaceId: string): Promise<HealthView[
     )
     .groupBy(projectTask.projectId);
   const byProject = new Map(tasks.map(({ projectId, ...counts }) => [projectId, counts]));
-  return maps.map(({ projectId, light, rules, problemCount, urgentCount }) => ({
+  return maps.map(({ projectId, analysisId, light, rules, problemCount, urgentCount }) => ({
     projectId,
     report:
       light === null || problemCount === null || urgentCount === null
         ? null
         : { light: currentLight(light, rules), problemCount, urgentCount },
+    newRules: analysisId !== null && !hasCurrentRules(rules ?? undefined),
     tasks: byProject.get(projectId) ?? { open: 0, high: 0, review: 0 },
   }));
 }

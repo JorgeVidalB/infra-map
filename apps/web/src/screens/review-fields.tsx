@@ -7,6 +7,7 @@ import {
   REVIEW_PRIORITIES,
   REVIEW_TEXT_MAX,
   RISKS,
+  withRisk,
   type ReviewAlert,
   type ReviewCheck,
   type ReviewFinding,
@@ -199,7 +200,7 @@ export function FindingEditor({
                 label="Riesgo"
                 options={RISK_OPTIONS}
                 value={risk}
-                onChange={(next) => set({ risk: next })}
+                onChange={(next) => onChange(withRisk(finding, next))}
               />
               <Choice
                 label="Esfuerzo"

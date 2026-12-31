@@ -80,13 +80,19 @@ async function setup() {
 
 const NO_TASKS = { open: 0, high: 0, review: 0 };
 
+// El mapa de ejemplo no dice qué reglas se le aplicaron: siempre pide analizarlo otra vez.
 describe("salud de los proyectos (ADR-064, T9)", () => {
   it("da la luz del último mapa, y nada si no hay ninguno", async () => {
     const { workspaceId, projectId, list } = await setup();
-    expect(await list()).toEqual([{ projectId, report: null, tasks: NO_TASKS }]);
+    expect(await list()).toEqual([{ projectId, report: null, newRules: false, tasks: NO_TASKS }]);
     await addAnalysis(database.db, workspaceId, projectId, graphWith([alert("error")]));
     expect(await list()).toEqual([
-      { projectId, report: { light: "red", problemCount: 1, urgentCount: 1 }, tasks: NO_TASKS },
+      {
+        projectId,
+        report: { light: "red", problemCount: 1, urgentCount: 1 },
+        newRules: true,
+        tasks: NO_TASKS,
+      },
     ]);
     await addAnalysis(database.db, workspaceId, projectId, graphWith([alert("warn")]));
     expect(await list()).toMatchObject([
@@ -105,7 +111,7 @@ describe("salud de los proyectos (ADR-064, T9)", () => {
       await addAnalysis(database.db, workspaceId, projectId, result.graph);
     };
     await map(ALERT_RULE_IDS.map(ruleMark));
-    expect(await list()).toMatchObject([{ report: { light: "green" } }]);
+    expect(await list()).toMatchObject([{ report: { light: "green" }, newRules: false }]);
     // Se guardó en verde, y después llegó una regla nueva.
     await database.asOwner((db) =>
       db
@@ -113,7 +119,7 @@ describe("salud de los proyectos (ADR-064, T9)", () => {
         .set({ rules: ["security/env-file"] })
         .where(eq(analysisRun.projectId, projectId)),
     );
-    expect(await list()).toMatchObject([{ report: { light: "gray" } }]);
+    expect(await list()).toMatchObject([{ report: { light: "gray" }, newRules: true }]);
   });
 
   it("un mapa de antes no tiene luz hasta que se sube otra vez, aunque sea el mismo", async () => {

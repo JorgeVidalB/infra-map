@@ -99,7 +99,9 @@ function newDatabases(list: DeliveryFacts, other: DeliveryFacts): string[] {
         ? other.databases.length === 0
         : !engines.some((engine) => known.has(engine));
     })
-    .map(({ name }) => name);
+    .map((part) =>
+      enginesIn([part.name]).length > 0 ? part.name : (enginesOf(part)[0] ?? part.name),
+    );
 }
 
 const compareDatabases = (before: DeliveryFacts, after: DeliveryFacts): PartChanges => ({

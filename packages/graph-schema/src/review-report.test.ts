@@ -9,6 +9,7 @@ import {
   type ReviewFinding,
   type ReviewMap,
   withAlerts,
+  withRisk,
 } from "./review-report.ts";
 
 const alert = (id: string, level: ReviewAlert["level"] = "important"): ReviewAlert => ({
@@ -181,7 +182,14 @@ describe("buildReviewReport", () => {
     expect(report).toMatchObject({
       light: "green",
       findings: [],
-      discarded: [{ title: "Pedidos a la vista", reason: "Es un ejemplo." }],
+      discarded: [
+        {
+          id: expect.any(String),
+          title: "Pedidos a la vista",
+          reason: "Es un ejemplo.",
+          placeCount: expect.any(Number),
+        },
+      ],
     });
     expect(report.summary).toContain("Falta por analizar 2 scripts auxiliares.");
   });
@@ -191,5 +199,15 @@ describe("buildReviewReport", () => {
     const report = buildReviewReport(draft({ checked }), map());
     expect(report.notReviewed).toStrictEqual(["Inyección SQL"]);
     expect(report.checked).toStrictEqual(checked);
+  });
+});
+
+describe("la prioridad según el riesgo", () => {
+  it("un riesgo alto empieza en «Ahora», sin tocar la que eligió la persona", () => {
+    const finding = manual({ risk: "medium", priority: "soon" });
+    expect(withRisk(finding, "high")).toMatchObject({ risk: "high", priority: "now" });
+    expect(withRisk(withRisk(finding, "high"), "low").priority).toBe("later");
+    const chosen = manual({ risk: "medium", priority: "later" });
+    expect(withRisk(chosen, "high")).toMatchObject({ risk: "high", priority: "later" });
   });
 });

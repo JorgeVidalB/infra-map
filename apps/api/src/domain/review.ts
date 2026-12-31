@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-
-import type { Finding, Graph } from "@infra-map/graph-schema";
+import type { Graph } from "@infra-map/graph-schema";
 import {
   findProblems,
   type Problem,
@@ -12,50 +10,25 @@ import { deliveryReview } from "@infra-map/graph-schema/review";
 import {
   MAX_REVIEW_ALERTS,
   MAX_REVIEW_PLACES,
-  REVIEW_LINE_MAX,
   REVIEW_TEXT_MAX,
   type ReviewAlert,
   type ReviewMap,
-  type ReviewPlace,
 } from "@infra-map/graph-schema/review-report";
 
+import { alertId, alertTitle, placesOf } from "./alerts.ts";
 import { coverageOf, type DeliveryFacts } from "./delivery.ts";
 
 // Lo que dice el mapa en un informe de revisión (ADR-068). A diferencia de una entrega, lleva el archivo y la
 // línea de cada aviso: es la evidencia. Nunca el código ni el valor de una clave.
 
-/** Un mensaje sin ficha, listo para un campo de una línea. */
-const oneLine = (text: string) =>
-  text
-    .replaceAll(/[\p{C}\s]+/gu, " ")
-    .trim()
-    .slice(0, REVIEW_LINE_MAX);
-
-function placesOf(findings: readonly Finding[], hasManyRepos: boolean): ReviewPlace[] {
-  const places = new Map<string, ReviewPlace>();
-  for (const { location } of findings) {
-    if (location === undefined) continue;
-    const { repo, path, line } = location;
-    places.set(JSON.stringify([repo, path, line ?? null]), {
-      ...(hasManyRepos ? { repo } : {}),
-      path,
-      ...(line === undefined ? {} : { line }),
-    });
-  }
-  return [...places.values()];
-}
-
-/** El id de un aviso en una revisión. La clave de un problema puede llevar un mensaje entero. */
-export const alertId = (key: string): string => createHash("sha256").update(key).digest("hex");
-
-function toAlert({ key, level, findings }: Problem, hasManyRepos: boolean): ReviewAlert {
-  const { ruleId, message } = findings[0];
-  const card = reportCard(ruleId);
+function toAlert(problem: Problem, hasManyRepos: boolean): ReviewAlert {
+  const { key, level, findings } = problem;
+  const card = reportCard(findings[0].ruleId);
   const places = placesOf(findings, hasManyRepos);
   return {
     id: alertId(key),
     level,
-    title: oneLine(card?.title ?? message),
+    title: alertTitle(problem),
     why: card?.why ?? "",
     todo: (card?.steps ?? []).join("\n").slice(0, REVIEW_TEXT_MAX),
     places: places.slice(0, MAX_REVIEW_PLACES),
