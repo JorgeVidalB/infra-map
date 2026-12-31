@@ -38,6 +38,8 @@ export interface DeliveryLastReview {
   readonly createdAt: string;
   /** Avisos del mapa que no salen porque la revisión los descartó. */
   readonly discardedCount?: number;
+  /** Cuáles son, para decir qué cambió desde otra entrega. */
+  readonly discarded?: readonly DeliveryProblem[];
   /** Solo en entregas de antes de juntarlo todo en una lista: iban aparte. */
   readonly openCount?: number;
   readonly findings?: { readonly title: string; readonly risk: Risk; readonly why: string }[];
@@ -111,13 +113,14 @@ function withManual(
 export function deliveryProblems(
   graph: Graph,
   review: ClosedReview | undefined,
-): { problems: DeliveryProblem[]; discardedCount: number } {
+): { problems: DeliveryProblem[]; discarded: DeliveryProblem[] } {
   const found = findProblems(graph.findings);
   if (review === undefined) {
-    return { problems: found.map(fromMap).toSorted(byLevel), discardedCount: 0 };
+    return { problems: found.map(fromMap).toSorted(byLevel), discarded: [] };
   }
   const { findings, discarded } = review.content;
-  const kept = found.filter((problem) => !isDiscarded(problem, discarded));
+  const dropped = new Set(found.filter((problem) => isDiscarded(problem, discarded)));
+  const kept = found.filter((problem) => !dropped.has(problem));
   const reviewed = new Map(findings.map((finding) => [finding.id, finding]));
   const problems = kept.map((problem) => {
     const base = fromMap(problem);
@@ -129,11 +132,17 @@ export function deliveryProblems(
   });
   return {
     problems: withManual(problems, findings).toSorted(byLevel),
-    discardedCount: found.length - kept.length,
+    discarded: [...dropped].map(fromMap),
   };
 }
 
 export const toLastReview = (
   { version, createdAt, content }: ClosedReview,
-  discardedCount: number,
-): DeliveryLastReview => ({ version, createdAt, discardedCount, checked: content.checked });
+  discarded: readonly DeliveryProblem[],
+): DeliveryLastReview => ({
+  version,
+  createdAt,
+  discardedCount: discarded.length,
+  discarded,
+  checked: content.checked,
+});

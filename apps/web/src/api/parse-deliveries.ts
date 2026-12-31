@@ -128,6 +128,8 @@ export interface DeliveryChanges {
   problems: {
     added: ProblemName[];
     gone: ProblemName[];
+    /** Los descartó la última revisión. Las entregas antiguas no lo llevan. */
+    discarded: ProblemName[];
     /** Siguen, en más o en menos lugares. */
     moved: (ProblemName & { from: number; to: number })[];
   };
@@ -221,6 +223,7 @@ function parseChanges(data: unknown): DeliveryChanges | undefined {
   const databases = parsePartChanges(data.databases);
   const added = parseList(data.problems.added, parseProblem);
   const gone = parseList(data.problems.gone, parseProblem);
+  const discarded = parseList(data.problems.discarded ?? [], parseProblem);
   const moved = parseList(data.problems.moved, (item) => {
     const problem = parseProblem(item);
     const { from, to } = item;
@@ -228,7 +231,7 @@ function parseChanges(data: unknown): DeliveryChanges | undefined {
   });
   const doneBefore = lines(data.doneBefore);
   if (!isCount(version) || !createdAt || typeof complete !== "boolean") return undefined;
-  if (!parts || !services || !databases || !added || !gone || !moved || !doneBefore) {
+  if (!parts || !services || !databases || !added || !gone || !discarded || !moved || !doneBefore) {
     return undefined;
   }
   return {
@@ -237,7 +240,7 @@ function parseChanges(data: unknown): DeliveryChanges | undefined {
     parts,
     services,
     databases,
-    problems: { added, gone, moved },
+    problems: { added, gone, discarded, moved },
     doneBefore,
     sameAnalyzer: typeof sameAnalyzer === "boolean" ? sameAnalyzer : undefined,
     complete,

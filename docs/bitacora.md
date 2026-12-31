@@ -9,6 +9,7 @@
 
 - La entrega tiene una sola lista, con cada problema una vez y totales que coinciden, y no saca los avisos descartados en la última
   revisión ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)).
+- En «Qué cambió», los avisos descartados van aparte, en «Avisos descartados al revisar».
 - La lista de proyectos avisa si hay reglas nuevas. La entrega dice «Postgres», no «db». Riesgo alto empieza en «Ahora».
 - **Funciones congeladas (Jorge):** desde aquí solo se corrigen errores que salgan con proyectos reales.
 - **Pendiente:** repetir la prueba en el Mac. Sin migraciones nuevas.

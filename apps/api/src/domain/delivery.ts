@@ -141,7 +141,7 @@ export function deliveryFacts(
   known: Pick<DeliveryFacts, "repository" | "commitSha" | "checks">,
   lastReview?: ClosedReview,
 ): DeliveryFacts {
-  const { problems, discardedCount } = deliveryProblems(graph, lastReview);
+  const { problems, discarded } = deliveryProblems(graph, lastReview);
   const { rules } = graph.analysis;
   const { light, problemCount, urgentCount, improvementCount, scriptCount, pending } =
     summarizeProblems(problems, graph.coverage, rules);
@@ -184,7 +184,7 @@ export function deliveryFacts(
       ...review,
       notReviewed: review.notReviewed.filter((topic) => !topics.has(topic)),
     },
-    ...(lastReview && { lastReview: toLastReview(lastReview, discardedCount) }),
+    ...(lastReview && { lastReview: toLastReview(lastReview, discarded) }),
     checks: known.checks,
   };
 }

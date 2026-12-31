@@ -33,6 +33,8 @@ export interface DeliveryChanges {
     readonly added: ProblemName[];
     /** Nunca «arreglados»: también dejan de salir si se borró el archivo o no se pudo leer (E4). */
     readonly gone: ProblemName[];
+    /** Estaban en la otra, y la última revisión los descartó: el mapa los sigue dando (ADR-070). */
+    readonly discarded?: ProblemName[];
     /** Siguen, en más o en menos lugares. */
     readonly moved: (ProblemName & {
       readonly from: number;
@@ -122,12 +124,16 @@ function describe({ ruleId, level, message, title }: Problem): ProblemName {
 function compareProblems(
   before: readonly Problem[],
   after: readonly Problem[],
+  dropped: readonly Problem[],
 ): DeliveryChanges["problems"] {
   const old = new Map(before.map((problem) => [problemKey(problem), problem]));
   const current = new Set(after.map(problemKey));
+  const discarded = new Set(dropped.map(problemKey));
+  const missingNow = before.filter((problem) => !current.has(problemKey(problem)));
   return {
     added: after.filter((problem) => !old.has(problemKey(problem))).map(describe),
-    gone: before.filter((problem) => !current.has(problemKey(problem))).map(describe),
+    gone: missingNow.filter((problem) => !discarded.has(problemKey(problem))).map(describe),
+    discarded: missingNow.filter((problem) => discarded.has(problemKey(problem))).map(describe),
     moved: after.flatMap((problem) => {
       const from = old.get(problemKey(problem))?.placeCount ?? problem.placeCount;
       const to = problem.placeCount;
@@ -157,8 +163,12 @@ export function changesSince(
       ? compareDatabases(before, after)
       : NO_CHANGES,
     problems: problemsFit
-      ? compareProblems(before.report.problems, after.report.problems)
-      : { added: [], gone: [], moved: [] },
+      ? compareProblems(
+          before.report.problems,
+          after.report.problems,
+          after.lastReview?.discarded ?? [],
+        )
+      : { added: [], gone: [], discarded: [], moved: [] },
     doneBefore: content.tasks.filter(({ state }) => state === "done").map(({ title }) => title),
     sameAnalyzer: sameAnalyzer(before.analyzerVersion, after.analyzerVersion) ?? null,
     complete:
