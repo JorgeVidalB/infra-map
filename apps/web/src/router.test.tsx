@@ -380,6 +380,137 @@ const workspaceSummary = (
 });
 const listTexts = () => screen.getAllByRole("listitem").map((item) => item.textContent);
 
+/** Un bloque del resumen, y un texto suyo. */
+const block = async (name: string) => within(await screen.findByRole("region", { name }));
+const blockText = async (name: string, value: RegExp | string) =>
+  (await block(name)).findByText(value);
+
+describe("el resumen de un proyecto (ADR-069)", () => {
+  const PATH = `/w/${WS}/p/${PROJECT}`;
+  const IN_PROJECT = `GET /workspaces/${WS}/projects/${PROJECT}`;
+  const EMPTY: Routes = Object.fromEntries(
+    ["tasks", "analyses?limit=200", "reviews", "deliveries"].map((path) => [
+      `${IN_PROJECT}/${path}`,
+      { items: [] },
+    ]),
+  );
+  const base = JSON.parse(example) as Graph;
+  const graphWith = (more: Partial<Graph>) => ({
+    [`${IN_PROJECT}/graph`]: JSON.stringify({ ...base, ...more }),
+  });
+  const complete: Graph["coverage"] = { complete: true, languages: [], gaps: [] };
+
+  it("es lo primero que se ve y lleva a las demás pantallas", async () => {
+    stubApi(signedIn(EMPTY));
+    renderAt(PATH);
+    const project = await block("Qué es este proyecto");
+    expect(
+      project.getByText("Tienda web, Panel admin, API principal, Worker de pedidos"),
+    ).toBeInTheDocument();
+    expect(location.search).toBe("");
+    for (const [name, tab] of [
+      ["Ver el informe", "Informe"],
+      ["Ver el mapa", "Mapa"],
+      ["Ver las tareas", "Tareas"],
+      ["Ver los cambios", "Cambios"],
+    ] as const) {
+      click(name);
+      expect(screen.getByRole("button", { name: tab, pressed: true })).toHaveFocus();
+      click("Resumen");
+    }
+    expect((await block("Entregas")).getByRole("link")).toHaveAttribute("href", `${PATH}/entregas`);
+  });
+
+  it.each([
+    [
+      "rojo",
+      [{ ...warning("security/jwt-hardcoded-secret", "x"), severity: "error" }],
+      complete,
+      /^Encontramos 1 problema, 1 urgente$/,
+    ],
+    [
+      "amarillo",
+      [warning("security/cookie-without-secure", "x")],
+      complete,
+      /^Encontramos 1 problema, sin urgencia$/,
+    ],
+    ["verde", [], complete, /^Sin avisos con las reglas actuales$/],
+    ["gris", [], undefined, /^Sin avisos, pero no sabemos qué se revisó$/],
+  ])("en %s, dice el estado y lo que no se revisa", async (_, findings, coverage, title) => {
+    const { coverage: _old, ...graph } = base;
+    const map = JSON.stringify({ ...graph, findings, ...(coverage && { coverage }) });
+    stubApi(signedIn({ ...EMPTY, [`${IN_PROJECT}/graph`]: map }));
+    renderAt(PATH);
+    const status = await block("Estado del proyecto");
+    expect(status.getByRole("heading")).toHaveTextContent(title);
+    expect(status.getByText(/^Infra Map no revisa las dependencias/)).toBeInTheDocument();
+  });
+
+  it("enseña solo los tres primeros problemas y dice cuántos quedan", async () => {
+    const findings = [
+      "security/cookie-without-secure",
+      "security/cookie-without-httponly",
+      "security/tls-verification-disabled",
+      "security/env-file",
+      "security/jwt-hardcoded-secret",
+    ].map((ruleId) => warning(ruleId, ruleId)) as Finding[];
+    stubApi(signedIn({ ...EMPTY, ...graphWith({ findings }) }));
+    renderAt(PATH);
+    const first = await block("Qué hacer primero");
+    expect(first.getAllByRole("listitem")).toHaveLength(3);
+    expect(first.getByText(/^Además, /)).toHaveTextContent("Además, 2 problemas más.");
+  });
+
+  it("dice que no hay nada solo cuando lo sabe", async () => {
+    stubApi(signedIn({ ...EMPTY, [`${IN_PROJECT}/tasks`]: failure(500) }));
+    renderAt(PATH);
+    expect(await (await block("Tareas")).findByRole("alert")).toBeInTheDocument();
+    expect((await block("Tareas")).queryByText("Ninguna sin cerrar.")).toBeNull();
+    const reviews = await block("Informe de revisión");
+    expect(await reviews.findByText("Todavía no hay ninguno cerrado.")).toBeInTheDocument();
+    expect(reviews.getByRole("link", { name: "Preparar la revisión" })).toBeInTheDocument();
+    expect(
+      await (await block("Entregas")).findByText("Todavía no hay ninguna."),
+    ).toBeInTheDocument();
+  });
+
+  it("resume las tareas, los cambios y los últimos informes", async () => {
+    const report = (version: number) => ({ id: BEA, version, createdAt: DATE, author: "Ana" });
+    const map = { id: ANALYSIS_ID, createdAt: DATE, commitSha: null, analyzerVersion: null };
+    const changes = {
+      nodesAdded: 2,
+      nodesRemoved: 0,
+      nodesChanged: 0,
+      edgesAdded: 0,
+      edgesRemoved: 0,
+      problemsAdded: 0,
+      problemsRemoved: 1,
+    };
+    stubApi(
+      signedIn({
+        ...EMPTY,
+        "GET /auth/session": account("viewer"),
+        [`${IN_PROJECT}/analyses?limit=200`]: {
+          items: [
+            { ...map, report: null, changes },
+            { ...map, id: ANA, report: null, changes: null },
+          ],
+        },
+        [`${IN_PROJECT}/reviews`]: { items: [report(2), report(1)] },
+        [`${IN_PROJECT}/deliveries`]: { items: [report(3)] },
+      }),
+    );
+    renderAt(PATH);
+    expect(await blockText("Tareas", "Ninguna sin cerrar.")).toBeInTheDocument();
+    expect(
+      await blockText("Desde el mapa anterior", "2 piezas nuevas, 1 aviso menos"),
+    ).toBeInTheDocument();
+    expect(await blockText("Informe de revisión", /^Versión 2, del /)).toBeInTheDocument();
+    expect(await blockText("Informe de revisión", "Ver las revisiones")).toBeInTheDocument();
+    expect(await blockText("Entregas", /^Versión 3, del /)).toBeInTheDocument();
+  });
+});
+
 describe("las entregas (ADR-065)", () => {
   const PATH = `/w/${WS}/p/${PROJECT}/entregas`;
   const LIST = `GET /workspaces/${WS}/projects/${PROJECT}/deliveries`;
@@ -967,9 +1098,9 @@ describe("análisis en segundo plano", () => {
       expect(screen.queryByRole("button", { name: "Añadir pieza" })).toBeNull();
     });
 
-    it("se ofrece también en el informe, que es lo primero que se ve", async () => {
+    it("se ofrece también en el informe", async () => {
       stubApi(answersWith());
-      renderAt(`/w/${WS}/p/${PROJECT}`);
+      renderAt(`/w/${WS}/p/${PROJECT}?pantalla=informe`);
       await openPieceForm();
       expect(screen.getByRole("button", { name: "Informe", pressed: true })).toBeInTheDocument();
       expect(screen.getByLabelText("Nombre")).toBeInTheDocument();
@@ -1239,7 +1370,7 @@ describe("análisis en segundo plano", () => {
       const made = task({ kind: "problem", ruleId: RULE });
       const answers = answersWith([], { [CREATE]: made });
       const calls = stubApi(answers);
-      open("");
+      open("?pantalla=informe");
       const button = await screen.findByRole("button", { name: /^Crear tarea: / });
       answers[TASKS] = { items: [made] };
       fireEvent.click(button);
@@ -1456,7 +1587,7 @@ describe("análisis en segundo plano", () => {
         [REFRESH]: undefined,
         ...extra,
       });
-    const openReport = () => renderAt(`/w/${WS}/p/${PROJECT}`);
+    const openReport = () => renderAt(`/w/${WS}/p/${PROJECT}?pantalla=informe`);
 
     it("enseña qué cambia y qué probar, lo pide y lo sigue hasta que se acepta", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -1609,8 +1740,9 @@ describe("análisis en segundo plano", () => {
       ).toBeInTheDocument();
       await screen.findByRole("button", { name: "Informe" });
       expect(calls.map((call) => call.route)).toContain(OLD_GRAPH);
-      expect(location.search).toBe(`?version=${BEA}`);
+      expect(location.search).toBe(`?version=${BEA}&pantalla=informe`);
       expect(screen.queryByRole("button", { name: /^Tareas/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Resumen" })).toBeNull();
       click("Volver al último mapa");
       await screen.findByRole("list", { name: "Mapas guardados" });
       expect(location.search).toBe("?pantalla=cambios");

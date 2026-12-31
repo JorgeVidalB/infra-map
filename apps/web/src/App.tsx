@@ -17,6 +17,7 @@
  *   lleve a una vista, un nodo o una lente. Cambiar de pestaña añade una entrada al historial.
  */
 import type { Lens, ValidationIssue } from "@infra-map/graph-schema";
+import type { ApiResult } from "./api/errors.ts";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { isOpenTask, type Task } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
@@ -187,6 +188,8 @@ export interface TaskMap {
 /** Las tareas del proyecto: su pestaña y lo que se pinta en el informe y en cada pieza. */
 export interface RemoteTasks {
   items: readonly Task[];
+  /** Si ya cargaron, para no decir que no hay ninguna antes de saberlo. */
+  result: ApiResult<Task[]> | undefined;
   /** Sobre el informe y el mapa, mientras se prepara el cambio de una tarea. */
   banner: ReactNode;
   render: (map: TaskMap) => ReactNode;
@@ -209,6 +212,8 @@ export interface RemoteProject {
   workspaceId: string;
   projectId: string;
   history?: RemoteHistory;
+  /** Su pantalla Resumen (ADR-069). Sin ella, el proyecto abre el informe. */
+  renderSummary?: (info: GraphInfo, onShowScreen: (screen: Screen) => void) => ReactNode;
   /** Cerrar el grafo: vuelve a la lista de proyectos. */
   onClose: () => void;
   /** Aviso sobre el mapa abierto, bajo la cabecera. */
@@ -571,7 +576,9 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
   const showTasks = () => changeScreen("tasks");
   // Un enlace a una pestaña que este proyecto no tiene abre el informe.
   const tab =
-    (screen === "tasks" && !remote?.tasks) || (screen === "changes" && !remote?.history)
+    (screen === "summary" && !remote?.renderSummary) ||
+    (screen === "tasks" && !remote?.tasks) ||
+    (screen === "changes" && !remote?.history)
       ? "report"
       : screen;
   const isOnMap = tab === "map" || tab === "report";
@@ -599,7 +606,9 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
         remote?.renderPieces?.(opened, state.info.pieces)}
       {state.status === "ready" && !isOnMap ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
+          {/* Al cambiar de pestaña se monta otra vez, y el foco va a la nueva. */}
           <ViewHeader
+            key={tab}
             screen={tab}
             focusTab={focusTab}
             onScreenChange={changeScreen}
@@ -607,21 +616,28 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             warnings={state.warnings}
             taskCount={openTasks?.length}
             hasChanges={remote?.history !== undefined}
+            hasSummary={remote?.renderSummary !== undefined}
             onClose={reset}
           />
-          {tab === "changes"
-            ? remote?.history && (
-                <HistoryTab history={remote.history} openedId={analysisId} onShowNode={showNode} />
-              )
-            : tasks && (
-                <TasksTab
-                  tasks={tasks}
-                  nodes={state.info.mapNodes}
-                  report={state.info.report}
-                  onShowNode={showNode}
-                  onShowScreen={changeScreen}
-                />
-              )}
+          {tab === "summary" && remote?.renderSummary && (
+            <SummaryPane
+              render={remote.renderSummary}
+              info={state.info}
+              onShowScreen={changeScreen}
+            />
+          )}
+          {tab === "changes" && remote?.history && (
+            <HistoryTab history={remote.history} openedId={analysisId} onShowNode={showNode} />
+          )}
+          {tab === "tasks" && tasks && (
+            <TasksTab
+              tasks={tasks}
+              nodes={state.info.mapNodes}
+              report={state.info.report}
+              onShowNode={showNode}
+              onShowScreen={changeScreen}
+            />
+          )}
         </main>
       ) : state.status === "ready" && tab === "report" ? (
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
@@ -633,6 +649,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             warnings={state.warnings}
             taskCount={openTasks?.length}
             hasChanges={remote?.history !== undefined}
+            hasSummary={remote?.renderSummary !== undefined}
             onClose={reset}
           />
           <ReportView
@@ -661,6 +678,7 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
               onNavigate={navigate}
               taskCount={openTasks?.length}
               hasChanges={remote?.history !== undefined}
+              hasSummary={remote?.renderSummary !== undefined}
               onClose={reset}
               lens={lens}
               onLensChange={changeLens}
@@ -730,6 +748,18 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
       )}
     </div>
   );
+}
+
+function SummaryPane({
+  render,
+  info,
+  onShowScreen,
+}: {
+  render: NonNullable<RemoteProject["renderSummary"]>;
+  info: GraphInfo;
+  onShowScreen: (screen: Screen) => void;
+}) {
+  return render(info, onShowScreen);
 }
 
 function TasksTab({ tasks, ...map }: TaskMap & { tasks: RemoteTasks }) {

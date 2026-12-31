@@ -26,6 +26,9 @@ export const NOT_REVIEWED: readonly string[] = [
   "Claves escritas en otro archivo en PHP, Ruby, Rust, Java, Kotlin y C#",
   "Otras claves y contraseñas escritas sin un formato conocido",
 ];
+/** Lo mismo en una frase, para la pantalla Resumen (ADR-069): si se empieza a revisar algo de aquí, se quita. */
+export const NOT_REVIEWED_SHORT =
+  "Infra Map no revisa las dependencias con fallos conocidos ni los permisos, entre otras cosas.";
 export const NOT_REVIEWED_NOTE = "Esta lista no incluye todo.";
 
 export const UNANALYZED_TITLE = "Código sin analizar";

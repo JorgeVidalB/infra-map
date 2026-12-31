@@ -12,6 +12,7 @@ import type { NodeDetail } from "../graph/detail.ts";
 import type { LaidOutView } from "../graph/layout.ts";
 import type { MapNodes } from "../graph/map-nodes.ts";
 import type { PieceHints } from "../graph/new-piece.ts";
+import type { OverviewData } from "../graph/overview.ts";
 import type { ReportData } from "../graph/report.ts";
 import type { SidebarData } from "../graph/sidebar.ts";
 import type { GraphSummaryData } from "../graph/summary.ts";
@@ -50,6 +51,8 @@ export interface GraphInfo {
   report: ReportData;
   /** Qué sugerir al añadir una pieza (ADR-062). */
   pieces: PieceHints;
+  /** Qué es el proyecto, para su resumen (ADR-069). */
+  overview: OverviewData;
   /** A qué piezas puede afectar una tarea (ADR-064): solo su nombre y dónde están. */
   mapNodes: MapNodes;
 }

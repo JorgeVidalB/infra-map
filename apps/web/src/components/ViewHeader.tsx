@@ -39,6 +39,8 @@ interface CommonProps {
   taskCount?: number | undefined;
   /** Tiene historial (ADR-066). */
   hasChanges?: boolean | undefined;
+  /** Tiene resumen (ADR-069). */
+  hasSummary?: boolean | undefined;
   onClose: () => void;
 }
 
@@ -89,6 +91,7 @@ export function ViewHeader(props: ViewHeaderProps) {
           focusOnMount={focusTab}
           taskCount={taskCount}
           hasChanges={props.hasChanges === true}
+          hasSummary={props.hasSummary === true}
           onChange={onScreenChange}
         />
         {map && view && <Breadcrumb trail={view.trail} onNavigate={map.onNavigate} />}
@@ -172,6 +175,7 @@ function MapBar({ info, map }: { info: GraphInfo; map: MapProps }) {
 }
 
 const SCREENS: readonly { id: Screen; label: string }[] = [
+  { id: "summary", label: "Resumen" },
   { id: "report", label: "Informe" },
   { id: "map", label: "Mapa" },
   { id: "tasks", label: "Tareas" },
@@ -183,12 +187,14 @@ function ScreenTabs({
   focusOnMount,
   taskCount,
   hasChanges,
+  hasSummary,
   onChange,
 }: {
   screen: Screen;
   focusOnMount: boolean;
   taskCount: number | undefined;
   hasChanges: boolean;
+  hasSummary: boolean;
   onChange: (screen: Screen) => void;
 }) {
   const active = useRef<HTMLButtonElement>(null);
@@ -196,13 +202,16 @@ function ScreenTabs({
     if (focusOnMount) active.current?.focus();
   });
   useEffect(() => onMount(), []);
-  const isShown = (id: Screen) =>
-    id === "tasks" ? taskCount !== undefined : id !== "changes" || hasChanges;
+  const isShown = (id: Screen) => {
+    if (id === "summary") return hasSummary;
+    if (id === "tasks") return taskCount !== undefined;
+    return id !== "changes" || hasChanges;
+  };
   return (
     <div
       role="group"
       aria-label="Pantalla"
-      className="flex gap-0.5 rounded-lg bg-sunken p-0.5 text-muted"
+      className="flex flex-wrap gap-0.5 rounded-lg bg-sunken p-0.5 text-muted"
     >
       {SCREENS.filter(({ id }) => isShown(id)).map(({ id, label }) => (
         <button

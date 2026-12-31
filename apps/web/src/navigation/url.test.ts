@@ -142,7 +142,7 @@ describe("searchFor", () => {
   it("con el informe abierto no lleva la vista, el nodo ni la lente (6B.1, F7)", () => {
     const target = { view: "nova", node: "redis", lens: "data", screen: "report" } as const;
     expect(searchFor("nova-store", target)).toBe("?ejemplo=nova-store");
-    expect(routeSearchFor(target)).toBe("");
+    expect(routeSearchFor(target)).toBe("?pantalla=informe");
   });
 
   it("un archivo no va en la URL", () => {
@@ -197,8 +197,15 @@ describe("rutas de la API (ADR-034, D5)", () => {
       view: ROOT_VIEW,
       node: undefined,
       lens: undefined,
-      screen: "report",
+      screen: "summary",
     });
+  });
+
+  it("un proyecto abre su resumen, que no se escribe en la URL (ADR-069)", () => {
+    const summary = { ...ON_MAP, view: ROOT_VIEW, screen: "summary" } as const;
+    expect(routeSearchFor(summary)).toBe("");
+    expect(readViewParams("").screen).toBe("summary");
+    expect(readViewParams("?pantalla=informe").screen).toBe("report");
   });
 
   it("escribe la query sin ejemplo", () => {

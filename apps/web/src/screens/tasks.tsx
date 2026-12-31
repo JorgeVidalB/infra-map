@@ -137,6 +137,7 @@ export function useTasks({
 
   return {
     items: tasks,
+    result,
     change: {
       id: working?.id,
       onProposed: async () => {

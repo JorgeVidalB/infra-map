@@ -36,7 +36,15 @@ import { useSession, type ApiClient } from "./api/client.ts";
 import { isUuid } from "./api/ids.ts";
 import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
-import { ErrorText, Loaded, Panel, PRIMARY, SECONDARY, useResource } from "./components/ui.tsx";
+import {
+  ErrorText,
+  Loaded,
+  Panel,
+  PRIMARY,
+  SECONDARY,
+  SMALL,
+  useResource,
+} from "./components/ui.tsx";
 import { ROOT_VIEW } from "./graph/views.ts";
 import { readVersion, routeSearchFor, type Screen } from "./navigation/url.ts";
 import { createWorkerService } from "./worker/client.ts";
@@ -61,9 +69,10 @@ import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposa
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
 import { ReviewScreen, ReviewsScreen } from "./screens/ReviewsScreen.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
+import { SummaryTab } from "./screens/summary.tsx";
 import { TeamScreen } from "./screens/TeamScreen.tsx";
 import { WorkspacesScreen } from "./screens/WorkspacesScreen.tsx";
-import type { GraphService } from "./worker/protocol.ts";
+import type { GraphInfo, GraphService } from "./worker/protocol.ts";
 
 export interface RouterContext {
   api: ApiClient;
@@ -823,6 +832,36 @@ function ProjectViewer({
               ...(renderFix ? { renderFix } : {}),
               ...(renderPieces ? { renderPieces } : {}),
               tasks,
+              renderSummary: (info: GraphInfo, onShowScreen: (screen: Screen) => void) => (
+                <SummaryTab
+                  client={api}
+                  workspaceId={workspaceId}
+                  projectId={projectId}
+                  info={info}
+                  tasks={tasks.result}
+                  onShowScreen={onShowScreen}
+                  renderReviewsLink={(hasReviews) => (
+                    <Link
+                      to="/w/$workspaceId/p/$projectId/revisiones"
+                      params={{ workspaceId, projectId }}
+                      className={SMALL}
+                    >
+                      {role === "owner" && !hasReviews
+                        ? "Preparar la revisión"
+                        : "Ver las revisiones"}
+                    </Link>
+                  )}
+                  deliveriesLink={
+                    <Link
+                      to="/w/$workspaceId/p/$projectId/entregas"
+                      params={{ workspaceId, projectId }}
+                      className={SMALL}
+                    >
+                      Ver las entregas
+                    </Link>
+                  }
+                />
+              ),
               renderProblem: (problem: ReactNode) => (
                 <PendingAnalysis
                   problem={problem}
