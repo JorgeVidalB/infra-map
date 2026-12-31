@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-30 · Falso verde (c): claves de otro archivo y de Spring
+
+- La clave se sigue por los `import` en JavaScript, TypeScript, Python y Go, también dentro de un objeto; y se buscan claves de
+  jjwt antiguo y de `application.properties` y `application.yml` ([ADR-067](decisiones/067-falso-verde.md)).
+- Ya no sale el aviso falso de bakerydemo. En los seis repositorios de prueba no hay avisos nuevos.
+- Lo que no se sigue está en el roadmap (6B.3) y en «Qué no se revisó».
+- **Siguiente:** pantalla Resumen, con su diseño.
+
 ## 2026-12-30 · Informe de revisión con hallazgos manuales
 
 - Pantalla «Revisiones» en cada proyecto: junta los avisos del mapa con los hallazgos de la persona, cada uno con riesgo,
