@@ -48,6 +48,8 @@ hallazgo manual de riesgo alto sin resolver. Jorge pidió corregirlos el 2026-12
 
 - **Aviso descartado:** no sale en la entrega ni cuenta en su luz; el informe dice cuántos se descartaron. Si después aparece en más
   lugares, vuelve a salir: alguno no lo ha visto nadie. En las revisiones anteriores a este cambio se reconoce por el título.
+- **Qué cambió:** un aviso que estaba en la otra entrega y se descartó va en «Avisos descartados al revisar», no en «Problemas que
+  ya no aparecen»: el mapa lo sigue dando.
 - **Una sola lista:** la entrega junta los problemas del mapa y los hallazgos manuales, cada uno una vez, y los totales salen de esa
   lista. Un hallazgo manual con el título de otro es el mismo. Las mejoras van en su grupo, con su cuenta. Si la persona dio menos
   riesgo que el mapa a un aviso, manda el mapa.
