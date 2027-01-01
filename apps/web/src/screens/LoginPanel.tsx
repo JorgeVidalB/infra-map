@@ -46,8 +46,8 @@ export function LoginPanel({ client, recoverLink }: { client: ApiClient; recover
       </p>
       <LoginButton client={client} label="Entrar con mi llave" />
       <p className="text-sm text-muted">
-        ¿Has perdido tu llave? {recoverLink}. ¿No tienes cuenta? Pide una invitación a quien
-        gestione tu workspace.
+        ¿Has perdido tu llave? {recoverLink}. ¿No tienes cuenta? Pide una invitación a quien lleve
+        tu proyecto.
       </p>
     </Panel>
   );

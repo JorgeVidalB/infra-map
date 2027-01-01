@@ -425,7 +425,7 @@ function Offers({
         messages={{
           already_exists: "ese repositorio o ese proyecto ya está conectado",
           not_found: "la lista ha caducado: vuelve a conectar con GitHub",
-          quota_exceeded: "este workspace ya tiene el máximo de proyectos",
+          quota_exceeded: "este cliente ya tiene el máximo de proyectos",
         }}
       />
       {matches.length === 0 ? (

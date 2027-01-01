@@ -72,7 +72,7 @@ function DeleteAccount({
   return (
     <>
       <p className="text-sm text-muted">
-        Si eres el único dueño de un workspace, antes haz dueño a otra persona o bórralo.
+        Si solo tú eres dueño de un cliente, antes haz dueño a otra persona o bórralo.
       </p>
       <ConfirmDelete
         button="Borrar mi cuenta"
@@ -88,7 +88,7 @@ function DeleteAccount({
             error={error}
             messages={{
               last_owner:
-                "eres el único dueño de un workspace: haz dueño a otra persona o bórralo antes",
+                "solo tú eres dueño de un cliente: haz dueño a otra persona o bórralo antes",
             }}
           />
         )}

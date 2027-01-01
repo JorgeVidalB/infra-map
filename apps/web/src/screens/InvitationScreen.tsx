@@ -113,10 +113,7 @@ function Choices({
         >
           Aceptar como {session.account.user.email}
         </button>
-        <ErrorText
-          error={error}
-          messages={{ ...GONE, already_exists: "ya eres miembro de este workspace" }}
-        />
+        <ErrorText error={error} messages={{ ...GONE, already_exists: "ya tienes acceso" }} />
       </>
     );
   }

@@ -76,7 +76,7 @@ const STEPS: Record<HandoverStep, { title: string; help: ReactNode }> = {
   },
   map: {
     title: "Volver a conectar Infra Map",
-    help: "El cliente instala la app de GitHub en su cuenta y se conecta otra vez el repositorio. Borra los tokens que ya no hagan falta. Si invitas al cliente a este workspace, verá las tareas enteras, con sus notas.",
+    help: "El cliente instala la app de GitHub en su cuenta y se conecta otra vez el repositorio. Borra los tokens que ya no hagan falta. Si invitas al cliente a entrar aquí, verá las tareas enteras, con sus notas.",
   },
 };
 

@@ -1,4 +1,4 @@
-/** Mis workspaces, uno por cliente (ADR-065): cómo va cada uno, lo urgente primero, y crear otro. */
+/** Los clientes, cada uno con su workspace (ADR-065): cómo va cada uno, lo urgente primero, y crear otro. */
 import { useCallback, type FormEvent, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { Workspace, WorkspaceSummary } from "../api/parse.ts";
@@ -16,7 +16,7 @@ import { ROLE_NAMES } from "./roles.ts";
 
 export const WORKSPACE_NAME_MAX = 100;
 
-function summaryText({ projectCount, urgentCount, openTasks }: WorkspaceSummary): string {
+export function summaryText({ projectCount, urgentCount, openTasks }: WorkspaceSummary): string {
   if (projectCount === 0) return "Sin proyectos";
   return [
     count(projectCount, "proyecto", "proyectos"),
@@ -47,11 +47,13 @@ export function WorkspacesScreen({
   const isCalm = ({ id }: Workspace) => (summaries.get(id)?.urgentCount ?? 0) === 0;
   return (
     <>
-      <Panel title="Mis workspaces">
+      <Panel title="Clientes">
         {workspaces.length === 0 ? (
           <p className="text-sm text-muted">
-            No perteneces a ningún workspace.{" "}
-            {canCreate ? "Crea el primero aquí abajo." : "Pide una invitación a quien lo gestione."}
+            Todavía no tienes clientes.{" "}
+            {canCreate
+              ? "Crea el primero aquí abajo."
+              : "Pide una invitación a quien lleve tu proyecto."}
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -109,9 +111,9 @@ function NewWorkspace({
     if (id !== undefined) onCreated(id);
   };
   return (
-    <Panel title="Crear un workspace">
+    <Panel title="Nuevo cliente">
       <p className="text-sm text-muted">
-        Usa uno por cliente: nadie ve los proyectos de otro, y podrás entregárselo entero.
+        Nadie ve los proyectos de otro cliente, y podrás entregárselos todos juntos.
       </p>
       <form onSubmit={(event) => void create(event)} className="flex flex-wrap items-end gap-3">
         <Field label="Nombre del cliente">

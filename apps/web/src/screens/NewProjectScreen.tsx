@@ -463,7 +463,7 @@ function GiveRead({
             messages={{
               already_exists: "ya hay un proyecto con ese nombre o ese repositorio",
               not_found: "la lista ha caducado: vuelve a dar acceso en GitHub",
-              quota_exceeded: "este workspace ya tiene el máximo de proyectos",
+              quota_exceeded: "este cliente ya tiene el máximo de proyectos",
             }}
           />
         </>

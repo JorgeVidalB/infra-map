@@ -1,6 +1,7 @@
 /**
  * Rutas de la web (ADR-034, D5), con TanStack Router definidas en código:
- * - `/`: el visor de siempre (ejemplos y archivos), con `?ejemplo=&vista=&nodo=&lente=`;
+ * - `/`: Inicio con sesión o la bienvenida sin ella (ADR-071), y el visor de ejemplos y archivos, con
+ *   `?ejemplo=&vista=&nodo=&lente=`;
  * - `/invitacion` y `/recuperar`: alta con un enlace y entrada con un código (ADR-054);
  * - `/cuenta`: llaves, códigos y sesiones;
  * - `/w`, `/w/$workspaceId` y `/w/$workspaceId/equipo`: mis workspaces, sus proyectos y su equipo;
@@ -30,7 +31,7 @@ import {
   useNavigate,
   type RouterHistory,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { App } from "./App.tsx";
 import { useSession, type ApiClient } from "./api/client.ts";
 import { isUuid } from "./api/ids.ts";
@@ -45,6 +46,7 @@ import {
   SMALL,
   useResource,
 } from "./components/ui.tsx";
+import { Welcome, type OpenActions } from "./components/Welcome.tsx";
 import { ROOT_VIEW } from "./graph/views.ts";
 import { readVersion, routeSearchFor, type Screen } from "./navigation/url.ts";
 import { createWorkerService } from "./worker/client.ts";
@@ -55,6 +57,7 @@ import { AnalysisStatus, NewMapNotice, useAnalyses, useConnections } from "./scr
 import { DeliveriesScreen, DeliveryScreen } from "./screens/DeliveriesScreen.tsx";
 import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
+import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { HandoverPanel } from "./screens/HandoverPanel.tsx";
 import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
@@ -98,13 +101,28 @@ const LINK = "text-sm text-accent underline";
 const NAV_LINK = "text-sm text-muted hover:text-ink hover:underline";
 
 /** Enlaces de la sesión. Si la web no tiene API, no hay ninguno. */
-function SessionNav({ api, children }: { api: ApiClient; children?: ReactNode }) {
+function SessionNav({
+  api,
+  onHome,
+  children,
+}: {
+  api: ApiClient;
+  /** Al volver a Inicio desde un ejemplo o un archivo: la ruta es la misma y el visor no se entera. */
+  onHome?: () => void;
+  children?: ReactNode;
+}) {
   const session = useSession(api);
   const navigate = useNavigate();
   if (session.status !== "in" && session.status !== "out") return null;
   const logout = async () => {
     await api.logout();
     void navigate({ to: "/" });
+  };
+  const goHome = (event: MouseEvent) => {
+    const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    if (onHome === undefined || newTab) return;
+    event.preventDefault();
+    void navigate({ to: "/" }).then(onHome);
   };
   return (
     <nav aria-label="Sesión" className="ml-auto flex flex-wrap items-center gap-4">
@@ -115,8 +133,11 @@ function SessionNav({ api, children }: { api: ApiClient; children?: ReactNode })
       ) : (
         <>
           {children}
+          <Link to="/" className={NAV_LINK} onClick={goHome}>
+            Inicio
+          </Link>
           <Link to="/w" className={NAV_LINK}>
-            Mis workspaces
+            Clientes
           </Link>
           <Link to="/cuenta" className={NAV_LINK}>
             Mi cuenta
@@ -205,12 +226,53 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFound,
 });
 
+const signInLink = (className: string) => (
+  <Link to="/w" className={className}>
+    Entrar
+  </Link>
+);
+
+/** Inicio con sesión; sin ella, la bienvenida. */
+function Home({ api, ...actions }: OpenActions & { api: ApiClient }) {
+  const session = useSession(api);
+  if (session.status === "loading") {
+    return (
+      <p role="status" className="text-sm text-muted">
+        Cargando…
+      </p>
+    );
+  }
+  if (session.status === "in") {
+    const { user, workspaces } = session.account;
+    return (
+      <HomeScreen
+        client={api}
+        workspaces={workspaces}
+        canCreateWorkspaces={user.canCreateWorkspaces}
+        {...actions}
+      />
+    );
+  }
+  return (
+    <Welcome {...actions} signIn={session.status === "unavailable" ? undefined : signInLink} />
+  );
+}
+
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   component: function IndexScreen() {
     const { api, createService } = indexRoute.useRouteContext();
-    return <App {...(createService ? { createService } : {})} nav={<SessionNav api={api} />} />;
+    // Cambia al pedir Inicio: el visor cierra lo que tenga abierto.
+    const [opened, setOpened] = useState(0);
+    return (
+      <App
+        key={opened}
+        {...(createService ? { createService } : {})}
+        nav={<SessionNav api={api} onHome={() => setOpened((count) => count + 1)} />}
+        renderHome={(actions) => <Home api={api} {...actions} />}
+      />
+    );
   },
 });
 

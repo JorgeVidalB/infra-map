@@ -120,23 +120,145 @@ describe("portada", () => {
       ),
     );
     renderAt("/");
-    expect(await screen.findByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Entiende cómo está hecho tu software" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Sesión" })).toBeNull();
   });
 
   it("con API ofrece entrar, o los enlaces de la sesión", async () => {
     stubApi(SIGNED_OUT);
     renderAt("/");
-    expect(await screen.findByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/w");
+    const links = await screen.findAllByRole("link", { name: "Entrar" });
+    // En la cabecera y en la bienvenida.
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/w", "/w"]);
   });
 
   it("salir cierra la sesión", async () => {
     const calls = stubApi(signedIn({ "POST /auth/logout": undefined }));
     renderAt("/");
-    await screen.findByRole("link", { name: "Mis workspaces" });
+    await screen.findByRole("link", { name: "Clientes" });
     click("Salir");
-    expect(await screen.findByRole("link", { name: "Entrar" })).toBeInTheDocument();
+    expect(await screen.findAllByRole("link", { name: "Entrar" })).toHaveLength(2);
     expect(calls.map((call) => call.route)).toContain("POST /auth/logout");
+  });
+});
+
+describe("inicio (ADR-071)", () => {
+  const SOL = "22222222-2222-4333-8444-555555555555";
+  const SUMMARY = "GET /me/workspaces/summary";
+  const HEALTH = `GET /workspaces/${WS}/health`;
+  const urgentHealth = { items: [projectHealth(PROJECT, "red", { open: 1, high: 1 })] };
+  const server = {
+    [`GET /workspaces/${WS}/github/repositories`]: { enabled: true, items: [] },
+    [`GET /workspaces/${WS}/jobs`]: { enabled: true, items: [] },
+    [`GET /workspaces/${WS}/proposals`]: { enabled: true, projects: [], items: [] },
+  };
+  const two = {
+    ...account(),
+    workspaces: [
+      { id: SOL, name: "Panadería Sol", role: "owner" },
+      { id: WS, name: "Equipo", role: "owner" },
+    ],
+  };
+
+  it("dice qué proyecto atender, por qué, y cómo va cada cliente", async () => {
+    stubApi(
+      signedIn({
+        "GET /auth/session": two,
+        [SUMMARY]: { items: [workspaceSummary(SOL, 2), workspaceSummary(WS, 1, 1, 1)] },
+        [HEALTH]: urgentHealth,
+      }),
+    );
+    renderAt("/");
+    await screen.findByRole("heading", { name: "1 proyecto necesita tu atención" });
+    expect(screen.getByText(/Los otros 2 no tienen nada urgente/)).toBeInTheDocument();
+    const first = await block("Lo primero");
+    expect(first.getByText("2 problemas, 1 urgente")).toBeInTheDocument();
+    expect(first.getByText("1 tarea sin cerrar, de prioridad alta")).toBeInTheDocument();
+    expect(first.getByRole("link", { name: "Ver qué pasa en Nova Store" })).toHaveAttribute(
+      "href",
+      `/w/${WS}/p/${PROJECT}`,
+    );
+    const clients = (await block("Clientes")).getAllByRole("link");
+    expect(clients.map((link) => link.getAttribute("href"))).toEqual([`/w/${WS}`, `/w/${SOL}`]);
+  });
+
+  it("si no se sabe qué proyecto es, lleva a su cliente", async () => {
+    stubApi(
+      signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 3, 2)] }, [HEALTH]: failure(500) }),
+    );
+    renderAt("/");
+    const first = await block("Lo primero");
+    expect(first.getByText("2 proyectos urgentes")).toBeInTheDocument();
+    expect(first.getByRole("link")).toHaveAttribute("href", `/w/${WS}`);
+  });
+
+  it("si no se sabe cómo van, no dice que no haya nada urgente", async () => {
+    stubApi(signedIn({ [SUMMARY]: failure(500) }));
+    renderAt("/");
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("heading", { name: "No hay nada urgente" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Equipo" })).toHaveAttribute("href", `/w/${WS}`);
+  });
+
+  it("sin nada urgente lo dice, sin dar los proyectos por revisados", async () => {
+    stubApi(signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 1)] } }));
+    renderAt("/");
+    await screen.findByRole("heading", { name: "No hay nada urgente" });
+    expect(screen.getByText(/qué falta por revisar/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Lo primero" })).toBeNull();
+  });
+
+  it("con varios clientes pregunta en cuál empezar; con uno, va directo", async () => {
+    // La API se pregunta en el primer cliente del que se es dueño.
+    stubApi(
+      signedIn({
+        ...server,
+        ...Object.fromEntries(
+          Object.entries(server).map(([route, value]) => [route.replace(WS, SOL), value]),
+        ),
+        "GET /auth/session": two,
+        [SUMMARY]: { items: [] },
+      }),
+    );
+    renderAt("/");
+    await screen.findByText("Revisar un proyecto");
+    const start = await block("Empezar algo");
+    expect(start.getAllByText("¿Para qué cliente?")).toHaveLength(2);
+    cleanup();
+    stubApi(signedIn({ ...server, [SUMMARY]: { items: [] } }));
+    renderAt("/");
+    expect(await screen.findByRole("link", { name: /Crear un proyecto/ })).toHaveAttribute(
+      "href",
+      `/w/${WS}/nuevo`,
+    );
+  });
+
+  it("quien no es dueño solo puede abrir un mapa o el ejemplo", async () => {
+    stubApi(
+      signedIn({
+        ...server,
+        "GET /auth/session": account("viewer"),
+        [SUMMARY]: { items: [workspaceSummary(WS, 1)] },
+      }),
+    );
+    renderAt("/");
+    await screen.findByRole("heading", { name: "No hay nada urgente" });
+    expect(screen.queryByText("Revisar un proyecto")).toBeNull();
+    expect(screen.getByText("Abrir un mapa guardado")).toBeInTheDocument();
+  });
+
+  it("desde un ejemplo, Inicio lo cierra", async () => {
+    stubApi(signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 1)] } }));
+    renderAt("/");
+    await screen.findByRole("heading", { name: "No hay nada urgente" });
+    click("Ver un proyecto de ejemplo");
+    await screen.findByRole("button", { name: "Abrir otro" });
+    // El historial de los tests es de memoria: la dirección real no cambia sola.
+    history.replaceState(null, "", "/");
+    fireEvent.click(screen.getByRole("link", { name: "Inicio" }));
+    expect(await screen.findByRole("heading", { name: "No hay nada urgente" })).toBeInTheDocument();
   });
 });
 
@@ -628,7 +750,7 @@ describe("un workspace por cliente (ADR-065)", () => {
     });
     const calls = stubApi(routes);
     const router = renderAt("/w");
-    await screen.findByRole("heading", { name: "Crear un workspace" });
+    await screen.findByRole("heading", { name: "Nuevo cliente" });
     type("Nombre del cliente", " Panadería Sol ");
     click("Crear");
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/w/${SOL}`));
@@ -640,7 +762,7 @@ describe("un workspace por cliente (ADR-065)", () => {
   it("un dueño le cambia el nombre", async () => {
     const calls = stubApi(signedIn({ [`PATCH /workspaces/${WS}`]: undefined }));
     renderAt(`/w/${WS}/equipo`);
-    await screen.findByRole("heading", { name: "Nombre del workspace" });
+    await screen.findByRole("heading", { name: "Nombre del cliente" });
     expect(screen.getByRole("button", { name: "Cambiar el nombre" })).toBeDisabled();
     type("Nombre nuevo", "Panadería Luna");
     click("Cambiar el nombre");
@@ -1905,8 +2027,8 @@ describe("borrar la cuenta y el workspace", () => {
     });
     stubApi(routes);
     renderAt(`/w/${WS}/equipo`);
-    fireEvent.click(await screen.findByRole("button", { name: "Borrar el workspace Equipo" }));
-    fireEvent.change(screen.getByLabelText("Escribe el nombre del workspace para confirmar"), {
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar el cliente Equipo" }));
+    fireEvent.change(screen.getByLabelText("Escribe el nombre del cliente para confirmar"), {
       target: { value: "Equipo" },
     });
     click("Borrar para siempre");
@@ -1915,7 +2037,7 @@ describe("borrar la cuenta y el workspace", () => {
     routes[remove] = undefined;
     routes["GET /auth/session"] = { ...account(), workspaces: [] };
     click("Borrar para siempre");
-    expect(await screen.findByText(/No perteneces a ningún workspace/)).toBeInTheDocument();
+    expect(await screen.findByText(/Todavía no tienes clientes/)).toBeInTheDocument();
   });
 });
 
