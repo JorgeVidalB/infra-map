@@ -1,6 +1,7 @@
-/** Cabecera de todas las pantallas: logo, nombre, versión del contrato y enlaces de la sesión. */
+/** Cabecera de todas las pantallas: logo, nombre, versión del contrato, enlaces de la sesión y botón de tema. */
 import { SCHEMA_VERSION } from "@infra-map/graph-schema/constants";
 import type { ReactNode } from "react";
+import { ThemeToggle } from "./ThemeToggle.tsx";
 
 export function AppHeader({ nav }: { nav?: ReactNode }) {
   return (
@@ -15,7 +16,10 @@ export function AppHeader({ nav }: { nav?: ReactNode }) {
       </span>
       <h1 className="text-base font-semibold">Infra Map</h1>
       <p className="hidden font-mono text-xs text-muted sm:block">contrato {SCHEMA_VERSION}</p>
-      {nav}
+      <div className="ml-auto flex items-center gap-4">
+        {nav}
+        <ThemeToggle />
+      </div>
     </header>
   );
 }
