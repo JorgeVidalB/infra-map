@@ -177,8 +177,8 @@ function SampleMap() {
       <p className="flex items-baseline gap-2.5 border-t border-line px-5 py-3 text-sm">
         <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-err" />
         <span>
-          <strong className="font-semibold">Urgente:</strong> la clave que protege los inicios de
-          sesión está escrita en el código.
+          <strong className="font-semibold">Ejemplo de aviso:</strong> la clave que protege los
+          inicios de sesión está escrita en el código.
         </span>
       </p>
     </figure>
