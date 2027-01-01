@@ -185,7 +185,7 @@ export function Inactive({ activateLink }: { activateLink: ReactNode }) {
   return (
     <>
       Para proponer cambios hace falta un permiso aparte en GitHub.{" "}
-      {activateLink ?? "Pide a un dueño del workspace que lo active."}
+      {activateLink ?? "Pide a un dueño que lo active."}
     </>
   );
 }

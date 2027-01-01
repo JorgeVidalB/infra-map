@@ -69,7 +69,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
   - `src/api/`: la API en el mismo origen, `/api` (ADR-053, L8): `http.ts` (peticiones con la
     cookie), `parse.ts` (toda respuesta se comprueba), `client.ts` (sesión y acciones) y
     `passkeys.ts` (llaves con la API del navegador). Sin API detrás, la web es solo el visor.
-  - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `GraphLoader`; piezas
+  - `src/components/`: `ReportView`, `ViewHeader`, `DetailPanel`, `Sidebar`, `Welcome` (la bienvenida, sin sesión); piezas
     comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta, equipo y
     repositorios de GitHub y `WorkspacesScreen` (los clientes, ADR-065).
     `ReviewsScreen` prepara el informe de revisión (ADR-068) y `components/ReviewSheet.tsx` lo pinta; el borrador se guarda en `review-draft.ts`.
@@ -84,6 +84,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     salud de la lista de proyectos, en `health.tsx` y `graph/health.ts`. `changes.tsx` es el historial (ADR-066): entra
     por `remote.history`; con un mapa anterior abierto no se pasa nada que edite. `comparison.tsx` compara dos, con un
     worker propio y los textos de `graph/comparison.ts`.
+  - `src/screens/HomeScreen.tsx`: Inicio, lo primero que se ve con sesión (ADR-071): entra en `App.tsx` por `renderHome`;
+    lo que enseña lo junta `home-data.ts` con las rutas que ya hay. En los textos, un workspace es un «cliente».
   - `src/screens/summary.tsx`: el resumen, lo primero que se ve de un proyecto (ADR-069): entra por `remote.renderSummary`,
     solo lectura; qué es el proyecto lo prepara el worker (`graph/overview.ts`).
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.

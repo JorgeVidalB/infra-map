@@ -44,7 +44,9 @@ describe("App (tareas 4.1 y 4.2)", () => {
   it("muestra el nombre del producto y la pantalla de carga", () => {
     renderApp();
     expect(screen.getByRole("heading", { name: "Infra Map" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Entiende cómo está hecho tu software" }),
+    ).toBeInTheDocument();
   });
 
   it("carga un archivo elegido y pinta el nivel 1 en el lienzo", async () => {
@@ -83,7 +85,7 @@ describe("App (tareas 4.1 y 4.2)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Infra Map/ }));
     expect(await screen.findByRole("heading", { level: 2, name: "infra-map" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Abrir otro" }));
-    fireEvent.click(screen.getByRole("button", { name: /Nova Store/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver un proyecto de ejemplo" }));
     expect(await screen.findByRole("heading", { name: "Nova Store" })).toBeInTheDocument();
   });
 
@@ -94,7 +96,9 @@ describe("App (tareas 4.1 y 4.2)", () => {
     expect(within(alert).getByText("roto.json no es un graph.json válido")).toBeInTheDocument();
     expect(within(alert).getAllByText("/").length).toBeGreaterThan(0);
     fireEvent.click(within(alert).getByRole("button", { name: "Probar con otro archivo" }));
-    expect(screen.getByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Entiende cómo está hecho tu software" }),
+    ).toBeInTheDocument();
   });
 
   it("no cita el contenido de un archivo que no es JSON", async () => {
@@ -132,7 +136,7 @@ const trail = () => within(screen.getByRole("navigation", { name: "Ruta" }));
 
 async function openNovaStore() {
   renderApp();
-  fireEvent.click(screen.getByRole("button", { name: /Nova Store/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Ver un proyecto de ejemplo" }));
   await openMap();
   await level("Nivel 1 · Sistema");
 }
@@ -255,7 +259,9 @@ describe("zoom por niveles (tarea 4.3)", () => {
     await goBack();
     expect(await screen.findByRole("region", { name: "Estado del proyecto" })).toBeInTheDocument();
     await goBack();
-    expect(await screen.findByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Entiende cómo está hecho tu software" }),
+    ).toBeInTheDocument();
   });
 
   it("con un archivo, la URL no lleva el grafo pero 'atrás' funciona", async () => {
@@ -301,7 +307,9 @@ describe("parámetros de URL hostiles (tarea 4.3, ADR-009)", () => {
   it.each(nothing)("%s no abre nada", (search) => {
     history.replaceState(null, "", `/${search}`);
     renderApp();
-    expect(screen.getByRole("heading", { name: "Abre un graph.json" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Entiende cómo está hecho tu software" }),
+    ).toBeInTheDocument();
     expect(location.search).toBe("");
   });
 
@@ -661,7 +669,7 @@ const reportStatus = () => screen.findByRole("region", { name: "Estado del proye
 describe("informe (tarea 6B.1)", () => {
   it("se abre primero, con el semáforo en texto y el primer problema desplegado", async () => {
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /Nova Store/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver un proyecto de ejemplo" }));
     expect(within(await reportStatus()).getByRole("heading")).toHaveTextContent(
       /^Encontramos \d+ problemas$/,
     );

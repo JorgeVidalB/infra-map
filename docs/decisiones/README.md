@@ -80,3 +80,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [068](068-informe-revision.md)                | Informe de revisión: avisos del mapa y hallazgos manuales, con riesgo, evidencia, esfuerzo y prioridad; borrador que se guarda y versiones que no cambian | Aceptada  |
 | [069](069-pantalla-resumen.md)                | Pantalla Resumen: primera pestaña de cada proyecto, solo lectura, con los datos que ya da la API; cada bloque carga aparte                                | Aceptada  |
 | [070](070-reglas-y-revision-en-la-entrega.md) | El mapa guarda qué reglas se aplicaron, se analiza de nuevo si cambian, y la entrega cuenta los hallazgos de la última revisión cerrada                   | Aceptada  |
+| [071](071-pagina-de-inicio.md)                | Página de inicio: con sesión, lo urgente de todos los clientes; sin ella, una bienvenida. En los textos, un workspace es un cliente                       | Aceptada  |

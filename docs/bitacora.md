@@ -5,6 +5,13 @@
 
 ---
 
+## 2027-01-01 · Página de inicio
+
+- Excepción de Jorge a las funciones congeladas: con sesión, lo primero es Inicio, con lo urgente de todos los clientes; sin ella, una
+  bienvenida que explica qué es Infra Map ([ADR-071](decisiones/071-pagina-de-inicio.md)). «Mis workspaces» pasa a «Clientes».
+- Solo web: sin migración ni cambios en la API. La congelación sigue para lo demás.
+- **Pendiente:** probarlo en el Mac.
+
 ## 2027-01-01 · Botón de modo claro u oscuro
 
 - Excepción de Jorge a las funciones congeladas: un botón en la cabecera de todas las pantallas cambia entre claro y oscuro

@@ -21,12 +21,12 @@ import type { ApiResult } from "./api/errors.ts";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { isOpenTask, type Task } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
-import { GraphLoader } from "./components/GraphLoader.tsx";
 import { ValidationErrors } from "./components/ValidationErrors.tsx";
 import { DetailPanel } from "./components/DetailPanel.tsx";
 import { ReportView } from "./components/ReportView.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { ViewHeader } from "./components/ViewHeader.tsx";
+import { Welcome, type OpenActions } from "./components/Welcome.tsx";
 import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
 import type { NodeDetail } from "./graph/detail.ts";
 import type { LaidOutView, PlacedNode } from "./graph/layout.ts";
@@ -238,9 +238,11 @@ interface AppProps {
   remote?: RemoteProject | undefined;
   /** Enlaces de la sesión, en la cabecera: los pinta el router. */
   nav?: ReactNode;
+  /** La página de inicio, sin ningún mapa abierto (ADR-071). Por defecto, la bienvenida. */
+  renderHome?: ((actions: OpenActions) => ReactNode) | undefined;
 }
 
-export function App({ createService = createWorkerService, remote, nav }: AppProps) {
+export function App({ createService = createWorkerService, remote, nav, renderHome }: AppProps) {
   const isRemote = remote !== undefined;
   const showProblem = (problem: ReactNode) => remote?.renderProblem?.(problem) ?? problem;
   const [state, setState] = useState<ViewState>(() => initialState(isRemote));
@@ -717,6 +719,14 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
             <Legend lens={lens} />
           </div>
         </main>
+      ) : state.status === "idle" ? (
+        <main className="flex-1 overflow-auto p-6">
+          {renderHome ? (
+            <HomePane render={renderHome} onFile={onFile} onExample={onExample} />
+          ) : (
+            <Welcome onFile={onFile} onExample={onExample} />
+          )}
+        </main>
       ) : (
         <main className="flex flex-1 flex-col items-center justify-center gap-6 overflow-auto p-6">
           {state.status === "invalid" ? (
@@ -731,23 +741,21 @@ export function App({ createService = createWorkerService, remote, nav }: AppPro
               />,
             )
           ) : (
-            <>
-              <GraphLoader
-                onFile={onFile}
-                onExample={onExample}
-                busy={state.status === "loading"}
-              />
-              {state.status === "loading" && (
-                <p role="status" className="text-sm text-muted">
-                  Validando {state.source}…
-                </p>
-              )}
-            </>
+            <p role="status" className="text-sm text-muted">
+              Validando {state.source}…
+            </p>
           )}
         </main>
       )}
     </div>
   );
+}
+
+function HomePane({
+  render,
+  ...actions
+}: OpenActions & { render: NonNullable<AppProps["renderHome"]> }) {
+  return render(actions);
 }
 
 function SummaryPane({

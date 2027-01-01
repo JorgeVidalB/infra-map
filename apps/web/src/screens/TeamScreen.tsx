@@ -67,12 +67,12 @@ export function TeamScreen({
       <Invitations client={client} workspaceId={workspaceId} />
       <Tokens client={client} workspaceId={workspaceId} />
       <Rename client={client} workspaceId={workspaceId} workspaceName={workspaceName} />
-      <Panel title="Borrar el workspace">
+      <Panel title="Borrar el cliente">
         <ConfirmDelete
-          button="Borrar el workspace"
-          target={`el workspace ${workspaceName}`}
+          button="Borrar el cliente"
+          target={`el cliente ${workspaceName}`}
           phrase={workspaceName}
-          fieldLabel="Escribe el nombre del workspace para confirmar"
+          fieldLabel="Escribe el nombre del cliente para confirmar"
           remove={() => client.deleteWorkspace(workspaceId)}
           onDeleted={onDeleted}
           renderError={(error) => <ChangeError key={String(error)} client={client} error={error} />}
@@ -98,7 +98,7 @@ function Rename({ client, workspaceId, workspaceName }: TeamProps & { workspaceN
     setSaved(next);
   };
   return (
-    <Panel title="Nombre del workspace">
+    <Panel title="Nombre del cliente">
       <form onSubmit={(event) => void rename(event)} className={FORM}>
         <Field label="Nombre nuevo">
           <input
