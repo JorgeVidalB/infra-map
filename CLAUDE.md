@@ -86,6 +86,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     worker propio y los textos de `graph/comparison.ts`.
   - `src/screens/HomeScreen.tsx`: Inicio, lo primero que se ve con sesión (ADR-071): entra en `App.tsx` por `renderHome`;
     lo que enseña lo junta `home-data.ts` con las rutas que ya hay. En los textos, un workspace es un «cliente».
+    `SessionFrame.tsx` es el marco de todas las pantallas: el menú lateral con sesión y la cabecera sin ella; en `App.tsx` entra por `renderFrame`.
   - `src/screens/summary.tsx`: el resumen, lo primero que se ve de un proyecto (ADR-069): entra por `remote.renderSummary`,
     solo lectura; qué es el proyecto lo prepara el worker (`graph/overview.ts`).
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
