@@ -1,37 +1,55 @@
 @import "tailwindcss";
 
 /*
- * Tokens del mock (docs/mock/infra-map-mock.html), ADR-022 L10–L11. Claro u oscuro según el
- * sistema. Fuentes del sistema: la CSP (`font-src 'self'`) no admite Google Fonts y no se alojan
- * fuentes propias por ahora.
+ * Tokens del mock (docs/mock/infra-map-mock.html), ADR-022 L10–L11. Cada color es
+ * `light-dark(claro, oscuro)`: manda el sistema, o lo elegido con el botón. Fuentes del sistema: la
+ * CSP (`font-src 'self'`) no admite Google Fonts y no se alojan fuentes propias por ahora.
  */
 :root {
-  --bg: #eef1f5;
-  --panel: #ffffff;
-  --sunken: #e6eaf0;
-  --ink: #152030;
-  --muted: #5b6678;
-  --line: #d5dbe4;
-  --line-strong: #a9b3c2;
-  --accent: #2b59e6;
-  --accent-soft: #e3e9fd;
-  --ok: #16865a;
-  --warn: #a87400;
-  --err: #cf3445;
-  --ok-soft: #dff3ea;
-  --warn-soft: #fbf0d4;
-  --err-soft: #fbe1e4;
-  --k-front: #2b59e6;
-  --k-back: #7a4fd6;
-  --k-db: #0e8f86;
-  --k-cloud: #2f86bd;
-  --k-ext: #7b8595;
-  --k-actor: #4a5568;
-  --grid: rgba(21, 32, 48, 0.14);
-  --shadow: 0 1px 2px rgba(21, 32, 48, 0.06), 0 4px 14px rgba(21, 32, 48, 0.06);
+  --bg: light-dark(#eef1f5, #0e131b);
+  --panel: light-dark(#ffffff, #151c27);
+  --sunken: light-dark(#e6eaf0, #1b2431);
+  --ink: light-dark(#152030, #e4e9f1);
+  --muted: light-dark(#5b6678, #8e99ab);
+  --line: light-dark(#d5dbe4, #283243);
+  --line-strong: light-dark(#a9b3c2, #4a5568);
+  --accent: light-dark(#2b59e6, #7391ff);
+  --accent-soft: light-dark(#e3e9fd, #1f2a4a);
+  --ok: light-dark(#16865a, #3bc488);
+  --warn: light-dark(#a87400, #e8b53d);
+  --err: light-dark(#cf3445, #ff6b7a);
+  --ok-soft: light-dark(#dff3ea, #14302a);
+  --warn-soft: light-dark(#fbf0d4, #342a12);
+  --err-soft: light-dark(#fbe1e4, #3a1a20);
+  --k-front: light-dark(#2b59e6, #7391ff);
+  --k-back: light-dark(#7a4fd6, #a888f0);
+  --k-db: light-dark(#0e8f86, #3cc2b6);
+  --k-cloud: light-dark(#2f86bd, #6bb6e6);
+  --k-ext: light-dark(#7b8595, #95a0b0);
+  --k-actor: light-dark(#4a5568, #a9b3c2);
+  --grid: light-dark(rgba(21, 32, 48, 0.14), rgba(228, 233, 241, 0.1));
+  --shadow:
+    0 1px 2px light-dark(rgba(21, 32, 48, 0.06), rgba(0, 0, 0, 0.3)),
+    0 4px 14px light-dark(rgba(21, 32, 48, 0.06), rgba(0, 0, 0, 0.25));
   --f-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+
+/* El tema elegido con el botón (`ThemeToggle.tsx`). */
+:root[data-theme="light"] {
   color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* En papel, siempre claro (ADR-065). */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
 }
 
 /*
@@ -50,36 +68,6 @@
     padding: 15mm;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-  }
-}
-
-/* Solo en pantalla: en papel, siempre claro (ADR-065). */
-@media screen and (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e131b;
-    --panel: #151c27;
-    --sunken: #1b2431;
-    --ink: #e4e9f1;
-    --muted: #8e99ab;
-    --line: #283243;
-    --line-strong: #4a5568;
-    --accent: #7391ff;
-    --accent-soft: #1f2a4a;
-    --ok: #3bc488;
-    --warn: #e8b53d;
-    --err: #ff6b7a;
-    --ok-soft: #14302a;
-    --warn-soft: #342a12;
-    --err-soft: #3a1a20;
-    --k-front: #7391ff;
-    --k-back: #a888f0;
-    --k-db: #3cc2b6;
-    --k-cloud: #6bb6e6;
-    --k-ext: #95a0b0;
-    --k-actor: #a9b3c2;
-    --grid: rgba(228, 233, 241, 0.1);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.25);
-    color-scheme: dark;
   }
 }
 
