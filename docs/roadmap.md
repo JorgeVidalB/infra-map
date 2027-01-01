@@ -254,7 +254,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
 - [x] 6B.5 Pantalla Resumen, la primera de cada proyecto ([ADR-069](decisiones/069-pantalla-resumen.md)).
   - [x] Web. _(2026-12-31)_
   - [x] Probarla en el Mac. _(2026-12-31)_
-- [x] 6B.7 Página de inicio y bienvenida ([ADR-071](decisiones/071-pagina-de-inicio.md)). _(2027-01-01)_
+- [x] 6B.7 Página de inicio, bienvenida y menú lateral ([ADR-071](decisiones/071-pagina-de-inicio.md)). _(2027-01-01)_
 - [x] 6B.6 Fallos vistos en la prueba antes de la demo ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)).
   - [x] Reglas en el mapa, revisión en la entrega y textos. _(2026-12-31)_
   - [x] Una sola lista en la entrega, sin avisos descartados, y aviso de reglas nuevas. _(2026-12-31)_

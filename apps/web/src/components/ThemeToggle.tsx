@@ -30,7 +30,19 @@ function saveTheme(theme: Theme | undefined) {
   }
 }
 
-export function ThemeToggle() {
+const BUTTON =
+  "grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-panel text-muted hover:border-accent hover:text-ink";
+
+export function ThemeToggle({
+  className = BUTTON,
+  iconClass = "",
+  textClass,
+}: {
+  className?: string;
+  iconClass?: string;
+  /** Clases del texto, que solo sale si se dan: en el menú el botón lleva su nombre. */
+  textClass?: string | undefined;
+}) {
   const [chosen, setChosen] = useState(chosenTheme);
   const [system, setSystem] = useState(systemTheme);
 
@@ -50,20 +62,17 @@ export function ThemeToggle() {
   };
 
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={toggle}
-      className="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-panel text-muted hover:border-accent hover:text-ink"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="im-icon">
+    <button type="button" aria-label={label} title={label} onClick={toggle} className={className}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" className={`im-icon shrink-0 ${iconClass}`}>
         {next === "dark" ? (
           <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
         ) : (
           <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
         )}
       </svg>
+      {textClass !== undefined && (
+        <span className={textClass}>{next === "dark" ? "Modo oscuro" : "Modo claro"}</span>
+      )}
     </button>
   );
 }

@@ -5,6 +5,13 @@
 
 ---
 
+## 2027-01-01 · Menú lateral
+
+- Otra excepción de Jorge: con sesión, las opciones de la cabecera van en un menú a la izquierda, encogido en el mapa y con un botón
+  en pantallas estrechas (nota en [ADR-071](decisiones/071-pagina-de-inicio.md)). Solo web.
+- El aviso del dibujo de la bienvenida dice «Ejemplo de aviso» (PR #157).
+- **Pendiente:** probarlo en el Mac.
+
 ## 2027-01-01 · Página de inicio
 
 - Excepción de Jorge a las funciones congeladas: con sesión, lo primero es Inicio, con lo urgente de todos los clientes; sin ella, una
