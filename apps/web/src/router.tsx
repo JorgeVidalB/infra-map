@@ -31,7 +31,7 @@ import {
   useNavigate,
   type RouterHistory,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { App } from "./App.tsx";
 import { useSession, type ApiClient } from "./api/client.ts";
 import { isUuid } from "./api/ids.ts";
@@ -72,6 +72,7 @@ import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposa
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
 import { ReviewScreen, ReviewsScreen } from "./screens/ReviewsScreen.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
+import { SessionFrame, type ProjectRef } from "./screens/SessionFrame.tsx";
 import { SummaryTab } from "./screens/summary.tsx";
 import { TeamScreen } from "./screens/TeamScreen.tsx";
 import { WorkspacesScreen } from "./screens/WorkspacesScreen.tsx";
@@ -98,68 +99,32 @@ function stringifySearch(search: Record<string, unknown>): string {
 }
 
 const LINK = "text-sm text-accent underline";
-const NAV_LINK = "text-sm text-muted hover:text-ink hover:underline";
 
-/** Enlaces de la sesión. Si la web no tiene API, no hay ninguno. */
-function SessionNav({
+function Shell({
   api,
-  onHome,
+  project,
   children,
 }: {
-  api: ApiClient;
-  /** Al volver a Inicio desde un ejemplo o un archivo: la ruta es la misma y el visor no se entera. */
-  onHome?: () => void;
-  children?: ReactNode;
+  api?: ApiClient;
+  project?: ProjectRef;
+  children: ReactNode;
 }) {
-  const session = useSession(api);
-  const navigate = useNavigate();
-  if (session.status !== "in" && session.status !== "out") return null;
-  const logout = async () => {
-    await api.logout();
-    void navigate({ to: "/" });
-  };
-  const goHome = (event: MouseEvent) => {
-    const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
-    if (onHome === undefined || newTab) return;
-    event.preventDefault();
-    void navigate({ to: "/" }).then(onHome);
-  };
-  return (
-    <nav aria-label="Sesión" className="ml-auto flex flex-wrap items-center gap-4">
-      {session.status === "out" ? (
-        <Link to="/w" className={NAV_LINK}>
-          Entrar
-        </Link>
-      ) : (
-        <>
-          {children}
-          <Link to="/" className={NAV_LINK} onClick={goHome}>
-            Inicio
-          </Link>
-          <Link to="/w" className={NAV_LINK}>
-            Clientes
-          </Link>
-          <Link to="/cuenta" className={NAV_LINK}>
-            Mi cuenta
-          </Link>
-          <button type="button" className={NAV_LINK} onClick={() => void logout()}>
-            Salir
-          </button>
-        </>
-      )}
-    </nav>
+  const main = (
+    <main className="flex flex-1 flex-col items-center gap-6 overflow-auto p-6 *:first:mt-auto *:last:mb-auto print:block print:overflow-visible print:p-0">
+      {children}
+    </main>
   );
-}
-
-function Shell({ api, children }: { api?: ApiClient; children: ReactNode }) {
+  if (api) {
+    return (
+      <SessionFrame api={api} project={project}>
+        {main}
+      </SessionFrame>
+    );
+  }
   return (
-    <div className="flex h-screen flex-col bg-bg text-ink print:block print:h-auto print:bg-panel">
-      <div className="print:hidden">
-        <AppHeader nav={api && <SessionNav api={api} />} />
-      </div>
-      <main className="flex flex-1 flex-col items-center gap-6 overflow-auto p-6 *:first:mt-auto *:last:mb-auto print:block print:overflow-visible print:p-0">
-        {children}
-      </main>
+    <div className="flex h-screen flex-col bg-bg text-ink">
+      <AppHeader />
+      {main}
     </div>
   );
 }
@@ -269,7 +234,11 @@ const indexRoute = createRoute({
       <App
         key={opened}
         {...(createService ? { createService } : {})}
-        nav={<SessionNav api={api} onHome={() => setOpened((count) => count + 1)} />}
+        renderFrame={(content, onMap) => (
+          <SessionFrame api={api} onMap={onMap} onHome={() => setOpened((count) => count + 1)}>
+            {content}
+          </SessionFrame>
+        )}
         renderHome={(actions) => <Home api={api} {...actions} />}
       />
     );
@@ -822,24 +791,11 @@ function ProjectViewer({
     <App
       key={viewer}
       {...(createService ? { createService } : {})}
-      nav={
-        <SessionNav api={api}>
-          <Link
-            to="/w/$workspaceId/p/$projectId/entregas"
-            params={{ workspaceId, projectId }}
-            className={NAV_LINK}
-          >
-            Entregas
-          </Link>
-          <Link
-            to="/w/$workspaceId/p/$projectId/revisiones"
-            params={{ workspaceId, projectId }}
-            className={NAV_LINK}
-          >
-            Revisiones
-          </Link>
-        </SessionNav>
-      }
+      renderFrame={(content, onMap) => (
+        <SessionFrame api={api} onMap={onMap} project={{ workspaceId, projectId }}>
+          {content}
+        </SessionFrame>
+      )}
       remote={{
         workspaceId,
         projectId,
@@ -996,7 +952,7 @@ function ReportsShell({
   const project = result.value.find((item) => item.id === projectId);
   if (project === undefined) return <NotFound />;
   return (
-    <Shell api={api}>
+    <Shell api={api} project={{ workspaceId, projectId }}>
       <div className="print:hidden">{renderBack(project.name)}</div>
       {children(project.name, role)}
     </Shell>

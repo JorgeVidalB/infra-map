@@ -236,13 +236,18 @@ interface AppProps {
   /** Crea el servicio del grafo. Por defecto, un Web Worker; los tests usan el propio hilo. */
   createService?: () => GraphService;
   remote?: RemoteProject | undefined;
-  /** Enlaces de la sesión, en la cabecera: los pinta el router. */
-  nav?: ReactNode;
+  /** El menú o la cabecera alrededor del contenido: los pinta el router. Por defecto, solo la cabecera. */
+  renderFrame?: ((content: ReactNode, onMap: boolean) => ReactNode) | undefined;
   /** La página de inicio, sin ningún mapa abierto (ADR-071). Por defecto, la bienvenida. */
   renderHome?: ((actions: OpenActions) => ReactNode) | undefined;
 }
 
-export function App({ createService = createWorkerService, remote, nav, renderHome }: AppProps) {
+export function App({
+  createService = createWorkerService,
+  remote,
+  renderFrame = plainFrame,
+  renderHome,
+}: AppProps) {
   const isRemote = remote !== undefined;
   const showProblem = (problem: ReactNode) => remote?.renderProblem?.(problem) ?? problem;
   const [state, setState] = useState<ViewState>(() => initialState(isRemote));
@@ -595,9 +600,8 @@ export function App({ createService = createWorkerService, remote, nav, renderHo
       ? { analysisId, generatedAt: new Date(state.info.generatedAt) }
       : undefined;
 
-  return (
-    <div className="flex h-screen flex-col bg-bg text-ink">
-      <AppHeader nav={nav} />
+  return renderFrame(
+    <>
       {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
       {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
       {state.status === "ready" && isOnMap && tasks?.banner}
@@ -747,6 +751,16 @@ export function App({ createService = createWorkerService, remote, nav, renderHo
           )}
         </main>
       )}
+    </>,
+    state.status === "ready" && tab === "map",
+  );
+}
+
+function plainFrame(content: ReactNode) {
+  return (
+    <div className="flex h-screen flex-col bg-bg text-ink">
+      <AppHeader />
+      {content}
     </div>
   );
 }
