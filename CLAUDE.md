@@ -73,6 +73,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     comunes en `ui.tsx`. `src/screens/`: entrar, invitación, recuperar, cuenta, equipo y
     repositorios de GitHub y `WorkspacesScreen` (los clientes, ADR-065).
     `ReviewsScreen` prepara el informe de revisión (ADR-068) y `components/ReviewSheet.tsx` lo pinta; el borrador se guarda en `review-draft.ts`.
+    `ThemeToggle` cambia el tema (claro u oscuro); un color nuevo va en `index.css` con `light-dark()`, y `public/theme.js` aplica lo elegido al cargar.
     `DeliveriesScreen` prepara e imprime las entregas; el informe es `components/DeliveryReport.tsx`. `HandoverPanel` es la lista del traspaso.
   - `src/screens/proposals.tsx`: corregir el mapa (ADR-060); los cambios sin proponer viven solo en la
     pantalla. `App.tsx` recibe qué pintar en `remote.editor`. `fixes.tsx` (ADR-061) arregla los problemas del

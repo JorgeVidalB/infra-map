@@ -5,6 +5,13 @@
 
 ---
 
+## 2027-01-01 · Botón de modo claro u oscuro
+
+- Excepción de Jorge a las funciones congeladas: un botón en la cabecera de todas las pantallas cambia entre claro y oscuro
+  (nota en [ADR-022](decisiones/022-visor-lienzo-worker.md)). Sin elegir nada, sigue mandando el sistema. En papel, siempre claro.
+- La congelación sigue para lo demás.
+- **Pendiente:** probarlo en el Mac.
+
 ## 2026-12-31 · Prueba superada antes de la demo
 
 - Jorge repitió la prueba en el Mac con todo lo de `develop` hasta el PR #150: superada, sin fallos nuevos.

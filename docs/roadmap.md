@@ -258,6 +258,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Reglas en el mapa, revisión en la entrega y textos. _(2026-12-31)_
   - [x] Una sola lista en la entrega, sin avisos descartados, y aviso de reglas nuevas. _(2026-12-31)_
   - [x] Repetir la prueba en el Mac, sin fallos nuevos. _(2026-12-31)_
+- [x] 6B.7 Botón de modo claro u oscuro, excepción de Jorge a la congelación. _(2027-01-01)_
 
 > **Funciones congeladas desde el 2026-12-31 (Jorge):** solo se corrigen errores que salgan con proyectos reales.
 > Siguiente paso: revisar la plataforma fiscal de Jorge.
