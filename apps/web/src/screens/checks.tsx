@@ -166,7 +166,7 @@ export function ProjectChecksNotice(props: {
   const checks = useChecks(props.client, props.workspaceId);
   if (checks.of(props.project.id) === undefined) return null;
   return (
-    <div className="mx-5 mb-3">
+    <div className="mb-4">
       <ChecksStatus {...props} checks={checks} />
     </div>
   );

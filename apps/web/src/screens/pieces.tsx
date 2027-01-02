@@ -112,7 +112,7 @@ export function usePieces({
         (last.state === "merged" && last.checkedAt >= generatedAt) ||
         (last.state === "closed" && watched));
     return (
-      <div className="mx-5 mb-3 flex flex-col gap-3 empty:hidden">
+      <div className="mb-4 flex flex-col gap-3 empty:hidden">
         {isShown && (
           <PieceStatus
             piece={last}

@@ -52,7 +52,7 @@ describe("App (tareas 4.1 y 4.2)", () => {
   it("carga un archivo elegido y pinta el nivel 1 en el lienzo", async () => {
     const { container } = renderApp();
     chooseFile(asFile(example));
-    expect(await screen.findByRole("heading", { name: "Nova Store" })).toBeInTheDocument();
+    expect(await screen.findByText(/^Nova Store · Analizado/)).toBeInTheDocument();
     await openMap();
     expect(await screen.findByText("Clientes")).toBeInTheDocument();
     expect(screen.getByText("Nivel 1 · Sistema")).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe("App (tareas 4.1 y 4.2)", () => {
     fireEvent.drop(screen.getByTestId("drop-zone"), {
       dataTransfer: { files: [asFile(example)] },
     });
-    expect(await screen.findByRole("heading", { name: "Nova Store" })).toBeInTheDocument();
+    expect(await screen.findByText(/^Nova Store · Analizado/)).toBeInTheDocument();
   });
 
   it("entra en un nodo de nivel 1, ve el nivel 2 y vuelve a subir", async () => {
@@ -83,10 +83,10 @@ describe("App (tareas 4.1 y 4.2)", () => {
   it("abre los ejemplos y permite abrir otro", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: /Infra Map/ }));
-    expect(await screen.findByRole("heading", { level: 2, name: "infra-map" })).toBeInTheDocument();
+    expect(await screen.findByText(/^infra-map · Analizado/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Abrir otro" }));
     fireEvent.click(screen.getByRole("button", { name: "Ver un proyecto de ejemplo" }));
-    expect(await screen.findByRole("heading", { name: "Nova Store" })).toBeInTheDocument();
+    expect(await screen.findByText(/^Nova Store · Analizado/)).toBeInTheDocument();
   });
 
   it("muestra los errores con su ruta y permite volver", async () => {
@@ -316,7 +316,7 @@ describe("parámetros de URL hostiles (tarea 4.3, ADR-009)", () => {
   it.each(corrected)("%s → %s", async (search, expected) => {
     history.replaceState(null, "", `/${search}`);
     const { container } = renderApp();
-    await screen.findByRole("heading", { name: "Nova Store" });
+    await screen.findByText(/^Nova Store · Analizado/);
     await waitFor(() => expect(location.search).toBe(expected));
     expect(container.querySelector("script")).toBeNull();
     expect(container.textContent).not.toContain("alert(1)");

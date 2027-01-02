@@ -9,17 +9,85 @@ export const SMALL =
   "rounded-md border border-line px-3 py-1 text-xs hover:border-accent disabled:opacity-50";
 export const INPUT = "min-w-0 rounded-lg border border-line bg-bg px-3 py-2 text-sm";
 
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
+/** Márgenes de todas las pantallas (ADR-072). */
+export const PAGE_PADDING = "px-4 py-5 md:px-8 md:py-7";
+/** Ancho de todas las pantallas (ADR-072). Solo el mapa ocupa todo el sitio. */
+export const PAGE_WIDTH = "w-full max-w-360";
+
+/** Lo que va arriba a la izquierda en todas las pantallas (ADR-072): dónde estás, el título y de qué trata. */
+export function PageHeader({
+  title,
+  text,
+  crumbs,
+  actions,
+  children,
+}: {
+  title: string;
+  text?: ReactNode;
+  /** Las pantallas de encima, de fuera adentro. */
+  crumbs?: readonly { key: string; link: ReactNode }[] | undefined;
+  actions?: ReactNode;
+  /** Bajo el título: las pestañas de un proyecto. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="w-full print:hidden">
+      {crumbs && crumbs.length > 0 && (
+        <nav aria-label="Dónde estás" className="mb-1">
+          <ol className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            {crumbs.map(({ key, link }, i) => (
+              <li key={key} className="flex min-w-0 items-center gap-2 break-words">
+                {i > 0 && <span aria-hidden="true">/</span>}
+                {link}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere md:text-3xl">
+            {title}
+          </h1>
+          {text !== undefined && <p className="mt-1 text-muted wrap-anywhere">{text}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Panel({
+  title,
+  text,
+  action,
+  flush = false,
+  children,
+}: {
+  title: string;
+  text?: ReactNode;
+  /** A la derecha del título. */
+  action?: ReactNode;
+  /** Sin márgenes: lo de dentro es una lista o una tabla que llega a los bordes. */
+  flush?: boolean;
+  children: ReactNode;
+}) {
   const id = useId();
   return (
-    <section
-      aria-labelledby={id}
-      className="flex w-full max-w-2xl flex-col gap-4 rounded-xl border border-line bg-panel p-6"
-    >
-      <h2 id={id} className="text-lg font-medium">
-        {title}
-      </h2>
-      {children}
+    <section aria-labelledby={id} className="w-full min-w-0 rounded-xl border border-line bg-panel">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4">
+        <div className="min-w-0">
+          <h2 id={id} className="text-lg font-semibold break-words">
+            {title}
+          </h2>
+          {text !== undefined && <p className="text-sm text-muted">{text}</p>}
+        </div>
+        {action}
+      </div>
+      <div className={`border-t border-line ${flush ? "" : "flex flex-col gap-4 p-5"}`}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -27,7 +95,7 @@ export function Panel({ title, children }: { title: string; children: ReactNode 
 /** Un campo con su etiqueta. */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
+    <label className="flex max-w-3xl min-w-0 flex-col gap-1 text-sm font-medium">
       {label}
       {children}
     </label>

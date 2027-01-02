@@ -146,7 +146,7 @@ export function useMapEditor({
         />
       ),
     renderSummary: (analysisId: string) => (
-      <div className="mx-5 mb-3 flex flex-col gap-3 empty:hidden">
+      <div className="mb-4 flex flex-col gap-3 empty:hidden">
         {proposal && (isPending(proposal) || watched) && (
           <ProposalStatus
             client={client}

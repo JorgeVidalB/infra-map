@@ -209,7 +209,7 @@ export function OldMapNotice({
   return (
     <p
       role="status"
-      className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn"
+      className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn"
     >
       Estás viendo un mapa anterior{map && `, del ${TIME.format(map.createdAt)}`}, solo para mirar.
       <button type="button" className={SMALL} onClick={onClose}>

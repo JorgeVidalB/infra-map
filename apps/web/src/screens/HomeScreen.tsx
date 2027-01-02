@@ -1,57 +1,39 @@
 /**
- * Inicio: lo primero que se ve con sesión (ADR-071). Lo urgente de todos los clientes, los clientes y por
- * dónde empezar. Solo lectura: cada cosa se hace en su pantalla.
+ * Dashboard: lo primero que se ve con sesión (ADR-071 y ADR-072). Las cifras de todos los clientes, lo que
+ * requiere atención, los accesos rápidos y todos los proyectos. Solo lectura: cada cosa se hace en su pantalla.
  */
 import { Link } from "@tanstack/react-router";
-import { useCallback, useId, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { Workspace } from "../api/parse.ts";
 import { OpenFile } from "../components/OpenFile.tsx";
-import { ErrorText, SECONDARY, useResource } from "../components/ui.tsx";
+import { ErrorText, PageHeader, Panel, useResource } from "../components/ui.tsx";
 import type { OpenActions } from "../components/Welcome.tsx";
 import { EXAMPLES } from "../graph/examples.ts";
 import { count } from "../graph/health.ts";
-import { IDLE_POLL_MS, usePolling } from "./analysis.tsx";
-import { loadHome, loadStartOptions, type HomeData, type UrgentItem } from "./home-data.ts";
-import { summaryText } from "./WorkspacesScreen.tsx";
+import { IDLE_POLL_MS, TIME, usePolling } from "./analysis.tsx";
+import { DOTS } from "./health.tsx";
+import {
+  loadHome,
+  loadStartOptions,
+  needsAttention,
+  unknownText,
+  type HomeData,
+  type HomeProject,
+  type Urgency,
+} from "./home-data.ts";
+import { NEW_CLIENT_HASH } from "./WorkspacesScreen.tsx";
 
-const CARD = "rounded-xl border border-line bg-panel";
-const CARD_TITLE = "text-lg font-semibold";
+/** Lo que se enseña en «Requiere tu atención»; el resto está en la lista de proyectos. */
+const ATTENTION_MAX = 6;
 
-/** El titular y su explicación. Sin los datos no se dice que no hay nada urgente. */
-function headline(
-  workspaces: readonly Workspace[],
-  data: HomeData | undefined,
-): { title: string; text: string | undefined } {
-  if (workspaces.length === 0) return { title: "Todavía no tienes clientes", text: undefined };
-  if (data === undefined) return { title: "Inicio", text: undefined };
-  const all = [...data.summaries.values()];
-  const projects = all.reduce((total, item) => total + item.projectCount, 0);
-  const urgent = all.reduce((total, item) => total + item.urgentCount, 0);
-  if (projects === 0) {
-    return { title: "Empieza con tu primer proyecto", text: "Aquí verás qué atender primero." };
-  }
-  const [only] = workspaces;
-  const where =
-    workspaces.length === 1 && only ? `en ${only.name}` : `de ${workspaces.length} clientes`;
-  const total = `Tienes ${count(projects, "proyecto", "proyectos")} ${where}.`;
-  if (urgent === 0) {
-    return {
-      title: "No hay nada urgente",
-      text: `${total} Abre cada uno para ver qué falta por revisar.`,
-    };
-  }
-  const rest = projects - urgent;
-  const others =
-    rest === 1 ? " El otro no tiene nada urgente." : ` Los otros ${rest} no tienen nada urgente.`;
-  return {
-    title:
-      urgent === 1
-        ? "1 proyecto necesita tu atención"
-        : `${urgent} proyectos necesitan tu atención`,
-    text: rest === 0 ? total : `${total}${others}`,
-  };
-}
+type Filter = "all" | "urgent" | "tasks";
+
+const FILTERS: readonly { id: Filter; label: string; has: (item: HomeProject) => boolean }[] = [
+  { id: "all", label: "Todos", has: () => true },
+  { id: "urgent", label: "Urgentes", has: ({ urgency }) => urgency === 0 },
+  { id: "tasks", label: "Con tareas", has: ({ openTasks }) => openTasks > 0 },
+];
 
 export function HomeScreen({
   client,
@@ -67,169 +49,340 @@ export function HomeScreen({
   const load = useCallback(() => loadHome(client, workspaces), [client, workspaces]);
   const { result, refresh } = useResource(load);
   usePolling(refresh, IDLE_POLL_MS);
+  const [filter, setFilter] = useState<Filter>("all");
+  const list = useRef<HTMLDivElement>(null);
   const data = result?.ok ? result.value : undefined;
-  const { title, text } = headline(workspaces, data);
+  const show = (next: Filter) => {
+    setFilter(next);
+    list.current?.scrollIntoView?.({ block: "start" });
+    list.current?.focus({ preventScroll: true });
+  };
   return (
-    <div className="mx-auto w-full max-w-6xl">
-      <h2 className="text-3xl font-semibold tracking-tight text-balance">{title}</h2>
-      {text !== undefined && <p className="mt-2 text-muted">{text}</p>}
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Dashboard" text="Cómo van tus proyectos y qué necesita tu atención." />
       {result === undefined && (
-        <p role="status" className="mt-2 text-muted">
+        <p role="status" className="text-muted">
           Mirando cómo van tus proyectos…
         </p>
       )}
-      <div className="mt-6 flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_32rem] flex-col gap-6">
-          {result?.ok === false && (
-            <Section title="Lo primero">
-              <div className="border-t border-line px-5 py-4">
-                <ErrorText error={result.error} />
-              </div>
-            </Section>
-          )}
-          {data !== undefined && data.urgent.length > 0 && (
-            <Section title="Lo primero">
-              <ul>
-                {data.urgent.map((item) => (
-                  <UrgentRow key={`${item.workspace.id}/${item.project?.id ?? ""}`} item={item} />
-                ))}
-              </ul>
-            </Section>
-          )}
-          <Clients workspaces={workspaces} data={data} canCreate={canCreateWorkspaces} />
+      {result?.ok === false && <ErrorText error={result.error} />}
+      {data && workspaces.length > 0 && (
+        <Totals data={data} clientCount={workspaces.length} onShow={show} />
+      )}
+      <div className="flex flex-wrap items-start gap-5">
+        {workspaces.length === 0 ? (
+          <div className="min-w-0 flex-[3_1_26rem]">
+            <Panel title="Todavía no tienes clientes">
+              <p className="text-muted">
+                {canCreateWorkspaces
+                  ? "Crea el primero para empezar a añadir sus proyectos."
+                  : "Pide una invitación a quien lleve tu proyecto."}
+              </p>
+            </Panel>
+          </div>
+        ) : (
+          data && (
+            <div className="min-w-0 flex-[3_1_26rem]">
+              <Attention data={data} />
+            </div>
+          )
+        )}
+        <div className="min-w-0 flex-[2_1_18rem]">
+          <Shortcuts
+            client={client}
+            workspaces={workspaces}
+            canCreateWorkspaces={canCreateWorkspaces}
+            onFile={onFile}
+            onExample={onExample}
+          />
         </div>
-        <Start client={client} workspaces={workspaces} onFile={onFile} onExample={onExample} />
       </div>
+      {data && data.projects.length + data.unread.length > 0 && (
+        <div ref={list} tabIndex={-1} className="outline-none">
+          <Projects data={data} filter={filter} onFilter={setFilter} />
+        </div>
+      )}
     </div>
   );
 }
 
-function Section({
-  title,
-  action,
+const TILE =
+  "flex min-w-0 flex-col rounded-xl border border-line bg-panel px-5 py-4 text-left hover:border-accent focus-visible:outline-2 focus-visible:outline-accent";
+
+function TileContent({
+  label,
+  total,
+  text,
+  tone,
+}: {
+  label: string;
+  total: number;
+  text: string;
+  tone: "err" | "warn" | "plain";
+}) {
+  const dot = { err: "bg-err", warn: "bg-warn", plain: "bg-accent" }[tone];
+  const color = { err: "text-err", warn: "text-warn", plain: "" }[tone];
+  return (
+    <>
+      <span className="flex items-center gap-2 text-sm font-medium text-muted">
+        <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dot}`} />
+        {label}
+      </span>
+      <span className={`mt-2 text-3xl font-semibold tabular-nums ${color}`}>{total}</span>
+      <span className="mt-1 text-sm text-muted">{text}</span>
+    </>
+  );
+}
+
+/** Las cifras de todos los clientes. Cada una lleva a lo que cuenta. */
+function Totals({
+  data: { summaries },
+  clientCount,
+  onShow,
+}: {
+  data: HomeData;
+  clientCount: number;
+  onShow: (filter: Filter) => void;
+}) {
+  const all = [...summaries.values()];
+  const urgent = all.reduce((total, item) => total + item.urgentCount, 0);
+  const tasks = all.reduce((total, item) => total + item.openTasks, 0);
+  const projects = all.reduce((total, item) => total + item.projectCount, 0);
+  return (
+    <ul
+      aria-label="Cifras"
+      className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4 [&>li]:flex [&>li>*]:flex-1"
+    >
+      <li>
+        <button type="button" className={TILE} onClick={() => onShow("urgent")}>
+          <TileContent
+            label="Urgentes"
+            total={urgent}
+            text="Proyectos que atender ya"
+            tone={urgent > 0 ? "err" : "plain"}
+          />
+        </button>
+      </li>
+      <li>
+        <button type="button" className={TILE} onClick={() => onShow("tasks")}>
+          <TileContent
+            label="Tareas"
+            total={tasks}
+            text="Sin cerrar"
+            tone={tasks > 0 ? "warn" : "plain"}
+          />
+        </button>
+      </li>
+      <li>
+        <button type="button" className={TILE} onClick={() => onShow("all")}>
+          <TileContent
+            label="Proyectos"
+            total={projects}
+            text="En todos los clientes"
+            tone="plain"
+          />
+        </button>
+      </li>
+      <li>
+        <Link to="/w" className={TILE}>
+          <TileContent label="Clientes" total={clientCount} text="Con acceso" tone="plain" />
+        </Link>
+      </li>
+    </ul>
+  );
+}
+
+const BADGES: Record<Urgency, { label: string; style: string }> = {
+  0: { label: "Urgente", style: "bg-err-soft text-err" },
+  1: { label: "Importante", style: "bg-warn-soft text-warn" },
+  2: { label: "Aviso", style: "bg-sunken text-muted" },
+};
+
+const ROW =
+  "flex w-full items-center gap-3.5 px-5 py-3.5 text-left hover:bg-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
+
+function AttentionContent({
+  level,
+  name,
   children,
 }: {
-  title: string;
-  action?: ReactNode;
+  level: Urgency;
+  name: string;
   children: ReactNode;
 }) {
-  const id = useId();
+  const { label, style } = BADGES[level];
   return (
-    <section aria-labelledby={id} className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-        <h3 id={id} className={CARD_TITLE}>
-          {title}
-        </h3>
-        {action}
-      </div>
-      {children}
-    </section>
+    <>
+      <span
+        className={`w-24 shrink-0 rounded-md px-2 py-1 text-center text-xs font-semibold ${style}`}
+      >
+        {label}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold break-words">{name}</span>
+        <span className="block text-sm break-words text-muted">{children}</span>
+      </span>
+      <Icon path="M9 6l6 6-6 6" />
+    </>
   );
 }
 
-function UrgentRow({ item: { workspace, project, reasons } }: { item: UrgentItem }) {
-  const [first, ...rest] = reasons;
-  const name = project?.name ?? workspace.name;
-  const label = `Ver qué pasa en ${name}`;
+/** De lo más urgente a lo informativo. Si no se sabe qué proyecto es, lleva a su cliente. */
+function Attention({ data: { projects, unknown, unread } }: { data: HomeData }) {
+  const items = projects.filter(needsAttention);
+  const rest = items.length - ATTENTION_MAX;
+  const isEmpty = items.length + unknown.length === 0;
   return (
-    <li className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line px-5 py-4">
-      <div className="min-w-0 flex-[1_1_16rem]">
-        <h4 className="font-semibold break-words">
-          {name}
-          {project && <span className="ml-2 text-sm font-normal text-muted">{workspace.name}</span>}
-        </h4>
-        <p className="mt-1 flex items-baseline gap-2">
-          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-err" />
-          <span className="min-w-0 break-words">{first}</span>
-        </p>
-        {rest.map((reason) => (
-          <p key={reason} className="ml-4.5 text-sm break-words text-muted">
-            {reason}
-          </p>
-        ))}
-      </div>
-      {project ? (
-        <Link
-          to="/w/$workspaceId/p/$projectId"
-          params={{ workspaceId: workspace.id, projectId: project.id }}
-          aria-label={label}
-          className={SECONDARY}
-        >
-          Ver qué pasa
-        </Link>
-      ) : (
-        <Link
-          to="/w/$workspaceId"
-          params={{ workspaceId: workspace.id }}
-          aria-label={label}
-          className={SECONDARY}
-        >
-          Ver qué pasa
-        </Link>
-      )}
-    </li>
-  );
-}
-
-function Clients({
-  workspaces,
-  data,
-  canCreate,
-}: {
-  workspaces: Workspace[];
-  data: HomeData | undefined;
-  canCreate: boolean;
-}) {
-  const isCalm = ({ id }: Workspace) => (data?.summaries.get(id)?.urgentCount ?? 0) === 0;
-  return (
-    <Section
-      title="Clientes"
-      action={
-        canCreate && (
-          <Link to="/w" className={SECONDARY}>
-            Nuevo cliente
-          </Link>
-        )
-      }
-    >
-      {workspaces.length === 0 ? (
-        <p className="border-t border-line px-5 py-4 text-muted">
-          {canCreate
-            ? "Crea el primero para empezar a añadir sus proyectos."
-            : "Pide una invitación a quien lleve tu proyecto."}
+    <Panel title="Requiere tu atención" text="De lo más urgente a lo informativo." flush>
+      {isEmpty ? (
+        <p className="px-5 py-4 text-muted">
+          {unread.length > 0
+            ? "No pudimos mirar todos tus proyectos."
+            : projects.length === 0
+              ? "Aquí verás qué atender primero, en cuanto tengas un proyecto."
+              : "No hay nada pendiente con las reglas actuales. Abre cada proyecto para ver qué falta por revisar."}
         </p>
       ) : (
-        <ul>
-          {/* Los que tienen algo urgente, primero; a igualdad, por nombre, como llegan. */}
-          {workspaces
-            .toSorted((a, b) => Number(isCalm(a)) - Number(isCalm(b)))
-            .map((workspace) => {
-              const summary = data?.summaries.get(workspace.id);
-              return (
-                <li key={workspace.id} className="border-t border-line">
-                  <Link
-                    to="/w/$workspaceId"
-                    params={{ workspaceId: workspace.id }}
-                    className="flex items-center gap-3 px-5 py-3.5 hover:bg-sunken"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`size-2.5 shrink-0 rounded-full ${isCalm(workspace) ? "bg-muted/40" : "bg-err"}`}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold break-words">{workspace.name}</span>
-                      {summary && (
-                        <span className="block text-sm text-muted">{summaryText(summary)}</span>
-                      )}
-                    </span>
-                    <Icon path="M9 6l6 6-6 6" />
-                  </Link>
-                </li>
-              );
-            })}
+        <ul className="divide-y divide-line">
+          {unknown.map(({ workspace, urgentCount }) => (
+            <li key={workspace.id}>
+              <Link to="/w/$workspaceId" params={{ workspaceId: workspace.id }} className={ROW}>
+                <AttentionContent level={0} name={workspace.name}>
+                  {unknownText(urgentCount)}
+                </AttentionContent>
+              </Link>
+            </li>
+          ))}
+          {items.slice(0, ATTENTION_MAX).map(({ workspace, project, urgency, reasons }) => (
+            <li key={project.id}>
+              <Link
+                to="/w/$workspaceId/p/$projectId"
+                params={{ workspaceId: workspace.id, projectId: project.id }}
+                className={ROW}
+              >
+                <AttentionContent level={urgency} name={project.name}>
+                  {[workspace.name, ...reasons.slice(0, 2)].join(" · ")}
+                </AttentionContent>
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
-    </Section>
+      {rest > 0 && (
+        <p className="border-t border-line px-5 py-3 text-sm text-muted">
+          Y {count(rest, "proyecto más", "proyectos más")} en la lista de abajo.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+const CELL = "px-5 py-3.5";
+
+/** Todos los proyectos de todos los clientes. En pantallas estrechas, el cliente y el estado van bajo el nombre. */
+function Projects({
+  data: { projects, unread },
+  filter,
+  onFilter,
+}: {
+  data: HomeData;
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
+}) {
+  const shown = projects.filter(FILTERS.find(({ id }) => id === filter)?.has ?? (() => true));
+  return (
+    <Panel
+      title="Proyectos"
+      text="Todos, de todos los clientes."
+      flush
+      action={
+        <div role="group" aria-label="Filtro" className="flex flex-wrap gap-2">
+          {FILTERS.map(({ id, label, has }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => onFilter(id)}
+              className={`rounded-full border px-3.5 py-1.5 text-sm ${filter === id ? "border-accent bg-accent-soft font-semibold text-accent" : "border-line hover:border-accent"}`}
+            >
+              {label} · {projects.filter(has).length}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {unread.length > 0 && (
+        <p role="alert" className="border-b border-line px-5 py-3 text-sm text-err">
+          No pudimos leer los proyectos de {unread.map(({ name }) => name).join(", ")}.
+        </p>
+      )}
+      {shown.length === 0 ? (
+        <p className="px-5 py-4 text-muted">Ninguno.</p>
+      ) : (
+        <table className="w-full text-left text-sm">
+          <thead className="bg-sunken text-xs text-muted max-md:sr-only">
+            <tr>
+              {["Proyecto", "Cliente", "Estado", "Tareas", "Último análisis"].map((name) => (
+                <th key={name} scope="col" className="px-5 py-2.5 font-semibold">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {shown.map((item) => (
+              <ProjectRow key={item.project.id} item={item} />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Panel>
+  );
+}
+
+function ProjectRow({ item }: { item: HomeProject }) {
+  const { workspace, project, urgency, light, reasons, openTasks, analyzedAt } = item;
+  const params = { workspaceId: workspace.id, projectId: project.id };
+  const dot = urgency === 0 ? "bg-err" : light ? DOTS[light] : "bg-muted/40";
+  return (
+    <tr className="hover:bg-sunken max-md:flex max-md:flex-col max-md:gap-1 max-md:px-5 max-md:py-3.5 max-md:*:p-0">
+      <th scope="row" className={`${CELL} font-semibold wrap-anywhere`}>
+        <Link
+          to="/w/$workspaceId/p/$projectId"
+          params={params}
+          className="text-base hover:text-accent hover:underline md:text-sm"
+        >
+          {project.name}
+        </Link>
+      </th>
+      <td className={`${CELL} text-muted wrap-anywhere`}>{workspace.name}</td>
+      <td className={CELL}>
+        <span className="flex items-baseline gap-2">
+          <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dot}`} />
+          {reasons[0] ?? "Sin mapa todavía"}
+        </span>
+      </td>
+      <td className={`${CELL} ${openTasks === 0 ? "text-muted max-md:hidden" : ""}`}>
+        {openTasks === 0 ? (
+          0
+        ) : (
+          <Link
+            to="/w/$workspaceId/p/$projectId"
+            params={params}
+            search={{ pantalla: "tareas" }}
+            className="text-accent underline"
+          >
+            {openTasks}
+            <span className="md:sr-only">
+              {openTasks === 1 ? " tarea sin cerrar" : " tareas sin cerrar"}
+            </span>
+          </Link>
+        )}
+      </td>
+      <td className={`${CELL} text-muted ${analyzedAt ? "" : "max-md:hidden"}`}>
+        {analyzedAt ? TIME.format(analyzedAt) : "—"}
+      </td>
+    </tr>
   );
 }
 
@@ -241,18 +394,17 @@ function Icon({ path }: { path: string }) {
   );
 }
 
-const ROW = "flex w-full gap-3.5 rounded-lg py-3 text-left hover:text-accent";
-
 function ActionText({ icon, title, text }: { icon: string; title: string; text: string }) {
   return (
     <>
       <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
         <Icon path={icon} />
       </span>
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         <span className="block text-sm text-muted">{text}</span>
       </span>
+      <Icon path="M9 6l6 6-6 6" />
     </>
   );
 }
@@ -278,8 +430,8 @@ function ClientAction({
   return (
     <details>
       <summary className={`${ROW} cursor-pointer list-none`}>{children}</summary>
-      <p className="ml-13.5 text-sm font-medium">¿Para qué cliente?</p>
-      <ul className="mb-2 ml-13.5">
+      <p className="ml-18.5 text-sm font-medium">¿Para qué cliente?</p>
+      <ul className="mb-3 ml-18.5">
         {owned.map(({ id, name }) => (
           <li key={id}>
             <Link
@@ -296,13 +448,13 @@ function ClientAction({
   );
 }
 
-function Start({
+function Shortcuts({
   client,
   workspaces,
+  canCreateWorkspaces,
   onFile,
   onExample,
-}: OpenActions & { client: ApiClient; workspaces: Workspace[] }) {
-  const id = useId();
+}: OpenActions & { client: ApiClient; workspaces: Workspace[]; canCreateWorkspaces: boolean }) {
   // Conectar y crear son cosa de un dueño.
   const owned = workspaces.filter(({ role }) => role === "owner");
   const firstId = owned[0]?.id;
@@ -311,11 +463,8 @@ function Start({
   const options = result?.ok ? result.value : undefined;
   const [example] = EXAMPLES;
   return (
-    <section aria-labelledby={id} className={`${CARD} min-w-0 flex-[1_1_18rem] px-5 pt-4 pb-2`}>
-      <h3 id={id} className={CARD_TITLE}>
-        Empezar algo
-      </h3>
-      <ul className="mt-1">
+    <Panel title="Accesos rápidos" text="Lo que más se usa." flush>
+      <ul className="divide-y divide-line">
         {options?.canConnect && (
           <li>
             <ClientAction to="/w/$workspaceId/repositorios" owned={owned}>
@@ -338,18 +487,29 @@ function Start({
             </ClientAction>
           </li>
         )}
+        {canCreateWorkspaces && (
+          <li>
+            <Link to="/w" hash={NEW_CLIENT_HASH} className={ROW}>
+              <ActionText
+                icon="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"
+                title="Nuevo cliente"
+                text="Con sus proyectos y su equipo."
+              />
+            </Link>
+          </li>
+        )}
         <li>
           <OpenFile onFile={onFile} className={ROW}>
             <ActionText
               icon="M14 3H6v18h12V7zM14 3v4h4"
               title="Abrir un mapa guardado"
-              text="Un archivo graph.json de tu computadora. No sale de tu navegador."
+              text="Un archivo graph.json. No sale de tu navegador."
             />
           </OpenFile>
         </li>
       </ul>
       {example && (
-        <p className="mt-1 border-t border-line py-3 text-sm">
+        <p className="border-t border-line px-5 py-3 text-sm">
           <button
             type="button"
             className="text-accent underline"
@@ -359,6 +519,6 @@ function Start({
           </button>
         </p>
       )}
-    </section>
+    </Panel>
   );
 }

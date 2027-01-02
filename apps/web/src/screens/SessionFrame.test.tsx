@@ -57,7 +57,7 @@ describe("menú lateral (ADR-071)", () => {
   });
 
   it.each([
-    ["/", ["Inicio"]],
+    ["/", ["Dashboard"]],
     ["/w", ["Clientes"]],
     [`/w/${WS}`, ["Clientes"]],
     ["/cuenta", ["Mi cuenta"]],

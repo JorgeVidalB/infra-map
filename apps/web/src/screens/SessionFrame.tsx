@@ -19,7 +19,7 @@ interface MenuProps {
   onMap?: boolean;
   /** El proyecto abierto: añade sus entregas y sus revisiones. */
   project?: ProjectRef | undefined;
-  /** Al volver a Inicio desde un ejemplo o un archivo: la ruta es la misma y el visor no se entera. */
+  /** Al volver al dashboard desde un ejemplo o un archivo: la ruta es la misma y el visor no se entera. */
   onHome?: (() => void) | undefined;
 }
 
@@ -39,10 +39,7 @@ export function SessionFrame({ children, ...menu }: MenuProps & { children: Reac
         </div>
       )}
       {/* En el mismo sitio con y sin sesión: al entrar o salir no se monta otra vez. */}
-      <div
-        inert={signedIn && open}
-        className={`flex min-h-0 min-w-0 flex-1 flex-col print:block ${signedIn ? "pt-4 print:pt-0" : ""}`}
-      >
+      <div inert={signedIn && open} className="flex min-h-0 min-w-0 flex-1 flex-col print:block">
         {children}
       </div>
     </div>
@@ -60,7 +57,7 @@ function SignIn() {
 }
 
 const ICONS = {
-  home: "M3 11l9-8 9 8M5 9.5V21h14V9.5",
+  home: "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z",
   clients:
     "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7M18 14.5a7 7 0 0 1 4 6.5",
   deliveries: "M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6",
@@ -228,11 +225,11 @@ function SideMenu({
           <Link
             to="/"
             activeOptions={{ exact: true }}
-            title={title("Inicio")}
+            title={title("Dashboard")}
             className={ITEM}
             onClick={goHome}
           >
-            <ItemContent icon="home" label="Inicio" compact={compact} />
+            <ItemContent icon="home" label="Dashboard" compact={compact} />
           </Link>
           {/* También dentro de un cliente, pero no en un proyecto: allí manda su apartado. */}
           <Link

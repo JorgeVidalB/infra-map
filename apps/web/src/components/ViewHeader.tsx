@@ -1,6 +1,6 @@
 /**
- * Cabecera del lienzo (tarea 4.2, ADR-022): proyecto, vista actual con su nivel, "Subir un nivel",
- * recuentos (de `summarize`) y avisos de validación.
+ * Cabecera de un mapa abierto (ADR-072): título de la pestaña, proyecto, pestañas y avisos de validación. Y la
+ * barra del lienzo (tarea 4.2, ADR-022): vista actual con su nivel, "Subir un nivel" y recuentos (de `summarize`).
  *
  * Tarea 4.3 (ADR-023, N2): breadcrumb con la ruta que calcula el worker (`view.trail`). Cada miga es
  * un botón salvo la actual, que lleva `aria-current`. La raíz se llama "‹proyecto› · contexto".
@@ -12,14 +12,11 @@
  * Tarea 6A.1 (ADR-038, K6): aviso de cobertura si hay partes sin analizar o el análisis se cortó;
  * el detalle está en la barra lateral.
  *
- * Tarea 6B.1 (ADR-047, F7): pestañas "Informe" y "Mapa". Con el informe solo quedan el proyecto, las
- * pestañas, la fecha y los avisos: el resto es del mapa.
- *
  * Todo el texto viene de un archivo no confiable (ADR-009): se pinta como texto de React.
  */
 import type { ValidationIssue } from "@infra-map/graph-schema";
 import { LENSES } from "@infra-map/graph-schema/constants";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import type { LaidOutView } from "../graph/layout.ts";
 import { hasCoverageIssues } from "../graph/coverage.ts";
 import { ALL_LENSES, viewLensTotals, type LensFilter } from "../graph/lenses.ts";
@@ -28,11 +25,20 @@ import type { ViewCrumb } from "../graph/views.ts";
 import type { Screen } from "../navigation/url.ts";
 import type { GraphInfo } from "../worker/protocol.ts";
 import { plural } from "./plural.ts";
+import { PageHeader, SECONDARY, SMALL } from "./ui.tsx";
 
-interface CommonProps {
+export interface Crumb {
+  key: string;
+  link: ReactNode;
+}
+
+interface ViewHeaderProps {
   info: GraphInfo;
   warnings: readonly ValidationIssue[];
+  screen: Screen;
   onScreenChange: (screen: Screen) => void;
+  /** Las pantallas de encima (ADR-072). */
+  crumbs?: readonly Crumb[] | undefined;
   /** Pone el foco en la pestaña activa al montarse (se acaba de cambiar de pestaña). */
   focusTab: boolean;
   /** Tareas sin cerrar (ADR-064); sin valor no hay pestaña de tareas. */
@@ -44,9 +50,9 @@ interface CommonProps {
   onClose: () => void;
 }
 
-interface MapProps {
-  screen: "map";
-  view?: LaidOutView | undefined;
+interface MapToolbarProps {
+  info: GraphInfo;
+  view: LaidOutView | undefined;
   pending: boolean;
   failed: boolean;
   /** Ir a una vista de la ruta (migas y "Subir un nivel"). */
@@ -54,8 +60,6 @@ interface MapProps {
   lens: LensFilter;
   onLensChange: (lens: LensFilter) => void;
 }
-
-type ViewHeaderProps = CommonProps & (MapProps | { screen: Exclude<Screen, "map"> });
 
 function CoverageNotice({ info }: { info: GraphInfo }) {
   const gaps = info.coverage?.gapCount ?? 0;
@@ -77,62 +81,42 @@ const LEVEL_NAMES = ["Sistema", "Contenedores", "Componentes", "Detalle"] as con
 
 const dateFormat = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 
-export function ViewHeader(props: ViewHeaderProps) {
-  const { info, warnings, screen, onScreenChange, focusTab, taskCount, onClose } = props;
-  const { summary } = info;
-  const map = props.screen === "map" ? props : undefined;
-  const view = map?.view;
+/** El título de la pestaña, su proyecto y las pestañas: igual en todas, también en el mapa (ADR-072). */
+export function ViewHeader({
+  info,
+  warnings,
+  screen,
+  onScreenChange,
+  crumbs,
+  focusTab,
+  taskCount,
+  hasChanges = false,
+  hasSummary = false,
+  onClose,
+}: ViewHeaderProps) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 className="text-lg font-semibold break-words">{info.project.name}</h2>
+    <div className="mb-5">
+      <PageHeader
+        title={SCREENS.find(({ id }) => id === screen)?.label ?? ""}
+        text={`${info.project.name} · Analizado el ${dateFormat.format(new Date(info.generatedAt))}`}
+        crumbs={crumbs}
+        actions={
+          <button type="button" onClick={onClose} className={SECONDARY}>
+            Abrir otro
+          </button>
+        }
+      >
         <ScreenTabs
           screen={screen}
           focusOnMount={focusTab}
           taskCount={taskCount}
-          hasChanges={props.hasChanges === true}
-          hasSummary={props.hasSummary === true}
+          hasChanges={hasChanges}
+          hasSummary={hasSummary}
           onChange={onScreenChange}
         />
-        {map && view && <Breadcrumb trail={view.trail} onNavigate={map.onNavigate} />}
-        {map && view?.parentView !== undefined && (
-          <button
-            type="button"
-            onClick={() => view.parentView !== undefined && map.onNavigate(view.parentView)}
-            className="rounded-lg border border-line bg-panel px-3 py-1 text-sm hover:border-accent hover:text-accent"
-          >
-            ← Subir un nivel
-          </button>
-        )}
-        <div className="ml-auto flex items-center gap-3">
-          {map && hasCoverageIssues(info.coverage) && <CoverageNotice info={info} />}
-          {map && (
-            <p className="text-xs text-muted">
-              {plural(summary.nodeCount, "nodo", "nodos")} ·{" "}
-              {plural(summary.edgeCount, "relación", "relaciones")} ·{" "}
-              {plural(summary.findingCount, "hallazgo", "hallazgos")}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-line bg-panel px-3 py-1 text-sm hover:border-accent hover:text-accent"
-          >
-            Abrir otro
-          </button>
-        </div>
-      </div>
-
-      {map ? (
-        <MapBar info={info} map={map} />
-      ) : (
-        <p className="text-xs text-muted">
-          Analizado el {dateFormat.format(new Date(info.generatedAt))}
-        </p>
-      )}
-
+      </PageHeader>
       {warnings.length > 0 && (
-        <ul className="rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
+        <ul className="mt-4 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
           {warnings.map((warning) => (
             <li key={`${warning.path}:${warning.message}`}>{warning.message}</li>
           ))}
@@ -142,34 +126,60 @@ export function ViewHeader(props: ViewHeaderProps) {
   );
 }
 
-/** Nivel, datos del análisis y selector de lentes: solo en el mapa. */
-function MapBar({ info, map }: { info: GraphInfo; map: MapProps }) {
-  const { view, pending, failed, lens, onLensChange } = map;
+/** Sobre el lienzo: la ruta, el nivel, los datos del análisis y el selector de lentes. */
+export function MapToolbar({
+  info,
+  view,
+  pending,
+  failed,
+  onNavigate,
+  lens,
+  onLensChange,
+}: MapToolbarProps) {
+  const { summary } = info;
   const level = view?.trail.length ?? 1;
+  const parent = view?.parentView;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-      <p className="flex items-center gap-2">
-        <span aria-hidden="true" className="flex gap-0.5">
-          {LEVEL_NAMES.map((name, i) => (
-            <i
-              key={name}
-              className={`h-1 w-4 rounded-full ${i < level ? "bg-accent" : "bg-line"}`}
-            />
-          ))}
-        </span>
-        Nivel {level} · {LEVEL_NAMES[level - 1] ?? ""}
-      </p>
-      <p>
-        {info.generator.name} {info.generator.version} ·{" "}
-        {dateFormat.format(new Date(info.generatedAt))} · contrato {info.schemaVersion}
-      </p>
-      {pending && <p role="status">Calculando la vista…</p>}
-      <LensPicker lens={lens} available={info.lenses} view={view} onChange={onLensChange} />
-      {failed && (
-        <p role="alert" className="text-err">
-          No se pudo calcular la vista.
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {view && <Breadcrumb trail={view.trail} onNavigate={onNavigate} />}
+        {parent !== undefined && (
+          <button type="button" onClick={() => onNavigate(parent)} className={SMALL}>
+            ← Subir un nivel
+          </button>
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {hasCoverageIssues(info.coverage) && <CoverageNotice info={info} />}
+          <p className="text-xs text-muted">
+            {plural(summary.nodeCount, "nodo", "nodos")} ·{" "}
+            {plural(summary.edgeCount, "relación", "relaciones")} ·{" "}
+            {plural(summary.findingCount, "hallazgo", "hallazgos")}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+        <p className="flex items-center gap-2">
+          <span aria-hidden="true" className="flex gap-0.5">
+            {LEVEL_NAMES.map((name, i) => (
+              <i
+                key={name}
+                className={`h-1 w-4 rounded-full ${i < level ? "bg-accent" : "bg-line"}`}
+              />
+            ))}
+          </span>
+          Nivel {level} · {LEVEL_NAMES[level - 1] ?? ""}
         </p>
-      )}
+        <p>
+          {info.generator.name} {info.generator.version} · contrato {info.schemaVersion}
+        </p>
+        {pending && <p role="status">Calculando la vista…</p>}
+        <LensPicker lens={lens} available={info.lenses} view={view} onChange={onLensChange} />
+        {failed && (
+          <p role="alert" className="text-err">
+            No se pudo calcular la vista.
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -211,7 +221,7 @@ function ScreenTabs({
     <div
       role="group"
       aria-label="Pantalla"
-      className="flex flex-wrap gap-0.5 rounded-lg bg-sunken p-0.5 text-muted"
+      className="mt-4 flex flex-wrap border-b sm:gap-x-1 border-line text-muted"
     >
       {SCREENS.filter(({ id }) => isShown(id)).map(({ id, label }) => (
         <button
@@ -220,7 +230,7 @@ function ScreenTabs({
           type="button"
           aria-pressed={screen === id}
           onClick={() => onChange(id)}
-          className={`rounded-md px-3 py-1 text-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${screen === id ? LENS_BUTTON_ON : ""}`}
+          className={`-mb-px min-h-11 border-b-2 px-2 text-sm sm:px-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${screen === id ? "border-accent font-semibold text-accent" : "border-transparent hover:text-ink"}`}
         >
           {label}
           {id === "tasks" && taskCount !== undefined && taskCount > 0 && ` (${taskCount})`}

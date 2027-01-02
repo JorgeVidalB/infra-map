@@ -5,6 +5,13 @@
 
 ---
 
+## 2027-01-02 · Dashboard y formato común
+
+- Otra excepción de Jorge: Inicio pasa a ser un dashboard, y todas las pantallas llevan el título arriba a la izquierda, los mismos
+  márgenes y el mismo ancho ([ADR-072](decisiones/072-dashboard-y-formato-comun.md)). Solo web.
+- El botón de modo claro u oscuro y el menú lateral ya los revisó Jorge: se ven bien.
+- **Pendiente:** probarlo en el Mac. La guía de revisión manual tiene capturas de las pantallas de antes.
+
 ## 2027-01-01 · Menú lateral
 
 - Otra excepción de Jorge: con sesión, las opciones de la cabecera van en un menú a la izquierda, encogido en el mapa y con un botón

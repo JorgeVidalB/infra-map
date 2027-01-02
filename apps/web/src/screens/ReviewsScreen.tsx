@@ -72,7 +72,16 @@ export function ReviewsScreen({
     );
   }
   return (
-    <Panel title={`Revisiones de ${projectName}`}>
+    <Panel
+      title="Revisiones guardadas"
+      action={
+        canReview && (
+          <button type="button" className={PRIMARY} onClick={() => setPreparing(true)}>
+            Preparar informe
+          </button>
+        )
+      }
+    >
       <p className="text-sm text-muted">
         Un informe para el cliente con los hallazgos: qué riesgo tienen, dónde se ven, cuánto cuesta
         arreglarlos y en qué orden. Junta los avisos de Infra Map con los que encuentres tú.
@@ -109,15 +118,6 @@ export function ReviewsScreen({
         }
       </Loaded>
       <ErrorText error={error} />
-      {canReview && (
-        <button
-          type="button"
-          className={`${PRIMARY} self-start`}
-          onClick={() => setPreparing(true)}
-        >
-          Preparar informe
-        </button>
-      )}
     </Panel>
   );
 }

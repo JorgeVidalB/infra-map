@@ -66,7 +66,7 @@ export function RepositoriesScreen({
   };
   return (
     <>
-      <Panel title="Repositorios de GitHub">
+      <Panel title="Repositorios conectados">
         <Loaded result={result}>
           {({ enabled, items }) =>
             enabled || items.length > 0 ? (

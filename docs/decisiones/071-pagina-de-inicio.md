@@ -31,6 +31,7 @@ entender, como excepción a las funciones congeladas, y aprobó la propuesta vis
 
 - Si falla una petición no se dice que no haya nada urgente: se dice cuántos proyectos faltan y se enlaza a su cliente.
 - Sin nada urgente, Inicio recuerda que puede faltar algo por revisar ([ADR-067](067-falso-verde.md)).
+- **Nota (2027-01-02):** Inicio pasa a ser el dashboard ([ADR-072](072-dashboard-y-formato-comun.md)).
 - Conectar y crear solo salen a un dueño y si la API lo permite; con varios clientes, antes se elige en cuál.
 - **Nota (2027-01-01): menú lateral.** A petición de Jorge, las opciones de la cabecera pasan a un menú a la izquierda en todas las
   pantallas con sesión (M1). Dentro de un proyecto añade Entregas y Revisiones; las pestañas siguen arriba (M2). En el mapa sale

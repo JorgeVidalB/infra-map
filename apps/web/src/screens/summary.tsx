@@ -61,7 +61,7 @@ export function SummaryTab({
     </button>
   );
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-4 py-2 sm:grid-cols-2">
+    <div className="grid w-full gap-5 sm:grid-cols-2 xl:grid-cols-4">
       <Status report={info.report} coverage={info.coverage} />
       <Block title="Qué hacer primero" wide action={open("report", "Ver el informe")}>
         <TopProblems report={info.report} />
@@ -125,7 +125,7 @@ function Status({ report, coverage }: { report: ReportData; coverage: CoverageDa
   return (
     <section
       aria-label="Estado del proyecto"
-      className={`flex items-start gap-4 rounded-xl border p-5 sm:col-span-2 ${style.box}`}
+      className={`flex items-start gap-4 rounded-xl border p-5 sm:col-span-2 xl:col-span-4 ${style.box}`}
     >
       <span aria-hidden="true" className={`mt-1 size-6 shrink-0 rounded-full ${style.dot}`} />
       <div className="flex min-w-0 flex-col gap-1">

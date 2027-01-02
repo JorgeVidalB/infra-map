@@ -97,7 +97,17 @@ export function DeliveriesScreen({
   }
   return (
     <>
-      <Panel title={`Entregas de ${projectName}`}>
+      <Panel
+        title="Entregas guardadas"
+        action={
+          canDeliver &&
+          result?.ok && (
+            <button type="button" className={PRIMARY} onClick={() => setPreparing(true)}>
+              Preparar entrega
+            </button>
+          )
+        }
+      >
         <p className="text-sm text-muted">
           Un informe para el cliente con lo que se entrega, qué servicios usa y qué queda pendiente.
           Cada entrega se guarda como está ese día y no cambia después.
@@ -136,15 +146,6 @@ export function DeliveriesScreen({
           }
         </Loaded>
         <ErrorText error={error} />
-        {canDeliver && result?.ok && (
-          <button
-            type="button"
-            className={`${PRIMARY} self-start`}
-            onClick={() => setPreparing(true)}
-          >
-            Preparar entrega
-          </button>
-        )}
       </Panel>
       {children}
     </>

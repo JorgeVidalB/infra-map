@@ -1,6 +1,6 @@
 /**
  * Rutas de la web (ADR-034, D5), con TanStack Router definidas en código:
- * - `/`: Inicio con sesión o la bienvenida sin ella (ADR-071), y el visor de ejemplos y archivos, con
+ * - `/`: el dashboard con sesión o la bienvenida sin ella (ADR-071), y el visor de ejemplos y archivos, con
  *   `?ejemplo=&vista=&nodo=&lente=`;
  * - `/invitacion` y `/recuperar`: alta con un enlace y entrada con un código (ADR-054);
  * - `/cuenta`: llaves, códigos y sesiones;
@@ -35,11 +35,14 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { App } from "./App.tsx";
 import { useSession, type ApiClient } from "./api/client.ts";
 import { isUuid } from "./api/ids.ts";
-import { INVITATION_PATH, type Account, type Role } from "./api/parse.ts";
+import { INVITATION_PATH, type Account, type Role, type Workspace } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import {
   ErrorText,
   Loaded,
+  PAGE_PADDING,
+  PAGE_WIDTH,
+  PageHeader,
   Panel,
   PRIMARY,
   SECONDARY,
@@ -100,18 +103,78 @@ function stringifySearch(search: Record<string, unknown>): string {
 
 const LINK = "text-sm text-accent underline";
 
+const CRUMB = "text-muted hover:text-ink hover:underline";
+
+/** Dónde está una pantalla (ADR-072): los clientes, el cliente y, si se da, su proyecto. */
+function crumbsOf(
+  workspace?: { id: string; name: string },
+  project?: { id: string; name: string },
+): { key: string; link: ReactNode }[] {
+  return [
+    {
+      key: "clientes",
+      link: (
+        <Link to="/w" className={CRUMB}>
+          Clientes
+        </Link>
+      ),
+    },
+    ...(workspace
+      ? [
+          {
+            key: workspace.id,
+            link: (
+              <Link
+                to="/w/$workspaceId"
+                params={{ workspaceId: workspace.id }}
+                className={`${CRUMB} wrap-anywhere`}
+              >
+                {workspace.name}
+              </Link>
+            ),
+          },
+        ]
+      : []),
+    ...(workspace && project
+      ? [
+          {
+            key: project.id,
+            link: (
+              <Link
+                to="/w/$workspaceId/p/$projectId"
+                params={{ workspaceId: workspace.id, projectId: project.id }}
+                className={`${CRUMB} wrap-anywhere`}
+              >
+                {project.name}
+              </Link>
+            ),
+          },
+        ]
+      : []),
+  ];
+}
+
 function Shell({
   api,
   project,
+  centered = false,
   children,
 }: {
   api?: ApiClient;
   project?: ProjectRef;
+  /** Una sola tarjeta en el centro: entrar, una invitación o un aviso. */
+  centered?: boolean;
   children: ReactNode;
 }) {
   const main = (
-    <main className="flex flex-1 flex-col items-center gap-6 overflow-auto p-6 *:first:mt-auto *:last:mb-auto print:block print:overflow-visible print:p-0">
-      {children}
+    <main
+      className={`flex flex-1 flex-col overflow-auto print:block print:overflow-visible print:p-0 ${PAGE_PADDING}`}
+    >
+      <div
+        className={`flex flex-col gap-5 print:block print:max-w-none ${centered ? "m-auto w-full max-w-2xl" : PAGE_WIDTH}`}
+      >
+        {children}
+      </div>
     </main>
   );
   if (api) {
@@ -131,7 +194,7 @@ function Shell({
 
 function NotFound() {
   return (
-    <Shell>
+    <Shell centered>
       <section className="flex flex-col items-center gap-3 text-center">
         <h2 className="text-lg font-medium">Esta página no existe</h2>
         <Link to="/" className="text-sm text-accent underline">
@@ -154,7 +217,7 @@ function RequireSession({
   if (session.status === "in") return children(session.account);
   if (session.status === "unavailable") return <NotFound />;
   return (
-    <Shell api={api}>
+    <Shell api={api} centered>
       {session.status === "loading" && (
         <p role="status" className="text-sm text-muted">
           Cargando…
@@ -197,7 +260,7 @@ const signInLink = (className: string) => (
   </Link>
 );
 
-/** Inicio con sesión; sin ella, la bienvenida. */
+/** El dashboard con sesión; sin ella, la bienvenida. */
 function Home({ api, ...actions }: OpenActions & { api: ApiClient }) {
   const session = useSession(api);
   if (session.status === "loading") {
@@ -228,7 +291,7 @@ const indexRoute = createRoute({
   path: "/",
   component: function IndexScreen() {
     const { api, createService } = indexRoute.useRouteContext();
-    // Cambia al pedir Inicio: el visor cierra lo que tenga abierto.
+    // Cambia al pedir el dashboard: el visor cierra lo que tenga abierto.
     const [opened, setOpened] = useState(0);
     return (
       <App
@@ -252,7 +315,7 @@ const invitationRoute = createRoute({
     const { api } = invitationRoute.useRouteContext();
     const navigate = useNavigate();
     return (
-      <Shell api={api}>
+      <Shell api={api} centered>
         <InvitationScreen
           client={api}
           onEnter={(workspaceId) =>
@@ -271,7 +334,7 @@ const recoverRoute = createRoute({
     const { api } = recoverRoute.useRouteContext();
     const navigate = useNavigate();
     return (
-      <Shell api={api}>
+      <Shell api={api} centered>
         <RecoverPanel client={api} onDone={() => void navigate({ to: "/cuenta" })} />
       </Shell>
     );
@@ -288,6 +351,7 @@ const accountRoute = createRoute({
       <RequireSession api={api}>
         {(account) => (
           <Shell api={api}>
+            <PageHeader title="Mi cuenta" text="Tus datos y cómo entras a Infra Map." />
             <AccountScreen
               client={api}
               account={account}
@@ -300,7 +364,7 @@ const accountRoute = createRoute({
   },
 });
 
-const CARD = "block rounded-lg border border-line p-3 hover:border-accent";
+const ROW = "block px-5 py-4 hover:bg-sunken";
 
 const workspacesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -317,7 +381,7 @@ const workspacesRoute = createRoute({
               workspaces={workspaces}
               canCreate={user.canCreateWorkspaces}
               renderLink={({ id }, content) => (
-                <Link to="/w/$workspaceId" params={{ workspaceId: id }} className={CARD}>
+                <Link to="/w/$workspaceId" params={{ workspaceId: id }} className={ROW}>
                   {content}
                 </Link>
               )}
@@ -333,7 +397,13 @@ const workspacesRoute = createRoute({
 });
 
 /** Los proyectos de un workspace y el estado de sus análisis. Los nombres se pintan como texto. */
-function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: string; role: Role }) {
+function Projects({
+  api,
+  workspace: { id: workspaceId, name, role },
+}: {
+  api: ApiClient;
+  workspace: Workspace;
+}) {
   const load = useCallback(() => api.projects(workspaceId), [api, workspaceId]);
   const { result, reload } = useResource(load);
   const { result: github } = useConnections(api, workspaceId);
@@ -377,94 +447,119 @@ function Projects({ api, workspaceId, role }: { api: ApiClient; workspaceId: str
   const createLink = (className: string) =>
     canCreate && (
       <Link to="/w/$workspaceId/nuevo" params={{ workspaceId }} className={className}>
-        Crear un proyecto desde cero
+        Crear un proyecto
       </Link>
     );
   return (
     <>
-      <Loaded result={result}>
-        {(projects) =>
-          projects.length === 0 ? (
-            <EmptyWorkspace
-              role={role}
-              connectLink={
-                hasGithub && analyses.enabled && role === "owner"
-                  ? githubLink(PRIMARY, "Conectar un repositorio")
-                  : undefined
-              }
-              createLink={createLink(SECONDARY)}
-            />
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {/* Lo urgente primero; a igualdad, por nombre, como llegan. */}
-              {projects
-                .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
-                .map((project) => (
-                  <li key={project.id} className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to="/w/$workspaceId/p/$projectId"
-                      params={{ workspaceId, projectId: project.id }}
-                      className={`${CARD} min-w-0 flex-1 font-medium break-words`}
-                    >
-                      {project.name}
-                    </Link>
-                    {urgencyOf(project) === 0 && (
-                      <span className="rounded-md bg-err-soft px-2 py-0.5 text-xs text-err">
-                        Urgente
-                      </span>
-                    )}
-                    <Link
-                      to="/w/$workspaceId/p/$projectId/entregas"
-                      params={{ workspaceId, projectId: project.id }}
-                      aria-label={`Entregas de ${project.name}`}
-                      className={LINK}
-                    >
-                      Entregas
-                    </Link>
-                    {role === "owner" && (
-                      <DeleteProject
-                        client={api}
-                        workspaceId={workspaceId}
-                        project={project}
-                        onDeleted={reload}
-                      />
-                    )}
-                    {health.has(project.id) && (
-                      <HealthStatus health={health.get(project.id)!} tasks={taskLink(project.id)} />
-                    )}
-                    {analyses.enabled && connected.has(project.id) && (
-                      <AnalysisStatus
-                        client={api}
-                        workspaceId={workspaceId}
-                        project={project}
-                        analyses={analyses}
-                        canRequest={role !== "viewer"}
-                        access={connected.get(project.id)}
-                        reconnect={
-                          role === "owner" &&
-                          githubLink("text-accent underline", "Volver a conectar")
-                        }
-                      />
-                    )}
-                    {checks.enabled && connected.get(project.id) === "ok" && (
-                      <ChecksStatus
-                        client={api}
-                        workspaceId={workspaceId}
-                        project={project}
-                        checks={checks}
-                        canRequest={role !== "viewer"}
-                        canApprove={role === "owner"}
-                      />
-                    )}
-                  </li>
-                ))}
-            </ul>
-          )
+      <PageHeader
+        title={name}
+        text="Los proyectos de este cliente y cómo va cada uno."
+        crumbs={crumbsOf()}
+        actions={
+          <>
+            {role === "owner" && (
+              <Link to="/w/$workspaceId/equipo" params={{ workspaceId }} className={SECONDARY}>
+                Equipo
+              </Link>
+            )}
+            {/* Sin GitHub en la API no se ofrece. */}
+            {hasGithub && githubLink(SECONDARY, "Repositorios de GitHub")}
+            {result?.ok && result.value.length > 0 && createLink(PRIMARY)}
+          </>
         }
-      </Loaded>
-      {result?.ok && result.value.length > 0 && createLink(LINK)}
-      {/* Sin GitHub en la API no se ofrece. */}
-      {hasGithub && githubLink(LINK, "Repositorios de GitHub")}
+      />
+      <Panel title="Proyectos" text="Abre uno para ver su resumen, su mapa y sus tareas." flush>
+        <Loaded result={result}>
+          {(projects) =>
+            projects.length === 0 ? (
+              <div className="p-5">
+                <EmptyWorkspace
+                  role={role}
+                  connectLink={
+                    hasGithub && analyses.enabled && role === "owner"
+                      ? githubLink(PRIMARY, "Conectar un repositorio")
+                      : undefined
+                  }
+                  createLink={createLink(SECONDARY)}
+                />
+              </div>
+            ) : (
+              <ul className="divide-y divide-line">
+                {/* Lo urgente primero; a igualdad, por nombre, como llegan. */}
+                {projects
+                  .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
+                  .map((project) => (
+                    <li
+                      key={project.id}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4"
+                    >
+                      <Link
+                        to="/w/$workspaceId/p/$projectId"
+                        params={{ workspaceId, projectId: project.id }}
+                        className="min-w-0 flex-1 font-semibold break-words hover:text-accent hover:underline"
+                      >
+                        {project.name}
+                      </Link>
+                      {urgencyOf(project) === 0 && (
+                        <span className="rounded-md bg-err-soft px-2 py-0.5 text-xs text-err">
+                          Urgente
+                        </span>
+                      )}
+                      <Link
+                        to="/w/$workspaceId/p/$projectId/entregas"
+                        params={{ workspaceId, projectId: project.id }}
+                        aria-label={`Entregas de ${project.name}`}
+                        className={LINK}
+                      >
+                        Entregas
+                      </Link>
+                      {role === "owner" && (
+                        <DeleteProject
+                          client={api}
+                          workspaceId={workspaceId}
+                          project={project}
+                          onDeleted={reload}
+                        />
+                      )}
+                      {health.has(project.id) && (
+                        <HealthStatus
+                          health={health.get(project.id)!}
+                          tasks={taskLink(project.id)}
+                        />
+                      )}
+                      {analyses.enabled && connected.has(project.id) && (
+                        <AnalysisStatus
+                          client={api}
+                          workspaceId={workspaceId}
+                          project={project}
+                          analyses={analyses}
+                          canRequest={role !== "viewer"}
+                          access={connected.get(project.id)}
+                          reconnect={
+                            role === "owner" &&
+                            githubLink("text-accent underline", "Volver a conectar")
+                          }
+                        />
+                      )}
+                      {checks.enabled && connected.get(project.id) === "ok" && (
+                        <ChecksStatus
+                          client={api}
+                          workspaceId={workspaceId}
+                          project={project}
+                          checks={checks}
+                          canRequest={role !== "viewer"}
+                          canApprove={role === "owner"}
+                        />
+                      )}
+                    </li>
+                  ))}
+              </ul>
+            )
+          }
+        </Loaded>
+      </Panel>
+      <p className="font-mono text-xs text-muted">id: {workspaceId}</p>
     </>
   );
 }
@@ -549,20 +644,7 @@ const workspaceRoute = createRoute({
           if (!workspace) return <NotFound />;
           return (
             <Shell api={api}>
-              <Panel title={workspace.name}>
-                <Projects
-                  key={workspaceId}
-                  api={api}
-                  workspaceId={workspaceId}
-                  role={workspace.role}
-                />
-                {workspace.role === "owner" && (
-                  <Link to="/w/$workspaceId/equipo" params={{ workspaceId }} className={LINK}>
-                    Equipo, invitaciones y tokens
-                  </Link>
-                )}
-                <p className="font-mono text-xs text-muted">id: {workspaceId}</p>
-              </Panel>
+              <Projects key={workspaceId} api={api} workspace={workspace} />
             </Shell>
           );
         }}
@@ -590,9 +672,11 @@ const teamRoute = createRoute({
           if (workspace?.role !== "owner") return <NotFound />;
           return (
             <Shell api={api}>
-              <Link to="/w/$workspaceId" params={{ workspaceId }} className={LINK}>
-                Volver a {workspace.name}
-              </Link>
+              <PageHeader
+                title="Equipo"
+                text="Quién entra en este cliente, sus invitaciones y los tokens para subir análisis."
+                crumbs={crumbsOf(workspace)}
+              />
               <TeamScreen
                 key={workspaceId}
                 client={api}
@@ -636,9 +720,11 @@ const repositoriesRoute = createRoute({
           }
           return (
             <Shell api={api}>
-              <Link to="/w/$workspaceId" params={{ workspaceId }} className={LINK}>
-                Volver a {workspace.name}
-              </Link>
+              <PageHeader
+                title="Repositorios de GitHub"
+                text="De dónde sale el código de los proyectos de este cliente."
+                crumbs={crumbsOf(workspace)}
+              />
               <RepositoriesScreen
                 key={workspaceId}
                 client={api}
@@ -680,9 +766,11 @@ const newProjectRoute = createRoute({
           if (workspace?.role !== "owner") return <NotFound />;
           return (
             <Shell api={api}>
-              <Link to="/w/$workspaceId" params={{ workspaceId }} className={LINK}>
-                Volver a {workspace.name}
-              </Link>
+              <PageHeader
+                title="Crear un proyecto"
+                text="Elige las piezas y empieza desde cero, con su repositorio y su mapa."
+                crumbs={crumbsOf(workspace)}
+              />
               <NewProjectScreen
                 key={workspaceId}
                 client={api}
@@ -721,14 +809,15 @@ function ProjectViewer({
   createService,
   workspaceId,
   projectId,
-  role,
+  workspace,
 }: {
   api: ApiClient;
   createService: RouterContext["createService"];
   workspaceId: string;
   projectId: string;
-  role: Role | undefined;
+  workspace: Workspace | undefined;
 }) {
+  const role = workspace?.role;
   const navigate = useNavigate();
   // Cambia al terminar un análisis que se esperaba o al pedir el mapa nuevo: el visor se abre otra vez,
   // en la misma vista de la URL.
@@ -799,6 +888,7 @@ function ProjectViewer({
       remote={{
         workspaceId,
         projectId,
+        crumbs: crumbsOf(workspace),
         onClose: () => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }),
         history: {
           version,
@@ -912,7 +1002,7 @@ const projectRoute = createRoute({
             createService={createService}
             workspaceId={workspaceId}
             projectId={projectId}
-            role={workspaces.find((item) => item.id === workspaceId)?.role}
+            workspace={workspaces.find((item) => item.id === workspaceId)}
           />
         )}
       </RequireSession>
@@ -925,26 +1015,32 @@ function ReportsShell({
   api,
   workspaceId,
   projectId,
-  renderBack,
+  title,
+  text,
+  parent,
   children,
 }: {
   api: ApiClient;
   workspaceId: string;
   projectId: string;
-  renderBack: (projectName: string) => ReactNode;
+  title: string;
+  text: string;
+  /** La lista de la que cuelga, si es un informe concreto. */
+  parent?: { key: string; link: ReactNode };
   children: (projectName: string, role: Role) => ReactNode;
 }) {
   const load = useCallback(() => api.projects(workspaceId), [api, workspaceId]);
   const { result } = useResource(load);
   const session = useSession(api);
-  const role =
+  const workspace =
     session.status === "in"
-      ? session.account.workspaces.find((item) => item.id === workspaceId)?.role
+      ? session.account.workspaces.find((item) => item.id === workspaceId)
       : undefined;
-  if (role === undefined) return <NotFound />;
+  if (workspace === undefined) return <NotFound />;
   if (!result?.ok) {
     return (
-      <Shell api={api}>
+      <Shell api={api} project={{ workspaceId, projectId }}>
+        <PageHeader title={title} text={text} crumbs={crumbsOf(workspace)} />
         <Loaded result={result}>{() => null}</Loaded>
       </Shell>
     );
@@ -953,8 +1049,12 @@ function ReportsShell({
   if (project === undefined) return <NotFound />;
   return (
     <Shell api={api} project={{ workspaceId, projectId }}>
-      <div className="print:hidden">{renderBack(project.name)}</div>
-      {children(project.name, role)}
+      <PageHeader
+        title={title}
+        text={text}
+        crumbs={[...crumbsOf(workspace, project), ...(parent ? [parent] : [])]}
+      />
+      {children(project.name, workspace.role)}
     </Shell>
   );
 }
@@ -975,11 +1075,8 @@ const deliveriesRoute = createRoute({
             key={projectId}
             api={api}
             {...project}
-            renderBack={(name) => (
-              <Link to="/w/$workspaceId/p/$projectId" params={project} className={LINK}>
-                Volver a {name}
-              </Link>
-            )}
+            title="Entregas"
+            text="Los informes que recibe el cliente y el traspaso de sus cuentas."
           >
             {(projectName, role) => (
               <DeliveriesScreen
@@ -1028,11 +1125,16 @@ const deliveryRoute = createRoute({
             key={deliveryId}
             api={api}
             {...project}
-            renderBack={() => (
-              <Link to="/w/$workspaceId/p/$projectId/entregas" params={project} className={LINK}>
-                Volver a las entregas
-              </Link>
-            )}
+            title="Entrega"
+            text="Una entrega guardada no cambia nunca."
+            parent={{
+              key: "lista",
+              link: (
+                <Link to="/w/$workspaceId/p/$projectId/entregas" params={project} className={CRUMB}>
+                  Entregas
+                </Link>
+              ),
+            }}
           >
             {() => <DeliveryScreen client={api} {...project} deliveryId={deliveryId} />}
           </ReportsShell>
@@ -1058,11 +1160,8 @@ const reviewsRoute = createRoute({
             key={projectId}
             api={api}
             {...project}
-            renderBack={(name) => (
-              <Link to="/w/$workspaceId/p/$projectId" params={project} className={LINK}>
-                Volver a {name}
-              </Link>
-            )}
+            title="Revisiones"
+            text="Los informes con los hallazgos de cada revisión."
           >
             {(projectName, role) => (
               <ReviewsScreen
@@ -1109,11 +1208,20 @@ const reviewRoute = createRoute({
             key={reviewId}
             api={api}
             {...project}
-            renderBack={() => (
-              <Link to="/w/$workspaceId/p/$projectId/revisiones" params={project} className={LINK}>
-                Volver a las revisiones
-              </Link>
-            )}
+            title="Informe de revisión"
+            text="Una revisión cerrada no cambia nunca."
+            parent={{
+              key: "lista",
+              link: (
+                <Link
+                  to="/w/$workspaceId/p/$projectId/revisiones"
+                  params={project}
+                  className={CRUMB}
+                >
+                  Revisiones
+                </Link>
+              ),
+            }}
           >
             {() => <ReviewScreen client={api} {...project} reviewId={reviewId} />}
           </ReportsShell>

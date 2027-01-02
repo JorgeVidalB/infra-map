@@ -144,7 +144,8 @@ describe("portada", () => {
   });
 });
 
-describe("inicio (ADR-071)", () => {
+describe("dashboard (ADR-072)", () => {
+  const CALM = /^No hay nada pendiente/;
   const SOL = "22222222-2222-4333-8444-555555555555";
   const SUMMARY = "GET /me/workspaces/summary";
   const HEALTH = `GET /workspaces/${WS}/health`;
@@ -162,26 +163,58 @@ describe("inicio (ADR-071)", () => {
     ],
   };
 
-  it("dice qué proyecto atender, por qué, y cómo va cada cliente", async () => {
+  const PROJECTS = `GET /workspaces/${WS}/projects`;
+  const JOBS = `GET /workspaces/${WS}/jobs`;
+
+  it("dice qué atender, por qué, y suma lo de todos los clientes", async () => {
     stubApi(
       signedIn({
         "GET /auth/session": two,
         [SUMMARY]: { items: [workspaceSummary(SOL, 2), workspaceSummary(WS, 1, 1, 1)] },
+        [`GET /workspaces/${SOL}/projects`]: {
+          items: [
+            { id: SOL, name: "Pedidos" },
+            { id: "33333333-2222-4333-8444-555555555555", name: "Carta" },
+          ],
+        },
         [HEALTH]: urgentHealth,
+        [JOBS]: {
+          enabled: true,
+          items: [
+            {
+              projectId: PROJECT,
+              state: "done",
+              unchanged: false,
+              finishedAt: "2027-01-01T18:02:00.000Z",
+            },
+          ],
+        },
       }),
     );
     renderAt("/");
-    await screen.findByRole("heading", { name: "1 proyecto necesita tu atención" });
-    expect(screen.getByText(/Los otros 2 no tienen nada urgente/)).toBeInTheDocument();
-    const first = await block("Lo primero");
-    expect(first.getByText("2 problemas, 1 urgente")).toBeInTheDocument();
-    expect(first.getByText("1 tarea sin cerrar, de prioridad alta")).toBeInTheDocument();
-    expect(first.getByRole("link", { name: "Ver qué pasa en Nova Store" })).toHaveAttribute(
-      "href",
-      `/w/${WS}/p/${PROJECT}`,
+    const first = await block("Requiere tu atención");
+    const links = first.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([`/w/${WS}/p/${PROJECT}`]);
+    expect(links[0]).toHaveTextContent(
+      "UrgenteNova StoreEquipo · 2 problemas, 1 urgente · 1 tarea sin cerrar, de prioridad alta",
     );
-    const clients = (await block("Clientes")).getAllByRole("link");
-    expect(clients.map((link) => link.getAttribute("href"))).toEqual([`/w/${WS}`, `/w/${SOL}`]);
+    const totals = within(screen.getByRole("list", { name: "Cifras" })).getAllByRole("listitem");
+    expect(totals.map((item) => item.textContent)).toEqual([
+      "Urgentes1Proyectos que atender ya",
+      "Tareas1Sin cerrar",
+      "Proyectos3En todos los clientes",
+      "Clientes2Con acceso",
+    ]);
+    const list = await block("Proyectos");
+    const names = () => list.getAllByRole("rowheader").map((cell) => cell.textContent);
+    expect(names()).toEqual(["Nova Store", "Pedidos", "Carta"]);
+    expect(list.getByText(/1 ene 2027/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Urgentes ?1/ }));
+    expect(names()).toEqual(["Nova Store"]);
+    expect(list.getByRole("button", { name: "Urgentes · 1" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("si no se sabe qué proyecto es, lleva a su cliente", async () => {
@@ -189,25 +222,34 @@ describe("inicio (ADR-071)", () => {
       signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 3, 2)] }, [HEALTH]: failure(500) }),
     );
     renderAt("/");
-    const first = await block("Lo primero");
-    expect(first.getByText("2 proyectos urgentes")).toBeInTheDocument();
+    const first = await block("Requiere tu atención");
+    expect(first.getByText(/^2 proyectos urgentes/)).toBeInTheDocument();
     expect(first.getByRole("link")).toHaveAttribute("href", `/w/${WS}`);
   });
 
-  it("si no se sabe cómo van, no dice que no haya nada urgente", async () => {
+  it("si no se sabe cómo van, no dice que no haya nada pendiente", async () => {
     stubApi(signedIn({ [SUMMARY]: failure(500) }));
     renderAt("/");
     await screen.findByRole("alert");
-    expect(screen.queryByRole("heading", { name: "No hay nada urgente" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Equipo" })).toHaveAttribute("href", `/w/${WS}`);
+    expect(screen.queryByText(CALM)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Cifras" })).toBeNull();
   });
 
-  it("sin nada urgente lo dice, sin dar los proyectos por revisados", async () => {
+  it("si no se leen los proyectos de un cliente, lo dice", async () => {
+    stubApi(
+      signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 1)] }, [PROJECTS]: failure(500) }),
+    );
+    renderAt("/");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No pudimos leer los proyectos de Equipo.",
+    );
+    expect(screen.queryByText(CALM)).toBeNull();
+  });
+
+  it("sin nada pendiente lo dice, sin dar los proyectos por revisados", async () => {
     stubApi(signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 1)] } }));
     renderAt("/");
-    await screen.findByRole("heading", { name: "No hay nada urgente" });
-    expect(screen.getByText(/qué falta por revisar/)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Lo primero" })).toBeNull();
+    expect(await screen.findByText(CALM)).toHaveTextContent(/qué falta por revisar/);
   });
 
   it("con varios clientes pregunta en cuál empezar; con uno, va directo", async () => {
@@ -224,7 +266,7 @@ describe("inicio (ADR-071)", () => {
     );
     renderAt("/");
     await screen.findByText("Revisar un proyecto");
-    const start = await block("Empezar algo");
+    const start = await block("Accesos rápidos");
     expect(start.getAllByText("¿Para qué cliente?")).toHaveLength(2);
     cleanup();
     stubApi(signedIn({ ...server, [SUMMARY]: { items: [] } }));
@@ -244,21 +286,21 @@ describe("inicio (ADR-071)", () => {
       }),
     );
     renderAt("/");
-    await screen.findByRole("heading", { name: "No hay nada urgente" });
+    await screen.findByText(CALM);
     expect(screen.queryByText("Revisar un proyecto")).toBeNull();
     expect(screen.getByText("Abrir un mapa guardado")).toBeInTheDocument();
   });
 
-  it("desde un ejemplo, Inicio lo cierra", async () => {
+  it("desde un ejemplo, el dashboard lo cierra", async () => {
     stubApi(signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 1)] } }));
     renderAt("/");
-    await screen.findByRole("heading", { name: "No hay nada urgente" });
+    await screen.findByText(CALM);
     click("Ver un proyecto de ejemplo");
     await screen.findByRole("button", { name: "Abrir otro" });
     // El historial de los tests es de memoria: la dirección real no cambia sola.
     history.replaceState(null, "", "/");
-    fireEvent.click(screen.getByRole("link", { name: "Inicio" }));
-    expect(await screen.findByRole("heading", { name: "No hay nada urgente" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+    expect(await screen.findByText(CALM)).toBeInTheDocument();
   });
 });
 
@@ -277,7 +319,7 @@ describe("rutas", () => {
   it("un proyecto se abre con la vista de la URL", async () => {
     stubApi(signedIn());
     renderAt(`/w/${WS}/p/${PROJECT}?vista=nova&nodo=web`);
-    expect(await screen.findByRole("heading", { name: "Nova Store" })).toBeInTheDocument();
+    expect(await screen.findByText(/^Nova Store · Analizado/)).toBeInTheDocument();
     expect(await screen.findByText("Nivel 2 · Contenedores")).toBeInTheDocument();
     expect(location.search).toBe("?vista=nova&nodo=web");
   });
@@ -750,7 +792,7 @@ describe("un workspace por cliente (ADR-065)", () => {
     });
     const calls = stubApi(routes);
     const router = renderAt("/w");
-    await screen.findByRole("heading", { name: "Nuevo cliente" });
+    fireEvent.click(await screen.findByRole("button", { name: "Nuevo cliente" }));
     type("Nombre del cliente", " Panadería Sol ");
     click("Crear");
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/w/${SOL}`));

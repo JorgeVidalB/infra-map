@@ -180,7 +180,7 @@ function LinkPull({ onLink }: { onLink: (number: number) => Promise<ApiResult<Ta
 /** Mientras se prepara: qué tarea se está resolviendo. */
 export function WorkingBanner({ title, onStop }: { title: string; onStop: () => void }) {
   return (
-    <div className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-accent px-3 py-2 text-sm">
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-accent px-3 py-2 text-sm">
       <span role="status" className="min-w-0 flex-1 basis-60 break-words">
         Cambio para la tarea «{title}»: corrige cómo sale una pieza en el mapa o añade una nueva. Al
         proponerlo, quedará enlazado con ella.
