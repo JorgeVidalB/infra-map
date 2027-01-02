@@ -83,3 +83,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [071](071-pagina-de-inicio.md)                | Página de inicio: con sesión, lo urgente de todos los clientes; sin ella, una bienvenida. En los textos, un workspace es un cliente                       | Aceptada  |
 | [072](072-dashboard-y-formato-comun.md)       | Dashboard con lo importante de todos los clientes, y el mismo formato en todas las pantallas: título, márgenes y ancho                                    | Aceptada  |
 | [073](073-letra-de-la-web.md)                 | Public Sans alojada en la web, con los tamaños de la referencia de Jorge; los informes no cambian de tamaño                                               | Aceptada  |
+| [074](074-marco-de-las-pantallas.md)          | Marco de todas las pantallas: barra arriba, menú en una tarjeta con los accesos rápidos y el contenido en otra                                            | Aceptada  |
