@@ -637,7 +637,13 @@ const workspaceSummary = (
   urgentCount,
   openTasks,
 });
-const listTexts = () => screen.getAllByRole("listitem").map((item) => item.textContent);
+
+/** Las cifras y el rol de un cliente en su tabla. */
+const cells = (row: HTMLElement | undefined) =>
+  within(row!)
+    .getAllByRole("cell")
+    .slice(1)
+    .map((cell) => cell.textContent);
 
 /** Un bloque del resumen, y un texto suyo. */
 const block = async (name: string) => within(await screen.findByRole("region", { name }));
@@ -863,8 +869,11 @@ describe("un workspace por cliente (ADR-065)", () => {
     );
     renderAt("/w");
     await screen.findByText("3 proyectos · 1 proyecto urgente · 2 tareas sin cerrar");
-    expect(listTexts()[0]).toContain("Panadería Sol");
-    expect(listTexts()[1]).toContain("Sin proyectos");
+    const [, sol, team] = screen.getAllByRole("row");
+    expect(sol).toHaveTextContent(/^Panadería SolUrgente/);
+    expect(cells(sol)).toEqual(["3", "1", "2", "Editor"]);
+    expect(team).toHaveTextContent(/^EquipoSin proyectos/);
+    expect(cells(team)).toEqual(["0", "0", "0", "Dueño"]);
     expect(screen.queryByRole("button", { name: "Crear" })).toBeNull();
   });
 
@@ -874,6 +883,8 @@ describe("un workspace por cliente (ADR-065)", () => {
     );
     renderAt("/w");
     expect(await screen.findByRole("link", { name: /Equipo/ })).toHaveAttribute("href", `/w/${WS}`);
+    // Sin el dato no se dice que no haya urgencias.
+    expect(screen.queryByText("Sin urgencias")).toBeNull();
   });
 
   it("con permiso crea uno y lo abre", async () => {

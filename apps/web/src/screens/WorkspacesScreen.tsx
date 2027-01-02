@@ -88,42 +88,82 @@ export function WorkspacesScreen({
           </p>
         ) : (
           <Rows>
-            <ul className="divide-y divide-line">
-              {/* Los que tienen algo urgente, primero; a igualdad, por nombre, como llegan. */}
-              {workspaces
-                .toSorted((a, b) => Number(isCalm(a)) - Number(isCalm(b)))
-                .map((workspace) => {
-                  const summary = summaries.get(workspace.id);
-                  return (
-                    <li key={workspace.id}>
-                      {renderLink(
-                        workspace,
-                        <>
-                          <span className="font-medium break-words">{workspace.name}</span>
-                          {summary && (
-                            <span className="flex items-center gap-2 text-sm">
-                              {!isCalm(workspace) && (
-                                <span
-                                  aria-hidden="true"
-                                  className="size-2.5 shrink-0 rounded-full bg-err"
-                                />
-                              )}
-                              {summaryText(summary)}
-                            </span>
-                          )}
-                          <span className="block text-xs text-muted">
-                            {ROLE_NAMES[workspace.role]}
-                          </span>
-                        </>,
-                      )}
-                    </li>
-                  );
-                })}
-            </ul>
+            <table className="w-full text-left text-sm">
+              <thead className="bg-sunken text-xs text-muted max-lg:sr-only lg:sticky lg:top-0 lg:z-1">
+                <tr>
+                  {COLUMNS.map((name) => (
+                    <th key={name} scope="col" className="px-5 py-2.5 font-semibold">
+                      {name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {/* Los que tienen algo urgente, primero; a igualdad, por nombre, como llegan. */}
+                {workspaces
+                  .toSorted((a, b) => Number(isCalm(a)) - Number(isCalm(b)))
+                  .map((workspace) => (
+                    <WorkspaceRow
+                      key={workspace.id}
+                      link={renderLink(workspace, workspace.name)}
+                      role={workspace.role}
+                      summary={summaries.get(workspace.id)}
+                    />
+                  ))}
+              </tbody>
+            </table>
           </Rows>
         )}
       </Panel>
     </>
+  );
+}
+
+const COLUMNS = ["Cliente", "Estado", "Proyectos", "Urgentes", "Tareas sin cerrar", "Tu rol"];
+const CELL = "px-5 py-3.5";
+
+/** Toda la fila abre el cliente. En pantallas estrechas las cifras van en una línea, bajo el nombre. */
+function WorkspaceRow({
+  link,
+  role,
+  summary,
+}: {
+  link: ReactNode;
+  role: Workspace["role"];
+  summary: WorkspaceSummary | undefined;
+}) {
+  const isUrgent = (summary?.urgentCount ?? 0) > 0;
+  const number = (value: number | undefined, tone = "") => (
+    <td className={`${CELL} max-lg:hidden ${value ? tone : "text-muted"}`}>{value ?? "—"}</td>
+  );
+  return (
+    <tr className="relative hover:bg-sunken max-lg:flex max-lg:flex-col max-lg:gap-1 max-lg:px-5 max-lg:py-3.5 max-lg:*:p-0">
+      <th scope="row" className={`${CELL} text-base font-semibold wrap-anywhere`}>
+        {link}
+      </th>
+      <td className={CELL}>
+        <span className="flex items-baseline gap-2">
+          <span
+            aria-hidden="true"
+            className={`size-2.5 shrink-0 rounded-full ${isUrgent ? "bg-err" : "bg-muted/40"}`}
+          />
+          {!summary
+            ? "—"
+            : isUrgent
+              ? "Urgente"
+              : summary.projectCount === 0
+                ? "Sin proyectos"
+                : "Sin urgencias"}
+        </span>
+        {summary && summary.projectCount > 0 && (
+          <span className="mt-1 block text-muted lg:hidden">{summaryText(summary)}</span>
+        )}
+      </td>
+      {number(summary?.projectCount)}
+      {number(summary?.urgentCount, "font-semibold text-err")}
+      {number(summary?.openTasks)}
+      <td className={`${CELL} text-muted`}>{ROLE_NAMES[role]}</td>
+    </tr>
   );
 }
 

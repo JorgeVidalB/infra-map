@@ -377,7 +377,8 @@ const accountRoute = createRoute({
   },
 });
 
-const ROW = "block px-5 py-4 hover:bg-sunken";
+/** El enlace cubre toda la fila. */
+const ROW = "after:absolute after:inset-0 hover:text-accent hover:underline";
 
 const workspacesRoute = createRoute({
   getParentRoute: () => rootRoute,
