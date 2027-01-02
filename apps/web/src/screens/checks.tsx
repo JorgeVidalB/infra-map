@@ -94,6 +94,9 @@ const ERRORS: Partial<Record<ApiErrorCode, string>> = {
 
 const LINK = "text-accent underline";
 
+const IN_LINE = "flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs";
+const IN_TABLE = "flex flex-wrap gap-x-3 gap-y-1 text-sm [&>[role=status]]:w-full";
+
 /** Solo para un proyecto con un repositorio que podemos leer y una API que lee las comprobaciones. */
 export function ChecksStatus({
   client,
@@ -102,7 +105,10 @@ export function ChecksStatus({
   checks,
   canRequest,
   canApprove,
+  inTable = false,
 }: {
+  /** En una celda: una cosa por línea, y la acción como un enlace. */
+  inTable?: boolean;
   client: ApiClient;
   workspaceId: string;
   /** `name` es para quien usa un lector de pantalla. */
@@ -122,12 +128,17 @@ export function ChecksStatus({
     await checks.reload();
   };
   return (
-    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+    <div className={inTable ? IN_TABLE : IN_LINE}>
       <span role="status" className="min-w-0 break-words">
         <span className={summary?.tone ?? "text-muted"}>
           {summary?.text ?? "Todavía no se han mirado las comprobaciones de GitHub."}
         </span>
-        {item && <span className="text-muted"> Mirado: {TIME.format(item.checkedAt)}</span>}
+        {item && (
+          <span className={inTable ? "sr-only" : "text-muted"}>
+            {" "}
+            Mirado: {TIME.format(item.checkedAt)}
+          </span>
+        )}
       </span>
       {url && (
         <a href={url} rel="noreferrer" className={LINK}>
@@ -142,12 +153,12 @@ export function ChecksStatus({
       {canRequest && (
         <button
           type="button"
-          className={SMALL}
+          className={inTable ? "text-accent underline disabled:opacity-50" : SMALL}
           disabled={busy}
           aria-label={`Actualizar comprobaciones: ${project.name}`}
           onClick={() => void update()}
         >
-          Actualizar comprobaciones
+          {inTable ? "Actualizar" : "Actualizar comprobaciones"}
         </button>
       )}
       <ErrorText error={error} messages={ERRORS} />

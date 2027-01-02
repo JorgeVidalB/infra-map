@@ -1,8 +1,8 @@
 /** La salud de cada proyecto en la lista del workspace (ADR-064, T9). */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Light } from "@infra-map/graph-schema/problems";
 import type { ApiClient } from "../api/client.ts";
-import { NEW_RULES_TEXT, reportText, type Health } from "../graph/health.ts";
+import { reportText, type Health } from "../graph/health.ts";
 import { IDLE_POLL_MS, usePolling } from "./analysis.tsx";
 
 /**
@@ -38,25 +38,12 @@ export const DOTS: Record<Light, string> = {
   gray: "bg-muted",
 };
 
-/** La luz de un informe y lo que significa. */
+/** La luz de un informe y lo que significa. El color solo acompaña: lo que pasa se dice siempre con palabras. */
 export function ReportStatus({ report }: { report: NonNullable<Health["report"]> }) {
   return (
     <span className="flex items-center gap-2">
       <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${DOTS[report.light]}`} />
       {reportText(report)}
     </span>
-  );
-}
-
-/** El color solo acompaña: lo que pasa se dice siempre con palabras. */
-export function HealthStatus({ health, tasks }: { health: Health; tasks: ReactNode }) {
-  const { report, newRules } = health;
-  if (report === undefined && !newRules && !tasks) return null;
-  return (
-    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      {report && <ReportStatus report={report} />}
-      {newRules && <span>{NEW_RULES_TEXT}</span>}
-      {tasks}
-    </div>
   );
 }

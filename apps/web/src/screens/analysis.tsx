@@ -136,6 +136,9 @@ const ACTIONS = {
 } as const;
 
 /** Solo para un proyecto con repositorio y una API que analiza. */
+const IN_LINE = "flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs";
+const IN_TABLE = "flex flex-wrap gap-x-3 gap-y-1 text-sm [&>[role=status]]:w-full";
+
 export function AnalysisStatus({
   client,
   workspaceId,
@@ -144,7 +147,10 @@ export function AnalysisStatus({
   canRequest,
   access = "ok",
   reconnect,
+  inTable = false,
 }: {
+  /** En una celda: una cosa por línea, y la acción como un enlace. */
+  inTable?: boolean;
   client: ApiClient;
   workspaceId: string;
   /** `name` es para quien usa un lector de pantalla. */
@@ -165,7 +171,7 @@ export function AnalysisStatus({
   };
   if (access !== "ok") {
     return (
-      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+      <div className={inTable ? IN_TABLE : IN_LINE}>
         <span role="status" className="min-w-0 text-err">
           {LOST[access]}
         </span>
@@ -175,7 +181,7 @@ export function AnalysisStatus({
   }
   // El botón va pegado a su estado, a la izquierda: «Borrar» queda en el otro extremo de la fila.
   return (
-    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+    <div className={inTable ? IN_TABLE : IN_LINE}>
       <span
         role="status"
         className={`min-w-0 ${job?.state === "failed" ? "text-err" : "text-muted"}`}
@@ -185,7 +191,7 @@ export function AnalysisStatus({
       {canRequest && action !== undefined && (
         <button
           type="button"
-          className={SMALL}
+          className={inTable ? "text-accent underline disabled:opacity-50" : SMALL}
           disabled={busy}
           aria-label={`${action}: ${project.name}`}
           onClick={() => void request()}

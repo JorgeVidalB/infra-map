@@ -70,9 +70,9 @@ import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
 import { readNewProject } from "./screens/new-project.ts";
 import { NewProjectScreen } from "./screens/NewProjectScreen.tsx";
-import { tasksText, urgency } from "./graph/health.ts";
+import { NEW_RULES_TEXT, tasksText, urgency } from "./graph/health.ts";
 import { useFixes } from "./screens/fixes.tsx";
-import { HealthStatus, useHealth } from "./screens/health.tsx";
+import { ReportStatus, useHealth } from "./screens/health.tsx";
 import { usePieces } from "./screens/pieces.tsx";
 import { useTasks } from "./screens/tasks.tsx";
 import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
@@ -417,6 +417,8 @@ const workspacesRoute = createRoute({
   },
 });
 
+const PROJECT_CELL = "px-5 py-3.5";
+
 /** Los proyectos de un workspace y el estado de sus análisis. Los nombres se pintan como texto. */
 function Projects({
   api,
@@ -432,22 +434,6 @@ function Projects({
   const checks = useChecks(api, workspaceId);
   const health = useHealth(api, workspaceId, analyses.lastMaps);
   const { data: editing } = useEditing(api, workspaceId);
-  const taskLink = (projectId: string) => {
-    const item = health.get(projectId);
-    const label = item && tasksText(item.tasks);
-    return (
-      label && (
-        <Link
-          to="/w/$workspaceId/p/$projectId"
-          params={{ workspaceId, projectId }}
-          search={{ pantalla: "tareas" }}
-          className="text-accent underline"
-        >
-          {label}
-        </Link>
-      )
-    );
-  };
   const hasGithub = github?.ok === true && github.value.enabled;
   const canCreate = hasGithub && analyses.enabled && editing.enabled && role === "owner";
   const connected = new Map(
@@ -507,76 +493,147 @@ function Projects({
               </div>
             ) : (
               <Rows>
-                <ul className="divide-y divide-line">
-                  {/* Lo urgente primero; a igualdad, por nombre, como llegan. */}
-                  {projects
-                    .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
-                    .map((project) => (
-                      <li
-                        key={project.id}
-                        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4"
-                      >
-                        <Link
-                          to="/w/$workspaceId/p/$projectId"
-                          params={{ workspaceId, projectId: project.id }}
-                          className="min-w-0 flex-1 font-semibold break-words hover:text-accent hover:underline"
-                        >
-                          {project.name}
-                        </Link>
-                        {urgencyOf(project) === 0 && (
-                          <span className="rounded-md bg-err-soft px-2 py-0.5 text-xs text-err">
-                            Urgente
-                          </span>
-                        )}
-                        <Link
-                          to="/w/$workspaceId/p/$projectId/entregas"
-                          params={{ workspaceId, projectId: project.id }}
-                          aria-label={`Entregas de ${project.name}`}
-                          className={LINK}
-                        >
-                          Entregas
-                        </Link>
-                        {role === "owner" && (
-                          <DeleteProject
-                            client={api}
-                            workspaceId={workspaceId}
-                            project={project}
-                            onDeleted={reload}
-                          />
-                        )}
-                        {health.has(project.id) && (
-                          <HealthStatus
-                            health={health.get(project.id)!}
-                            tasks={taskLink(project.id)}
-                          />
-                        )}
-                        {analyses.enabled && connected.has(project.id) && (
-                          <AnalysisStatus
-                            client={api}
-                            workspaceId={workspaceId}
-                            project={project}
-                            analyses={analyses}
-                            canRequest={role !== "viewer"}
-                            access={connected.get(project.id)}
-                            reconnect={
-                              role === "owner" &&
-                              githubLink("text-accent underline", "Volver a conectar")
-                            }
-                          />
-                        )}
-                        {checks.enabled && connected.get(project.id) === "ok" && (
-                          <ChecksStatus
-                            client={api}
-                            workspaceId={workspaceId}
-                            project={project}
-                            checks={checks}
-                            canRequest={role !== "viewer"}
-                            canApprove={role === "owner"}
-                          />
-                        )}
-                      </li>
-                    ))}
-                </ul>
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-sunken text-xs text-muted max-xl:sr-only xl:sticky xl:top-0 xl:z-1">
+                    <tr>
+                      {["Proyecto", "Estado", "Tareas", "Mapa", "Comprobaciones de GitHub"].map(
+                        (column) => (
+                          <th key={column} scope="col" className="px-5 py-2.5 font-semibold">
+                            {column}
+                          </th>
+                        ),
+                      )}
+                      <th scope="col" className="px-5 py-2.5">
+                        <span className="sr-only">Acciones</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {/* Lo urgente primero; a igualdad, por nombre, como llegan. */}
+                    {projects
+                      .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
+                      .map((project) => {
+                        const item = health.get(project.id);
+                        const open = item?.tasks.open ?? 0;
+                        return (
+                          <tr
+                            key={project.id}
+                            className="align-top hover:bg-sunken max-xl:flex max-xl:flex-col max-xl:gap-2 max-xl:px-5 max-xl:py-4 max-xl:*:p-0"
+                          >
+                            <th
+                              scope="row"
+                              className={`${PROJECT_CELL} text-base font-semibold wrap-anywhere xl:min-w-32`}
+                            >
+                              <Link
+                                to="/w/$workspaceId/p/$projectId"
+                                params={{ workspaceId, projectId: project.id }}
+                                className="hover:text-accent hover:underline"
+                              >
+                                {project.name}
+                              </Link>
+                            </th>
+                            <td className={PROJECT_CELL}>
+                              {/* Sin respuesta no se sabe si tiene mapa. */}
+                              {item?.report ? (
+                                <ReportStatus report={item.report} />
+                              ) : item ? (
+                                "Sin mapa todavía"
+                              ) : (
+                                "—"
+                              )}
+                              {item?.newRules && (
+                                <span className="mt-1 block">{NEW_RULES_TEXT}</span>
+                              )}
+                              {urgencyOf(project) === 0 && (
+                                <span className="mt-1.5 inline-block rounded-md bg-err-soft px-2 py-0.5 text-xs text-err">
+                                  Urgente
+                                </span>
+                              )}
+                            </td>
+                            <td
+                              className={`${PROJECT_CELL} ${open === 0 ? "text-muted max-xl:hidden" : ""}`}
+                            >
+                              {open === 0 ? (
+                                0
+                              ) : (
+                                <Link
+                                  to="/w/$workspaceId/p/$projectId"
+                                  params={{ workspaceId, projectId: project.id }}
+                                  search={{ pantalla: "tareas" }}
+                                  className="text-accent underline"
+                                >
+                                  <span aria-hidden="true" className="max-xl:hidden">
+                                    {open}
+                                  </span>
+                                  <span className="xl:sr-only">
+                                    {item && tasksText(item.tasks)}
+                                  </span>
+                                </Link>
+                              )}
+                            </td>
+                            <td className={PROJECT_CELL}>
+                              {analyses.enabled && connected.has(project.id) ? (
+                                <AnalysisStatus
+                                  inTable
+                                  client={api}
+                                  workspaceId={workspaceId}
+                                  project={project}
+                                  analyses={analyses}
+                                  canRequest={role !== "viewer"}
+                                  access={connected.get(project.id)}
+                                  reconnect={
+                                    role === "owner" &&
+                                    githubLink("text-accent underline", "Volver a conectar")
+                                  }
+                                />
+                              ) : (
+                                <span className="text-muted">
+                                  {hasGithub && !connected.has(project.id)
+                                    ? "Sin repositorio conectado"
+                                    : "—"}
+                                </span>
+                              )}
+                            </td>
+                            <td className={PROJECT_CELL}>
+                              {checks.enabled && connected.get(project.id) === "ok" ? (
+                                <ChecksStatus
+                                  inTable
+                                  client={api}
+                                  workspaceId={workspaceId}
+                                  project={project}
+                                  checks={checks}
+                                  canRequest={role !== "viewer"}
+                                  canApprove={role === "owner"}
+                                />
+                              ) : (
+                                <span className="text-muted max-xl:hidden">—</span>
+                              )}
+                            </td>
+                            <td className={PROJECT_CELL}>
+                              <div className="flex flex-wrap items-center gap-3 xl:max-w-64 xl:min-w-33 xl:justify-end">
+                                <Link
+                                  to="/w/$workspaceId/p/$projectId/entregas"
+                                  params={{ workspaceId, projectId: project.id }}
+                                  aria-label={`Entregas de ${project.name}`}
+                                  className={LINK}
+                                >
+                                  Entregas
+                                </Link>
+                                {role === "owner" && (
+                                  <DeleteProject
+                                    client={api}
+                                    workspaceId={workspaceId}
+                                    project={project}
+                                    onDeleted={reload}
+                                  />
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
               </Rows>
             )
           }
