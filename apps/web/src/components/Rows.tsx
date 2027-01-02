@@ -10,7 +10,9 @@ export function Rows({ children }: { children: ReactNode }) {
   useEffect(() => {
     const element = box.current;
     if (!element) return undefined;
-    const rows = [...(element.querySelector("tbody, ul, ol")?.children ?? [])];
+    const rows = [...(element.querySelector("tbody, ul, ol")?.children ?? [])].filter(
+      (row) => !row.hasAttribute("data-detail"),
+    );
     const last = rows.length > VISIBLE_ROWS ? rows[VISIBLE_ROWS - 1] : undefined;
     if (!last) {
       element.style.maxHeight = "";

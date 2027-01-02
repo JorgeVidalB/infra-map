@@ -28,6 +28,19 @@ export function reportText({ light, problemCount, urgentCount }: NonNullable<Hea
     : `${problems}, ${count(urgentCount, "urgente", "urgentes")}`;
 }
 
+/** Lo mismo en dos palabras, para una tabla. */
+export function shortReportText({
+  light,
+  problemCount,
+  urgentCount,
+}: NonNullable<Health["report"]>) {
+  if (light === "green") return "Sin avisos";
+  if (light === "gray") return "Falta revisar";
+  return urgentCount === 0
+    ? count(problemCount, "problema", "problemas")
+    : count(urgentCount, "urgente", "urgentes");
+}
+
 /** Nada si no hay ninguna sin cerrar. */
 export function tasksText({ open, high, review }: Health["tasks"]): string | undefined {
   if (open === 0) return undefined;
