@@ -41,3 +41,5 @@ congeladas.
   como mucho, con el resto dentro de la tabla. `PageHeader` queda fijo, con sus acciones y pestañas, menos en pantallas muy bajas.
   `components/Rows.tsx` limita las listas de clientes, proyectos, «Requiere tu atención» (que ya enseña todo) y mapas guardados,
   y nunca pasa de tres cuartos de la pantalla. Los informes para el cliente no cambian: al imprimir faltarían filas.
+- **Nota (2027-01-02):** «Clientes» pasa de lista a tabla, con el formato de la de proyectos: estado, proyectos, urgentes, tareas sin
+  cerrar y rol. Toda la fila abre el cliente. Con datos que la pantalla ya pedía; Jorge aprobó la vista previa.
