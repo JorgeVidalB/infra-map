@@ -2,6 +2,7 @@
 import { useCallback, type FormEvent, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { Workspace, WorkspaceSummary } from "../api/parse.ts";
+import { Rows } from "../components/Rows.tsx";
 import {
   ErrorText,
   Field,
@@ -86,38 +87,40 @@ export function WorkspacesScreen({
               : "Pide una invitación a quien lleve tu proyecto."}
           </p>
         ) : (
-          <ul className="divide-y divide-line">
-            {/* Los que tienen algo urgente, primero; a igualdad, por nombre, como llegan. */}
-            {workspaces
-              .toSorted((a, b) => Number(isCalm(a)) - Number(isCalm(b)))
-              .map((workspace) => {
-                const summary = summaries.get(workspace.id);
-                return (
-                  <li key={workspace.id}>
-                    {renderLink(
-                      workspace,
-                      <>
-                        <span className="font-medium break-words">{workspace.name}</span>
-                        {summary && (
-                          <span className="flex items-center gap-2 text-sm">
-                            {!isCalm(workspace) && (
-                              <span
-                                aria-hidden="true"
-                                className="size-2.5 shrink-0 rounded-full bg-err"
-                              />
-                            )}
-                            {summaryText(summary)}
+          <Rows>
+            <ul className="divide-y divide-line">
+              {/* Los que tienen algo urgente, primero; a igualdad, por nombre, como llegan. */}
+              {workspaces
+                .toSorted((a, b) => Number(isCalm(a)) - Number(isCalm(b)))
+                .map((workspace) => {
+                  const summary = summaries.get(workspace.id);
+                  return (
+                    <li key={workspace.id}>
+                      {renderLink(
+                        workspace,
+                        <>
+                          <span className="font-medium break-words">{workspace.name}</span>
+                          {summary && (
+                            <span className="flex items-center gap-2 text-sm">
+                              {!isCalm(workspace) && (
+                                <span
+                                  aria-hidden="true"
+                                  className="size-2.5 shrink-0 rounded-full bg-err"
+                                />
+                              )}
+                              {summaryText(summary)}
+                            </span>
+                          )}
+                          <span className="block text-xs text-muted">
+                            {ROLE_NAMES[workspace.role]}
                           </span>
-                        )}
-                        <span className="block text-xs text-muted">
-                          {ROLE_NAMES[workspace.role]}
-                        </span>
-                      </>,
-                    )}
-                  </li>
-                );
-              })}
-          </ul>
+                        </>,
+                      )}
+                    </li>
+                  );
+                })}
+            </ul>
+          </Rows>
         )}
       </Panel>
     </>

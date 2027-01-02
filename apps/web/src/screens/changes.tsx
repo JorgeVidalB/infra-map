@@ -1,6 +1,7 @@
 /** El historial de un proyecto (ADR-066): sus mapas guardados, qué cambió en cada uno y la comparación de dos. */
 import { useCallback, useState } from "react";
 import type { ApiClient } from "../api/client.ts";
+import { Rows } from "../components/Rows.tsx";
 import { Loaded, Panel, SMALL, useResource } from "../components/ui.tsx";
 import { sameAnalyzer } from "@infra-map/graph-schema/compare";
 import { changesText, isUnchanged, type SavedMap } from "../graph/changes.ts";
@@ -87,21 +88,23 @@ function History({
           un archivo no cuenta.
         </p>
       </details>
-      <ol aria-label="Mapas guardados" className="flex flex-col divide-y divide-line">
-        {maps.map((map, i) =>
-          !showAll && isQuiet(map, i) ? null : (
-            <MapRow
-              key={map.id}
-              map={map}
-              previous={maps[i + 1]}
-              isLast={i === 0}
-              isOpen={map.id === openedId}
-              onOpen={() => onOpen(i === 0 ? undefined : map.id)}
-              onCompare={onCompare}
-            />
-          ),
-        )}
-      </ol>
+      <Rows>
+        <ol aria-label="Mapas guardados" className="flex flex-col divide-y divide-line">
+          {maps.map((map, i) =>
+            !showAll && isQuiet(map, i) ? null : (
+              <MapRow
+                key={map.id}
+                map={map}
+                previous={maps[i + 1]}
+                isLast={i === 0}
+                isOpen={map.id === openedId}
+                onOpen={() => onOpen(i === 0 ? undefined : map.id)}
+                onCompare={onCompare}
+              />
+            ),
+          )}
+        </ol>
+      </Rows>
       {quiet > 0 && (
         <button
           type="button"

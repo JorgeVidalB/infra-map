@@ -6,8 +6,8 @@ import { Link } from "@tanstack/react-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { Workspace } from "../api/parse.ts";
+import { Rows } from "../components/Rows.tsx";
 import { ErrorText, PageHeader, Panel, PRIMARY, useResource } from "../components/ui.tsx";
-import { count } from "../graph/health.ts";
 import { IDLE_POLL_MS, TIME, usePolling } from "./analysis.tsx";
 import { DOTS } from "./health.tsx";
 import {
@@ -19,9 +19,6 @@ import {
   type Urgency,
 } from "./home-data.ts";
 import { NEW_CLIENT_HASH } from "./WorkspacesScreen.tsx";
-
-/** Lo que se enseña en «Requiere tu atención»; el resto está en la lista de proyectos. */
-const ATTENTION_MAX = 6;
 
 type Filter = "all" | "urgent" | "tasks";
 
@@ -212,7 +209,6 @@ function AttentionContent({
 /** De lo más urgente a lo informativo. Si no se sabe qué proyecto es, lleva a su cliente. */
 function Attention({ data: { projects, unknown, unread } }: { data: HomeData }) {
   const items = projects.filter(needsAttention);
-  const rest = items.length - ATTENTION_MAX;
   const isEmpty = items.length + unknown.length === 0;
   return (
     <Panel title="Requiere tu atención" text="De lo más urgente a lo informativo." flush>
@@ -225,35 +221,32 @@ function Attention({ data: { projects, unknown, unread } }: { data: HomeData }) 
               : "No hay nada pendiente con las reglas actuales. Abre cada proyecto para ver qué falta por revisar."}
         </p>
       ) : (
-        <ul className="divide-y divide-line">
-          {unknown.map(({ workspace, urgentCount }) => (
-            <li key={workspace.id}>
-              <Link to="/w/$workspaceId" params={{ workspaceId: workspace.id }} className={ROW}>
-                <AttentionContent level={0} name={workspace.name}>
-                  {unknownText(urgentCount)}
-                </AttentionContent>
-              </Link>
-            </li>
-          ))}
-          {items.slice(0, ATTENTION_MAX).map(({ workspace, project, urgency, reasons }) => (
-            <li key={project.id}>
-              <Link
-                to="/w/$workspaceId/p/$projectId"
-                params={{ workspaceId: workspace.id, projectId: project.id }}
-                className={ROW}
-              >
-                <AttentionContent level={urgency} name={project.name}>
-                  {[workspace.name, ...reasons.slice(0, 2)].join(" · ")}
-                </AttentionContent>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {rest > 0 && (
-        <p className="border-t border-line px-5 py-3 text-sm text-muted">
-          Y {count(rest, "proyecto más", "proyectos más")} en la lista de proyectos.
-        </p>
+        <Rows>
+          <ul className="divide-y divide-line">
+            {unknown.map(({ workspace, urgentCount }) => (
+              <li key={workspace.id}>
+                <Link to="/w/$workspaceId" params={{ workspaceId: workspace.id }} className={ROW}>
+                  <AttentionContent level={0} name={workspace.name}>
+                    {unknownText(urgentCount)}
+                  </AttentionContent>
+                </Link>
+              </li>
+            ))}
+            {items.map(({ workspace, project, urgency, reasons }) => (
+              <li key={project.id}>
+                <Link
+                  to="/w/$workspaceId/p/$projectId"
+                  params={{ workspaceId: workspace.id, projectId: project.id }}
+                  className={ROW}
+                >
+                  <AttentionContent level={urgency} name={project.name}>
+                    {[workspace.name, ...reasons.slice(0, 2)].join(" · ")}
+                  </AttentionContent>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Rows>
       )}
     </Panel>
   );
@@ -301,22 +294,24 @@ function Projects({
       {shown.length === 0 ? (
         <p className="px-5 py-4 text-muted">Ninguno.</p>
       ) : (
-        <table className="w-full text-left text-sm">
-          <thead className="bg-sunken text-xs text-muted max-lg:sr-only">
-            <tr>
-              {["Proyecto", "Cliente", "Estado", "Tareas", "Último análisis"].map((name) => (
-                <th key={name} scope="col" className="px-5 py-2.5 font-semibold">
-                  {name}
-                </th>
+        <Rows>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-sunken text-xs text-muted max-lg:sr-only lg:sticky lg:top-0 lg:z-1">
+              <tr>
+                {["Proyecto", "Cliente", "Estado", "Tareas", "Último análisis"].map((name) => (
+                  <th key={name} scope="col" className="px-5 py-2.5 font-semibold">
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {shown.map((item) => (
+                <ProjectRow key={item.project.id} item={item} />
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {shown.map((item) => (
-              <ProjectRow key={item.project.id} item={item} />
-            ))}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </Rows>
       )}
     </Panel>
   );
