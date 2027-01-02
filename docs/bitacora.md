@@ -5,6 +5,13 @@
 
 ---
 
+## 2027-01-02 · Marco de las pantallas
+
+- Jorge pidió ordenar el dashboard: barra arriba con el logo, el tema, la cuenta y salir; el menú en una tarjeta, con los accesos
+  rápidos; y el contenido de todas las pantallas en otra ([ADR-074](decisiones/074-marco-de-las-pantallas.md)). Solo web.
+- La letra nueva ya está en `develop` (PR #162).
+- **Pendiente:** probarlo en el Mac. Después, rehacer las capturas de la guía de revisión manual.
+
 ## 2027-01-02 · Letra de la web
 
 - Jorge pidió el tipo y los tamaños de letra de Cloki: Public Sans, alojada en la web ([ADR-073](decisiones/073-letra-de-la-web.md)).

@@ -1,21 +1,17 @@
 /**
- * Dashboard: lo primero que se ve con sesión (ADR-071 y ADR-072). Las cifras de todos los clientes, lo que
- * requiere atención, los accesos rápidos y todos los proyectos. Solo lectura: cada cosa se hace en su pantalla.
+ * Dashboard: lo primero que se ve con sesión (ADR-071 y ADR-072). Las cifras de todos los clientes, sus
+ * proyectos y lo que requiere atención (ADR-074). Solo lectura: cada cosa se hace en su pantalla.
  */
 import { Link } from "@tanstack/react-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { Workspace } from "../api/parse.ts";
-import { OpenFile } from "../components/OpenFile.tsx";
-import { ErrorText, PageHeader, Panel, useResource } from "../components/ui.tsx";
-import type { OpenActions } from "../components/Welcome.tsx";
-import { EXAMPLES } from "../graph/examples.ts";
+import { ErrorText, PageHeader, Panel, PRIMARY, useResource } from "../components/ui.tsx";
 import { count } from "../graph/health.ts";
 import { IDLE_POLL_MS, TIME, usePolling } from "./analysis.tsx";
 import { DOTS } from "./health.tsx";
 import {
   loadHome,
-  loadStartOptions,
   needsAttention,
   unknownText,
   type HomeData,
@@ -39,9 +35,7 @@ export function HomeScreen({
   client,
   workspaces,
   canCreateWorkspaces,
-  onFile,
-  onExample,
-}: OpenActions & {
+}: {
   client: ApiClient;
   workspaces: Workspace[];
   canCreateWorkspaces: boolean;
@@ -69,38 +63,26 @@ export function HomeScreen({
       {data && workspaces.length > 0 && (
         <Totals data={data} clientCount={workspaces.length} onShow={show} />
       )}
-      <div className="flex flex-wrap items-start gap-5">
-        {workspaces.length === 0 ? (
-          <div className="min-w-0 flex-[3_1_26rem]">
-            <Panel title="Todavía no tienes clientes">
-              <p className="text-muted">
-                {canCreateWorkspaces
-                  ? "Crea el primero para empezar a añadir sus proyectos."
-                  : "Pide una invitación a quien lleve tu proyecto."}
-              </p>
-            </Panel>
-          </div>
-        ) : (
-          data && (
-            <div className="min-w-0 flex-[3_1_26rem]">
-              <Attention data={data} />
-            </div>
-          )
-        )}
-        <div className="min-w-0 flex-[2_1_18rem]">
-          <Shortcuts
-            client={client}
-            workspaces={workspaces}
-            canCreateWorkspaces={canCreateWorkspaces}
-            onFile={onFile}
-            onExample={onExample}
-          />
-        </div>
-      </div>
       {data && data.projects.length + data.unread.length > 0 && (
         <div ref={list} tabIndex={-1} className="outline-none">
           <Projects data={data} filter={filter} onFilter={setFilter} />
         </div>
+      )}
+      {workspaces.length === 0 ? (
+        <Panel title="Todavía no tienes clientes">
+          <p className="text-muted">
+            {canCreateWorkspaces
+              ? "Crea el primero para empezar a añadir sus proyectos."
+              : "Pide una invitación a quien lleve tu proyecto."}
+          </p>
+          {canCreateWorkspaces && (
+            <Link to="/w" hash={NEW_CLIENT_HASH} className={`${PRIMARY} self-start`}>
+              Crear un cliente
+            </Link>
+          )}
+        </Panel>
+      ) : (
+        data && <Attention data={data} />
       )}
     </div>
   );
@@ -270,7 +252,7 @@ function Attention({ data: { projects, unknown, unread } }: { data: HomeData }) 
       )}
       {rest > 0 && (
         <p className="border-t border-line px-5 py-3 text-sm text-muted">
-          Y {count(rest, "proyecto más", "proyectos más")} en la lista de abajo.
+          Y {count(rest, "proyecto más", "proyectos más")} en la lista de proyectos.
         </p>
       )}
     </Panel>
@@ -320,7 +302,7 @@ function Projects({
         <p className="px-5 py-4 text-muted">Ninguno.</p>
       ) : (
         <table className="w-full text-left text-sm">
-          <thead className="bg-sunken text-xs text-muted max-md:sr-only">
+          <thead className="bg-sunken text-xs text-muted max-lg:sr-only">
             <tr>
               {["Proyecto", "Cliente", "Estado", "Tareas", "Último análisis"].map((name) => (
                 <th key={name} scope="col" className="px-5 py-2.5 font-semibold">
@@ -345,7 +327,7 @@ function ProjectRow({ item }: { item: HomeProject }) {
   const params = { workspaceId: workspace.id, projectId: project.id };
   const dot = urgency === 0 ? "bg-err" : light ? DOTS[light] : "bg-muted/40";
   return (
-    <tr className="hover:bg-sunken max-md:flex max-md:flex-col max-md:gap-1 max-md:px-5 max-md:py-3.5 max-md:*:p-0">
+    <tr className="hover:bg-sunken max-lg:flex max-lg:flex-col max-lg:gap-1 max-lg:px-5 max-lg:py-3.5 max-lg:*:p-0">
       <th scope="row" className={`${CELL} text-base font-semibold wrap-anywhere`}>
         <Link
           to="/w/$workspaceId/p/$projectId"
@@ -362,7 +344,7 @@ function ProjectRow({ item }: { item: HomeProject }) {
           {reasons[0] ?? "Sin mapa todavía"}
         </span>
       </td>
-      <td className={`${CELL} ${openTasks === 0 ? "text-muted max-md:hidden" : ""}`}>
+      <td className={`${CELL} ${openTasks === 0 ? "text-muted max-lg:hidden" : ""}`}>
         {openTasks === 0 ? (
           0
         ) : (
@@ -373,13 +355,13 @@ function ProjectRow({ item }: { item: HomeProject }) {
             className="text-accent underline"
           >
             {openTasks}
-            <span className="md:sr-only">
+            <span className="lg:sr-only">
               {openTasks === 1 ? " tarea sin cerrar" : " tareas sin cerrar"}
             </span>
           </Link>
         )}
       </td>
-      <td className={`${CELL} text-muted ${analyzedAt ? "" : "max-md:hidden"}`}>
+      <td className={`${CELL} text-muted ${analyzedAt ? "" : "max-lg:hidden"}`}>
         {analyzedAt ? TIME.format(analyzedAt) : "—"}
       </td>
     </tr>
@@ -391,134 +373,5 @@ function Icon({ path }: { path: string }) {
     <svg viewBox="0 0 24 24" aria-hidden="true" className="im-icon shrink-0">
       <path d={path} />
     </svg>
-  );
-}
-
-function ActionText({ icon, title, text }: { icon: string; title: string; text: string }) {
-  return (
-    <>
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
-        <Icon path={icon} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-base font-semibold">{title}</span>
-        <span className="block text-sm text-muted">{text}</span>
-      </span>
-      <Icon path="M9 6l6 6-6 6" />
-    </>
-  );
-}
-
-/** Lleva a una pantalla de un cliente; si hay varios, antes pregunta en cuál. */
-function ClientAction({
-  to,
-  owned,
-  children,
-}: {
-  to: "/w/$workspaceId/repositorios" | "/w/$workspaceId/nuevo";
-  owned: Workspace[];
-  children: ReactNode;
-}) {
-  const [only] = owned;
-  if (owned.length === 1 && only) {
-    return (
-      <Link to={to} params={{ workspaceId: only.id }} className={ROW}>
-        {children}
-      </Link>
-    );
-  }
-  return (
-    <details>
-      <summary className={`${ROW} cursor-pointer list-none`}>{children}</summary>
-      <p className="ml-18.5 text-sm font-medium">¿Para qué cliente?</p>
-      <ul className="mb-3 ml-18.5">
-        {owned.map(({ id, name }) => (
-          <li key={id}>
-            <Link
-              to={to}
-              params={{ workspaceId: id }}
-              className="block py-1.5 text-sm break-words text-accent underline"
-            >
-              {name}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-function Shortcuts({
-  client,
-  workspaces,
-  canCreateWorkspaces,
-  onFile,
-  onExample,
-}: OpenActions & { client: ApiClient; workspaces: Workspace[]; canCreateWorkspaces: boolean }) {
-  // Conectar y crear son cosa de un dueño.
-  const owned = workspaces.filter(({ role }) => role === "owner");
-  const firstId = owned[0]?.id;
-  const load = useCallback(() => loadStartOptions(client, firstId), [client, firstId]);
-  const { result } = useResource(load);
-  const options = result?.ok ? result.value : undefined;
-  const [example] = EXAMPLES;
-  return (
-    <Panel title="Accesos rápidos" text="Lo que más se usa." flush>
-      <ul className="divide-y divide-line">
-        {options?.canConnect && (
-          <li>
-            <ClientAction to="/w/$workspaceId/repositorios" owned={owned}>
-              <ActionText
-                icon="M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 9v6M18 11c0 4-6 3-10 5"
-                title="Revisar un proyecto"
-                text="Conecta su repositorio de GitHub y el mapa se crea solo."
-              />
-            </ClientAction>
-          </li>
-        )}
-        {options?.canCreate && (
-          <li>
-            <ClientAction to="/w/$workspaceId/nuevo" owned={owned}>
-              <ActionText
-                icon="M12 5v14M5 12h14"
-                title="Crear un proyecto"
-                text="Elige las piezas y empieza desde cero."
-              />
-            </ClientAction>
-          </li>
-        )}
-        {canCreateWorkspaces && (
-          <li>
-            <Link to="/w" hash={NEW_CLIENT_HASH} className={ROW}>
-              <ActionText
-                icon="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"
-                title="Nuevo cliente"
-                text="Con sus proyectos y su equipo."
-              />
-            </Link>
-          </li>
-        )}
-        <li>
-          <OpenFile onFile={onFile} className={ROW}>
-            <ActionText
-              icon="M14 3H6v18h12V7zM14 3v4h4"
-              title="Abrir un mapa guardado"
-              text="Un archivo graph.json. No sale de tu navegador."
-            />
-          </OpenFile>
-        </li>
-      </ul>
-      {example && (
-        <p className="border-t border-line px-5 py-3 text-sm">
-          <button
-            type="button"
-            className="text-accent underline"
-            onClick={() => onExample(example)}
-          >
-            Ver un proyecto de ejemplo
-          </button>
-        </p>
-      )}
-    </Panel>
   );
 }

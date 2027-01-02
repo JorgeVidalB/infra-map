@@ -36,3 +36,4 @@ Cloki, y aprobó la propuesta visual el 2027-01-02. Es otra excepción a las fun
 - Si no se leen los proyectos de un cliente, el dashboard lo dice; si no se sabe cuál urge, lleva a su cliente. Nunca dice que no
   hay nada pendiente por un fallo.
 - «Último análisis» solo sale en los proyectos que se analizan en la nube: los mapas subidos con la CLI no lo traen en estas rutas.
+- **Nota (2027-01-02):** los accesos rápidos pasan al menú y el dashboard cambia de orden ([ADR-074](074-marco-de-las-pantallas.md)).

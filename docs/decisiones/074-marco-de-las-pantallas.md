@@ -1,0 +1,37 @@
+# ADR-074: Marco de las pantallas
+
+- **Estado:** Aceptada
+- **Fecha:** 2027-01-02
+
+## Contexto
+
+Jorge probó el dashboard ([ADR-072](072-dashboard-y-formato-comun.md)) y pidió ordenarlo: los accesos rápidos, al menú lateral; el
+logo, fuera del menú; y todo el contenido, dentro de una tarjeta. Aprobó la maqueta el 2027-01-02. Es otra excepción a las funciones
+congeladas.
+
+## Opciones consideradas
+
+| Opción                                                         | A favor                                   | En contra                                        |
+| -------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| **Proyectos arriba y «Requiere tu atención» debajo** (elegida) | La tabla cabe entera y se lee sin apretar | Hay que bajar para ver lo pendiente              |
+| Los dos bloques en columnas                                    | Todo a la vista                           | Jorge la vio amontonada: la tabla queda estrecha |
+| Una tarjeta por proyecto                                       | Cabe en una columna                       | Se pierde la comparación entre proyectos         |
+
+## Decisión
+
+- **Barra de arriba:** el logo a la izquierda; el tema, «Mi cuenta» y «Salir», a la vista a la derecha. En pantallas estrechas,
+  esas tres opciones siguen dentro del menú.
+- **Menú:** una tarjeta con el título «Menú» y, a su derecha, el botón de encoger. En el mapa sigue saliendo encogido.
+- **Contenido:** el de todas las pantallas va en una tarjeta grande (`components/Frame.tsx`), también sin sesión. Al imprimir, el
+  marco desaparece.
+- **Accesos rápidos:** un grupo del menú, en todas las pantallas. Con varios clientes, revisar y crear preguntan para cuál.
+  Un ejemplo o un archivo elegido fuera del visor espera en memoria hasta llegar a él (`navigation/open-request.ts`): nada de eso va a
+  la dirección ni al almacenamiento.
+- **Dashboard:** las cuatro cifras, Proyectos y «Requiere tu atención», en ese orden y a todo el ancho.
+- **Solo web:** sin API, migración, contrato ni dependencias nuevas.
+
+## Consecuencias
+
+- El menú pregunta a la API si se puede conectar y crear en el primer cliente del que se es dueño; la respuesta se guarda en memoria
+  mientras dure la página, y un fallo no se guarda.
+- Un acceso rápido nuevo va en `screens/shortcuts.tsx`.

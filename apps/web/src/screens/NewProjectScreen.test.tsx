@@ -1,5 +1,5 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../api/client.ts";
 import { leaveTo } from "../navigation/external.ts";
@@ -201,7 +201,9 @@ describe("quién y dónde", () => {
   it("solo se ofrece a un dueño, y con la app que escribe", async () => {
     stubApi(routes());
     open("");
-    expect(await screen.findByRole("link", { name: "Crear un proyecto" })).toHaveAttribute(
+    await screen.findByRole("link", { name: "Conectar un repositorio" });
+    const main = within(screen.getByRole("main"));
+    expect(await main.findByRole("link", { name: "Crear un proyecto" })).toHaveAttribute(
       "href",
       `/w/${WS}/nuevo`,
     );

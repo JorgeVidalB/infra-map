@@ -60,7 +60,6 @@ describe("menú lateral (ADR-071)", () => {
     ["/", ["Dashboard"]],
     ["/w", ["Clientes"]],
     [`/w/${WS}`, ["Clientes"]],
-    ["/cuenta", ["Mi cuenta"]],
     [`${IN_PROJECT}/entregas`, ["Entregas"]],
     [`${IN_PROJECT}/revisiones`, ["Revisiones"]],
   ])("en %s marca dónde se está", async (path, expected) => {
@@ -68,6 +67,15 @@ describe("menú lateral (ADR-071)", () => {
     renderAt(path);
     await menu();
     await vi.waitFor(async () => expect(await current()).toEqual(expected));
+  });
+
+  it("la barra de arriba lleva a la cuenta y deja salir", async () => {
+    const calls = stubApi({ ...SIGNED_IN, "POST /auth/logout": undefined });
+    renderAt("/cuenta");
+    const bar = within(await screen.findByRole("navigation", { name: "Cuenta" }));
+    expect(bar.getByRole("link", { name: "Mi cuenta" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(bar.getByRole("button", { name: "Salir" }));
+    await vi.waitFor(() => expect(calls.map(({ route }) => route)).toContain("POST /auth/logout"));
   });
 
   it("solo un proyecto añade sus entregas y sus revisiones", async () => {

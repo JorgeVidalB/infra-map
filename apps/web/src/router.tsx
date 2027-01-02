@@ -28,6 +28,7 @@ import {
   Link,
   Navigate,
   Outlet,
+  useLocation,
   useNavigate,
   type RouterHistory,
 } from "@tanstack/react-router";
@@ -37,6 +38,7 @@ import { useSession, type ApiClient } from "./api/client.ts";
 import { isUuid } from "./api/ids.ts";
 import { INVITATION_PATH, type Account, type Role, type Workspace } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
+import { Frame } from "./components/Frame.tsx";
 import {
   ErrorText,
   Loaded,
@@ -57,6 +59,7 @@ import { AccountScreen } from "./screens/AccountScreen.tsx";
 import { ChangesTab, OldMapNotice } from "./screens/changes.tsx";
 import { ChecksStatus, ProjectChecksNotice, useChecks } from "./screens/checks.tsx";
 import { AnalysisStatus, NewMapNotice, useAnalyses, useConnections } from "./screens/analysis.tsx";
+import { clearPendingOpen, pendingOpen } from "./navigation/open-request.ts";
 import { DeliveriesScreen, DeliveryScreen } from "./screens/DeliveriesScreen.tsx";
 import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
@@ -78,7 +81,7 @@ import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
 import { SessionFrame, type ProjectRef } from "./screens/SessionFrame.tsx";
 import { SummaryTab } from "./screens/summary.tsx";
 import { TeamScreen } from "./screens/TeamScreen.tsx";
-import { WorkspacesScreen } from "./screens/WorkspacesScreen.tsx";
+import { NEW_CLIENT_HASH, WorkspacesScreen } from "./screens/WorkspacesScreen.tsx";
 import type { GraphInfo, GraphService } from "./worker/protocol.ts";
 
 export interface RouterContext {
@@ -184,12 +187,7 @@ function Shell({
       </SessionFrame>
     );
   }
-  return (
-    <div className="flex h-screen flex-col bg-bg text-ink">
-      <AppHeader />
-      {main}
-    </div>
-  );
+  return <Frame top={<AppHeader />}>{main}</Frame>;
 }
 
 function NotFound() {
@@ -277,7 +275,6 @@ function Home({ api, ...actions }: OpenActions & { api: ApiClient }) {
         client={api}
         workspaces={workspaces}
         canCreateWorkspaces={user.canCreateWorkspaces}
-        {...actions}
       />
     );
   }
@@ -293,12 +290,23 @@ const indexRoute = createRoute({
     const { api, createService } = indexRoute.useRouteContext();
     // Cambia al pedir el dashboard: el visor cierra lo que tenga abierto.
     const [opened, setOpened] = useState(0);
+    const [request, setRequest] = useState(pendingOpen);
+    useEffect(clearPendingOpen, []);
     return (
       <App
         key={opened}
         {...(createService ? { createService } : {})}
-        renderFrame={(content, onMap) => (
-          <SessionFrame api={api} onMap={onMap} onHome={() => setOpened((count) => count + 1)}>
+        request={request}
+        renderFrame={(content, onMap, actions) => (
+          <SessionFrame
+            api={api}
+            onMap={onMap}
+            actions={actions}
+            onHome={() => {
+              setRequest(undefined);
+              setOpened((count) => count + 1);
+            }}
+          >
             {content}
           </SessionFrame>
         )}
@@ -371,12 +379,17 @@ const workspacesRoute = createRoute({
   path: "/w",
   component: function WorkspacesPage() {
     const { api } = workspacesRoute.useRouteContext();
+    const { hash } = useLocation();
     const navigate = useNavigate();
     return (
       <RequireSession api={api}>
         {({ user, workspaces }) => (
           <Shell api={api}>
             <WorkspacesScreen
+              isCreating={hash === NEW_CLIENT_HASH}
+              onCreatingChange={(isCreating) =>
+                void navigate({ to: "/w", ...(isCreating ? { hash: NEW_CLIENT_HASH } : {}) })
+              }
               client={api}
               workspaces={workspaces}
               canCreate={user.canCreateWorkspaces}

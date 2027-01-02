@@ -30,7 +30,8 @@
  * `light-dark(claro, oscuro)`: manda el sistema, o lo elegido con el botón.
  */
 :root {
-  --bg: light-dark(#eef1f5, #0e131b);
+  --frame: light-dark(#dfe5ee, #090d14);
+  --bg: light-dark(#f4f6fa, #0f1520);
   --panel: light-dark(#ffffff, #151c27);
   --sunken: light-dark(#e6eaf0, #1b2431);
   --ink: light-dark(#152030, #e4e9f1);
@@ -96,6 +97,7 @@
 }
 
 @theme inline {
+  --color-frame: var(--frame);
   --color-bg: var(--bg);
   --color-panel: var(--panel);
   --color-sunken: var(--sunken);
@@ -138,7 +140,7 @@
 }
 
 body {
-  background: var(--bg);
+  background: var(--frame);
   color: var(--ink);
   font-family: var(--f-body);
   font-size: var(--text-base);

@@ -1,12 +1,25 @@
 /**
- * El marco de todas las pantallas (ADR-071): con sesión, el menú lateral; sin ella, la cabecera. En pantallas
- * estrechas el menú se abre con un botón y, mientras, lo de detrás no se puede usar.
+ * Lo que rodea a todas las pantallas (ADR-071 y ADR-074): con sesión, la barra de arriba y el menú lateral; sin ella,
+ * solo la cabecera. En pantallas estrechas el menú se abre con un botón y, mientras, lo de detrás no se puede usar.
  */
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useSession, type ApiClient } from "../api/client.ts";
 import { AppHeader, Brand } from "../components/AppHeader.tsx";
+import { Frame } from "../components/Frame.tsx";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
+import type { OpenActions } from "../components/Welcome.tsx";
+import { requestOpen, type OpenRequest } from "../navigation/open-request.ts";
+import { ITEM, ItemContent, MenuGroup, TOP_ITEM } from "./menu-items.tsx";
+import { Shortcuts } from "./shortcuts.tsx";
 
 export interface ProjectRef {
   workspaceId: string;
@@ -19,6 +32,8 @@ interface MenuProps {
   onMap?: boolean;
   /** El proyecto abierto: añade sus entregas y sus revisiones. */
   project?: ProjectRef | undefined;
+  /** Abrir un archivo o un ejemplo en el visor de esta pantalla. Sin ello, se va a la suya. */
+  actions?: OpenActions | undefined;
   /** Al volver al dashboard desde un ejemplo o un archivo: la ruta es la misma y el visor no se entera. */
   onHome?: (() => void) | undefined;
 }
@@ -26,23 +41,37 @@ interface MenuProps {
 export function SessionFrame({ children, ...menu }: MenuProps & { children: ReactNode }) {
   const session = useSession(menu.api);
   const [open, setOpen] = useState(false);
+  const openButton = useRef<HTMLButtonElement>(null);
   const signedIn = session.status === "in";
+  const closeAndReturn = () => {
+    setOpen(false);
+    // Tras el render: mientras está abierto, el botón no admite el foco.
+    setTimeout(() => openButton.current?.focus());
+  };
+  // El contenido va en el mismo sitio con y sin sesión: al entrar o salir no se monta otra vez.
   return (
-    <div
-      className={`flex h-screen flex-col bg-bg text-ink print:block print:h-auto print:bg-panel ${signedIn ? "md:flex-row" : ""}`}
-    >
-      {signedIn ? (
-        <SideMenu {...menu} open={open} onOpenChange={setOpen} />
-      ) : (
-        <div className="print:hidden">
+    <Frame
+      blocked={signedIn && open}
+      top={
+        signedIn ? (
+          <TopBar api={menu.api} open={open} buttonRef={openButton} onOpen={() => setOpen(true)} />
+        ) : (
           <AppHeader nav={session.status === "out" && <SignIn />} />
-        </div>
-      )}
-      {/* En el mismo sitio con y sin sesión: al entrar o salir no se monta otra vez. */}
-      <div inert={signedIn && open} className="flex min-h-0 min-w-0 flex-1 flex-col print:block">
-        {children}
-      </div>
-    </div>
+        )
+      }
+      side={
+        signedIn && (
+          <SideMenu
+            {...menu}
+            open={open}
+            onClose={() => setOpen(false)}
+            onDismiss={closeAndReturn}
+          />
+        )
+      }
+    >
+      {children}
+    </Frame>
   );
 }
 
@@ -53,40 +82,6 @@ function SignIn() {
         Entrar
       </Link>
     </nav>
-  );
-}
-
-const ICONS = {
-  home: "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z",
-  clients:
-    "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7M18 14.5a7 7 0 0 1 4 6.5",
-  deliveries: "M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6",
-  reviews: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 21 21",
-  account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
-  logout: "M10 3H4v18h6M15 8l4 4-4 4M19 12H9",
-  shrink: "M4 4h16v16H4zM9 4v16M16 9l-3 3 3 3",
-  grow: "M4 4h16v16H4zM9 4v16M13 9l3 3-3 3",
-};
-
-const ITEM =
-  "flex min-h-10 w-full shrink-0 items-center gap-3 rounded-lg px-3 text-left text-base text-muted hover:bg-sunken hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent";
-
-function ItemContent({
-  icon,
-  label,
-  compact,
-}: {
-  icon: keyof typeof ICONS;
-  label: string;
-  compact: boolean;
-}) {
-  return (
-    <>
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="im-icon size-5! shrink-0">
-        <path d={ICONS[icon]} />
-      </svg>
-      <span className={compact ? "md:sr-only" : ""}>{label}</span>
-    </>
   );
 }
 
@@ -126,77 +121,122 @@ function useCompact(place: MenuPlace) {
   return { compact: compact[place], toggle };
 }
 
+function useLogout(api: ApiClient) {
+  const navigate = useNavigate();
+  return async () => {
+    await api.logout();
+    void navigate({ to: "/" });
+  };
+}
+
+/** El logo y, a la derecha, lo de la persona. En pantallas estrechas eso va en el menú, que se abre con un botón. */
+function TopBar({
+  api,
+  open,
+  buttonRef,
+  onOpen,
+}: {
+  api: ApiClient;
+  open: boolean;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onOpen: () => void;
+}) {
+  const logout = useLogout(api);
+  return (
+    <header className="flex items-center gap-2.5 px-4 py-2.5 md:px-5.5">
+      <Brand />
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        onClick={onOpen}
+        className="ml-auto flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-sunken md:hidden"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="im-icon size-5!">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        Menú
+      </button>
+      <nav aria-label="Cuenta" className="ml-auto flex items-center gap-1 max-md:hidden">
+        <ThemeToggle className={TOP_ITEM} iconClass="size-5!" textClass="" />
+        <Link to="/cuenta" className={TOP_ITEM}>
+          <ItemContent icon="account" label="Mi cuenta" />
+        </Link>
+        <button type="button" className={TOP_ITEM} onClick={() => void logout()}>
+          <ItemContent icon="logout" label="Salir" />
+        </button>
+      </nav>
+    </header>
+  );
+}
+
+/** Abrir un mapa o un ejemplo fuera del visor: se va a su pantalla, que lo abre al llegar. */
+function useOpenElsewhere(): OpenActions {
+  const navigate = useNavigate();
+  const open = (request: OpenRequest) => {
+    requestOpen(request);
+    void navigate({ to: "/" });
+  };
+  return {
+    onFile: (file) => open(({ onFile }) => onFile(file)),
+    onExample: (example) => open(({ onExample }) => onExample(example)),
+  };
+}
+
 function SideMenu({
   api,
   onMap = false,
   project,
+  actions,
   onHome,
   open,
-  onOpenChange,
-}: MenuProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  onClose,
+  onDismiss,
+}: MenuProps & {
+  open: boolean;
+  onClose: () => void;
+  /** Cerrarlo sin elegir nada: el foco vuelve al botón que lo abrió. */
+  onDismiss: () => void;
+}) {
   const navigate = useNavigate();
+  const logout = useLogout(api);
+  const elsewhere = useOpenElsewhere();
   const { compact, toggle } = useCompact(onMap ? "map" : "other");
-  const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const onWide = useEffectEvent(onClose);
 
   useEffect(() => {
     if (!open) return undefined;
     closeButton.current?.focus();
     // Al ensanchar la ventana el menú ya se ve siempre: si siguiera abierto, bloquearía la pantalla.
     const wide = window.matchMedia?.("(min-width: 48rem)");
-    const onWide = () => {
-      if (wide?.matches) onOpenChange(false);
+    const onChange = () => {
+      if (wide?.matches) onWide();
     };
-    wide?.addEventListener?.("change", onWide);
-    return () => wide?.removeEventListener?.("change", onWide);
-  }, [open, onOpenChange]);
+    wide?.addEventListener?.("change", onChange);
+    return () => wide?.removeEventListener?.("change", onChange);
+  }, [open]);
 
-  const close = () => onOpenChange(false);
-  const closeAndReturn = () => {
-    close();
-    // Tras el render: mientras está abierto, el botón no admite el foco.
-    setTimeout(() => openButton.current?.focus());
-  };
-  const logout = async () => {
-    close();
-    await api.logout();
-    void navigate({ to: "/" });
-  };
   const goHome = (event: MouseEvent) => {
     const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
     if (newTab) return;
-    close();
+    onClose();
     if (onHome === undefined) return;
     event.preventDefault();
     void navigate({ to: "/" }).then(onHome);
   };
-  const title = (label: string) => (compact ? label : undefined);
+  // Abierto en una pantalla estrecha siempre sale entero.
+  const isCompact = compact && !open;
+  const title = (label: string) => (isCompact ? label : undefined);
+  const resizeLabel = compact ? "Ampliar el menú" : "Encoger el menú";
 
   return (
     <div className="contents print:hidden">
-      <div
-        inert={open}
-        className="flex shrink-0 items-center gap-3 border-b border-line bg-panel px-4 py-2.5 md:hidden print:hidden"
-      >
-        <Brand />
-        <button
-          ref={openButton}
-          type="button"
-          aria-expanded={open}
-          onClick={() => onOpenChange(true)}
-          className="ml-auto flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-sunken"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="im-icon size-5!">
-            <path d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-          Menú
-        </button>
-      </div>
       {open && (
         <div
           aria-hidden="true"
           className="fixed inset-0 z-20 bg-black/45 md:hidden"
-          onClick={closeAndReturn}
+          onClick={onDismiss}
         />
       )}
       <div
@@ -204,24 +244,40 @@ function SideMenu({
         onKeyDown={(event) => {
           if (!open || event.key !== "Escape") return;
           event.stopPropagation();
-          closeAndReturn();
+          onDismiss();
         }}
-        className={`shrink-0 flex-col overflow-y-auto border-r border-line bg-panel p-3 md:static md:flex print:hidden ${
-          open ? "fixed inset-y-0 left-0 z-30 flex w-72 max-w-[85vw]" : "hidden"
-        } ${compact ? "md:w-17" : "md:w-54"}`}
+        className={`shrink-0 flex-col border-line bg-panel md:static md:flex md:rounded-xl md:border print:hidden ${
+          open ? "fixed inset-y-0 left-0 z-30 flex w-72 max-w-[85vw] border-r" : "hidden"
+        } ${compact ? "md:w-17" : "md:w-57"}`}
       >
-        <div className="mb-3 flex items-center gap-2.5 px-2 py-1">
-          <Brand nameClass={compact ? "md:sr-only" : ""} />
+        <div
+          className={`flex shrink-0 items-center justify-between border-b border-line py-2.5 pr-3 pl-5 ${compact ? "md:justify-center md:px-2" : ""}`}
+        >
+          <p className={`text-xl font-bold ${compact ? "md:sr-only" : ""}`}>Menú</p>
           <button
             ref={closeButton}
             type="button"
-            onClick={closeAndReturn}
-            className="ml-auto rounded-lg px-2 py-1 text-sm text-muted hover:bg-sunken hover:text-ink md:hidden"
+            onClick={onDismiss}
+            className="rounded-lg px-2 py-1 text-sm text-muted hover:bg-sunken hover:text-ink md:hidden"
           >
             Cerrar
           </button>
+          <button
+            type="button"
+            aria-label={resizeLabel}
+            title={resizeLabel}
+            onClick={toggle}
+            className="grid size-8 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink max-md:hidden"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="im-icon size-4.5!">
+              <path d={compact ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+            </svg>
+          </button>
         </div>
-        <nav aria-label="Principal" className="flex flex-1 flex-col gap-0.5">
+        <nav
+          aria-label="Principal"
+          className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-3"
+        >
           <Link
             to="/"
             activeOptions={{ exact: true }}
@@ -229,7 +285,7 @@ function SideMenu({
             className={ITEM}
             onClick={goHome}
           >
-            <ItemContent icon="home" label="Dashboard" compact={compact} />
+            <ItemContent icon="home" label="Dashboard" compact={isCompact} />
           </Link>
           {/* También dentro de un cliente, pero no en un proyecto: allí manda su apartado. */}
           <Link
@@ -237,67 +293,58 @@ function SideMenu({
             activeOptions={{ exact: project !== undefined }}
             title={title("Clientes")}
             className={ITEM}
-            onClick={close}
+            onClick={onClose}
           >
-            <ItemContent icon="clients" label="Clientes" compact={compact} />
+            <ItemContent icon="clients" label="Clientes" compact={isCompact} />
           </Link>
           {project && (
-            <>
-              <p
-                className={`mt-3 px-3 pb-1 text-2xs font-bold tracking-[0.13em] text-muted uppercase ${compact ? "md:sr-only" : ""}`}
-              >
-                Este proyecto
-              </p>
-              {compact && <hr className="mx-2 my-2 hidden border-line md:block" />}
+            <MenuGroup label="Este proyecto" compact={isCompact}>
               <Link
                 to="/w/$workspaceId/p/$projectId/entregas"
                 params={project}
                 title={title("Entregas")}
                 className={ITEM}
-                onClick={close}
+                onClick={onClose}
               >
-                <ItemContent icon="deliveries" label="Entregas" compact={compact} />
+                <ItemContent icon="deliveries" label="Entregas" compact={isCompact} />
               </Link>
               <Link
                 to="/w/$workspaceId/p/$projectId/revisiones"
                 params={project}
                 title={title("Revisiones")}
                 className={ITEM}
-                onClick={close}
+                onClick={onClose}
               >
-                <ItemContent icon="reviews" label="Revisiones" compact={compact} />
+                <ItemContent icon="reviews" label="Revisiones" compact={isCompact} />
               </Link>
+            </MenuGroup>
+          )}
+          <Shortcuts
+            client={api}
+            compact={isCompact}
+            onExpand={toggle}
+            onChosen={onClose}
+            {...(actions ?? elsewhere)}
+          />
+          {open && (
+            <>
+              <div className="min-h-4 flex-1" />
+              <ThemeToggle className={ITEM} iconClass="size-5!" textClass="" />
+              <Link to="/cuenta" className={ITEM} onClick={onClose}>
+                <ItemContent icon="account" label="Mi cuenta" />
+              </Link>
+              <button
+                type="button"
+                className={ITEM}
+                onClick={() => {
+                  onClose();
+                  void logout();
+                }}
+              >
+                <ItemContent icon="logout" label="Salir" />
+              </button>
             </>
           )}
-          <div className="min-h-4 flex-1" />
-          <ThemeToggle
-            className={ITEM}
-            iconClass="size-5!"
-            textClass={compact ? "md:sr-only" : ""}
-          />
-          <Link to="/cuenta" title={title("Mi cuenta")} className={ITEM} onClick={close}>
-            <ItemContent icon="account" label="Mi cuenta" compact={compact} />
-          </Link>
-          <button
-            type="button"
-            title={title("Salir")}
-            className={ITEM}
-            onClick={() => void logout()}
-          >
-            <ItemContent icon="logout" label="Salir" compact={compact} />
-          </button>
-          <button
-            type="button"
-            title={title("Ampliar el menú")}
-            className={`${ITEM} max-md:hidden`}
-            onClick={toggle}
-          >
-            <ItemContent
-              icon={compact ? "grow" : "shrink"}
-              label={compact ? "Ampliar el menú" : "Encoger el menú"}
-              compact={compact}
-            />
-          </button>
         </nav>
       </div>
     </div>

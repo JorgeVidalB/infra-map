@@ -255,6 +255,7 @@ Objetivo: que el analizador sirva para cualquier tecnología y nunca deje partes
   - [x] Web. _(2026-12-31)_
   - [x] Probarla en el Mac. _(2026-12-31)_
 - [x] 6B.7 Página de inicio, bienvenida y menú lateral ([ADR-071](decisiones/071-pagina-de-inicio.md)). _(2027-01-01)_
+- [x] 6B.10 Marco de todas las pantallas y accesos rápidos en el menú ([ADR-074](decisiones/074-marco-de-las-pantallas.md)). _(2027-01-02)_
 - [x] 6B.9 La letra de la web: Public Sans, con sus tamaños ([ADR-073](decisiones/073-letra-de-la-web.md)). _(2027-01-02)_
 - [x] 6B.8 Dashboard y el mismo formato en todas las pantallas ([ADR-072](decisiones/072-dashboard-y-formato-comun.md)). _(2027-01-02)_
 - [x] 6B.6 Fallos vistos en la prueba antes de la demo ([ADR-070](decisiones/070-reglas-y-revision-en-la-entrega.md)).

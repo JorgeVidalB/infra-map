@@ -87,7 +87,8 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     worker propio y los textos de `graph/comparison.ts`.
   - `src/screens/HomeScreen.tsx`: el dashboard, lo primero que se ve con sesión (ADR-072): entra en `App.tsx` por `renderHome`;
     lo que enseña lo junta `home-data.ts` con las rutas que ya hay. En los textos, un workspace es un «cliente».
-    `SessionFrame.tsx` es el marco de todas las pantallas: el menú lateral con sesión y la cabecera sin ella; en `App.tsx` entra por `renderFrame`.
+    `SessionFrame.tsx` es el marco de todas las pantallas (ADR-074): la barra de arriba y el menú con sesión, y la cabecera sin ella, sobre `components/Frame.tsx`; en
+    `App.tsx` entra por `renderFrame`. Los accesos rápidos del menú están en `shortcuts.tsx`; lo que se abre desde otra pantalla espera en `navigation/open-request.ts`.
     Toda pantalla empieza con `PageHeader` (título, de qué trata y acciones) y usa `PAGE_WIDTH`, `PAGE_PADDING` y `Panel`, de `components/ui.tsx`.
   - `src/screens/summary.tsx`: el resumen, lo primero que se ve de un proyecto (ADR-069): entra por `remote.renderSummary`,
     solo lectura; qué es el proyecto lo prepara el worker (`graph/overview.ts`).
