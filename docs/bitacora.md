@@ -11,6 +11,7 @@
   (notas en [ADR-074](decisiones/074-marco-de-las-pantallas.md)). Solo web; los informes para el cliente no cambian.
 - También: al entrar se va al dashboard, no a Clientes, y el menú se encoge con un efecto suave.
 - «Clientes» (PR #165) y los proyectos de cada cliente son ahora tablas, con el formato de la del dashboard.
+- Jorge vio amontonada la de proyectos (PR #166): ahora es una línea por proyecto, con el detalle y las acciones tras una flecha.
 - El marco de las pantallas (PR #163) y los títulos fijos (PR #164) ya están en `develop`.
 - **Pendiente:** probarlo en el Mac y rehacer las capturas de la guía de revisión manual.
 
