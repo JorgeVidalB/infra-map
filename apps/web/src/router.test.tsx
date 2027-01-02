@@ -458,6 +458,21 @@ describe("entrar", () => {
     expect(login?.body).toStrictEqual({ credential: { id: "llave" } });
   });
 
+  it("desde el enlace de entrar lleva al dashboard", async () => {
+    const routes: Routes = {
+      ...signedIn(),
+      ...SIGNED_OUT,
+      "POST /auth/login/options": { challenge: "x" },
+      "POST /auth/login": undefined,
+    };
+    stubApi(routes);
+    renderAt("/w");
+    await screen.findByRole("heading", { name: "Entrar" });
+    routes["GET /auth/session"] = account();
+    click("Entrar con mi llave");
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+  });
+
   it("cancelar o una llave desconocida se explican", async () => {
     const routes = {
       ...SIGNED_OUT,

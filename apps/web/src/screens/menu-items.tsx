@@ -19,11 +19,14 @@ const ICONS = {
 
 const LINE =
   "flex shrink-0 items-center rounded-lg px-3 text-left text-base text-muted hover:bg-sunken hover:text-ink";
+/** El texto del menú se desvanece a la vez que se encoge, y sigue ahí para quien no lo ve. */
+export const FADE =
+  "whitespace-nowrap md:transition-opacity md:duration-200 motion-reduce:transition-none";
 const CURRENT =
   "aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent";
 
-/** Un acceso rápido: no dice dónde se está. */
-export const ITEM_BASE = `${LINE} min-h-10 w-full gap-3`;
+/** Un acceso rápido: no dice dónde se está. Al encoger el menú, lo que no cabe se recorta. */
+export const ITEM_BASE = `${LINE} min-h-10 w-full gap-3 overflow-hidden`;
 /** Una pantalla del menú: se marca si es la que se ve. */
 export const ITEM = `${ITEM_BASE} ${CURRENT}`;
 /** Una opción de la barra de arriba. */
@@ -43,12 +46,12 @@ export function ItemContent({
       <svg viewBox="0 0 24 24" aria-hidden="true" className="im-icon size-5! shrink-0">
         <path d={ICONS[icon]} />
       </svg>
-      <span className={compact ? "md:sr-only" : ""}>{label}</span>
+      <span className={`${FADE} ${compact ? "md:opacity-0" : ""}`}>{label}</span>
     </>
   );
 }
 
-/** Un apartado del menú. Encogido, una línea en lugar del título. */
+/** Un apartado del menú. Encogido, una línea en lugar del título, del mismo alto: los iconos no se mueven. */
 export function MenuGroup({
   label,
   compact,
@@ -60,12 +63,19 @@ export function MenuGroup({
 }) {
   return (
     <>
-      <p
-        className={`mt-3 px-3 pb-1 text-2xs font-bold tracking-[0.13em] text-muted uppercase ${compact ? "md:sr-only" : ""}`}
-      >
-        {label}
-      </p>
-      {compact && <hr className="mx-2 my-2 hidden border-line md:block" />}
+      <div className="relative mt-3 shrink-0 overflow-hidden px-3 pb-1">
+        <p
+          className={`text-2xs font-bold tracking-[0.13em] text-muted uppercase ${FADE} ${compact ? "md:opacity-0" : ""}`}
+        >
+          {label}
+        </p>
+        {compact && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-2 top-1/3 hidden border-t border-line md:block"
+          />
+        )}
+      </div>
       {children}
     </>
   );

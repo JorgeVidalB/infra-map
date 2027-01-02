@@ -207,9 +207,12 @@ function NotFound() {
 /** Pinta `children` con la cuenta de la sesión; sin ella, pide entrar en esta misma dirección. */
 function RequireSession({
   api,
+  onSignedIn,
   children,
 }: {
   api: ApiClient;
+  /** Tras entrar aquí con la llave. Sin ello, se sigue en la pantalla que se pidió. */
+  onSignedIn?: () => void;
   children: (account: Account) => ReactNode;
 }) {
   const session = useSession(api);
@@ -237,6 +240,7 @@ function RequireSession({
       {session.status === "out" && (
         <LoginPanel
           client={api}
+          onDone={onSignedIn}
           recoverLink={
             <Link to="/recuperar" className={LINK}>
               Usa un código de recuperación
@@ -382,8 +386,10 @@ const workspacesRoute = createRoute({
     const { api } = workspacesRoute.useRouteContext();
     const { hash } = useLocation();
     const navigate = useNavigate();
+    // Aquí llevan los enlaces de «Entrar»: se entra al dashboard. Un enlace a otra pantalla se queda en ella.
+    const enter = () => void navigate({ to: "/", replace: true });
     return (
-      <RequireSession api={api}>
+      <RequireSession api={api} onSignedIn={enter}>
         {({ user, workspaces }) => (
           <Shell api={api}>
             <WorkspacesScreen
