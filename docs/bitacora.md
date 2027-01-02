@@ -8,7 +8,8 @@
 ## 2027-01-02 · Títulos fijos y tablas de cinco filas
 
 - Jorge pidió que el título de cada pantalla no se pierda al bajar y que las tablas enseñen cinco filas como mucho, con scroll dentro
-  (nota en [ADR-074](decisiones/074-marco-de-las-pantallas.md)). Solo web; los informes para el cliente no cambian.
+  (notas en [ADR-074](decisiones/074-marco-de-las-pantallas.md)). Solo web; los informes para el cliente no cambian.
+- También: al entrar se va al dashboard, no a Clientes, y el menú se encoge con un efecto suave.
 - El marco de las pantallas ya está en `develop` (PR #163).
 - **Pendiente:** probarlo en el Mac y rehacer las capturas de la guía de revisión manual.
 

@@ -35,6 +35,8 @@ congeladas.
 - El menú pregunta a la API si se puede conectar y crear en el primer cliente del que se es dueño; la respuesta se guarda en memoria
   mientras dure la página, y un fallo no se guarda.
 - Un acceso rápido nuevo va en `screens/shortcuts.tsx`.
+- **Nota (2027-01-02):** al entrar se va al dashboard, no a Clientes; un enlace a otra pantalla sigue en ella. El menú se encoge y se
+  amplía en 200 ms, sin efecto si el sistema pide menos movimiento.
 - **Nota (2027-01-02):** Jorge pidió que el título de cada pantalla siga a la vista al bajar y que las tablas enseñen cinco filas
   como mucho, con el resto dentro de la tabla. `PageHeader` queda fijo, con sus acciones y pestañas, menos en pantallas muy bajas.
   `components/Rows.tsx` limita las listas de clientes, proyectos, «Requiere tu atención» (que ya enseña todo) y mapas guardados,
