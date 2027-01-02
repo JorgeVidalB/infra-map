@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@infra-map/graph-schema": "workspace:*",
-    "typebox": "^1.4.9",
+    "typebox": "^1.4.13",
     "yaml": "2.9.1"
   }
 }
