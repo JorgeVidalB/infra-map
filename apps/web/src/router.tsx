@@ -39,6 +39,7 @@ import { isUuid } from "./api/ids.ts";
 import { INVITATION_PATH, type Account, type Role, type Workspace } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { Frame } from "./components/Frame.tsx";
+import { Rows } from "./components/Rows.tsx";
 import {
   ErrorText,
   Loaded,
@@ -206,9 +207,12 @@ function NotFound() {
 /** Pinta `children` con la cuenta de la sesión; sin ella, pide entrar en esta misma dirección. */
 function RequireSession({
   api,
+  onSignedIn,
   children,
 }: {
   api: ApiClient;
+  /** Tras entrar aquí con la llave. Sin ello, se sigue en la pantalla que se pidió. */
+  onSignedIn?: () => void;
   children: (account: Account) => ReactNode;
 }) {
   const session = useSession(api);
@@ -236,6 +240,7 @@ function RequireSession({
       {session.status === "out" && (
         <LoginPanel
           client={api}
+          onDone={onSignedIn}
           recoverLink={
             <Link to="/recuperar" className={LINK}>
               Usa un código de recuperación
@@ -381,8 +386,10 @@ const workspacesRoute = createRoute({
     const { api } = workspacesRoute.useRouteContext();
     const { hash } = useLocation();
     const navigate = useNavigate();
+    // Aquí llevan los enlaces de «Entrar»: se entra al dashboard. Un enlace a otra pantalla se queda en ella.
+    const enter = () => void navigate({ to: "/", replace: true });
     return (
-      <RequireSession api={api}>
+      <RequireSession api={api} onSignedIn={enter}>
         {({ user, workspaces }) => (
           <Shell api={api}>
             <WorkspacesScreen
@@ -498,76 +505,78 @@ function Projects({
                 />
               </div>
             ) : (
-              <ul className="divide-y divide-line">
-                {/* Lo urgente primero; a igualdad, por nombre, como llegan. */}
-                {projects
-                  .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
-                  .map((project) => (
-                    <li
-                      key={project.id}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4"
-                    >
-                      <Link
-                        to="/w/$workspaceId/p/$projectId"
-                        params={{ workspaceId, projectId: project.id }}
-                        className="min-w-0 flex-1 font-semibold break-words hover:text-accent hover:underline"
+              <Rows>
+                <ul className="divide-y divide-line">
+                  {/* Lo urgente primero; a igualdad, por nombre, como llegan. */}
+                  {projects
+                    .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
+                    .map((project) => (
+                      <li
+                        key={project.id}
+                        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4"
                       >
-                        {project.name}
-                      </Link>
-                      {urgencyOf(project) === 0 && (
-                        <span className="rounded-md bg-err-soft px-2 py-0.5 text-xs text-err">
-                          Urgente
-                        </span>
-                      )}
-                      <Link
-                        to="/w/$workspaceId/p/$projectId/entregas"
-                        params={{ workspaceId, projectId: project.id }}
-                        aria-label={`Entregas de ${project.name}`}
-                        className={LINK}
-                      >
-                        Entregas
-                      </Link>
-                      {role === "owner" && (
-                        <DeleteProject
-                          client={api}
-                          workspaceId={workspaceId}
-                          project={project}
-                          onDeleted={reload}
-                        />
-                      )}
-                      {health.has(project.id) && (
-                        <HealthStatus
-                          health={health.get(project.id)!}
-                          tasks={taskLink(project.id)}
-                        />
-                      )}
-                      {analyses.enabled && connected.has(project.id) && (
-                        <AnalysisStatus
-                          client={api}
-                          workspaceId={workspaceId}
-                          project={project}
-                          analyses={analyses}
-                          canRequest={role !== "viewer"}
-                          access={connected.get(project.id)}
-                          reconnect={
-                            role === "owner" &&
-                            githubLink("text-accent underline", "Volver a conectar")
-                          }
-                        />
-                      )}
-                      {checks.enabled && connected.get(project.id) === "ok" && (
-                        <ChecksStatus
-                          client={api}
-                          workspaceId={workspaceId}
-                          project={project}
-                          checks={checks}
-                          canRequest={role !== "viewer"}
-                          canApprove={role === "owner"}
-                        />
-                      )}
-                    </li>
-                  ))}
-              </ul>
+                        <Link
+                          to="/w/$workspaceId/p/$projectId"
+                          params={{ workspaceId, projectId: project.id }}
+                          className="min-w-0 flex-1 font-semibold break-words hover:text-accent hover:underline"
+                        >
+                          {project.name}
+                        </Link>
+                        {urgencyOf(project) === 0 && (
+                          <span className="rounded-md bg-err-soft px-2 py-0.5 text-xs text-err">
+                            Urgente
+                          </span>
+                        )}
+                        <Link
+                          to="/w/$workspaceId/p/$projectId/entregas"
+                          params={{ workspaceId, projectId: project.id }}
+                          aria-label={`Entregas de ${project.name}`}
+                          className={LINK}
+                        >
+                          Entregas
+                        </Link>
+                        {role === "owner" && (
+                          <DeleteProject
+                            client={api}
+                            workspaceId={workspaceId}
+                            project={project}
+                            onDeleted={reload}
+                          />
+                        )}
+                        {health.has(project.id) && (
+                          <HealthStatus
+                            health={health.get(project.id)!}
+                            tasks={taskLink(project.id)}
+                          />
+                        )}
+                        {analyses.enabled && connected.has(project.id) && (
+                          <AnalysisStatus
+                            client={api}
+                            workspaceId={workspaceId}
+                            project={project}
+                            analyses={analyses}
+                            canRequest={role !== "viewer"}
+                            access={connected.get(project.id)}
+                            reconnect={
+                              role === "owner" &&
+                              githubLink("text-accent underline", "Volver a conectar")
+                            }
+                          />
+                        )}
+                        {checks.enabled && connected.get(project.id) === "ok" && (
+                          <ChecksStatus
+                            client={api}
+                            workspaceId={workspaceId}
+                            project={project}
+                            checks={checks}
+                            canRequest={role !== "viewer"}
+                            canApprove={role === "owner"}
+                          />
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              </Rows>
             )
           }
         </Loaded>

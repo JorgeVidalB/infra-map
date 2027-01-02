@@ -95,7 +95,7 @@ export function ViewHeader({
   onClose,
 }: ViewHeaderProps) {
   return (
-    <div className="mb-5">
+    <>
       <PageHeader
         title={SCREENS.find(({ id }) => id === screen)?.label ?? ""}
         text={`${info.project.name} · Analizado el ${dateFormat.format(new Date(info.generatedAt))}`}
@@ -116,13 +116,14 @@ export function ViewHeader({
         />
       </PageHeader>
       {warnings.length > 0 && (
-        <ul className="mt-4 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
+        <ul className="mt-5 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
           {warnings.map((warning) => (
             <li key={`${warning.path}:${warning.message}`}>{warning.message}</li>
           ))}
         </ul>
       )}
-    </div>
+      <div className="h-5 shrink-0" />
+    </>
   );
 }
 

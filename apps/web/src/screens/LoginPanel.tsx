@@ -37,14 +37,22 @@ export function LoginButton({
   );
 }
 
-export function LoginPanel({ client, recoverLink }: { client: ApiClient; recoverLink: ReactNode }) {
+export function LoginPanel({
+  client,
+  recoverLink,
+  onDone,
+}: {
+  client: ApiClient;
+  recoverLink: ReactNode;
+  onDone?: (() => void) | undefined;
+}) {
   return (
     <Panel title="Entrar">
       <p className="text-sm text-muted">
         Usa la huella, la cara o el PIN de tu dispositivo. Si tu llave está en el móvil, el
         navegador te enseñará un código QR para usarla desde aquí.
       </p>
-      <LoginButton client={client} label="Entrar con mi llave" />
+      <LoginButton client={client} label="Entrar con mi llave" onDone={onDone} />
       <p className="text-sm text-muted">
         ¿Has perdido tu llave? {recoverLink}. ¿No tienes cuenta? Pide una invitación a quien lleve
         tu proyecto.

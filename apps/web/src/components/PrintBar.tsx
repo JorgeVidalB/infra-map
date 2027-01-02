@@ -1,10 +1,10 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { PRIMARY } from "./ui.tsx";
 
 /** Imprimir un informe para el cliente. No sale en el papel. */
 export function PrintBar({ fileName }: { fileName: string }) {
-  // El navegador propone el título de la página como nombre del PDF.
-  useEffect(() => {
+  // El navegador propone el título de la página como nombre del PDF: se pone antes de que se vea el botón.
+  useLayoutEffect(() => {
     const before = document.title;
     document.title = fileName;
     return () => {

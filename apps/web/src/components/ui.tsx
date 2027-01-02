@@ -1,5 +1,5 @@
 /** Piezas comunes de las pantallas de cuenta y de equipo. */
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ERROR_MESSAGES, type ApiErrorCode, type ApiResult } from "../api/errors.ts";
 
 const BUTTON = "rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50";
@@ -11,6 +11,12 @@ export const INPUT = "min-w-0 rounded-lg border border-line bg-bg px-3 py-2 text
 
 /** Márgenes de todas las pantallas (ADR-072). */
 export const PAGE_PADDING = "px-4 py-5 md:px-8 md:py-7";
+/**
+ * La cabecera se queda fija al bajar (ADR-074). Cubre los márgenes de PAGE_PADDING para que nada asome por encima ni
+ * por los lados, y termina en un degradado. En pantallas muy bajas no se fija: taparía el contenido.
+ */
+const STICKY_HEADER =
+  "-mx-4 -mt-5 -mb-3 px-4 pt-5 pb-3 md:-mx-8 md:-mt-7 md:px-8 md:pt-7 z-10 bg-bg relative [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:-top-5 md:[@media(min-height:32rem)]:-top-7 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-linear-to-b after:from-bg after:to-transparent";
 /** Ancho de todas las pantallas (ADR-072). Solo el mapa ocupa todo el sitio. */
 export const PAGE_WIDTH = "w-full max-w-360";
 
@@ -30,8 +36,20 @@ export function PageHeader({
   /** Bajo el título: las pestañas de un proyecto. */
   children?: ReactNode;
 }) {
+  const header = useRef<HTMLDivElement>(null);
+  // Lo que se enfoca o se busca al desplazar la pantalla no puede quedar debajo de la cabecera.
+  useEffect(() => {
+    const element = header.current;
+    const page = element?.closest("main");
+    if (!element || !page) return undefined;
+    const observer = new ResizeObserver(() => {
+      page.style.scrollPaddingTop = `${element.offsetHeight}px`;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className="w-full print:hidden">
+    <div ref={header} className={`${STICKY_HEADER} print:hidden`}>
       {crumbs && crumbs.length > 0 && (
         <nav aria-label="Dónde estás" className="mb-1">
           <ol className="flex flex-wrap items-center gap-x-2 text-sm text-muted">

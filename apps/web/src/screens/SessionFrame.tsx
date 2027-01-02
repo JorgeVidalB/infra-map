@@ -18,7 +18,7 @@ import { Frame } from "../components/Frame.tsx";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import type { OpenActions } from "../components/Welcome.tsx";
 import { requestOpen, type OpenRequest } from "../navigation/open-request.ts";
-import { ITEM, ItemContent, MenuGroup, TOP_ITEM } from "./menu-items.tsx";
+import { FADE, ITEM, ItemContent, MenuGroup, TOP_ITEM } from "./menu-items.tsx";
 import { Shortcuts } from "./shortcuts.tsx";
 
 export interface ProjectRef {
@@ -246,14 +246,18 @@ function SideMenu({
           event.stopPropagation();
           onDismiss();
         }}
-        className={`shrink-0 flex-col border-line bg-panel md:static md:flex md:rounded-xl md:border print:hidden ${
+        className={`shrink-0 flex-col border-line bg-panel md:static md:transition-[width] md:duration-200 md:ease-out motion-reduce:transition-none md:flex md:rounded-xl md:border print:hidden ${
           open ? "fixed inset-y-0 left-0 z-30 flex w-72 max-w-[85vw] border-r" : "hidden"
         } ${compact ? "md:w-17" : "md:w-57"}`}
       >
         <div
-          className={`flex shrink-0 items-center justify-between border-b border-line py-2.5 pr-3 pl-5 ${compact ? "md:justify-center md:px-2" : ""}`}
+          className={`flex shrink-0 items-center justify-between border-b border-line py-2.5 pr-3 pl-5 md:transition-[padding] md:duration-200 md:ease-out motion-reduce:transition-none ${compact ? "md:pr-4.25 md:pl-0" : ""}`}
         >
-          <p className={`text-xl font-bold ${compact ? "md:sr-only" : ""}`}>Menú</p>
+          <p
+            className={`min-w-0 overflow-hidden text-xl font-bold ${FADE} ${compact ? "md:opacity-0" : ""}`}
+          >
+            Menú
+          </p>
           <button
             ref={closeButton}
             type="button"
@@ -267,10 +271,14 @@ function SideMenu({
             aria-label={resizeLabel}
             title={resizeLabel}
             onClick={toggle}
-            className="grid size-8 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink max-md:hidden"
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink max-md:hidden"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="im-icon size-4.5!">
-              <path d={compact ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className={`im-icon size-4.5! transition-transform duration-200 motion-reduce:transition-none ${compact ? "rotate-180" : ""}`}
+            >
+              <path d="M15 6l-6 6 6 6" />
             </svg>
           </button>
         </div>

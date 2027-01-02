@@ -426,6 +426,16 @@ button.im-node-body {
   color: var(--accent);
 }
 
+/* Siempre a la vista: en macOS la barra se esconde y no se sabría que hay más filas. */
+.im-rows::-webkit-scrollbar {
+  width: 10px;
+}
+.im-rows::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--line-strong) content-box;
+}
+
 .im-icon {
   width: 14px;
   height: 14px;

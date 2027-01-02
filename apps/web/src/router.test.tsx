@@ -307,6 +307,28 @@ describe("dashboard (ADR-072)", () => {
     expect(await screen.findByText(CALM)).toBeInTheDocument();
   });
 
+  it("lo que requiere atención sale entero, sin recortar la lista", async () => {
+    const ids = Array.from({ length: 8 }, (_, i) => PROJECT.replace(/.$/, String(i)));
+    stubApi(
+      signedIn({
+        [SUMMARY]: { items: [workspaceSummary(WS, 8)] },
+        [PROJECTS]: { items: ids.map((id, i) => ({ id, name: `Proyecto ${i}` })) },
+        [`GET /workspaces/${WS}/health`]: {
+          items: ids.map((projectId) => ({
+            projectId,
+            newRules: false,
+            report: { light: "red", problemCount: 1, urgentCount: 1 },
+            tasks: { open: 0, high: 0, review: 0 },
+          })),
+        },
+      }),
+    );
+    renderAt("/");
+    await screen.findAllByText("Proyecto 0");
+    const attention = await block("Requiere tu atención");
+    expect(attention.getAllByRole("listitem")).toHaveLength(8);
+  });
+
   it("el menú encogido se amplía para preguntar el cliente", async () => {
     stubApi(
       signedIn({
@@ -434,6 +456,21 @@ describe("entrar", () => {
     expect(await screen.findByRole("link", { name: "Nova Store" })).toBeInTheDocument();
     const login = calls.find((call) => call.route === "POST /auth/login");
     expect(login?.body).toStrictEqual({ credential: { id: "llave" } });
+  });
+
+  it("desde el enlace de entrar lleva al dashboard", async () => {
+    const routes: Routes = {
+      ...signedIn(),
+      ...SIGNED_OUT,
+      "POST /auth/login/options": { challenge: "x" },
+      "POST /auth/login": undefined,
+    };
+    stubApi(routes);
+    renderAt("/w");
+    await screen.findByRole("heading", { name: "Entrar" });
+    routes["GET /auth/session"] = account();
+    click("Entrar con mi llave");
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
   });
 
   it("cancelar o una llave desconocida se explican", async () => {
