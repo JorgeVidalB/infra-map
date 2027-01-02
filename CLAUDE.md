@@ -90,6 +90,7 @@ bitácora y en `docs/guias/deploy.md`, no aquí.
     `SessionFrame.tsx` es el marco de todas las pantallas (ADR-074): la barra de arriba y el menú con sesión, y la cabecera sin ella, sobre `components/Frame.tsx`; en
     `App.tsx` entra por `renderFrame`. Los accesos rápidos del menú están en `shortcuts.tsx`; lo que se abre desde otra pantalla espera en `navigation/open-request.ts`.
     Toda pantalla empieza con `PageHeader` (título, de qué trata y acciones) y usa `PAGE_WIDTH`, `PAGE_PADDING` y `Panel`, de `components/ui.tsx`.
+    Una tabla o lista de filas va dentro de `components/Rows.tsx`: enseña cinco y el resto con scroll.
   - `src/screens/summary.tsx`: el resumen, lo primero que se ve de un proyecto (ADR-069): entra por `remote.renderSummary`,
     solo lectura; qué es el proyecto lo prepara el worker (`graph/overview.ts`).
   - `src/router.tsx`: TanStack Router con rutas en código; solo elige la pantalla.
