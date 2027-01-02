@@ -28,7 +28,7 @@ export function Brand({
 
 export function AppHeader({ nav }: { nav?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-5.5">
       <Brand as="h1" />
       <div className="ml-auto flex items-center gap-4">
         {nav}

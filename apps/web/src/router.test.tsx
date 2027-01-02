@@ -76,6 +76,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -265,9 +266,12 @@ describe("dashboard (ADR-072)", () => {
       }),
     );
     renderAt("/");
-    await screen.findByText("Revisar un proyecto");
-    const start = await block("Accesos rápidos");
-    expect(start.getAllByText("¿Para qué cliente?")).toHaveLength(2);
+    click((await screen.findByRole("button", { name: "Revisar un proyecto" })).textContent);
+    expect(screen.getByText("¿Para qué cliente?")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Equipo" })).toHaveAttribute(
+      "href",
+      `/w/${WS}/repositorios`,
+    );
     cleanup();
     stubApi(signedIn({ ...server, [SUMMARY]: { items: [] } }));
     renderAt("/");
@@ -288,19 +292,71 @@ describe("dashboard (ADR-072)", () => {
     renderAt("/");
     await screen.findByText(CALM);
     expect(screen.queryByText("Revisar un proyecto")).toBeNull();
-    expect(screen.getByText("Abrir un mapa guardado")).toBeInTheDocument();
+    expect(screen.getByText("Abrir un mapa")).toBeInTheDocument();
   });
 
   it("desde un ejemplo, el dashboard lo cierra", async () => {
     stubApi(signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 1)] } }));
     renderAt("/");
     await screen.findByText(CALM);
-    click("Ver un proyecto de ejemplo");
+    click("Ver un ejemplo");
     await screen.findByRole("button", { name: "Abrir otro" });
     // El historial de los tests es de memoria: la dirección real no cambia sola.
     history.replaceState(null, "", "/");
     fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
     expect(await screen.findByText(CALM)).toBeInTheDocument();
+  });
+
+  it("el menú encogido se amplía para preguntar el cliente", async () => {
+    stubApi(
+      signedIn({
+        ...Object.fromEntries(
+          Object.entries(server).map(([route, value]) => [route.replace(WS, SOL), value]),
+        ),
+        "GET /auth/session": two,
+      }),
+    );
+    renderAt("/cuenta");
+    fireEvent.click(await screen.findByRole("button", { name: "Encoger el menú" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revisar un proyecto" }));
+    expect(screen.getByText("¿Para qué cliente?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Encoger el menú" })).toBeInTheDocument();
+  });
+
+  it("el menú abre un ejemplo desde otra pantalla, y el dashboard lo cierra", async () => {
+    stubApi(signedIn({ [SUMMARY]: { items: [workspaceSummary(WS, 1)] } }));
+    renderAt("/cuenta");
+    await screen.findByRole("heading", { name: "Mi cuenta" });
+    click("Ver un ejemplo");
+    await screen.findByRole("button", { name: "Abrir otro" });
+    history.replaceState(null, "", "/");
+    fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+    expect(await screen.findByText(CALM)).toBeInTheDocument();
+  });
+
+  it("el menú abre un archivo desde otra pantalla", async () => {
+    stubApi(signedIn());
+    renderAt("/w");
+    const file = new File(["{}"], "roto.json", { type: "application/json" });
+    fireEvent.change(await screen.findByLabelText("Abrir un mapa"), { target: { files: [file] } });
+    expect(await screen.findByText(/roto\.json no es un graph\.json válido/)).toBeInTheDocument();
+  });
+
+  it("el menú abre el formulario de un cliente también estando ya en la lista", async () => {
+    stubApi(
+      signedIn({
+        "GET /auth/session": {
+          ...two,
+          user: { ...account().user, canCreateWorkspaces: true },
+        },
+      }),
+    );
+    renderAt("/w");
+    fireEvent.click(await screen.findByRole("link", { name: "Nuevo cliente" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull());
+    fireEvent.click(screen.getByRole("link", { name: "Nuevo cliente" }));
+    expect(await screen.findByRole("button", { name: "Cancelar" })).toBeInTheDocument();
   });
 });
 

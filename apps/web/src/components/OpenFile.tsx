@@ -4,14 +4,17 @@ import type { ReactNode } from "react";
 export function OpenFile({
   onFile,
   className,
+  title,
   children,
 }: {
   onFile: (file: File) => void;
   className: string;
+  title?: string | undefined;
   children: ReactNode;
 }) {
   return (
     <label
+      title={title}
       className={`cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${className}`}
     >
       {children}

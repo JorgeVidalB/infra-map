@@ -1,5 +1,5 @@
 /** Los clientes, cada uno con su workspace (ADR-065): cómo va cada uno, lo urgente primero, y crear otro. */
-import { useCallback, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, type FormEvent, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { Workspace, WorkspaceSummary } from "../api/parse.ts";
 import {
@@ -33,12 +33,17 @@ export function WorkspacesScreen({
   client,
   workspaces,
   canCreate,
+  isCreating,
+  onCreatingChange,
   renderLink,
   onCreated,
 }: {
   client: ApiClient;
   workspaces: Workspace[];
   canCreate: boolean;
+  /** Si se ve el formulario de un cliente nuevo: lo dice la dirección, para abrirlo también desde el menú. */
+  isCreating: boolean;
+  onCreatingChange: (isCreating: boolean) => void;
   renderLink: (workspace: Workspace, content: ReactNode) => ReactNode;
   onCreated: (workspaceId: string) => void;
 }) {
@@ -49,7 +54,6 @@ export function WorkspacesScreen({
     result?.ok ? result.value.map((summary) => [summary.workspaceId, summary]) : [],
   );
   const isCalm = ({ id }: Workspace) => (summaries.get(id)?.urgentCount ?? 0) === 0;
-  const [creating, setCreating] = useState(() => location.hash === `#${NEW_CLIENT_HASH}`);
   const isEmpty = workspaces.length === 0;
   return (
     <>
@@ -58,19 +62,19 @@ export function WorkspacesScreen({
         text="Cada cliente con sus proyectos. Nadie ve los de otro."
         actions={
           canCreate &&
-          !creating &&
+          !isCreating &&
           !isEmpty && (
-            <button type="button" className={PRIMARY} onClick={() => setCreating(true)}>
+            <button type="button" className={PRIMARY} onClick={() => onCreatingChange(true)}>
               Nuevo cliente
             </button>
           )
         }
       />
-      {canCreate && (creating || isEmpty) && (
+      {canCreate && (isCreating || isEmpty) && (
         <NewWorkspace
           client={client}
           onCreated={onCreated}
-          onCancel={isEmpty ? undefined : () => setCreating(false)}
+          onCancel={isEmpty ? undefined : () => onCreatingChange(false)}
         />
       )}
       <Panel title="Tus clientes" text="Primero, los que tienen algo urgente." flush>
