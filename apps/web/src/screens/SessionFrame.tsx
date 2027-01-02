@@ -69,7 +69,7 @@ const ICONS = {
 };
 
 const ITEM =
-  "flex min-h-10 w-full shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm text-muted hover:bg-sunken hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent";
+  "flex min-h-10 w-full shrink-0 items-center gap-3 rounded-lg px-3 text-left text-base text-muted hover:bg-sunken hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent";
 
 function ItemContent({
   icon,
@@ -244,7 +244,7 @@ function SideMenu({
           {project && (
             <>
               <p
-                className={`mt-3 px-3 pb-1 text-xs font-semibold text-muted ${compact ? "md:sr-only" : ""}`}
+                className={`mt-3 px-3 pb-1 text-2xs font-bold tracking-[0.13em] text-muted uppercase ${compact ? "md:sr-only" : ""}`}
               >
                 Este proyecto
               </p>

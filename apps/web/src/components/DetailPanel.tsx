@@ -58,7 +58,7 @@ const dateFormat = new Intl.DateTimeFormat("es", { dateStyle: "medium" });
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">{title}</h4>
+      <h4 className="text-2xs font-bold tracking-[0.13em] text-muted uppercase">{title}</h4>
       {children}
     </section>
   );
@@ -204,7 +204,7 @@ function Detail({
   return (
     <>
       <div className={`k-${detail.kind} flex flex-col gap-2`}>
-        <p className="flex items-center gap-1.5 font-mono text-[10px] tracking-wider text-(--k) uppercase">
+        <p className="flex items-center gap-1.5 text-2xs font-bold tracking-[0.07em] text-(--k) uppercase">
           <i aria-hidden="true" className="size-2 rounded-xs bg-(--k)" />
           {KIND_LABELS[detail.kind]}
           {isContext ? " · vista actual" : ""}

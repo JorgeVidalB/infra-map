@@ -21,7 +21,7 @@ export function Brand({
           <path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
         </svg>
       </span>
-      <Name className={`text-base font-semibold whitespace-nowrap ${nameClass}`}>Infra Map</Name>
+      <Name className={`text-xl font-bold whitespace-nowrap ${nameClass}`}>Infra Map</Name>
     </>
   );
 }

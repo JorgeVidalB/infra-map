@@ -71,3 +71,5 @@ Se eligen las opciones en negrita (aprobadas el 2026-12-11).
 > **Nota (2026-12-11, tarea 4.3):** `fitViewOptions.padding: 0.15` no dejaba margen: en React Flow 13 un número son píxeles (`Math.floor(0.15)` = 0). Pasa a `"10%"` del lienzo por lado. Se vio al comprobar la 4.3 en Chrome. Ya se entra en todos los niveles: [ADR-023](023-visor-zoom-niveles.md).
 
 > **Nota (2027-01-01, botón de tema):** el tema ya no depende solo del sistema. Un botón en la cabecera lo cambia y lo guarda en `localStorage` (solo `light` o `dark`, nada más); al volver al tema del sistema se borra. Los colores usan `light-dark()`, con un solo valor por token. `public/theme.js` lo aplica antes de pintar: es un archivo aparte porque la CSP no admite scripts en línea.
+
+> **Nota (2027-01-02, L10 cambiada):** la web usa Public Sans, alojada en el propio sitio, en lugar de la letra del sistema: [ADR-073](073-letra-de-la-web.md).
