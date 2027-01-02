@@ -35,7 +35,7 @@ const STATUS_TEXT = {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium tracking-wider text-muted uppercase">{title}</h3>
+      <h3 className="text-2xs font-bold tracking-[0.13em] text-muted uppercase">{title}</h3>
       {children}
     </section>
   );
@@ -71,7 +71,7 @@ function Chip({ entry }: { entry: StackEntry }) {
   return (
     <li
       title={`Usada en ${plural(entry.nodeCount, "nodo", "nodos")}`}
-      className="rounded-md bg-sunken px-2 py-0.5 font-mono text-xs break-all"
+      className="rounded-md bg-sunken px-2 py-0.5 text-xs break-all"
     >
       {entry.version === undefined ? entry.name : `${entry.name} ${entry.version}`}
     </li>
@@ -101,7 +101,7 @@ function Stack({ stack, omitted }: { stack: readonly StackEntry[]; omitted: numb
                 aria-controls={listId}
                 aria-label={`Ver ${rest} tecnologías más`}
                 onClick={() => setExpanded(true)}
-                className="rounded-md border border-dashed border-line px-2 py-0.5 font-mono text-xs text-muted hover:border-accent hover:text-accent"
+                className="rounded-md border border-dashed border-line px-2 py-0.5 text-xs text-muted hover:border-accent hover:text-accent"
               >
                 +{rest}
               </button>
@@ -148,7 +148,7 @@ function Coverage({ coverage }: { coverage: CoverageData }) {
               aria-controls={listId}
               aria-label={`Ver ${rest} partes más`}
               onClick={() => setExpanded(true)}
-              className="self-start rounded-md border border-dashed border-line px-2 py-0.5 font-mono text-xs text-muted hover:border-accent hover:text-accent"
+              className="self-start rounded-md border border-dashed border-line px-2 py-0.5 text-xs text-muted hover:border-accent hover:text-accent"
             >
               +{rest}
             </button>

@@ -45,7 +45,7 @@ export function Welcome({
           <h2 className="text-4xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">
             Entiende cómo está hecho tu software
           </h2>
-          <p className="mt-4 max-w-prose text-lg text-muted">
+          <p className="mt-4 max-w-prose text-xl text-muted">
             Infra Map lee el código, dibuja sus piezas en un mapa y te dice qué arreglar primero,
             con palabras sencillas.
           </p>

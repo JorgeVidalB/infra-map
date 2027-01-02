@@ -1,9 +1,33 @@
 @import "tailwindcss";
 
+/* Public Sans, alojada aquí (ADR-073): la CSP (`font-src 'self'`) no admite la de otro sitio. */
+@font-face {
+  font-family: "Public Sans";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/fonts/public-sans-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0, U+D, U+20, U+A0, U+100-130, U+134-148, U+14A-151, U+154-17E, U+18F, U+192, U+1A0-1A1,
+    U+1AF-1B0, U+1D4, U+1EA-1EB, U+1FA-21B, U+237, U+259, U+2BC, U+2C7, U+2DD, U+300-301, U+303-304,
+    U+306-309, U+30B-30C, U+30F, U+311, U+31B, U+323, U+326-328, U+1E0C-1E0D, U+1E24-1E25,
+    U+1E44-1E45, U+1E5A-1E5B, U+1E62-1E63, U+1E6C-1E6D, U+1E80-1E85, U+1E92-1E93, U+1EF2-1EF9,
+    U+2020, U+20A1, U+20A3-20A4, U+20A6, U+20A9, U+20AB, U+20B9-20BA, U+2113;
+}
+@font-face {
+  font-family: "Public Sans";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/fonts/public-sans-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+1FA-1FB, U+2BB-2BC, U+2C6, U+2DA, U+2DC,
+    U+300-304, U+308-30A, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD,
+    U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC,
+    U+2122, U+2212, U+2215;
+}
+
 /*
  * Tokens del mock (docs/mock/infra-map-mock.html), ADR-022 L10–L11. Cada color es
- * `light-dark(claro, oscuro)`: manda el sistema, o lo elegido con el botón. Fuentes del sistema: la
- * CSP (`font-src 'self'`) no admite Google Fonts y no se alojan fuentes propias por ahora.
+ * `light-dark(claro, oscuro)`: manda el sistema, o lo elegido con el botón.
  */
 :root {
   --bg: light-dark(#eef1f5, #0e131b);
@@ -31,7 +55,7 @@
   --shadow:
     0 1px 2px light-dark(rgba(21, 32, 48, 0.06), rgba(0, 0, 0, 0.3)),
     0 4px 14px light-dark(rgba(21, 32, 48, 0.06), rgba(0, 0, 0, 0.25));
-  --f-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-body: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light dark;
 }
@@ -90,10 +114,49 @@
   --font-mono: var(--f-mono);
 }
 
+/*
+ * Los tamaños de la letra (ADR-073), para toda la web: 11 rótulos, 12 notas, 13 texto y botones, 14 menú y nombres,
+ * 15,5 título de un bloque, 22 título de la pantalla y 28 cifras.
+ */
+@theme {
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.25rem;
+  --text-lg: 0.96875rem;
+  --text-lg--line-height: 1.375rem;
+  --text-xl: 1.0625rem;
+  --text-xl--line-height: 1.5rem;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 1.75rem;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.125rem;
+}
+
 body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--f-body);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+}
+
+/* Los informes para el cliente cambian de letra, no de tamaño (ADR-072, D5). */
+.delivery-sheet {
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
 }
 
 /* Color por tipo de nodo (como el mock). */
@@ -184,8 +247,7 @@ body {
 }
 
 .im-edge .react-flow__edge-text {
-  font-family: var(--f-mono);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .im-handle {
@@ -270,8 +332,8 @@ button.im-node-body {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--f-mono);
-  font-size: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--k);
@@ -302,7 +364,7 @@ button.im-node-body {
   align-items: center;
   gap: 6px;
   margin-top: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .im-node-meta-text {
@@ -334,8 +396,8 @@ button.im-node-body {
   min-width: 17px;
   padding: 0 5px;
   border-radius: 9px;
-  font-family: var(--f-mono);
-  font-size: 10.5px;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 16px;
   text-align: center;
   background: var(--warn-soft);

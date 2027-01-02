@@ -5,6 +5,13 @@
 
 ---
 
+## 2027-01-02 · Letra de la web
+
+- Jorge pidió el tipo y los tamaños de letra de Cloki: Public Sans, alojada en la web ([ADR-073](decisiones/073-letra-de-la-web.md)).
+  Los informes para el cliente cambian de letra, no de tamaño. Solo web, sin dependencias.
+- El dashboard y el formato común ya están en `develop` (PR #161).
+- **Pendiente:** probarlo en el Mac.
+
 ## 2027-01-02 · Dashboard y formato común
 
 - Otra excepción de Jorge: Inicio pasa a ser un dashboard, y todas las pantallas llevan el título arriba a la izquierda, los mismos

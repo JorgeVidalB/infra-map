@@ -279,7 +279,7 @@ function PieceTasks({
     <section aria-label="Tareas de esta pieza" className="flex flex-col gap-2">
       {tasks.length > 0 && (
         <>
-          <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">Tareas</h4>
+          <h4 className="text-2xs font-bold tracking-[0.13em] text-muted uppercase">Tareas</h4>
           <ul className="flex flex-col gap-1 text-sm">
             {tasks.map(({ id, title, state }) => (
               <li key={id} className="break-words">

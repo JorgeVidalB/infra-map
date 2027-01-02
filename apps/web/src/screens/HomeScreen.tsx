@@ -128,7 +128,7 @@ function TileContent({
         <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dot}`} />
         {label}
       </span>
-      <span className={`mt-2 text-3xl font-semibold tabular-nums ${color}`}>{total}</span>
+      <span className={`mt-2 text-3xl font-bold tabular-nums ${color}`}>{total}</span>
       <span className="mt-1 text-sm text-muted">{text}</span>
     </>
   );
@@ -219,7 +219,7 @@ function AttentionContent({
         {label}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold break-words">{name}</span>
+        <span className="block text-base font-semibold break-words">{name}</span>
         <span className="block text-sm break-words text-muted">{children}</span>
       </span>
       <Icon path="M9 6l6 6-6 6" />
@@ -346,11 +346,11 @@ function ProjectRow({ item }: { item: HomeProject }) {
   const dot = urgency === 0 ? "bg-err" : light ? DOTS[light] : "bg-muted/40";
   return (
     <tr className="hover:bg-sunken max-md:flex max-md:flex-col max-md:gap-1 max-md:px-5 max-md:py-3.5 max-md:*:p-0">
-      <th scope="row" className={`${CELL} font-semibold wrap-anywhere`}>
+      <th scope="row" className={`${CELL} text-base font-semibold wrap-anywhere`}>
         <Link
           to="/w/$workspaceId/p/$projectId"
           params={params}
-          className="text-base hover:text-accent hover:underline md:text-sm"
+          className="hover:text-accent hover:underline"
         >
           {project.name}
         </Link>
@@ -401,7 +401,7 @@ function ActionText({ icon, title, text }: { icon: string; title: string; text: 
         <Icon path={icon} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{title}</span>
+        <span className="block text-base font-semibold">{title}</span>
         <span className="block text-sm text-muted">{text}</span>
       </span>
       <Icon path="M9 6l6 6-6 6" />
