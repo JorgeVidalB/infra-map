@@ -81,3 +81,4 @@ Cada decisión técnica importante se registra en un archivo corto para saber **
 | [069](069-pantalla-resumen.md)                | Pantalla Resumen: primera pestaña de cada proyecto, solo lectura, con los datos que ya da la API; cada bloque carga aparte                                | Aceptada  |
 | [070](070-reglas-y-revision-en-la-entrega.md) | El mapa guarda qué reglas se aplicaron, se analiza de nuevo si cambian, y la entrega cuenta los hallazgos de la última revisión cerrada                   | Aceptada  |
 | [071](071-pagina-de-inicio.md)                | Página de inicio: con sesión, lo urgente de todos los clientes; sin ella, una bienvenida. En los textos, un workspace es un cliente                       | Aceptada  |
+| [072](072-dashboard-y-formato-comun.md)       | Dashboard con lo importante de todos los clientes, y el mismo formato en todas las pantallas: título, márgenes y ancho                                    | Aceptada  |
