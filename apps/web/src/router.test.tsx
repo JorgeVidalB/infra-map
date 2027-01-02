@@ -1511,10 +1511,22 @@ describe("análisis en segundo plano", () => {
         .getAllByRole("link", { name: /^(Alfa|Beta|Gamma)$/ })
         .map((link) => link.textContent);
       expect(names).toEqual(["Beta", "Gamma", "Alfa"]);
+      const [, beta, gamma, alfa] = screen.getAllByRole("row");
+      expect(beta).toHaveTextContent(/2 problemas, 1 urgente.*Urgente/);
+      expect(gamma).toHaveTextContent(/Sin mapa todavía.*Hay reglas nuevas/);
+      expect(alfa).not.toHaveTextContent("Urgente");
       expect(screen.getAllByText("Hay reglas nuevas: analízalo de nuevo")).toHaveLength(1);
       expect(
         screen.getByRole("link", { name: "2 tareas sin cerrar (1 por comprobar)" }),
       ).toHaveAttribute("href", `/w/${WS}/p/${BEA}?pantalla=tareas`);
+    });
+
+    it("si no se sabe cómo va un proyecto, no dice que le falte el mapa", async () => {
+      stubApi(signedIn({ ...PROJECTS, [HEALTH]: failure(500) }));
+      renderAt(`/w/${WS}`);
+      await screen.findByRole("link", { name: "Alfa" });
+      expect(screen.queryByText("Sin mapa todavía")).toBeNull();
+      expect(screen.queryByText("Sin repositorio conectado")).toBeNull();
     });
 
     it("un proyecto sin permiso en GitHub va antes: su mapa no se puede actualizar", async () => {
