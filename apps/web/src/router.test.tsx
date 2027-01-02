@@ -939,6 +939,10 @@ describe("workspace sin proyectos", () => {
   });
 });
 
+/** Los textos completos y las acciones de un proyecto están en su detalle (ADR-074). */
+const openDetail = async (name = "Nova Store") =>
+  fireEvent.click(await screen.findByRole("button", { name: `Detalle de ${name}` }));
+
 describe("borrar un proyecto", () => {
   const DELETE = `DELETE /workspaces/${WS}/projects/${PROJECT}`;
 
@@ -946,6 +950,7 @@ describe("borrar un proyecto", () => {
     const answers = signedIn({ [DELETE]: undefined });
     const calls = stubApi(answers);
     renderAt(`/w/${WS}`);
+    await openDetail();
     fireEvent.click(await screen.findByRole("button", { name: "Borrar Nova Store" }));
     const field = screen.getByLabelText(/Escribe el nombre/);
     const confirm = screen.getByRole("button", { name: "Borrar para siempre" });
@@ -963,6 +968,7 @@ describe("borrar un proyecto", () => {
   it("si falla, lo explica y el proyecto sigue", async () => {
     stubApi(signedIn({ [DELETE]: failure(500) }));
     renderAt(`/w/${WS}`);
+    await openDetail();
     fireEvent.click(await screen.findByRole("button", { name: "Borrar Nova Store" }));
     fireEvent.change(screen.getByLabelText(/Escribe el nombre/), {
       target: { value: "Nova Store" },
@@ -977,6 +983,7 @@ describe("borrar un proyecto", () => {
   it("quien no es dueño no puede", async () => {
     stubApi(signedIn({ "GET /auth/session": account("editor") }));
     renderAt(`/w/${WS}`);
+    await openDetail();
     await screen.findByRole("link", { name: "Nova Store" });
     expect(screen.queryByRole("button", { name: "Borrar Nova Store" })).toBeNull();
   });
@@ -1021,6 +1028,7 @@ describe("análisis en segundo plano", () => {
     const answers = signedIn({ ...GITHUB, [JOBS]: jobs(), [REQUEST]: undefined });
     const calls = stubApi(answers);
     renderAt(`/w/${WS}`);
+    await openDetail();
     const button = await screen.findByRole("button", { name: "Analizar ahora: Nova Store" });
     answers[JOBS] = jobs(job("running"));
     fireEvent.click(button);
@@ -1041,6 +1049,7 @@ describe("análisis en segundo plano", () => {
     });
     const calls = stubApi(answers);
     renderAt(`/w/${WS}`);
+    await openDetail();
     expect(await screen.findByText(/Hay cambios en el código/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Analizar ahora: Nova Store" }));
     await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(REQUEST));
@@ -1052,6 +1061,7 @@ describe("análisis en segundo plano", () => {
     const lost = { [path]: { enabled: true, items: [{ ...item, access: "removed" }] } };
     stubApi(signedIn({ ...lost, [JOBS]: jobs(job("done")) }));
     renderAt(`/w/${WS}`);
+    await openDetail();
     expect(await screen.findByText(/nos quitaron el permiso/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Volver a conectar" })).toHaveAttribute(
       "href",
@@ -1089,6 +1099,7 @@ describe("análisis en segundo plano", () => {
   it("un fallo se explica y se puede reintentar", async () => {
     stubApi(signedIn({ ...GITHUB, [JOBS]: jobs(job("failed", { error: "no_access" })) }));
     renderAt(`/w/${WS}`);
+    await openDetail();
     expect(await screen.findByText(/GitHub ya no nos deja leer/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reintentar: Nova Store" })).toBeInTheDocument();
   });
@@ -1097,6 +1108,7 @@ describe("análisis en segundo plano", () => {
     const session = { "GET /auth/session": account("viewer") };
     stubApi(signedIn({ ...GITHUB, ...session, [JOBS]: jobs(job("done", { unchanged: true })) }));
     renderAt(`/w/${WS}`);
+    await openDetail();
     expect(await screen.findByText(/ni el código ni las reglas han cambiado/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
   });
@@ -1105,6 +1117,7 @@ describe("análisis en segundo plano", () => {
     const off = { enabled: false, items: [] };
     const calls = stubApi(signedIn({ ...GITHUB, [JOBS]: off }));
     renderAt(`/w/${WS}`);
+    await openDetail();
     await screen.findByRole("link", { name: "Repositorios de GitHub" });
     await vi.waitFor(() => expect(calls.map((call) => call.route)).toContain(JOBS));
     expect(screen.queryByRole("button", { name: /Analizar/ })).toBeNull();
@@ -1143,6 +1156,7 @@ describe("análisis en segundo plano", () => {
     ])("dice %s", async (text, checks) => {
       stubApi(signedIn({ ...GITHUB, [JOBS]: jobs(), [CHECKS]: checked(checks) }));
       renderAt(`/w/${WS}`);
+      await openDetail();
       const status = await screen.findByText(
         (_text, node) => node?.getAttribute("role") === "status" && text.test(node.textContent),
       );
@@ -1158,6 +1172,7 @@ describe("análisis en segundo plano", () => {
       });
       const calls = stubApi(answers);
       renderAt(`/w/${WS}`);
+      await openDetail();
       expect(await screen.findByRole("link", { name: "Ver en GitHub" })).toHaveAttribute(
         "href",
         RUN,
@@ -1175,12 +1190,14 @@ describe("análisis en segundo plano", () => {
     it("sin el permiso, un dueño ve cómo aprobarlo", async () => {
       stubApi(signedIn(UNAPPROVED));
       renderAt(`/w/${WS}`);
+      await openDetail();
       expect(await screen.findByRole("link", { name: "Aprobar en GitHub" })).toBeInTheDocument();
     });
 
     it("sin el permiso, un lector lo sabe pero no ve enlaces ni botones", async () => {
       stubApi(signedIn({ ...UNAPPROVED, "GET /auth/session": account("viewer") }));
       renderAt(`/w/${WS}`);
+      await openDetail();
       expect(await screen.findByText(/falta aprobar un permiso/)).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Aprobar en GitHub" })).toBeNull();
       expect(screen.queryByRole("button", { name: /Actualizar/ })).toBeNull();
@@ -1506,27 +1523,32 @@ describe("análisis en segundo plano", () => {
         }),
       );
       renderAt(`/w/${WS}`);
-      expect(await screen.findByText("2 problemas, 1 urgente")).toBeInTheDocument();
+      expect(await screen.findByText("1 urgente")).toBeInTheDocument();
       const names = screen
         .getAllByRole("link", { name: /^(Alfa|Beta|Gamma)$/ })
         .map((link) => link.textContent);
       expect(names).toEqual(["Beta", "Gamma", "Alfa"]);
       const [, beta, gamma, alfa] = screen.getAllByRole("row");
-      expect(beta).toHaveTextContent(/2 problemas, 1 urgente.*Urgente/);
-      expect(gamma).toHaveTextContent(/Sin mapa todavía.*Hay reglas nuevas/);
-      expect(alfa).not.toHaveTextContent("Urgente");
-      expect(screen.getAllByText("Hay reglas nuevas: analízalo de nuevo")).toHaveLength(1);
+      expect(beta).toHaveTextContent("1 urgente");
+      expect(gamma).toHaveTextContent("Sin mapa");
+      expect(alfa).toHaveTextContent("Sin avisos");
       expect(
         screen.getByRole("link", { name: "2 tareas sin cerrar (1 por comprobar)" }),
       ).toHaveAttribute("href", `/w/${WS}/p/${BEA}?pantalla=tareas`);
+      // Solo un detalle abierto a la vez, con el texto completo.
+      await openDetail("Gamma");
+      expect(screen.getByText("Hay reglas nuevas: analízalo de nuevo")).toBeInTheDocument();
+      await openDetail("Beta");
+      expect(screen.getByText("2 problemas, 1 urgente")).toBeInTheDocument();
+      expect(screen.queryByText("Hay reglas nuevas: analízalo de nuevo")).toBeNull();
     });
 
     it("si no se sabe cómo va un proyecto, no dice que le falte el mapa", async () => {
       stubApi(signedIn({ ...PROJECTS, [HEALTH]: failure(500) }));
       renderAt(`/w/${WS}`);
       await screen.findByRole("link", { name: "Alfa" });
-      expect(screen.queryByText("Sin mapa todavía")).toBeNull();
-      expect(screen.queryByText("Sin repositorio conectado")).toBeNull();
+      expect(screen.queryByText(/^Sin mapa/)).toBeNull();
+      expect(screen.queryByText("Sin repositorio")).toBeNull();
     });
 
     it("un proyecto sin permiso en GitHub va antes: su mapa no se puede actualizar", async () => {
@@ -1559,6 +1581,8 @@ describe("análisis en segundo plano", () => {
             .map((link) => link.textContent),
         ).toEqual(["Gamma", "Alfa", "Beta"]),
       );
+      // El aviso se ve sin abrir el detalle.
+      expect(screen.getByText("Sin permiso")).toBeInTheDocument();
     });
 
     it("al terminar un análisis pide el informe nuevo, sin recargar", async () => {
@@ -1574,7 +1598,7 @@ describe("análisis en segundo plano", () => {
       answers[JOBS] = jobs(job("done"));
       answers[HEALTH] = { items: [projectHealth(PROJECT, "green")] };
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(await screen.findByText("Sin avisos con las reglas actuales")).toBeInTheDocument();
+      expect(await screen.findByText("Sin avisos")).toBeInTheDocument();
     });
 
     it("si no se sabe, la lista sale igual, por nombre", async () => {

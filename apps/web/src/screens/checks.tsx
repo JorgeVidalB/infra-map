@@ -87,6 +87,20 @@ export function summarizeChecks({
     : { tone: "text-muted", text: "Este proyecto no tiene comprobaciones automáticas en GitHub." };
 }
 
+/** Lo mismo en pocas palabras, para una tabla. */
+export function shortChecks(item: ProjectChecks | undefined): { text: string; tone: string } {
+  const tone = "text-muted";
+  if (!item) return { text: "Sin mirar", tone };
+  if (!item.allowed) return { text: "Falta un permiso", tone };
+  const has = (state: Check["state"]) => item.checks.some((check) => check.state === state);
+  if (has("failed")) return { text: "Fallaron", tone: "font-semibold text-err" };
+  if (has("running")) return { text: "Comprobando…", tone };
+  if (has("stopped")) return { text: "No terminaron", tone: "text-warn" };
+  return item.checks.length > 0
+    ? { text: "Pasaron", tone: "text-ok" }
+    : { text: "Sin comprobaciones", tone };
+}
+
 const ERRORS: Partial<Record<ApiErrorCode, string>> = {
   not_found: "este proyecto ya no existe o no tiene repositorio",
   server: "GitHub no respondió; prueba en unos minutos",
@@ -95,7 +109,7 @@ const ERRORS: Partial<Record<ApiErrorCode, string>> = {
 const LINK = "text-accent underline";
 
 const IN_LINE = "flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs";
-const IN_TABLE = "flex flex-wrap gap-x-3 gap-y-1 text-sm [&>[role=status]]:w-full";
+const STACKED = "flex flex-wrap gap-x-3 gap-y-2 text-sm [&>[role=status]]:w-full";
 
 /** Solo para un proyecto con un repositorio que podemos leer y una API que lee las comprobaciones. */
 export function ChecksStatus({
@@ -105,10 +119,10 @@ export function ChecksStatus({
   checks,
   canRequest,
   canApprove,
-  inTable = false,
+  stacked = false,
 }: {
-  /** En una celda: una cosa por línea, y la acción como un enlace. */
-  inTable?: boolean;
+  /** En una columna estrecha: una cosa por línea. */
+  stacked?: boolean;
   client: ApiClient;
   workspaceId: string;
   /** `name` es para quien usa un lector de pantalla. */
@@ -128,17 +142,12 @@ export function ChecksStatus({
     await checks.reload();
   };
   return (
-    <div className={inTable ? IN_TABLE : IN_LINE}>
+    <div className={stacked ? STACKED : IN_LINE}>
       <span role="status" className="min-w-0 break-words">
         <span className={summary?.tone ?? "text-muted"}>
           {summary?.text ?? "Todavía no se han mirado las comprobaciones de GitHub."}
         </span>
-        {item && (
-          <span className={inTable ? "sr-only" : "text-muted"}>
-            {" "}
-            Mirado: {TIME.format(item.checkedAt)}
-          </span>
-        )}
+        {item && <span className="text-muted"> Mirado: {TIME.format(item.checkedAt)}</span>}
       </span>
       {url && (
         <a href={url} rel="noreferrer" className={LINK}>
@@ -153,12 +162,12 @@ export function ChecksStatus({
       {canRequest && (
         <button
           type="button"
-          className={inTable ? "text-accent underline disabled:opacity-50" : SMALL}
+          className={SMALL}
           disabled={busy}
           aria-label={`Actualizar comprobaciones: ${project.name}`}
           onClick={() => void update()}
         >
-          {inTable ? "Actualizar" : "Actualizar comprobaciones"}
+          Actualizar comprobaciones
         </button>
       )}
       <ErrorText error={error} messages={ERRORS} />

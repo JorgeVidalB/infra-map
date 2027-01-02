@@ -45,3 +45,6 @@ congeladas.
   cerrar y rol. Toda la fila abre el cliente. Con datos que la pantalla ya pedía; Jorge aprobó la vista previa.
 - **Nota (2027-01-02):** los proyectos de un cliente también van en tabla: estado, tareas, mapa, comprobaciones de GitHub y acciones.
   Las acciones del mapa y de las comprobaciones son enlaces. Por debajo de 1280 px cada proyecto es un bloque. Jorge aprobó la vista previa.
+- **Nota (2027-01-02):** en esa tabla cada proyecto ocupa una sola línea con textos cortos, y una flecha abre su detalle con los textos
+  completos y las acciones (`screens/ProjectsTable.tsx`). Un permiso perdido se ve en la línea, en rojo. Por debajo de 1024 px cada
+  proyecto es un bloque. Jorge aprobó la vista previa.

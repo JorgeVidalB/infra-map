@@ -39,7 +39,6 @@ import { isUuid } from "./api/ids.ts";
 import { INVITATION_PATH, type Account, type Role, type Workspace } from "./api/parse.ts";
 import { AppHeader } from "./components/AppHeader.tsx";
 import { Frame } from "./components/Frame.tsx";
-import { Rows } from "./components/Rows.tsx";
 import {
   ErrorText,
   Loaded,
@@ -58,11 +57,10 @@ import { readVersion, routeSearchFor, type Screen } from "./navigation/url.ts";
 import { createWorkerService } from "./worker/client.ts";
 import { AccountScreen } from "./screens/AccountScreen.tsx";
 import { ChangesTab, OldMapNotice } from "./screens/changes.tsx";
-import { ChecksStatus, ProjectChecksNotice, useChecks } from "./screens/checks.tsx";
+import { ProjectChecksNotice, useChecks } from "./screens/checks.tsx";
 import { AnalysisStatus, NewMapNotice, useAnalyses, useConnections } from "./screens/analysis.tsx";
 import { clearPendingOpen, pendingOpen } from "./navigation/open-request.ts";
 import { DeliveriesScreen, DeliveryScreen } from "./screens/DeliveriesScreen.tsx";
-import { DeleteProject } from "./screens/DeleteProject.tsx";
 import { EmptyWorkspace } from "./screens/EmptyWorkspace.tsx";
 import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { HandoverPanel } from "./screens/HandoverPanel.tsx";
@@ -70,12 +68,13 @@ import { InvitationScreen } from "./screens/InvitationScreen.tsx";
 import { LoginPanel } from "./screens/LoginPanel.tsx";
 import { readNewProject } from "./screens/new-project.ts";
 import { NewProjectScreen } from "./screens/NewProjectScreen.tsx";
-import { NEW_RULES_TEXT, tasksText, urgency } from "./graph/health.ts";
+import { urgency } from "./graph/health.ts";
 import { useFixes } from "./screens/fixes.tsx";
-import { ReportStatus, useHealth } from "./screens/health.tsx";
+import { useHealth } from "./screens/health.tsx";
 import { usePieces } from "./screens/pieces.tsx";
 import { useTasks } from "./screens/tasks.tsx";
 import { useEditing, useMapEditor, type ProposeOptions } from "./screens/proposals.tsx";
+import { ProjectsTable } from "./screens/ProjectsTable.tsx";
 import { RecoverPanel } from "./screens/RecoverPanel.tsx";
 import { ReviewScreen, ReviewsScreen } from "./screens/ReviewsScreen.tsx";
 import { RepositoriesScreen } from "./screens/RepositoriesScreen.tsx";
@@ -417,8 +416,6 @@ const workspacesRoute = createRoute({
   },
 });
 
-const PROJECT_CELL = "px-5 py-3.5";
-
 /** Los proyectos de un workspace y el estado de sus análisis. Los nombres se pintan como texto. */
 function Projects({
   api,
@@ -492,149 +489,18 @@ function Projects({
                 />
               </div>
             ) : (
-              <Rows>
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-sunken text-xs text-muted max-xl:sr-only xl:sticky xl:top-0 xl:z-1">
-                    <tr>
-                      {["Proyecto", "Estado", "Tareas", "Mapa", "Comprobaciones de GitHub"].map(
-                        (column) => (
-                          <th key={column} scope="col" className="px-5 py-2.5 font-semibold">
-                            {column}
-                          </th>
-                        ),
-                      )}
-                      <th scope="col" className="px-5 py-2.5">
-                        <span className="sr-only">Acciones</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {/* Lo urgente primero; a igualdad, por nombre, como llegan. */}
-                    {projects
-                      .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
-                      .map((project) => {
-                        const item = health.get(project.id);
-                        const open = item?.tasks.open ?? 0;
-                        return (
-                          <tr
-                            key={project.id}
-                            className="align-top hover:bg-sunken max-xl:flex max-xl:flex-col max-xl:gap-2 max-xl:px-5 max-xl:py-4 max-xl:*:p-0"
-                          >
-                            <th
-                              scope="row"
-                              className={`${PROJECT_CELL} text-base font-semibold wrap-anywhere xl:min-w-32`}
-                            >
-                              <Link
-                                to="/w/$workspaceId/p/$projectId"
-                                params={{ workspaceId, projectId: project.id }}
-                                className="hover:text-accent hover:underline"
-                              >
-                                {project.name}
-                              </Link>
-                            </th>
-                            <td className={PROJECT_CELL}>
-                              {/* Sin respuesta no se sabe si tiene mapa. */}
-                              {item?.report ? (
-                                <ReportStatus report={item.report} />
-                              ) : item ? (
-                                "Sin mapa todavía"
-                              ) : (
-                                "—"
-                              )}
-                              {item?.newRules && (
-                                <span className="mt-1 block">{NEW_RULES_TEXT}</span>
-                              )}
-                              {urgencyOf(project) === 0 && (
-                                <span className="mt-1.5 inline-block rounded-md bg-err-soft px-2 py-0.5 text-xs text-err">
-                                  Urgente
-                                </span>
-                              )}
-                            </td>
-                            <td
-                              className={`${PROJECT_CELL} ${open === 0 ? "text-muted max-xl:hidden" : ""}`}
-                            >
-                              {open === 0 ? (
-                                0
-                              ) : (
-                                <Link
-                                  to="/w/$workspaceId/p/$projectId"
-                                  params={{ workspaceId, projectId: project.id }}
-                                  search={{ pantalla: "tareas" }}
-                                  className="text-accent underline"
-                                >
-                                  <span aria-hidden="true" className="max-xl:hidden">
-                                    {open}
-                                  </span>
-                                  <span className="xl:sr-only">
-                                    {item && tasksText(item.tasks)}
-                                  </span>
-                                </Link>
-                              )}
-                            </td>
-                            <td className={PROJECT_CELL}>
-                              {analyses.enabled && connected.has(project.id) ? (
-                                <AnalysisStatus
-                                  inTable
-                                  client={api}
-                                  workspaceId={workspaceId}
-                                  project={project}
-                                  analyses={analyses}
-                                  canRequest={role !== "viewer"}
-                                  access={connected.get(project.id)}
-                                  reconnect={
-                                    role === "owner" &&
-                                    githubLink("text-accent underline", "Volver a conectar")
-                                  }
-                                />
-                              ) : (
-                                <span className="text-muted">
-                                  {hasGithub && !connected.has(project.id)
-                                    ? "Sin repositorio conectado"
-                                    : "—"}
-                                </span>
-                              )}
-                            </td>
-                            <td className={PROJECT_CELL}>
-                              {checks.enabled && connected.get(project.id) === "ok" ? (
-                                <ChecksStatus
-                                  inTable
-                                  client={api}
-                                  workspaceId={workspaceId}
-                                  project={project}
-                                  checks={checks}
-                                  canRequest={role !== "viewer"}
-                                  canApprove={role === "owner"}
-                                />
-                              ) : (
-                                <span className="text-muted max-xl:hidden">—</span>
-                              )}
-                            </td>
-                            <td className={PROJECT_CELL}>
-                              <div className="flex flex-wrap items-center gap-3 xl:max-w-64 xl:min-w-33 xl:justify-end">
-                                <Link
-                                  to="/w/$workspaceId/p/$projectId/entregas"
-                                  params={{ workspaceId, projectId: project.id }}
-                                  aria-label={`Entregas de ${project.name}`}
-                                  className={LINK}
-                                >
-                                  Entregas
-                                </Link>
-                                {role === "owner" && (
-                                  <DeleteProject
-                                    client={api}
-                                    workspaceId={workspaceId}
-                                    project={project}
-                                    onDeleted={reload}
-                                  />
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                  </tbody>
-                </table>
-              </Rows>
+              <ProjectsTable
+                client={api}
+                workspaceId={workspaceId}
+                role={role}
+                // Lo urgente primero; a igualdad, por nombre, como llegan.
+                projects={projects.toSorted((a, b) => urgencyOf(a) - urgencyOf(b))}
+                health={health}
+                analyses={analyses}
+                checks={checks}
+                connected={hasGithub ? connected : undefined}
+                onDeleted={reload}
+              />
             )
           }
         </Loaded>

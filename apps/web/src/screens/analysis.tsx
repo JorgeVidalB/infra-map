@@ -129,6 +129,35 @@ function describe(job: Job): string {
   }
 }
 
+const DAY = new Intl.DateTimeFormat("es", { day: "numeric", month: "short" });
+
+/** Lo mismo en pocas palabras, para una tabla. */
+export function shortAnalysis(
+  job: Job | undefined,
+  access: RepositoryAccess,
+  newRules: boolean,
+): { text: string; tone: string } {
+  if (access === "removed") return { text: "Sin permiso", tone: "font-semibold text-err" };
+  if (access === "suspended") return { text: "App en pausa", tone: "font-semibold text-err" };
+  const tone = "text-muted";
+  switch (job?.state) {
+    case undefined:
+      return { text: "Sin analizar", tone };
+    case "queued":
+      return { text: isResting(job) ? "Hay cambios" : "En espera…", tone };
+    case "running":
+      return { text: "Analizando…", tone };
+    case "failed":
+      return { text: "Falló el análisis", tone: "font-semibold text-err" };
+    case "done":
+      if (newRules) return { text: "Reglas nuevas", tone: "text-warn" };
+      return {
+        text: `Al día · ${DAY.format(job.finishedAt)}`,
+        tone,
+      };
+  }
+}
+
 const ACTIONS = {
   none: "Analizar ahora",
   done: "Analizar de nuevo",
@@ -137,7 +166,7 @@ const ACTIONS = {
 
 /** Solo para un proyecto con repositorio y una API que analiza. */
 const IN_LINE = "flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs";
-const IN_TABLE = "flex flex-wrap gap-x-3 gap-y-1 text-sm [&>[role=status]]:w-full";
+const STACKED = "flex flex-wrap gap-x-3 gap-y-2 text-sm [&>[role=status]]:w-full";
 
 export function AnalysisStatus({
   client,
@@ -147,10 +176,10 @@ export function AnalysisStatus({
   canRequest,
   access = "ok",
   reconnect,
-  inTable = false,
+  stacked = false,
 }: {
-  /** En una celda: una cosa por línea, y la acción como un enlace. */
-  inTable?: boolean;
+  /** En una columna estrecha: una cosa por línea. */
+  stacked?: boolean;
   client: ApiClient;
   workspaceId: string;
   /** `name` es para quien usa un lector de pantalla. */
@@ -171,7 +200,7 @@ export function AnalysisStatus({
   };
   if (access !== "ok") {
     return (
-      <div className={inTable ? IN_TABLE : IN_LINE}>
+      <div className={stacked ? STACKED : IN_LINE}>
         <span role="status" className="min-w-0 text-err">
           {LOST[access]}
         </span>
@@ -181,7 +210,7 @@ export function AnalysisStatus({
   }
   // El botón va pegado a su estado, a la izquierda: «Borrar» queda en el otro extremo de la fila.
   return (
-    <div className={inTable ? IN_TABLE : IN_LINE}>
+    <div className={stacked ? STACKED : IN_LINE}>
       <span
         role="status"
         className={`min-w-0 ${job?.state === "failed" ? "text-err" : "text-muted"}`}
@@ -191,7 +220,7 @@ export function AnalysisStatus({
       {canRequest && action !== undefined && (
         <button
           type="button"
-          className={inTable ? "text-accent underline disabled:opacity-50" : SMALL}
+          className={SMALL}
           disabled={busy}
           aria-label={`${action}: ${project.name}`}
           onClick={() => void request()}
