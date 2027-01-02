@@ -1,13 +1,15 @@
 /** Los clientes, cada uno con su workspace (ADR-065): cómo va cada uno, lo urgente primero, y crear otro. */
-import { useCallback, type FormEvent, type ReactNode } from "react";
+import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import type { ApiClient } from "../api/client.ts";
 import type { Workspace, WorkspaceSummary } from "../api/parse.ts";
 import {
   ErrorText,
   Field,
   INPUT,
+  PageHeader,
   Panel,
   PRIMARY,
+  SECONDARY,
   useAction,
   useResource,
 } from "../components/ui.tsx";
@@ -15,6 +17,8 @@ import { count } from "../graph/health.ts";
 import { ROLE_NAMES } from "./roles.ts";
 
 export const WORKSPACE_NAME_MAX = 100;
+/** Abre la pantalla con el formulario de un cliente nuevo (`/w#nuevo`). */
+export const NEW_CLIENT_HASH = "nuevo";
 
 export function summaryText({ projectCount, urgentCount, openTasks }: WorkspaceSummary): string {
   if (projectCount === 0) return "Sin proyectos";
@@ -45,18 +49,40 @@ export function WorkspacesScreen({
     result?.ok ? result.value.map((summary) => [summary.workspaceId, summary]) : [],
   );
   const isCalm = ({ id }: Workspace) => (summaries.get(id)?.urgentCount ?? 0) === 0;
+  const [creating, setCreating] = useState(() => location.hash === `#${NEW_CLIENT_HASH}`);
+  const isEmpty = workspaces.length === 0;
   return (
     <>
-      <Panel title="Clientes">
-        {workspaces.length === 0 ? (
-          <p className="text-sm text-muted">
+      <PageHeader
+        title="Clientes"
+        text="Cada cliente con sus proyectos. Nadie ve los de otro."
+        actions={
+          canCreate &&
+          !creating &&
+          !isEmpty && (
+            <button type="button" className={PRIMARY} onClick={() => setCreating(true)}>
+              Nuevo cliente
+            </button>
+          )
+        }
+      />
+      {canCreate && (creating || isEmpty) && (
+        <NewWorkspace
+          client={client}
+          onCreated={onCreated}
+          onCancel={isEmpty ? undefined : () => setCreating(false)}
+        />
+      )}
+      <Panel title="Tus clientes" text="Primero, los que tienen algo urgente." flush>
+        {isEmpty ? (
+          <p className="p-5 text-sm text-muted">
             Todavía no tienes clientes.{" "}
             {canCreate
-              ? "Crea el primero aquí abajo."
+              ? "Crea el primero aquí arriba."
               : "Pide una invitación a quien lleve tu proyecto."}
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-line">
             {/* Los que tienen algo urgente, primero; a igualdad, por nombre, como llegan. */}
             {workspaces
               .toSorted((a, b) => Number(isCalm(a)) - Number(isCalm(b)))
@@ -90,7 +116,6 @@ export function WorkspacesScreen({
           </ul>
         )}
       </Panel>
-      {canCreate && <NewWorkspace client={client} onCreated={onCreated} />}
     </>
   );
 }
@@ -98,9 +123,11 @@ export function WorkspacesScreen({
 function NewWorkspace({
   client,
   onCreated,
+  onCancel,
 }: {
   client: ApiClient;
   onCreated: (workspaceId: string) => void;
+  onCancel: (() => void) | undefined;
 }) {
   const { busy, error, run } = useAction();
   const create = async (event: FormEvent<HTMLFormElement>) => {
@@ -119,6 +146,7 @@ function NewWorkspace({
         <Field label="Nombre del cliente">
           <input
             name="name"
+            autoFocus
             required
             maxLength={WORKSPACE_NAME_MAX}
             autoComplete="off"
@@ -128,6 +156,11 @@ function NewWorkspace({
         <button type="submit" className={PRIMARY} disabled={busy}>
           Crear
         </button>
+        {onCancel && (
+          <button type="button" className={SECONDARY} disabled={busy} onClick={onCancel}>
+            Cancelar
+          </button>
+        )}
       </form>
       <ErrorText error={error} messages={{ bad_response: "revisa el nombre" }} />
     </Panel>

@@ -80,7 +80,7 @@ export function ReportView({
   const improvements = report.problems.filter((problem) => problem.level === "improvement");
   const omitted = report.problemCount + report.improvementCount - report.problems.length;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-2">
+    <div className="flex w-full flex-col gap-5">
       <section
         aria-label="Estado del proyecto"
         className={`flex items-start gap-4 rounded-xl border p-5 ${style.box}`}

@@ -201,14 +201,15 @@ describe("quién y dónde", () => {
   it("solo se ofrece a un dueño, y con la app que escribe", async () => {
     stubApi(routes());
     open("");
-    expect(
-      await screen.findByRole("link", { name: "Crear un proyecto desde cero" }),
-    ).toHaveAttribute("href", `/w/${WS}/nuevo`);
+    expect(await screen.findByRole("link", { name: "Crear un proyecto" })).toHaveAttribute(
+      "href",
+      `/w/${WS}/nuevo`,
+    );
     cleanup();
     stubApi(routes({ [`GET ${API}/proposals`]: { enabled: false, projects: [], items: [] } }));
     open("");
     await screen.findByRole("link", { name: "Conectar un repositorio" });
-    expect(screen.queryByRole("link", { name: "Crear un proyecto desde cero" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Crear un proyecto" })).toBeNull();
     cleanup();
     stubApi(routes({}, "editor"));
     open();

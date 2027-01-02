@@ -25,7 +25,8 @@ import { ValidationErrors } from "./components/ValidationErrors.tsx";
 import { DetailPanel } from "./components/DetailPanel.tsx";
 import { ReportView } from "./components/ReportView.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
-import { ViewHeader } from "./components/ViewHeader.tsx";
+import { PAGE_PADDING, PAGE_WIDTH } from "./components/ui.tsx";
+import { MapToolbar, ViewHeader, type Crumb } from "./components/ViewHeader.tsx";
 import { Welcome, type OpenActions } from "./components/Welcome.tsx";
 import { EXAMPLES, type GraphExample } from "./graph/examples.ts";
 import type { NodeDetail } from "./graph/detail.ts";
@@ -211,6 +212,8 @@ export interface RemoteHistory {
 export interface RemoteProject {
   workspaceId: string;
   projectId: string;
+  /** El cliente del que cuelga, sobre el título (ADR-072). */
+  crumbs?: readonly Crumb[];
   history?: RemoteHistory;
   /** Su pantalla Resumen (ADR-069). Sin ella, el proyecto abre el informe. */
   renderSummary?: (info: GraphInfo, onShowScreen: (screen: Screen) => void) => ReactNode;
@@ -600,19 +603,18 @@ export function App({
       ? { analysisId, generatedAt: new Date(state.info.generatedAt) }
       : undefined;
 
+  const isReady = state.status === "ready";
+  const isMap = isReady && tab === "map";
+
   return renderFrame(
-    <>
-      {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
-      {remote?.notice && <div hidden={state.status !== "ready"}>{remote.notice}</div>}
-      {state.status === "ready" && isOnMap && tasks?.banner}
-      {analysisId !== undefined && editor?.renderSummary(analysisId)}
-      {state.status === "ready" &&
-        isOnMap &&
-        opened &&
-        remote?.renderPieces?.(opened, state.info.pieces)}
-      {state.status === "ready" && !isOnMap ? (
-        <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
-          {/* Al cambiar de pestaña se monta otra vez, y el foco va a la nueva. */}
+    <Page place={`${state.status} ${tab}`} isMap={isMap}>
+      <div
+        className={
+          isMap ? "flex w-full flex-col lg:min-h-0 lg:flex-1" : `${PAGE_WIDTH} flex flex-1 flex-col`
+        }
+      >
+        {/* Al cambiar de pestaña se monta otra vez, y el foco va a la nueva. */}
+        {state.status === "ready" && (
           <ViewHeader
             key={tab}
             screen={tab}
@@ -620,44 +622,41 @@ export function App({
             onScreenChange={changeScreen}
             info={state.info}
             warnings={state.warnings}
+            crumbs={remote?.crumbs}
             taskCount={openTasks?.length}
             hasChanges={remote?.history !== undefined}
             hasSummary={remote?.renderSummary !== undefined}
             onClose={reset}
           />
-          {tab === "summary" && remote?.renderSummary && (
-            <SummaryPane
-              render={remote.renderSummary}
-              info={state.info}
-              onShowScreen={changeScreen}
-            />
-          )}
-          {tab === "changes" && remote?.history && (
-            <HistoryTab history={remote.history} openedId={analysisId} onShowNode={showNode} />
-          )}
-          {tab === "tasks" && tasks && (
-            <TasksTab
-              tasks={tasks}
-              nodes={state.info.mapNodes}
-              report={state.info.report}
-              onShowNode={showNode}
-              onShowScreen={changeScreen}
-            />
-          )}
-        </main>
-      ) : state.status === "ready" && tab === "report" ? (
-        <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
-          <ViewHeader
-            screen="report"
-            focusTab={focusTab}
-            onScreenChange={changeScreen}
-            info={state.info}
-            warnings={state.warnings}
-            taskCount={openTasks?.length}
-            hasChanges={remote?.history !== undefined}
-            hasSummary={remote?.renderSummary !== undefined}
-            onClose={reset}
-          />
+        )}
+        {/* Siempre montado: compara con el mapa que había al empezar a cargar. */}
+        {remote?.notice && <div hidden={!isReady}>{remote.notice}</div>}
+        {isReady && isOnMap && tasks?.banner}
+        {analysisId !== undefined && editor?.renderSummary(analysisId)}
+        {isReady && isOnMap && opened && remote?.renderPieces?.(opened, state.info.pieces)}
+        {state.status === "ready" && !isOnMap ? (
+          <div className="flex flex-col gap-5">
+            {tab === "summary" && remote?.renderSummary && (
+              <SummaryPane
+                render={remote.renderSummary}
+                info={state.info}
+                onShowScreen={changeScreen}
+              />
+            )}
+            {tab === "changes" && remote?.history && (
+              <HistoryTab history={remote.history} openedId={analysisId} onShowNode={showNode} />
+            )}
+            {tab === "tasks" && tasks && (
+              <TasksTab
+                tasks={tasks}
+                nodes={state.info.mapNodes}
+                report={state.info.report}
+                onShowNode={showNode}
+                onShowScreen={changeScreen}
+              />
+            )}
+          </div>
+        ) : state.status === "ready" && tab === "report" ? (
           <ReportView
             key={state.graph}
             report={state.info.report}
@@ -666,93 +665,105 @@ export function App({
             renderFix={renderFix && opened ? (problem) => renderFix(opened, problem) : undefined}
             renderTask={tasks && ((problem) => tasks.renderProblem(problem, showTasks))}
           />
-        </main>
-      ) : state.status === "ready" ? (
-        <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4 lg:flex-row lg:overflow-hidden">
-          {/* Desde `lg`, columna fija a la izquierda; en pantallas estrechas, plegada arriba (B5). */}
-          <Sidebar key={state.graph} info={state.info} />
-          <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
-            <ViewHeader
-              screen="map"
-              focusTab={focusTab}
-              onScreenChange={changeScreen}
-              info={state.info}
-              warnings={state.warnings}
-              view={state.view}
-              pending={state.pending}
-              failed={state.failed}
-              onNavigate={navigate}
-              taskCount={openTasks?.length}
-              hasChanges={remote?.history !== undefined}
-              hasSummary={remote?.renderSummary !== undefined}
-              onClose={reset}
-              lens={lens}
-              onLensChange={changeLens}
-            />
-            {/* En pantallas estrechas, el panel va debajo del lienzo y la página se desplaza (D7). */}
-            <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row">
-              <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border border-line">
+        ) : state.status === "ready" ? (
+          <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
+            {/* Desde `lg`, columna fija a la izquierda; en pantallas estrechas, plegada arriba (B5). */}
+            <Sidebar key={state.graph} info={state.info} />
+            <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
+              <MapToolbar
+                info={state.info}
+                view={state.view}
+                pending={state.pending}
+                failed={state.failed}
+                onNavigate={navigate}
+                lens={lens}
+                onLensChange={changeLens}
+              />
+              {/* En pantallas estrechas, el panel va debajo del lienzo y la página se desplaza (D7). */}
+              <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row">
+                <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border border-line">
+                  {state.view && (
+                    <GraphCanvas
+                      view={state.view}
+                      canEnter={canEnter}
+                      onEnter={navigate}
+                      selectedId={state.selected}
+                      onSelect={select}
+                      lens={lens}
+                      tasks={tasksByNode}
+                    />
+                  )}
+                </div>
                 {state.view && (
-                  <GraphCanvas
-                    view={state.view}
-                    canEnter={canEnter}
-                    onEnter={navigate}
-                    selectedId={state.selected}
-                    onSelect={select}
+                  <DetailPanel
+                    key={state.graph}
+                    {...panelTarget(state.view, state.selected)}
                     lens={lens}
-                    tasks={tasksByNode}
+                    loadDetail={loadDetail}
+                    onEnter={navigate}
+                    renderEdit={(detail) => (
+                      <>
+                        {editor?.renderEdit(detail)}
+                        {tasks?.renderPiece(detail, showTasks)}
+                      </>
+                    )}
                   />
                 )}
               </div>
-              {state.view && (
-                <DetailPanel
-                  key={state.graph}
-                  {...panelTarget(state.view, state.selected)}
-                  lens={lens}
-                  loadDetail={loadDetail}
-                  onEnter={navigate}
-                  renderEdit={(detail) => (
-                    <>
-                      {editor?.renderEdit(detail)}
-                      {tasks?.renderPiece(detail, showTasks)}
-                    </>
-                  )}
-                />
-              )}
+              <Legend lens={lens} />
             </div>
-            <Legend lens={lens} />
           </div>
-        </main>
-      ) : state.status === "idle" ? (
-        <main className="flex-1 overflow-auto p-6">
-          {renderHome ? (
+        ) : state.status === "idle" ? (
+          renderHome ? (
             <HomePane render={renderHome} onFile={onFile} onExample={onExample} />
           ) : (
             <Welcome onFile={onFile} onExample={onExample} />
-          )}
-        </main>
-      ) : (
-        <main className="flex flex-1 flex-col items-center justify-center gap-6 overflow-auto p-6">
-          {state.status === "invalid" ? (
-            showProblem(
-              <ValidationErrors
-                source={state.source}
-                errors={state.errors}
-                onBack={reset}
-                {...(remote
-                  ? { title: "No se pudo abrir el proyecto", backLabel: "Volver a los proyectos" }
-                  : {})}
-              />,
-            )
-          ) : (
-            <p role="status" className="text-sm text-muted">
-              Validando {state.source}…
-            </p>
-          )}
-        </main>
-      )}
-    </>,
-    state.status === "ready" && tab === "map",
+          )
+        ) : (
+          <div className="m-auto flex w-full max-w-2xl flex-col items-center gap-5">
+            {state.status === "invalid" ? (
+              showProblem(
+                <ValidationErrors
+                  source={state.source}
+                  errors={state.errors}
+                  onBack={reset}
+                  {...(remote
+                    ? {
+                        title: "No se pudo abrir el proyecto",
+                        backLabel: "Volver a los proyectos",
+                      }
+                    : {})}
+                />,
+              )
+            ) : (
+              <p role="status" className="text-sm text-muted">
+                Validando {state.source}…
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </Page>,
+    isMap,
+  );
+}
+
+/** La pantalla que se desplaza. Siempre la misma: al cambiar de sitio empieza por arriba, con su título a la vista. */
+function Page({ place, isMap, children }: { place: string; isMap: boolean; children: ReactNode }) {
+  const main = useRef<HTMLElement>(null);
+  const last = useRef(place);
+  useEffect(() => {
+    if (last.current === place) return;
+    last.current = place;
+    if (main.current) main.current.scrollTop = 0;
+  }, [place]);
+  return (
+    <main
+      ref={main}
+      className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${PAGE_PADDING} ${isMap ? "lg:overflow-hidden" : ""}`}
+    >
+      {children}
+    </main>
   );
 }
 

@@ -31,7 +31,7 @@ export function useHealth(
   return data;
 }
 
-const DOTS: Record<Light, string> = {
+export const DOTS: Record<Light, string> = {
   red: "bg-err",
   amber: "bg-warn",
   green: "bg-ok",

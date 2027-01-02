@@ -123,7 +123,7 @@ function Choose({
     );
   }
   return (
-    <Panel title="Crear un proyecto">
+    <Panel title="Nombre y piezas">
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {

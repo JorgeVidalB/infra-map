@@ -3,7 +3,14 @@ import type { ReactNode } from "react";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
 /** Logo y nombre. */
-export function Brand({ nameClass = "" }: { nameClass?: string }) {
+export function Brand({
+  nameClass = "",
+  as: Name = "span",
+}: {
+  nameClass?: string;
+  /** Con menú, el título principal es el de cada pantalla. */
+  as?: "h1" | "span";
+}) {
   return (
     <>
       <span
@@ -14,7 +21,7 @@ export function Brand({ nameClass = "" }: { nameClass?: string }) {
           <path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
         </svg>
       </span>
-      <h1 className={`text-base font-semibold whitespace-nowrap ${nameClass}`}>Infra Map</h1>
+      <Name className={`text-base font-semibold whitespace-nowrap ${nameClass}`}>Infra Map</Name>
     </>
   );
 }
@@ -22,7 +29,7 @@ export function Brand({ nameClass = "" }: { nameClass?: string }) {
 export function AppHeader({ nav }: { nav?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
-      <Brand />
+      <Brand as="h1" />
       <div className="ml-auto flex items-center gap-4">
         {nav}
         <ThemeToggle />

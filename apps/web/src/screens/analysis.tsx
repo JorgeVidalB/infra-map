@@ -248,7 +248,7 @@ export function NewMapNotice({
   return (
     <div role="status">
       {isNew && (
-        <p className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-accent px-3 py-2 text-sm">
+        <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-accent px-3 py-2 text-sm">
           Hay un mapa más nuevo de este proyecto.
           <button type="button" className={SMALL} onClick={onOpen}>
             Ver el mapa nuevo

@@ -362,7 +362,7 @@ function TaskScreen({
     </li>
   );
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-2">
+    <div className="flex w-full flex-col gap-5">
       {draft !== undefined ? (
         <TaskForm
           key={draft.task?.id ?? "nueva"}

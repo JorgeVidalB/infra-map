@@ -33,7 +33,7 @@ export function AccountScreen({ client, account, onLogout }: AccountScreenProps)
   const { result, reload } = useResource(client.passkeys);
   return (
     <>
-      <Panel title="Mi cuenta">
+      <Panel title="Tus datos">
         <p className="text-sm">
           {account.user.name && <strong>{account.user.name} · </strong>}
           {account.user.email}
